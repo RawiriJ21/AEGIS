@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.3 preview for macOS
+Stock Trading Indicator · 0.4 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -45,7 +45,63 @@ python -B market.py scan --source ibm-demo --details
 
 Both sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
 
-## Try 0.3 with existing snapshots
+## Try the 0.4 swing scanner
+
+`swing` replays one saved daily snapshot offline. Use a run containing SPY and the instruments of interest. The first command ranks the watchlist. The second explains one ticker. The third returns the same research in a machine-readable form. Replace the example run and session with yours.
+
+```bash
+python -B market.py swing --run 4 --as-of 2026-12-18
+python -B market.py swing --run 4 --as-of 2026-12-18 --symbols CLF --details
+python -B market.py swing --run 4 --as-of 2026-12-18 --format json
+```
+
+Without a run or date, AEGIS checks the latest snapshot against the latest expected session. Use `scan` to inspect the underlying data. No additional packages, accounts or database conversion are needed.
+
+**Research only.** The long-only model `swing.long.v1` uses provisional weights. A score measures how many rules a scenario meets. It has no calibrated relationship to a return or probability of success. Even a high score can have a first target below 1R. Backtesting, execution costs, corporate-action adjustments and live quotes remain outside this model.
+
+### Which symbols get ranked
+
+Only symbols passing the existing daily screen can earn points. Each needs at least 34 continuous daily bars through the requested session for the MACD signal. Up to 100 daily bars are used. The model fixes these settings for repeatable comparisons. An earlier gap can shorten the usable history.
+
+The SPY trend is a proxy for US market conditions. It uses SPY from the same snapshot and date, even when the user selects a single other ticker. SPY can provide context below the volume threshold. Missing, stale or flagged SPY data blocks scores. A separate refresh or a later date never supplies the missing benchmark.
+
+SPY is bullish when its close is above both 20-session averages with a positive 20-session move. It is bearish below both with a negative move. Other valid combinations are mixed. If SPY itself qualifies, the same benchmark condition contributes to its score.
+
+| Category | Points | Rule |
+| --- | ---: | --- |
+| Liquidity | 20 | 10 for passing the screen, 5 for RVOL ≥ 2, 5 for typical turnover ≥ USD 100M |
+| Trend | 20 | 8 each above SMA20 and EMA20, 4 for a positive 20-session move |
+| Momentum | 15 | 5 each for RSI14 from 50 to 70 inclusive, positive MACD and positive histogram |
+| Structure | 15 | 5 each for a higher 5-session low than the 20-session low, a close at or above the prior range midpoint, and a close within one ATR above the entry floor |
+| Reward relative to risk | 20 | 5 for each threshold reached by the first target at 1R, 1.5R, 2R and 3R |
+| Market | 10 | 10 for bullish SPY, 5 for mixed and 0 for bearish |
+
+### How to read the hypothetical levels
+
+The model uses the preceding 20 sessions for support and resistance, leaving out the analysis day. After the analysis session closes, it describes a scenario for the next session. AEGIS assumes no execution. Prices are in USD. ATR14 rounds up to the next cent when necessary, and fractional cents in zone widths or range projections round down.
+
+- **Pullback** uses the prior 5-session low as the entry floor. If EMA20 rounded to cents lies above that low and at or below the close, use the EMA instead. Target 1 is the previous 20-session high. Target 2 is one ATR above it.
+- **Breakout retest** applies when the close exceeds the prior 20-session high. That high becomes the entry floor. Targets add half and all of the prior 20-session range to it.
+- The zone extends up to a quarter ATR above its floor, capped at the close. Invalidation is one ATR below the floor. One unit of hypothetical risk (1R) is the zone high minus invalidation. T1/R divides the distance from the zone high to the first target by 1R.
+- Zero range or ATR, a close below the prior 5-session low, nonpositive invalidation or unusable target order yields `no_setup`. A gap of at least 25% in the daily screen still sends a symbol to manual review. Neither case can score.
+
+`swing --format json` emits one `aegis.swing.v1` document. A ranked row includes rule checks, component totals, levels and cautions. Other rows explain why the score is null. Equal scores sort by ticker. The separate `aegis.scan.v1` result keeps its original liquidity ranking. A filtered ticker or a valid absence of a setup counts as a completed evaluation. Missing inputs or manual review can produce `PARTIAL` or `UNAVAILABLE` with exit code 2. The report remains readable.
+
+### Optional whole-share illustration
+
+```bash
+python -B market.py swing --run 4 --as-of 2026-12-18 --symbols CLF --size
+```
+
+For a single ranked ticker in an interactive Terminal, enter hypothetical cash in NZD, risk budget in NZD, and the applicable USD per NZD rate. Type plain numbers without commas. The prompts hide input and the program does not save these amounts or fetch FX. Only the resulting share count appears in the report. Keep reports private.
+
+The estimate uses the smaller of cash divided by the zone high and risk budget divided by 1R, after conversion to USD and rounding down to whole shares. Zero is possible. It assumes a single position and ignores fees, spreads, slippage and FX changes. Losses can exceed the budget if the price gaps through invalidation. See [CME on sizing](https://www.cmegroup.com/education/courses/trade-and-risk-management/proper-position-size) and [FINRA on stop execution](https://www.finra.org/sites/default/files/notice_other_file_ref/Regulatory-Notice-16-19.pdf).
+
+### Changing the model later
+
+Use [scoring.py](swing/scoring.py) for points, [levels.py](swing/levels.py) for scenarios, [sizing.py](swing/sizing.py) for sizing, [report.py](swing/report.py) for eligibility and [terminal.py](swing/terminal.py) for display. Version changed scoring rules and keep the old snapshot format readable. Backtest each model version separately.
+
+## Daily and weekly indicators with existing snapshots
 
 Your 0.2 snapshots work without conversion. Substitute your run number, US session and symbols. These examples run offline.
 
