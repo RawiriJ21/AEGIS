@@ -1,23 +1,20 @@
-"""AEGIS 0.2 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.3 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 from datetime import date, datetime, timezone
+from decimal import Decimal
+import json
+import re
 import sqlite3
 import ssl
 import sys
 import time
 
 import aegis
-from feeds import FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit, ordered
-from sessions import DAYS, FIRST, close, expected, window
+from feeds import FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit
+from sessions import DAYS, FIRST, expected, window
+from screening import analyse, build_report, saved_bars, select
+from presentation import render
 import snapshots
-
-
-def select(provider, selection):
-    symbols = list(provider.universe) if selection is None else [
-        s.strip().upper() for s in selection.split(",")]
-    if not symbols or any(s not in provider.universe for s in symbols) or len(set(symbols)) != len(symbols):
-        raise ValueError("Use unique symbols from " + ", ".join(provider.universe))
-    return symbols
 
 
 def fetch_series(provider: Feed, symbol):
@@ -85,107 +82,80 @@ def collect(provider: Feed, symbols, now, pause=time.sleep):
             "symbols": symbols, "bars": rows, "errors": errors}
 
 
-def opening_gaps(bars):
-    """Describe each flagged pair from an already validated session window."""
-    gaps = []
-    for prev, curr in zip(bars, bars[1:]):
-        change = curr.opening - prev.close
-        if abs(change) * 4 >= prev.close:
-            gaps.append(f"{prev.session} close ${prev.close/100:.2f} -> "
-                        f"{curr.session} open ${curr.opening/100:.2f} ({change/prev.close:+.2%})")
-    return gaps
-
-
-def analyse(record, target, symbols):
-    provider = FEEDS[record["source"]]
-    dates = window(target)
-    items, issues = [], {}
-    for sym in symbols:
-        if sym not in record["symbols"]:
-            issues[sym] = "not in snapshot"
-            continue
-        if sym in record["errors"]:
-            error = record["errors"][sym]
-            issues[sym] = error if error.isprintable() and len(error) <= 120 else "invalid diagnostic"
-            continue
-        bars = ordered([aegis.Bar(date.fromisoformat(d), o, h, low, c, v)
-                        for d, o, h, low, c, v in record["bars"][sym]])
-        prior = tuple(b for b in bars if b.session <= target)[-21:]
-        if not prior or prior[-1].session != target:
-            last = prior[-1].session.isoformat() if prior else "none"
-            issues[sym] = f"missing target or stale (last {last})"
-            continue
-        item = aegis.Series(sym, provider.universe[sym], prior)
-        check = aegis.evaluate(item, sessions=dates)
-        if not check.close:
-            issues[sym] = ", ".join(check.reasons)
-            continue
-        # Raw bars have no corporate-action confirmations. Quarantine conspicuous jumps.
-        gaps = opening_gaps(prior)
-        if gaps:
-            issues[sym] = "opening gap >=25% (review prices and corporate actions)\n  " + "\n  ".join(gaps)
-            continue
-        items.append(item)
-    passed, filtered = aegis.scan(items, sessions=dates)
-    return passed, filtered, issues, {i.symbol: i.bars for i in items}
-
-
-def report(num, record, now, as_of=None, selection=None, details=False):
-    provider = FEEDS[record["source"]]
-    included = select(provider, ",".join(record["symbols"]))
-    requested = select(provider, selection) if selection is not None else included
+def saved_session(record, symbol, day, now):
     started = datetime.fromisoformat(record["started"])
-    if started > now:
-        raise ValueError("Snapshot time is in the future. Check the system clock.")
-    latest = expected(now)
-    target = as_of or latest
-    if target > latest:
-        raise ValueError("Session not yet available under the one-hour publication buffer")
-    if as_of and target > expected(started):
-        raise ValueError("Requested session is newer than this snapshot")
-    passed, filtered, issues, data = analyse(record, target, requested)
-    mode = "HISTORICAL REPLAY" if as_of else "LAST EXPECTED SESSION"
-    print(f"AEGIS 0.2 | {provider.name} | {mode} | run {num}")
-    print(f"US session {target} | Auckland close time {close(target).astimezone(aegis.NZ):%Y-%m-%d %H:%M %Z}")
-    print(f"Snapshot started {started.astimezone(aegis.NZ):%Y-%m-%d %H:%M:%S %Z} | daily raw USD")
-    status = "UNAVAILABLE" if not data else "PARTIAL" if issues else "COMPLETE"
-    print(f"{status} | {len(data)}/{len(requested)} valid | {len(passed)} passed")
-    if provider.name == "market-history":
-        print("Close uses the last regular-session minute. The official auction price can differ.")
-        print("Volume and RVOL depend on this feed's trade coverage.")
-    print("Filters: close >= $5, typical turnover >= $20M, relative volume >= 1.50x")
-    print("Symbol   Type    Close    20d move    Typical $M     RVOL   Prior high   Breakout")
-    for label, group in (("Qualified", passed), ("Below thresholds", filtered)):
-        print(label if group else label + " — none")
-        for r in group:
-            move = r.close/data[r.symbol][0].close - 1
-            print(f"{r.symbol:7} {r.kind:5} {r.close/100:8.2f} {move:10.2%} "
-                  f"{float(r.turnover/100_000_000):13,.2f} {float(r.relative):7.2f}x "
-                  f"{r.prior_high/100:12.2f}   {'Yes' if r.breakout else 'No'}")
-            if r.reasons:
-                print("  " + ", ".join(r.reasons))
-    for sym, reason in issues.items():
-        print(f"Excluded {sym}: {reason}")
-    if details:
-        for sym, bars in data.items():
-            print(f"\n{sym} | US session      Open       High        Low      Close         Shares")
-            for b in bars:
-                print(f"      {b.session} {b.opening/100:10.2f} {b.high/100:10.2f} "
-                      f"{b.low/100:10.2f} {b.close/100:10.2f} {b.volume:14,}")
-    print("Unadjusted historical turnover only. Verify splits and quotes independently.")
-    return 2 if issues else 0
+    if started > now or day > expected(started) or day not in DAYS:
+        raise ValueError("Session unavailable at snapshot time")
+    if symbol not in record["symbols"] or symbol in record["errors"]:
+        raise ValueError("Missing saved symbol")
+    bars = saved_bars(record, symbol, day)
+    if not bars or bars[-1].session != day:
+        raise ValueError("Missing saved session")
+    return bars[-1]
+
+
+def verify(provider, symbol, old):
+    """Re-read one approved symbol. Never amend the record or mix feeds."""
+    day = old.session
+    try:
+        current = next((b for b in fetch_series(provider, symbol) if b.session == day), None)
+    except FeedError as exc:
+        print(f"Verification unavailable: {exc}", file=sys.stderr)
+        return 2
+    if current is None:
+        print("Verification unavailable: session absent from current feed.", file=sys.stderr)
+        return 2
+    print(f"{provider.name} | {symbol} | {day} | same-source comparison")
+    for label, b in (("Saved", old), ("Current", current)):
+        print(f"{label:7} open {b.opening/100:.2f} high {b.high/100:.2f} low {b.low/100:.2f} "
+              f"close {b.close/100:.2f} volume {b.volume:,}")
+    print("MATCH at stored precision" if old == current else "DIFFERENCE | manual review")
+    return 0 if old == current else 2
+
+
+def compare(provider, symbol, old, price, volume):
+    """Offline comparison with a separately obtained daily reference."""
+    if not re.fullmatch(r"[0-9]{1,11}(?:\.[0-9]{1,2})?", price) or not 0 < volume <= 10**12:
+        raise ValueError("Expected a positive USD close in cents precision and whole shares")
+    cents = int(Decimal(price) * 100)
+    if not 0 < cents <= 10**12:
+        raise ValueError("Invalid reference close")
+    print(f"{provider.name} | {symbol} | {old.session} | manual reference")
+    print(f"Close USD  saved {old.close/100:.2f}  reference {cents/100:.2f}  "
+          f"difference {(old.close-cents)/100:+.2f}")
+    print(f"Shares     saved {old.volume:,}  reference {volume:,}  "
+          f"difference {old.volume-volume:+,} ({(old.volume-volume)/volume:+.2%})")
+    matched = (old.close, old.volume) == (cents, volume)
+    print("MATCH for close and volume" if matched else "DIFFERENCE | check session and trade coverage")
+    return 0 if matched else 2
+
+
+def history_limit(text):
+    value = int(text)
+    if not 21 <= value <= 100:
+        raise argparse.ArgumentTypeError("use 21 to 100 daily sessions")
+    return value
 
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "scan", "doctor"],
-                    help="refresh downloads data, scan works offline, doctor checks both providers online")
+    ap.add_argument("action", choices=["refresh", "scan", "doctor", "verify", "compare"],
+                    help="scan and compare work offline. refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Print the 21 validated daily bars per symbol")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
-    ap.add_argument("--as-of", type=date.fromisoformat, help="Replay a past session (scan only)")
-    ap.add_argument("--run", type=int, help="Use a saved run number (scan only)")
+    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, compare or verify")
+    ap.add_argument("--run", type=int, help="Saved run number for scan, compare or verify")
+    ap.add_argument("--close", help="Reference USD close (compare only)")
+    ap.add_argument("--volume", type=int, help="Reference share count (compare only)")
+    ap.add_argument("--format", choices=["text", "json"], help="Output for scan and refresh")
+    ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
+    ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.action != "compare" and (args.close is not None or args.volume is not None):
+        ap.error("--close and --volume require compare")
+    if args.action in ("doctor", "verify", "compare") and (args.details or args.format or args.interval or args.history):
+        ap.error("report options require scan or refresh")
     if args.action == "doctor":
         if args.details or any(v is not None for v in (args.source, args.symbols, args.as_of, args.run)):
             ap.error("doctor takes no options")
@@ -193,16 +163,37 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
+        if args.action in ("verify", "compare"):
+            if not args.symbols or not args.as_of or not args.run or args.run < 1:
+                ap.error("provide --run, --as-of and one --symbols ticker")
+            if args.action == "compare" and (args.close is None or args.volume is None):
+                ap.error("compare requires --close and --volume")
+            symbols = select(provider, args.symbols)
+            if len(symbols) != 1:
+                ap.error("select exactly one symbol")
+            _, record = snapshots.load(provider.name, args.run, root)
+            old = saved_session(record, symbols[0], args.as_of, start)
+            if args.action == "compare":
+                return compare(provider, symbols[0], old, args.close, args.volume)
+            return verify(provider, symbols[0], old)
         if args.action == "refresh":
             if args.run is not None or args.as_of is not None:
                 ap.error("--run and --as-of require scan")
             symbols = select(provider, args.symbols)
-            print(f"Requesting {len(symbols)} symbol(s) from {provider.name}...", flush=True)
+            if args.format != "json":
+                print(f"Requesting {len(symbols)} symbol(s) from {provider.name}...", flush=True)
             record = collect(provider, symbols, start)
             num = snapshots.save(record, root)
         else:
             num, record = snapshots.load(provider.name, args.run, root)
-        return report(num, record, now or datetime.now(timezone.utc), args.as_of, args.symbols, args.details)
+        doc = build_report(num, record, now or datetime.now(timezone.utc), args.as_of,
+                           args.symbols, args.details, interval=args.interval or "1d",
+                           history=args.history or 100)
+        if args.format == "json":
+            print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+        else:
+            render(doc)
+        return 0 if doc["status"] == "COMPLETE" else 2
     except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, RecursionError):
         print("Scan blocked: invalid or unavailable private storage.", file=sys.stderr)
     except ValueError as exc:

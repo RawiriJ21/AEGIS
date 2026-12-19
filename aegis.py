@@ -63,6 +63,16 @@ class Result:
         return self.close > self.prior_high
 
 
+def price_error(bars):
+    for b in bars:
+        if any(type(n) is not int or not 0 < n <= 10**12
+               for n in (b.opening, b.high, b.low, b.close, b.volume)):
+            return "invalid price or share volume"
+        if not (b.low <= b.close <= b.high and b.low <= b.opening <= b.high):
+            return "inconsistent price range"
+    return None
+
+
 def evaluate(item, rules=Rules(), *, sessions=SESSIONS):
     if len(sessions) != 21 or tuple(sorted(set(sessions))) != sessions:
         raise ValueError("Expected 21 ordered, distinct sessions")
@@ -85,12 +95,8 @@ def evaluate(item, rules=Rules(), *, sessions=SESSIONS):
         return excluded("stale session" if days[-1] < sessions[-1] else "future session")
     if days != sessions:
         return excluded("missing or unexpected session")
-    for b in bars:
-        if any(type(n) is not int or not 0 < n <= 10**12
-               for n in (b.opening, b.high, b.low, b.close, b.volume)):
-            return excluded("invalid price or share volume")
-        if not (b.low <= b.close <= b.high and b.low <= b.opening <= b.high):
-            return excluded("inconsistent price range")
+    if problem := price_error(bars):
+        return excluded(problem)
 
     prev, last = bars[:-1], bars[-1]
     typical = median(Fraction(b.close * b.volume) for b in prev)
