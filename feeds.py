@@ -1,0 +1,158 @@
+"""Read-only daily feeds. Each request has a fixed destination and symbol allowlist."""
+import http.client
+import json
+import re
+import ssl
+from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Protocol
+
+from aegis import Bar, NY
+
+UNIVERSE = {s: "stock" for s in "NVDA AAPL AMD SOFI JPM CLF LMT".split()}
+UNIVERSE.update({s: "ETF" for s in ("SPY", "QQQ", "IWM")})
+MAX_BYTES = 512 * 1024
+
+
+class FeedError(ValueError):
+    """Safe, local diagnostic. Do not include response text."""
+
+
+class RateLimit(FeedError):
+    pass
+
+
+class Feed(Protocol):
+    name: str
+    universe: dict[str, str]
+
+    def fetch(self, symbol: str) -> tuple[Bar, ...]: ...
+
+
+def download(host, path):
+    # A direct HTTPS connection never follows redirects, cookies or environment proxies.
+    conn = http.client.HTTPSConnection(host, timeout=12, context=ssl.create_default_context())
+    try:
+        conn.request("GET", path, headers={"User-Agent": "AEGIS/0.2", "Accept-Encoding": "identity"})
+        response = conn.getresponse()
+        if response.status == 429:
+            raise RateLimit("rate limited; try later")
+        if response.status != 200:
+            raise FeedError(f"HTTP {response.status}")
+        if response.getheader("Content-Encoding", "identity").lower() != "identity":
+            raise FeedError("unexpected compression")
+        data = response.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES or not data:
+            raise FeedError("empty or oversized response")
+        if response.length:
+            raise FeedError("truncated response")
+        return data
+    except (OSError, http.client.HTTPException) as exc:
+        raise FeedError("connection, TLS or timeout error") from exc
+    finally:
+        conn.close()
+
+
+def distinct(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise FeedError("duplicate JSON field")
+    return obj
+
+
+def reject_constant(_):
+    raise FeedError("invalid numeric value")
+
+
+def decode(raw):
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=distinct,
+                      parse_float=Decimal, parse_constant=reject_constant)
+
+
+def number(value):
+    if not re.fullmatch(r"[0-9]{1,13}(?:\.[0-9]{1,12})?", str(value)):
+        raise FeedError("invalid number")
+    return Decimal(str(value))
+
+
+def make_bar(day, fields):
+    prices = [number(v) for v in fields[:4]]
+    volume = number(fields[4])
+    o, h, low, c = prices
+    if not (0 < low <= o <= h <= 10**10 and low <= c <= h
+            and 0 < volume <= 10**12 and volume == int(volume)):
+        raise FeedError("invalid daily bar")
+    cents = [int((p * 100).to_integral_value(rounding=ROUND_HALF_UP)) for p in prices]
+    if min(cents) < 1:
+        raise FeedError("sub-cent price")
+    return Bar(day, *cents, int(volume))
+
+
+def ordered(bars):
+    if not 1 <= len(bars) <= 100:
+        raise FeedError("unexpected history length")
+    if any(a.session >= b.session for a, b in zip(bars, bars[1:])):
+        raise FeedError("duplicate or out-of-order session")
+    return tuple(bars)
+
+
+class MarketHistory:
+    name = "market-history"
+    universe = UNIVERSE
+
+    def fetch(self, symbol):
+        if symbol not in self.universe:
+            raise FeedError("unapproved symbol")
+        raw = download("getmarkethistory.com", f"/api/v1/bars/stocks/us/{symbol}/1d")
+        return self.parse(symbol, raw)
+
+    @staticmethod
+    def parse(symbol, raw):
+        # The free preview is NDJSON, one US regular session per line.
+        bars = []
+        for line in raw.splitlines():
+            if not line.strip():
+                continue
+            row = decode(line)
+            if not isinstance(row, dict) or row.get("symbol") != symbol:
+                raise FeedError("symbol mismatch")
+            if row["is_gap"] is not False or row["gap_fill_method"] != 0:
+                raise FeedError("vendor gap flag")
+            ts = datetime.fromisoformat(row["timestamp"])
+            if ts.utcoffset() is None:
+                raise FeedError("missing timezone")
+            local = ts.astimezone(NY)
+            if any((local.hour, local.minute, local.second, local.microsecond)):
+                raise FeedError("unexpected session boundary")
+            bars.append(make_bar(local.date(), [row[x] for x in ("open", "high", "low", "close", "volume")]))
+        return ordered(bars)
+
+
+class IBMExample:
+    """Independent real-data smoke check. Public demo endpoint, never a fallback."""
+    name = "ibm-demo"
+    universe = {"IBM": "stock"}
+
+    def fetch(self, symbol):
+        if symbol != "IBM":
+            raise FeedError("demo supports IBM only")
+        raw = download("www.alphavantage.co", "/query?function=TIME_SERIES_DAILY&symbol=IBM&apikey=demo")
+        return self.parse(symbol, raw)
+
+    @staticmethod
+    def parse(symbol, raw):
+        obj = decode(raw)
+        if not isinstance(obj, dict) or "Meta Data" not in obj:
+            raise FeedError("demo unavailable or quota reached")
+        meta = obj["Meta Data"]
+        if meta["2. Symbol"] != symbol or meta["5. Time Zone"] != "US/Eastern":
+            raise FeedError("unexpected symbol or timezone")
+        data = obj["Time Series (Daily)"]
+        if not isinstance(data, dict) or not data or max(data) != meta["3. Last Refreshed"]:
+            raise FeedError("inconsistent history metadata")
+        keys = ("1. open", "2. high", "3. low", "4. close", "5. volume")
+        return ordered([make_bar(date.fromisoformat(day), [data[day][k] for k in keys])
+                        for day in sorted(data)])
+
+
+FEEDS = {provider.name: provider for provider in (MarketHistory(), IBMExample())}

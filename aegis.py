@@ -63,7 +63,9 @@ class Result:
         return self.close > self.prior_high
 
 
-def evaluate(item, rules=Rules()):
+def evaluate(item, rules=Rules(), *, sessions=SESSIONS):
+    if len(sessions) != 21 or tuple(sorted(set(sessions))) != sessions:
+        raise ValueError("Expected 21 ordered, distinct sessions")
     def excluded(reason):
         return Result(item.symbol, item.kind, (reason,))
 
@@ -79,9 +81,9 @@ def evaluate(item, rules=Rules()):
         return excluded("duplicate session")
     if days != tuple(sorted(days)):
         return excluded("out-of-order history")
-    if days[-1] != SESSIONS[-1]:
-        return excluded("stale session" if days[-1] < SESSIONS[-1] else "future session")
-    if days != SESSIONS:
+    if days[-1] != sessions[-1]:
+        return excluded("stale session" if days[-1] < sessions[-1] else "future session")
+    if days != sessions:
         return excluded("missing or unexpected session")
     for b in bars:
         if any(type(n) is not int or not 0 < n <= 10**12
@@ -104,13 +106,13 @@ def evaluate(item, rules=Rules()):
     return Result(item.symbol, item.kind, tuple(reasons), last.close, typical, rvol, prior_high)
 
 
-def scan(items, rules=Rules()):
+def scan(items, rules=Rules(), *, sessions=SESSIONS):
     eligible, rejected, seen = [], [], set()
     for item in items:
         if not re.fullmatch(r"[A-Z][A-Z0-9.]{0,11}", item.symbol) or item.symbol in seen:
             raise ValueError("Invalid or duplicate symbol")
         seen.add(item.symbol)
-        row = evaluate(item, rules)
+        row = evaluate(item, rules, sessions=sessions)
         (rejected if row.reasons else eligible).append(row)
     eligible.sort(key=lambda r: (-r.relative, -r.turnover, r.symbol))
     rejected.sort(key=lambda r: r.symbol)
