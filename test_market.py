@@ -1,10 +1,13 @@
 """Isolated 0.2 coverage. Only generated bars, fake HTTPS and temporary storage."""
 from contextlib import redirect_stdout, redirect_stderr
 from datetime import date, datetime, timedelta, timezone
+import errno
 import io
 import json
 from pathlib import Path
+import socket
 import sqlite3
+import ssl
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -132,6 +135,49 @@ class Provider(unittest.TestCase):
         with self.assertRaises(feeds.FeedError):
             feeds.MarketHistory().fetch("AAPL")
 
+    @patch("feeds.http.client.HTTPSConnection")
+    def test_host_failure_stops_requests_and_omits_private_text(self, https):
+        cert = ssl.SSLCertVerificationError("private")
+        cert.verify_code = 20
+        for failure, reason in (
+            (cert, "TLS certificate verification failed (code 20)"),
+            (socket.gaierror("private"), "DNS lookup failed"),
+            (ConnectionRefusedError("private"), "connection refused"),
+            (PermissionError("private"), "network access denied"),
+            (OSError(errno.ENETUNREACH, "private"), "network or host unreachable"),
+        ):
+            with self.subTest(reason=reason):
+                https.reset_mock()
+                https.return_value.request.side_effect = failure
+                obj = market.collect(feeds.MarketHistory(), ["AAPL", "SPY"], NOW, self.fail)
+                self.assertEqual(obj["errors"], {"AAPL": reason,
+                                                 "SPY": "skipped after provider connection failure"})
+                self.assertEqual(obj["bars"], {})
+                https.assert_called_once()
+                https.return_value.close.assert_called_once()
+                self.assertEqual(https.call_args.kwargs["context"].verify_mode, ssl.CERT_REQUIRED)
+
+    @patch("feeds.http.client.HTTPSConnection")
+    def test_transient_errors_preserve_stage_without_raw_details(self, https):
+        conn = https.return_value
+        response = conn.getresponse.return_value
+        response.status = 200
+        response.getheader.return_value = "identity"
+        for method, failure, text in (
+            (conn.request, TimeoutError("private"), "timeout while connecting or sending request"),
+            (conn.request, ssl.SSLError("private"), "TLS error while connecting or sending request"),
+            (conn.getresponse, TimeoutError("private"), "timeout while waiting for headers"),
+            (response.read, TimeoutError("private"), "timeout while reading response"),
+            (response.read, ConnectionResetError("private"), "connection interrupted while reading response"),
+        ):
+            with self.subTest(reason=text):
+                method.side_effect = failure
+                with self.assertRaises(feeds.FeedError) as caught:
+                    feeds.MarketHistory().fetch("AAPL")
+                self.assertEqual(str(caught.exception), text)
+                self.assertNotIsInstance(caught.exception, feeds.ProviderUnavailable)
+                method.side_effect = None
+
     def test_rate_limit_stops_later_requests(self):
         with patch("feeds.download", side_effect=feeds.RateLimit("rate limited")) as download:
             obj = market.collect(feeds.MarketHistory(), ["NVDA", "SOFI"], NOW, lambda _: None)
@@ -166,6 +212,44 @@ class CacheAndCLI(unittest.TestCase):
 
     def refresh(self, now=NOW):
         return self.call("refresh", "--symbols", "AAPL", now=now)
+
+    def test_doctor_probes_only_public_examples_without_storage(self):
+        self.download.side_effect = [ndjson(preview()), ibm()]
+        code, out = self.call("doctor")
+        self.assertEqual(code, 0)
+        self.assertIn("CA certificates preloaded", out)
+        self.assertIn("market-history (AAPL): OK | 21 daily bars through 2026-12-18", out)
+        self.assertIn("ibm-demo (IBM): OK", out)
+        self.assertEqual([c.args[0] for c in self.download.call_args_list],
+                         ["getmarkethistory.com", "www.alphavantage.co"])
+        self.assertFalse(self.root.exists())
+
+    def test_doctor_checks_second_source_after_first_failure(self):
+        self.download.side_effect = [feeds.ProviderUnavailable("DNS lookup failed"), ibm()]
+        code, out = self.call("doctor")
+        self.assertEqual(code, 2)
+        self.assertIn("market-history (AAPL): DNS lookup failed", out)
+        self.assertIn("ibm-demo (IBM): OK", out)
+        self.assertFalse(self.root.exists())
+
+    def test_doctor_malformed_data(self):
+        self.download.side_effect = [b'private', b'private']
+        code, out = self.call("doctor")
+        self.assertEqual(code, 2)
+        self.assertEqual(out.count("malformed provider response"), 2)
+        self.assertNotIn("private", out)
+        self.assertFalse(self.root.exists())
+
+    def test_doctor_rejects_extra_options_before_connecting(self):
+        with self.assertRaises(SystemExit):
+            self.call("doctor", "--symbols", "SOFI")
+        self.download.assert_not_called()
+
+    @patch("ssl.create_default_context", side_effect=OSError("private"))
+    def test_doctor_trust_setup_failure(self, context):
+        self.assertEqual(self.call("doctor"), (1, "TLS trust setup failed before any requests\n"))
+        self.download.assert_not_called()
+        self.assertFalse(self.root.exists())
 
     def test_never_fetch_on_scan(self):
         self.assertEqual(self.call("scan")[0], 1)

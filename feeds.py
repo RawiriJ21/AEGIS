@@ -1,8 +1,11 @@
 """Read-only daily feeds. Each request has a fixed destination and symbol allowlist."""
+import errno
 import http.client
 import json
 import re
+import socket
 import ssl
+from contextlib import closing
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Protocol
@@ -22,6 +25,10 @@ class RateLimit(FeedError):
     pass
 
 
+class ProviderUnavailable(FeedError):
+    """Stop requesting more symbols from the same host in this run."""
+
+
 class Feed(Protocol):
     name: str
     universe: dict[str, str]
@@ -31,26 +38,51 @@ class Feed(Protocol):
 
 def download(host, path):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
-    conn = http.client.HTTPSConnection(host, timeout=12, context=ssl.create_default_context())
     try:
-        conn.request("GET", path, headers={"User-Agent": "AEGIS/0.2", "Accept-Encoding": "identity"})
-        response = conn.getresponse()
-        if response.status == 429:
-            raise RateLimit("rate limited; try later")
-        if response.status != 200:
-            raise FeedError(f"HTTP {response.status}")
-        if response.getheader("Content-Encoding", "identity").lower() != "identity":
-            raise FeedError("unexpected compression")
-        data = response.read(MAX_BYTES + 1)
-        if len(data) > MAX_BYTES or not data:
-            raise FeedError("empty or oversized response")
-        if response.length:
-            raise FeedError("truncated response")
-        return data
-    except (OSError, http.client.HTTPException) as exc:
-        raise FeedError("connection, TLS or timeout error") from exc
-    finally:
-        conn.close()
+        context = ssl.create_default_context()
+    except OSError as exc:
+        raise ProviderUnavailable("TLS trust setup failed") from exc
+    stage = "connecting or sending request"
+    try:
+        with closing(http.client.HTTPSConnection(host, timeout=12, context=context)) as conn:
+            conn.request("GET", path, headers={"User-Agent": "AEGIS/0.2", "Accept-Encoding": "identity"})
+            stage = "waiting for headers"
+            response = conn.getresponse()
+            if response.status == 429:
+                raise RateLimit("rate limited; try later")
+            if response.status != 200:
+                raise FeedError(f"HTTP {response.status}")
+            if response.getheader("Content-Encoding", "identity").lower() != "identity":
+                raise FeedError("unexpected compression")
+            stage = "reading response"
+            data = response.read(MAX_BYTES + 1)
+            if len(data) > MAX_BYTES or not data:
+                raise FeedError("empty or oversized response")
+            if response.length:
+                raise FeedError("truncated response")
+            return data
+    except ssl.SSLCertVerificationError as exc:
+        code = getattr(exc, "verify_code", None)
+        suffix = f" (code {code})" if type(code) is int else ""
+        raise ProviderUnavailable("TLS certificate verification failed" + suffix) from exc
+    except ssl.SSLError as exc:
+        raise FeedError(f"TLS error while {stage}") from exc
+    except socket.gaierror as exc:
+        raise ProviderUnavailable("DNS lookup failed") from exc
+    except TimeoutError as exc:
+        raise FeedError(f"timeout while {stage}") from exc
+    except ConnectionRefusedError as exc:
+        raise ProviderUnavailable("connection refused") from exc
+    except PermissionError as exc:
+        raise ProviderUnavailable("network access denied") from exc
+    except ConnectionError as exc:
+        raise FeedError(f"connection interrupted while {stage}") from exc
+    except OSError as exc:
+        if exc.errno in (errno.ENETDOWN, errno.ENETUNREACH, errno.EHOSTUNREACH):
+            raise ProviderUnavailable("network or host unreachable") from exc
+        raise FeedError(f"network error while {stage}") from exc
+    except http.client.HTTPException as exc:
+        raise FeedError("invalid or incomplete HTTP response") from exc
 
 
 def distinct(pairs):

@@ -2,11 +2,12 @@
 import argparse
 from datetime import date, datetime, timezone
 import sqlite3
+import ssl
 import sys
 import time
 
 import aegis
-from feeds import FEEDS, Feed, FeedError, RateLimit, ordered
+from feeds import FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit, ordered
 from sessions import DAYS, FIRST, close, expected, window
 import snapshots
 
@@ -19,19 +20,49 @@ def select(provider, selection):
     return symbols
 
 
+def fetch_series(provider: Feed, symbol):
+    try:
+        return provider.fetch(symbol)
+    except FeedError:
+        raise
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError) as exc:
+        raise FeedError("malformed provider response") from exc
+
+
+def doctor():
+    """Probe fixed public examples without touching the snapshot database."""
+    try:
+        roots = ssl.create_default_context().cert_store_stats()["x509_ca"]
+    except OSError:
+        print("TLS trust setup failed before any requests")
+        return 1
+    print(f"Python {sys.version.split()[0]} | CA certificates preloaded: {roots}")
+    ok = True
+    for source, symbol in (("market-history", "AAPL"), ("ibm-demo", "IBM")):
+        print(f"{source} ({symbol}): ", end="", flush=True)
+        try:
+            bars = fetch_series(FEEDS[source], symbol)
+        except FeedError as exc:
+            print(exc)
+            ok = False
+        else:
+            print(f"OK | {len(bars)} daily bars through {bars[-1].session}")
+    return 0 if ok else 2
+
+
 def collect(provider: Feed, symbols, now, pause=time.sleep):
     target = expected(now)
     window(target)
     rows, errors = {}, {}
-    limited = False
+    skip_reason = None
     for idx, sym in enumerate(symbols):
-        if limited:
-            errors[sym] = "skipped after rate limit"
+        if skip_reason:
+            errors[sym] = skip_reason
             continue
         if idx:
             pause(2.1)
         try:
-            series = provider.fetch(sym)
+            series = fetch_series(provider, sym)
             if any(b.session > now.astimezone(aegis.NY).date() for b in series):
                 raise FeedError("future session")
             if any(b.session >= FIRST and b.session not in DAYS for b in series):
@@ -43,12 +74,13 @@ def collect(provider: Feed, symbols, now, pause=time.sleep):
             rows[sym] = [[b.session.isoformat(), b.opening, b.high, b.low, b.close, b.volume]
                          for b in bars]
         except RateLimit as exc:
-            limited = True
+            skip_reason = "skipped after rate limit"
+            errors[sym] = str(exc)
+        except ProviderUnavailable as exc:
+            skip_reason = "skipped after provider connection failure"
             errors[sym] = str(exc)
         except FeedError as exc:
             errors[sym] = str(exc)
-        except (ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError):
-            errors[sym] = "malformed provider response"
     return {"schema": 1, "source": provider.name, "started": now.isoformat(),
             "symbols": symbols, "bars": rows, "errors": errors}
 
@@ -131,14 +163,19 @@ def report(num, record, now, as_of=None, selection=None, details=False):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "scan"], help="Only refresh uses the network")
-    ap.add_argument("--source", choices=tuple(FEEDS), default="market-history")
+    ap.add_argument("action", choices=["refresh", "scan", "doctor"],
+                    help="refresh downloads data, scan works offline, doctor checks both providers online")
+    ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Print the 21 validated daily bars per symbol")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
     ap.add_argument("--as-of", type=date.fromisoformat, help="Replay a past session (scan only)")
     ap.add_argument("--run", type=int, help="Use a saved run number (scan only)")
     args = ap.parse_args(argv)
-    provider = FEEDS[args.source]
+    if args.action == "doctor":
+        if args.details or any(v is not None for v in (args.source, args.symbols, args.as_of, args.run)):
+            ap.error("doctor takes no options")
+        return doctor()
+    provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
         if args.action == "refresh":

@@ -5,7 +5,9 @@ Screen US stocks and ETFs at the end of the day. Review relative volume, histori
 
 ## First run
 
-Use Python 3.13 from [Python.org](https://www.python.org/downloads/macos/). In Terminal, enter the cloned AEGIS folder. The commands below assume you cloned under Development in your home directory. Skip the environment creation line if you already have a working .venv.
+Use Python 3.13 from [Python.org](https://www.python.org/downloads/macos/). Complete the [macOS certificate setup](https://docs.python.org/3.13/using/mac.html) once for that installation. Open `/Applications/Python 3.13/Install Certificates.command` and wait for `update complete`. This installer downloads Python's trust bundle.
+
+In Terminal, enter the cloned AEGIS folder. The commands below assume you cloned under Development in your home directory. Skip the environment creation line if you already have a working .venv.
 
 ```bash
 cd ~/Development/AEGIS
@@ -14,11 +16,11 @@ source .venv/bin/activate
 python -B -m unittest
 ```
 
-No pip downloads, API keys, Node.js or extensions are required. Tests run offline. To repeat the original six fictional examples, use `python -I -B aegis.py` and compare with [example-output.txt](example-output.txt).
+AEGIS itself uses the standard library and needs no personal API keys, Node.js or extensions. Tests run offline. To repeat the original six fictional examples, use `python -I -B aegis.py` and compare with [example-output.txt](example-output.txt).
 
 ## Get daily data
 
-Only **refresh** connects to a provider. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -42,6 +44,15 @@ python -B market.py scan --source ibm-demo --details
 ```
 
 Both sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
+
+## Check a connection failure
+
+Run `python -B market.py doctor` for one HTTPS request to Market History for AAPL and one to Alpha Vantage for its IBM demo. Both providers see the connection and their respective example symbol. This command neither reads nor writes snapshots. It reports each download and parse result independently. Exit code 0 means both parsed, 2 means one or both failed, and 1 means TLS setup failed before connecting. A successful parse can still contain stale or incomplete history.
+
+- If both fail certificate verification, check the Mac clock and the Python.org certificate step above. A zero count of preloaded CA certificates is a clue. Some systems load certificates on demand. Keep certificate and hostname checks enabled.
+- A DNS error means the host name could not be resolved. If both sources time out or fail DNS, check connectivity and whether the network permits direct HTTPS. AEGIS does not use a proxy.
+- If IBM succeeds and AAPL fails, investigate the Market History error first. HTTP 429 means the provider has asked you to wait. A refresh skips remaining requests to the same host after a rate limit, failed certificate verification, DNS failure or other host-wide connection failure.
+- Retry `python -B market.py refresh --symbols AAPL,SPY` after resolving the error. Look for `2/2 valid`. A saved failed run retains its original message even after an update.
 
 ## Read a result
 
