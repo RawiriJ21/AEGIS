@@ -1,0 +1,2 @@
+# AEGIS
+Stock Trading Indicator
