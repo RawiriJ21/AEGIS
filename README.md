@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.2 preview for macOS
+Stock Trading Indicator · 0.3 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS itself uses the standard library and needs no personal API keys, Node.js o
 
 ## Get daily data
 
-Only **refresh** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -44,6 +44,58 @@ python -B market.py scan --source ibm-demo --details
 ```
 
 Both sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
+
+## Try 0.3 with existing snapshots
+
+Your 0.2 snapshots work without conversion. Substitute your run number, US session and symbols. These examples run offline.
+
+```bash
+python -B market.py scan --run 4 --as-of 2026-12-18
+python -B market.py scan --run 3 --as-of 2026-12-18 --symbols AAPL --history 21
+python -B market.py scan --run 3 --as-of 2026-12-18 --symbols AAPL --interval 1w
+python -B market.py scan --run 3 --as-of 2026-12-18 --symbols AAPL --format json
+```
+
+The daily liquidity screen still uses 21 sessions. Indicators provide extra context and never change a symbol's ranking. **Manual review** shows large gaps separately from missing data. Both stay outside rankings.
+
+The indicator input defaults to the last 100 daily sessions available through the requested date. Use `--history` to cap it at 21–100 sessions. A missing session or large opening gap before the screening window restarts the indicator history. A gap inside the screen still blocks the symbol. With `--interval 1w`, AEGIS uses only complete US trading weeks, including holiday-shortened weeks. Check the indicator date when viewing a week in progress.
+
+| Reading | Calculation | Minimum completed periods |
+| --- | --- | --- |
+| RSI14 | Wilder smoothing of gains and losses, with 50 for a flat series | 15 |
+| ATR14 | Wilder smoothing of true range, starting with high minus low | 14 |
+| SMA20 and EMA20 | Simple and exponential means of closing prices | 20 |
+| Lower and Upper | SMA20 minus or plus twice the population standard deviation | 20 |
+| MACD | EMA12 minus EMA26 | 26 |
+| Signal and Hist | EMA9 of MACD and MACD minus that signal | 34 |
+
+Each smoothed series starts with a simple mean. Different starting dates can change the readings. A dash in Terminal and `null` in JSON mean the history is too short. The current feed cannot provide enough weekly history for MACD. RSI is unitless. The other readings use USD.
+
+## Investigate a price or volume mismatch
+
+Use `verify` to fetch one approved symbol from the original provider and compare the exact session at the stored precision. This can reveal revisions. A match only confirms consistency with the provider's current data. The original session may have expired from the preview.
+
+```bash
+python -B market.py verify --run 3 --as-of 2026-12-18 --symbols AAPL
+```
+
+Use `compare` offline with an independently obtained close and whole-share count for the same instrument, date and session. The numbers below are illustrative. The percentage difference uses the reference volume as its denominator.
+
+```bash
+python -B market.py compare --run 3 --as-of 2026-12-18 --symbols AAPL --close 100.25 --volume 1000000
+```
+
+Both commands leave the database unchanged. A match returns 0. A difference or unavailable provider result returns 2. Invalid or missing saved data blocks the comparison. Investigate different session definitions, revisions and closing auctions before interpreting any mismatch.
+
+## Local results for a future dashboard
+
+Both `scan` and `refresh` accept `--format json`. The command writes one `aegis.scan.v1` object to standard output for a completed scan, including a partial or unavailable result. A blocked command reports errors on standard error. No server, dashboard or export file starts automatically.
+
+- [screening.py](screening.py) builds the result. [presentation.py](presentation.py) handles Terminal layout. A future dashboard can arrange the same fields independently. Clients should check the schema, treat text as plain data and ignore unfamiliar optional fields.
+- The report identifies the run, source, session, collection time, replay mode, currency, units, price basis, filters and indicator settings. A client can display the scan's date separately from each indicator's `through` timestamp.
+- Each row has a symbol, kind, state, reasons, issue code, gap evidence, metrics, indicators and optional daily bars. Use `state` for grouping and retain the order of qualified rows. The four states are `qualified`, `filtered`, `manual_review` and `excluded`. The last two have null metrics and indicators. Counts of valid symbols include qualified and filtered rows only.
+- `move_pct` and `change_pct` use percentage points. `rvol` is a multiplier. `turnover_usd` is in dollars. `--details` includes the 21 daily screening bars for valid symbols. Calculations precede display rounding.
+- [indicators.py](indicators.py) accepts decimal prices and timestamps with UTC offsets. [history.py](history.py) adapts the current US calendar and stored cents. New asset classes need their own feeds, precision, calendars and liquidity rules.
 
 ## Check a connection failure
 
