@@ -221,3 +221,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AEGIS local data, private configuration and exports
+.DS_Store
+.env.*
+!.env.example
+.venv/
+data/
+exports/
+backups/
+local/
+secrets/
+*.parquet
+*.duckdb*
+*.sqlite*
+*.db
+*.db-*
+*.csv
+*.jsonl
+*.key
+*.pem
+*.p12
+*.zip

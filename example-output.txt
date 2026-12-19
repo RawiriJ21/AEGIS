@@ -1,0 +1,16 @@
+AEGIS 0.1  /  OFFLINE REPLAY  /  FICTIONAL US STOCKS AND ETFs
+US close Fri 18 Dec 2026 16:00 EST  |  Auckland Sat 19 Dec 2026 10:00 NZDT
+Minima  USD 5.00 close  /  USD 20,000,000 typical turnover  /  1.50x relative volume
+
+2 of 6 pass all filters  |  20 prior sessions  |  USD
+Symbol   Type      Close    Typical turnover     RVOL   Prior high   Breakout
+SIM.A    stock     54.00       50,000,000.00    2.00x        52.00   Yes
+SIM.B    ETF      101.00      300,000,000.00    1.80x       102.00   No
+
+Excluded
+  SIM.C   low historical turnover
+  SIM.D   low relative volume
+  SIM.E   stale session
+  SIM.F   missing or unexpected session
+
+Historical turnover only. Current spreads and depth unavailable. Research only.
