@@ -263,12 +263,13 @@ class CacheAndCLI(unittest.TestCase):
         self.assertEqual((self.root/"daily.sqlite3").stat().st_mode & 0o777, 0o600)
 
     def test_independent_sources(self):
-        self.refresh()
+        self.assertIn("last regular-session minute", self.refresh()[1])
         self.assertEqual(self.call("scan", "--source", "ibm-demo")[0], 1)
         self.download.return_value = ibm()
         code, out = self.call("refresh", "--source", "ibm-demo")
         self.assertEqual(code, 0)
         self.assertIn("IBM", out)
+        self.assertNotIn("last regular-session minute", out)
         self.assertIn("AAPL", self.call("scan")[1])
 
     def test_stale_rejected_explicit_replay_allowed(self):
@@ -322,6 +323,44 @@ class CacheAndCLI(unittest.TestCase):
         self.root.chmod(0o755)
         self.assertEqual(self.refresh()[0], 1)
         self.assertFalse((self.root/"daily.sqlite3").exists())
+
+    def test_offline_gap_review_shows_all_pairs_and_preserves_exclusion(self):
+        rows = preview("NVDA")
+        rows[0].update(close=50)
+        rows[1].update(open=62.50, high=63, close=50)
+        rows[2].update(open=37.50, low=37)
+        self.download.return_value = ndjson(rows)
+        code, out = self.call("refresh", "--symbols", "NVDA")
+        self.assertEqual(code, 2)
+        self.assertIn("Excluded NVDA: opening gap >=25%", out)
+        code, replay = self.call("scan", "--run", "1", "--as-of", str(DAY), "--symbols", "NVDA",
+                                 now=NOW+timedelta(days=4))
+        self.assertEqual(code, 2)
+        self.assertIn("UNAVAILABLE | 0/1 valid | 0 passed", replay)
+        self.assertIn("2026-11-19 close $50.00 -> 2026-11-20 open $62.50 (+25.00%)", replay)
+        self.assertIn("2026-11-20 close $50.00 -> 2026-11-23 open $37.50 (-25.00%)", replay)
+        self.download.assert_called_once()
+
+    def test_near_threshold_gaps_still_eligible(self):
+        rows = preview()
+        rows[0].update(close=50)
+        rows[1].update(open=62.49, high=63, close=50)
+        rows[2].update(open=37.51, low=37)
+        self.download.return_value = ndjson(rows)
+        code, out = self.refresh()
+        self.assertEqual(code, 0)
+        self.assertIn("1/1 valid | 1 passed", out)
+        self.assertNotIn("opening gap", out)
+
+    def test_gap_outside_replay_window_is_ignored(self):
+        rows = [row(date(2026, 11, 18))] + preview()
+        rows[-1].update(open=25, low=24)
+        self.download.return_value = ndjson(rows)
+        self.assertIn("opening gap", self.refresh()[1])
+        code, replay = self.call("scan", "--run", "1", "--as-of", "2026-12-17")
+        self.assertEqual(code, 0)
+        self.assertNotIn("opening gap", replay)
+        self.download.assert_called_once()
 
     def test_suspect_gap_or_missing_session(self):
         rows = preview()

@@ -85,6 +85,17 @@ def collect(provider: Feed, symbols, now, pause=time.sleep):
             "symbols": symbols, "bars": rows, "errors": errors}
 
 
+def opening_gaps(bars):
+    """Describe each flagged pair from an already validated session window."""
+    gaps = []
+    for prev, curr in zip(bars, bars[1:]):
+        change = curr.opening - prev.close
+        if abs(change) * 4 >= prev.close:
+            gaps.append(f"{prev.session} close ${prev.close/100:.2f} -> "
+                        f"{curr.session} open ${curr.opening/100:.2f} ({change/prev.close:+.2%})")
+    return gaps
+
+
 def analyse(record, target, symbols):
     provider = FEEDS[record["source"]]
     dates = window(target)
@@ -110,8 +121,9 @@ def analyse(record, target, symbols):
             issues[sym] = ", ".join(check.reasons)
             continue
         # Raw bars have no corporate-action confirmations. Quarantine conspicuous jumps.
-        if any(abs(curr.opening-prev.close)*4 >= prev.close for prev, curr in zip(prior, prior[1:])):
-            issues[sym] = "opening gap >=25% (check corporate actions)"
+        gaps = opening_gaps(prior)
+        if gaps:
+            issues[sym] = "opening gap >=25% (review prices and corporate actions)\n  " + "\n  ".join(gaps)
             continue
         items.append(item)
     passed, filtered = aegis.scan(items, sessions=dates)
@@ -138,6 +150,9 @@ def report(num, record, now, as_of=None, selection=None, details=False):
     print(f"Snapshot started {started.astimezone(aegis.NZ):%Y-%m-%d %H:%M:%S %Z} | daily raw USD")
     status = "UNAVAILABLE" if not data else "PARTIAL" if issues else "COMPLETE"
     print(f"{status} | {len(data)}/{len(requested)} valid | {len(passed)} passed")
+    if provider.name == "market-history":
+        print("Close uses the last regular-session minute. The official auction price can differ.")
+        print("Volume and RVOL depend on this feed's trade coverage.")
     print("Filters: close >= $5, typical turnover >= $20M, relative volume >= 1.50x")
     print("Symbol   Type    Close    20d move    Typical $M     RVOL   Prior high   Breakout")
     for label, group in (("Qualified", passed), ("Below thresholds", filtered)):
