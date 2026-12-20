@@ -179,3 +179,70 @@ class EntryCLI(unittest.TestCase):
         self.assertTrue(report["entry_review"]["next_session"])
         self.assertTrue(report["rows"][0]["entry"]["ready_for_review"])
         self.assertIn("In zone and passes filter: AAPL", self.cli(*args)[1])
+
+
+class ReplaySearch(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "private"
+        self.data = sample()
+        bars = self.data["bars"]["AAPL"]
+        # Wednesday qualifies with a distant resistance. Thursday has low
+        # relative volume, Friday has no follow-up in the snapshot.
+        bars[-10][2] = 6000
+        bars[-3][-1] = 4_000_000
+        self.run_id = snapshots.save(self.data, self.root)
+
+    def call_cli(self, *args):
+        stream = io.StringIO()
+        with redirect_stdout(stream), redirect_stderr(stream), patch("feeds.download", side_effect=AssertionError), \
+             patch("snapshots.save", side_effect=AssertionError), patch("market.ask_budget", side_effect=AssertionError):
+            code = market.main(list(args), root=self.root, now=NOW)
+        return code, stream.getvalue()
+
+    def search(self, *args):
+        code, raw = self.call_cli("swing", "--run", str(self.run_id), "--find-replay",
+                                  "--format", "json", *args)
+        return code, json.loads(raw)
+
+    def test_empty_explicit_pair_stays_empty(self):
+        code, out = self.call_cli("swing", "--run", "1", "--as-of", str(PREVIOUS),
+                                  "--check-on", str(DAY), "--min-rr", "1.5")
+        self.assertEqual(code, 0)
+        self.assertIn(f"No ranked setups on {PREVIOUS}. Nothing to check on {DAY}", out)
+
+    def test_latest_eligible_signal_agrees_with_explicit_replay(self):
+        code, doc = self.search("--min-rr", "1.5", "--symbols", "AAPL")
+        self.assertEqual(code, 0)
+        self.assertEqual(doc.pop("replay_search"), dict(sessions_checked=2, signal_candidates=["AAPL"]))
+        self.assertEqual(doc, build_swing(1, self.data, NOW, DAY-timedelta(days=2), "AAPL",
+                                          check_on=PREVIOUS, min_rr="1.5"))
+
+    def test_selection_ignores_followup_success(self):
+        self.data["bars"]["AAPL"][-2][3] = 4100
+        self.run_id = snapshots.save(self.data, self.root)
+        _, doc = self.search("--min-rr", "1.5")
+        self.assertEqual(doc["session"], str(DAY-timedelta(days=2)))
+        self.assertEqual(doc["entry_review"]["groups"]["invalidated"], ["AAPL"])
+
+    def test_no_search_for_better_outcome_if_missing(self):
+        self.data["bars"]["AAPL"].pop(-2)
+        self.run_id = snapshots.save(self.data, self.root)
+        code, doc = self.search("--symbols", "AAPL")
+        self.assertEqual(code, 2)
+        self.assertEqual(doc["entry_review"]["groups"]["unavailable"], ["AAPL"])
+        self.assertEqual(doc["entry_review"]["session"], str(PREVIOUS))
+
+    def test_no_match_preserves_threshold(self):
+        code, doc = self.search("--min-rr", "100")
+        self.assertEqual((code, doc["status"], doc["minimum_rr"]), (2, "NO_MATCH", 100))
+        _, out = self.call_cli("swing", "--run", "1", "--find-replay", "--min-rr", "100")
+        self.assertIn("NO MATCH", out)
+
+    def test_exclusive_flags_fail_before_io(self):
+        for args in (["refresh", "--run", "1"], ["swing"], ["swing", "--run", "1", "--size"],
+                     ["swing", "--run", "1", "--as-of", str(PREVIOUS)],
+                     ["swing", "--run", "1", "--check-on", str(DAY)]):
+            with self.subTest(args=args), self.assertRaises(SystemExit):
+                self.call_cli(*args, "--find-replay")

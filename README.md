@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.4.1 preview for macOS
+Stock Trading Indicator · 0.4.2 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -68,6 +68,20 @@ python -B market.py swing --run 4 --as-of 2026-12-18 --min-rr 1.5
 python -B market.py swing --run 4 --as-of 2026-12-18 --min-rr 2 --format json
 python -B market.py swing --run 4 --as-of 2026-12-17 --check-on 2026-12-18 --min-rr 1.5
 ```
+
+### Find a replay when a date has no setups
+
+A fixed-date replay always keeps your dates. If the first session produced zero ranked setups, there are no levels to check on the second date. Lowering the minimum R cannot change the initial ranking.
+
+```bash
+python -B market.py swing --run 4 --find-replay --min-rr 1.5
+```
+
+This optional offline search works backwards in one saved run, starting with the most recent signal date that has a scheduled follow-up by snapshot time. It checks dates with enough SPY history for the screen. It selects the first date with a ranked setup meeting the requested R floor, either in zone or on the watchlist. Only after selecting that date does it check the next US session. A missing follow-up bar stays unavailable and an invalidation stays visible. The search never skips those outcomes to find a more favourable result.
+
+Use `--symbols` to narrow the search. Omit `--as-of`, `--check-on` and `--size`. A match adds `replay_search` to the normal swing result. If there is no matching setup, the command reports `NO MATCH` with exit code 2 and a separate `aegis.replay_search.v1` object in JSON mode. This is a diagnostic example. It cannot measure strategy performance.
+
+### Entry filter and distance
 
 Omit `--min-rr` or set it to zero to disable the filter. It accepts a nonnegative decimal with up to six places. Thresholds above are examples. The comparison uses the exact target 1 reward divided by risk at the top of the zone. Equality passes. A displayed 1.29R can be below 1.29R before rounding. Below-minimum rows keep their original scores for comparison and stay off both shortlists.
 

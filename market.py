@@ -1,4 +1,4 @@
-"""AEGIS 0.4.1 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.4.2 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -15,7 +15,7 @@ from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
 from presentation import render
 import snapshots
-from swing.report import build_swing
+from swing.report import build_swing, find_replay
 from swing.entry import minimum_rr
 from swing.terminal import ask_budget, render_swing
 
@@ -151,6 +151,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                     help="Minimum target 1 reward/risk for swing review (default 0)")
     ap.add_argument("--check-on", type=date.fromisoformat, metavar="YYYY-MM-DD",
                     help="Check frozen swing levels on the next US session in the same run")
+    ap.add_argument("--find-replay", action="store_true",
+                    help="Find the latest earlier swing setup meeting the floor and check the next session")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
     ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, swing, compare or verify")
     ap.add_argument("--run", type=int, help="Saved run number for scan, swing, compare or verify")
@@ -160,6 +162,11 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.find_replay:
+        if args.action != "swing" or not args.run or args.run < 1:
+            ap.error("--find-replay requires swing and a positive --run")
+        if args.as_of or args.check_on or args.size:
+            ap.error("--find-replay selects its own dates and cannot be combined with --size")
     if args.action != "swing" and (args.min_rr is not None or args.check_on):
         ap.error("--min-rr and --check-on require swing")
     if args.check_on and not args.as_of:
@@ -203,7 +210,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         else:
             num, record = snapshots.load(provider.name, args.run, root)
         clock = now or datetime.now(timezone.utc)
-        if args.action == "swing":
+        if args.find_replay:
+            doc = find_replay(num, record, clock, args.symbols, min_rr=args.min_rr or 0)
+        elif args.action == "swing":
             options = dict(min_rr=args.min_rr or 0, check_on=args.check_on)
             doc = build_swing(num, record, clock, args.as_of, args.symbols, **options)
             groups = doc["entry_review"]["groups"]

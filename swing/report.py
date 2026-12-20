@@ -96,3 +96,34 @@ def build_swing(num, record, now, as_of=None, selection=None, budget=None, *,
                                   next_session=check_on is not None, minimum_rr=float(minimum),
                                   approaching_atr=1, groups=groups),
                 rows=results)
+
+
+def find_replay(num, record, now, selection=None, *, min_rr=0):
+    """Choose the newest qualifying signal before examining its follow-up."""
+    started = datetime.fromisoformat(record["started"])
+    if started > now:
+        raise ValueError("Snapshot time is in the future. Check the system clock.")
+    if "SPY" not in record["symbols"] or "SPY" in record["errors"]:
+        raise ValueError("Replay search needs SPY in the same run")
+    minimum = minimum_rr(min_rr)
+    last = expected(started)
+    # SPY is required on the signal date. Use scheduled dates, never the
+    # next available quote, which could accidentally bridge a missing day.
+    benchmark = saved_bars(record, "SPY", last)
+    searched = 0
+    for bar in reversed(benchmark[20:]):
+        day = bar.session
+        if day >= last:
+            continue
+        signal = build_swing(num, record, now, day, selection, min_rr=minimum)
+        searched += 1
+        groups = signal["entry_review"]["groups"]
+        if groups["in_zone"] or groups["watchlist"]:
+            check = DAYS[bisect_right(DAYS, day)]
+            result = build_swing(num, record, now, day, selection, min_rr=minimum, check_on=check)
+            result["replay_search"] = dict(sessions_checked=searched,
+                                           signal_candidates=groups["in_zone"] + groups["watchlist"])
+            return result
+    return dict(schema="aegis.replay_search.v1", run=num, source=record["source"],
+                status="NO_MATCH", sessions_checked=searched, minimum_rr=float(minimum),
+                message="No earlier ranked setup met the selected filters in this snapshot.")

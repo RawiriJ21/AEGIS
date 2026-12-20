@@ -58,12 +58,22 @@ def render_entry_review(doc):
 
 
 def render_swing(doc, details=False):
+    if doc["status"] == "NO_MATCH":
+        print(f"Run {doc['run']} | NO MATCH | {doc['sessions_checked']} signal dates checked")
+        print(doc["message"])
+        return
     mode = "HISTORICAL REPLAY" if doc["replay"] else "LAST EXPECTED SESSION"
     print(f"AEGIS {doc['version']} | {doc['model']} | {mode} | run {doc['run']}")
     print(f"US {doc['session']} | {doc['source']} | SPY {doc['regime']} | {doc['status']}")
+    if search := doc.get("replay_search"):
+        print(f"Latest matching signal | {search['sessions_checked']} dates checked | "
+              f"Passed on {doc['session']}: {', '.join(search['signal_candidates'])}")
     print(f"{doc['counts']['ranked']}/{doc['counts']['requested']} ranked | "
           "Long-only research | Experimental score /100 | No backtest or win probability")
     print("Hypothetical next-session levels in raw USD. No fills assumed. Check gaps, splits and feed coverage.")
+    if not doc["counts"]["ranked"] and doc["entry_review"]["next_session"]:
+        print(f"No ranked setups on {doc['session']}. Nothing to check on "
+              f"{doc['entry_review']['session']}. The minimum R filter applies after ranking.")
     if doc["counts"]["ranked"]:
         render_entry_review(doc)
         print(f"\nResearch scores on {doc['session']} | All ranked candidates before the entry filter")
