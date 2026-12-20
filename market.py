@@ -1,4 +1,4 @@
-"""AEGIS 0.5.9 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.0 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -13,6 +13,8 @@ import sys
 import time
 
 import aegis
+import brief
+import brief_output
 import archive
 import splits
 from backtest import audit
@@ -195,19 +197,21 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
+    ap.add_argument("action", choices=["brief", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
                     help="Only refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+    ap.add_argument("--edition", choices=("morning", "evening"), help="US watchlist brief edition")
+    ap.add_argument("--holdings", help="Comma-separated tickers to highlight in a brief, no quantities")
     ap.add_argument("--source", choices=tuple(FEEDS))
-    ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
-    ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for scan, swing or backtest")
+    ap.add_argument("--details", action="store_true", help="Show brief indicators and links, daily bars, swing scores or individual backtest outcomes")
+    ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for brief, scan, swing or backtest")
     ap.add_argument("--sec", metavar="RUN", help="Use a saved SEC run by number or latest, offline")
     ap.add_argument("--news", metavar="RUN", help="Attach saved Alpaca news by number or latest, offline")
-    ap.add_argument("--speculate", action="store_true", help="Add conditional hypotheses to a scan")
+    ap.add_argument("--speculate", action="store_true", help="Add conditional hypotheses to a scan or brief")
     ap.add_argument("--start", type=date.fromisoformat, help="First New York date for history-refresh or news-refresh")
     ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for history-refresh or news-refresh")
     ap.add_argument("--feed", choices=("sip", "iex"), help="Historical Alpaca feed (history-refresh only, default sip)")
-    ap.add_argument("--archive", type=int, help="Saved history ID for backtest or splits-refresh")
+    ap.add_argument("--archive", type=int, help="Saved history ID for brief, backtest or splits-refresh")
     ap.add_argument("--audit", action="store_true", help="Recheck archive counts, trade prices and net R")
     ap.add_argument("--splits", metavar="RUN", help="Audit against saved splits for this archive by ID or latest")
     ap.add_argument("--portfolio-usd", type=int, help="Simulate a hypothetical whole USD starting balance")
@@ -234,14 +238,23 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--find-replay", action="store_true",
                     help="Find the latest earlier swing setup meeting the floor and check the next session")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
-    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for filings, scan, swing, backtest, compare or verify")
-    ap.add_argument("--run", type=int, help="Saved run number for scan, swing, backtest, compare or verify")
+    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for brief, filings, scan, swing, backtest, compare or verify")
+    ap.add_argument("--run", type=int, help="Saved run number for brief, scan, swing, backtest, compare or verify")
     ap.add_argument("--close", help="Reference USD close (compare only)")
     ap.add_argument("--volume", type=int, help="Reference share count (compare only)")
-    ap.add_argument("--format", choices=["text", "json"], help="Report output format")
+    ap.add_argument("--format", choices=["text", "json", "html"], help="Report output format")
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.action == "brief":
+        allowed = {"action", "edition", "holdings", "run", "source", "archive", "as_of", "symbols",
+                   "format", "news", "sec", "research", "speculate", "details", "splits"}
+        if (not args.edition or not args.as_of or (args.run is None) == (args.archive is None)
+                or (args.run is not None and not 1 <= args.run < 10**18)
+                or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
+            ap.error("brief requires --edition, --as-of and exactly one positive --run or --archive")
+    elif args.edition or args.holdings is not None or args.format == "html":
+        ap.error("--edition, --holdings and HTML output require brief")
     portfolio = None
     overrides = {k: v for k, v in vars(args).items()
                  if k in ("risk_bps", "max_risk_bps", "max_positions") and v is not None}
@@ -265,12 +278,16 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         allowed = {"action", "archive", "format"}
         if not args.archive or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
             ap.error("splits-refresh requires --archive. Only --format is optional")
-    elif args.action != "backtest" and (args.archive is not None or args.holdout):
-        ap.error("--archive requires backtest or splits-refresh. --holdout requires backtest")
+    elif args.action not in ("brief", "backtest") and (args.archive is not None or args.holdout):
+        ap.error("--archive requires brief, backtest or splits-refresh. --holdout requires backtest")
     if args.splits is not None:
         if not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.splits):
             ap.error("Use --splits with a positive split run ID or latest")
-        args.audit = True
+        if args.action == "brief":
+            if args.archive is None:
+                ap.error("A brief with --splits requires --archive")
+        else:
+            args.audit = True
     if args.audit and (args.action != "backtest" or args.archive is None):
         ap.error("--audit and --splits require backtest --archive")
     if args.archive is not None and (not 1 <= args.archive < 10**18 or args.run is not None
@@ -284,22 +301,22 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 ap.error("filings requires --sec RUN or --sec latest")
         if any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
             ap.error(f"{args.action} accepts only " + ", ".join(sorted(allowed - {"action"})))
-    if args.sec is not None and (args.action not in ("scan", "swing", "backtest", "filings")
+    if args.sec is not None and (args.action not in ("brief", "scan", "swing", "backtest", "filings")
                                  or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.sec)):
-        ap.error("--sec requires a positive SEC run ID or latest on filings, scan, swing or backtest")
+        ap.error("--sec requires a positive SEC run ID or latest on filings, brief, scan, swing or backtest")
     if args.action == "news-refresh":
         allowed = {"action", "symbols", "start", "end", "format"}
         if not args.symbols or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
             ap.error("news-refresh requires --symbols, --start and --end. Only --format is optional")
     elif args.action != "history-refresh" and (args.start or args.end):
         ap.error("--start and --end require news-refresh or history-refresh")
-    if args.news is not None and (args.action not in ("scan", "swing", "backtest")
+    if args.news is not None and (args.action not in ("brief", "scan", "swing", "backtest")
                                   or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.news)):
-        ap.error("--news requires a positive news run ID or latest on scan, swing or backtest")
-    if args.speculate and args.action != "scan":
-        ap.error("--speculate requires scan")
-    if args.research is not None and args.action not in ("scan", "swing", "backtest"):
-        ap.error("--research requires scan, swing or backtest")
+        ap.error("--news requires a positive news run ID or latest on brief, scan, swing or backtest")
+    if args.speculate and args.action not in ("scan", "brief"):
+        ap.error("--speculate requires scan or brief")
+    if args.research is not None and args.action not in ("brief", "scan", "swing", "backtest"):
+        ap.error("--research requires brief, scan, swing or backtest")
     if args.action != "backtest" and (args.diagnostics or args.compare_gaps is not None):
         ap.error("--diagnostics and --compare-gaps require backtest")
     if args.compare_gaps is not None:
@@ -440,6 +457,17 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         else:
             num, record = snapshots.load(provider.name, args.run, root)
         clock = now or datetime.now(timezone.utc)
+        if args.action == "brief":
+            split_run = splits.load(root, args.splits, num, record, clock) if args.splits else None
+            doc = brief.build(num, record, clock, args.as_of, args.edition, selection=args.symbols,
+                              holdings=args.holdings, events=events, speculate=args.speculate, split_run=split_run,
+                              news=news.load(root, args.news, clock) if args.news else None,
+                              sec=sec.load(root, args.sec, clock) if args.sec else None)
+            if args.format == "json":
+                print(json.dumps(doc, allow_nan=False))
+            else:
+                brief_output.render(doc, args.details, html=args.format == "html")
+            return 0 if doc["status"] == "COMPLETE" else 2
         if args.action == "backtest":
             split_run = splits.load(root, args.splits, num, record, clock) if args.splits else None
             window_days = 3 if args.entry == "touch" or args.compare_entries else 1

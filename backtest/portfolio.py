@@ -66,7 +66,8 @@ def _size(row, limits, fee, equity, reserved, risk, occupied):
 def allocate(limits, cost_bps, days, rows, releases):
     """Settle at the close, then reserve before the next session. Never use future proceeds."""
     fee = Fraction(cost_bps, 10000)
-    initial = equity = peak_equity = Fraction(100 * limits.capital_usd)
+    peak_basis = None
+    equity = peak_equity = Fraction(100 * limits.capital_usd)
     drawdown = gross = costs = peak_cash = peak_risk = peak_slots = 0
     signals = defaultdict(list)
     for row, release in zip(rows, releases, strict=True):
@@ -120,7 +121,11 @@ def allocate(limits, cost_bps, days, rows, releases):
             if qty:
                 active.append(_Reservation(row, release, reserve, planned, item))
                 peak_cash = max(peak_cash, cash+reserve)
-                peak_risk = max(peak_risk, risk+planned)
+                if risk + planned > peak_risk:
+                    peak_risk = risk + planned
+                    peak_basis = dict(day=today, equity_usd=_usd(equity),
+                                      limit_usd=_usd(equity * limits.max_risk_bps / 10000),
+                                      used_bps=round(float(peak_risk * 10000 / equity), 4))
                 peak_slots = max(peak_slots, len(active))
     if halted:
         for order in active:
@@ -131,6 +136,7 @@ def allocate(limits, cost_bps, days, rows, releases):
                 counts=dict(counts), skipped_by=dict(skips), halted_on=halted,
                 unprocessed=len(rows)-len(decisions), peak_slots=peak_slots,
                 peak_reserved_usd=_usd(peak_cash), peak_planned_loss_usd=_usd(peak_risk),
+                peak_risk_basis=peak_basis,
                 gross_usd=_usd(gross), costs_usd=_usd(costs), net_usd=_usd(gross-costs),
                 realized_equity_usd=_usd(equity), max_closed_drawdown_usd=_usd(drawdown),
                 losses_beyond_plan=sum(d.get("exceeded_plan", False) for d in decisions))

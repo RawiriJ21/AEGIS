@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.9 preview for macOS
+Stock Trading Indicator · 0.6.0 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -70,6 +70,58 @@ from consolidated data. Keep results separate by source. For offline scans and b
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
 
+## 0.6.0 — Morning and evening watchlist briefs
+
+Generate a private report from saved data. Choose an explicit US session and
+one price source, either a daily `--run` or a multi-year `--archive`. Use the IDs
+from your machine. The following pair replays the same Monday with two cutoffs.
+
+```bash
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition morning --symbols AMD,QQQ,SPY --research examples/archive-gaps.json
+report="$(mktemp -d)/AEGIS-evening.html"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition evening --symbols AMD,QQQ,SPY --research examples/archive-gaps.json --splits 1 --speculate --format html > "$report"
+open "$report"
+```
+
+- **Morning** uses the previous scheduled US close and evidence through 09:00
+  New York time. On this Monday, look for Friday 3 October prices and the
+  07:00 AMD announcement. Monday's opening price must be absent.
+- **Evening** uses the selected session's prices and evidence through its regular
+  close, including early closes. The usual one-hour publication buffer applies.
+  A large opening gap stays visible for review even with matching evidence.
+- Both editions show New York and Auckland cutoff times. The evidence window
+  starts just after the previous close, including holidays and weekends. SEC
+  financials and outstanding disclosure warnings can carry forward from earlier
+  filings. A replay can contain later corrections to saved data. Retrospective
+  stories and filings cannot prove what was observed in real time.
+
+### Personalise the report
+
+```bash
+python -B market.py brief --run 4 --as-of 2026-11-23 --edition morning --symbols NVDA,SPY,QQQ --holdings NVDA --news 1 --sec 2 --details
+```
+
+- `--holdings` puts the named tickers first. Include them in the selected symbols.
+  No quantities, account sync or position values are involved. Keep reports private.
+  Ticker names can appear in shell history and exports. HTML opens locally with
+  no external assets. Following a source link contacts that website.
+- The summary counts only comparable symbols in the selection. Each row separates
+  the opening gap from the open-to-close move. Compare one and five sessions
+  against SPY in percentage points when available. Volume uses 20 prior sessions.
+  `--details` adds the 20-session move, RSI14 when available and source URLs in text.
+- `--news`, `--sec` and `--research` are optional. The report shows up to three
+  relevant headlines per symbol, with counts of withheld matches. Check each
+  source's coverage separately. A missing match can reflect limited coverage.
+  `--splits` requires the matching archive and checks gaps against saved ex-dates
+  processed by the price session. This check is retrospective.
+- `--speculate` adds an untested scenario and counterpoint for comparable rows.
+  Omit the flag to keep hypotheses off. No report changes scores or trades.
+- Text is the default. Use `--format html` for a printable edition or
+  `--format json` for `aegis.brief.v1`. Price status determines the exit code.
+  A complete report returns 0. Partial or unavailable prices return 2 with a
+  report, so open the file in a separate command. Check stderr for input errors.
+  Delivery, subscriptions and scheduling remain future work.
+
 ## 0.5.9 — Optional portfolio simulation
 
 Use a hypothetical starting balance in **whole USD**. Use test amounts only because
@@ -93,6 +145,10 @@ establish causation. Their presence in the report never changes a trade.
 | `--risk-bps` | 50 | Planned loss per order, 0.50% of realised equity |
 | `--max-risk-bps` | 100 | Combined planned loss at allocation, 1% of realised equity |
 | `--max-positions` | 3 | Combined number of waiting orders and positions |
+
+The peak planned loss now includes the allocation date, realised equity, combined
+dollar limit and basis points used at that peak. The dollar limit changes as trades
+settle. Actual losses can exceed the plan when a price gaps through a stop.
 
 The limits are illustrative test inputs. Each period, direction and entry model starts
 fresh. Adding the long and short results would double count the available capital.

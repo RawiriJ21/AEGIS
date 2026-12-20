@@ -130,6 +130,9 @@ def render_portfolio(report, details):
         print("  Skipped | " + " | ".join(f"{k} {v}" for k, v in sorted(book["skipped_by"].items())))
     print(f"  Peak slots {book['peak_slots']} | peak reserved ${book['peak_reserved_usd']:,.2f} | "
           f"peak planned loss ${book['peak_planned_loss_usd']:,.2f}")
+    if basis := book["peak_risk_basis"]:
+        print(f"  At peak {basis['day']} | {basis['used_bps']:.2f} bps of {_money(basis['equity_usd'])} "
+              f"| combined limit {_money(basis['limit_usd'])}")
     print(f"  Closed only | gross {_money(book['gross_usd'])} | costs ${book['costs_usd']:,.2f} | "
           f"net {_money(book['net_usd'])} | realised equity {_money(book['realized_equity_usd'])}")
     print(f"  Max closed drawdown ${book['max_closed_drawdown_usd']:,.2f} | "
