@@ -46,6 +46,8 @@ def report(rows, positions):
                     updates=[f["form"] for f in sec.get("updates", [])])
         if sec.get("non_reliance"):
             item["updates"].append("8-K item 4.02")
+        if sec:
+            item["sec_coverage"] = sec["coverage"]
         values.append(item)
         if row["state"] not in ("qualified", "filtered"):
             continue
@@ -82,6 +84,11 @@ def lines(book):
             parts.append(f"USD {item['value_usd']} · unrealized {item['unrealized_usd']}")
         if "weight_pct" in item:
             parts.append(f"{item['weight_pct']:.1f}% of listed positions")
+        caveat = {"outside_run": "absent from this SEC run", "unsupported": "SEC coverage unsupported",
+                  "no_visible_forms": "no visible SEC filings at cutoff",
+                  "snapshot_ends_early": "SEC coverage ends before cutoff"}.get(item.get("sec_coverage"))
+        if caveat:
+            parts.append(caveat)
         if item["updates"]:
             parts.append("review " + ", ".join(item["updates"]))
         yield "p", " · ".join(parts)

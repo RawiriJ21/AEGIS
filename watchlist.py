@@ -21,17 +21,21 @@ def _observe(raw, snapshot, filters, split_symbols):
     last = datetime.fromisoformat(obs["last_minute"])
     cutoff = datetime.fromisoformat(snapshot["cutoff"])
     high, low = obs["high"], obs["low"]
-    result.update(minute=last.isoformat(), bars=obs["count"], shares=obs["volume"],
+    fresh = cutoff-last <= timedelta(minutes=5) and obs["count"] >= 5
+    result.update(minute=last.isoformat(), bars=obs["count"], shares=obs["volume"], fresh=fresh,
                   last=obs["close"]/100, high=high/100, low=low/100)
     metrics = raw["metrics"]
-    if not metrics or symbol in split_symbols:
+    if symbol in split_symbols:
+        return dict(result, status="split on file")
+    if not metrics:
         return dict(result, status="review prices or split")
     prior = round(metrics["close"]*100)
     delta = obs["close"] - prior
     result.update(prior=prior/100, move_pct=round(100*delta/prior, 4))
     if max(high-prior, prior-low)*4 >= prior:
-        return dict(result, status="large move under review")
-    if cutoff-last > timedelta(minutes=5) or obs["count"] < 5:
+        return dict(result, status="large move under review", high_pct=100*(high-prior)/prior,
+                    low_pct=100*(low-prior)/prior)
+    if not fresh:
         return dict(result, status="stale or sparse")
     if (metrics["close"] < filters["min_close"]
             or metrics["turnover_usd"] < filters["min_turnover_usd"]):
@@ -43,7 +47,7 @@ def _observe(raw, snapshot, filters, split_symbols):
     return dict(result, status="watch")
 
 
-def _morning(doc, scan, snapshot, split_run):
+def morning(session, speculate, scan, snapshot, split_run):
     stocks = [r for r in scan["rows"] if r["kind"] == "stock"]
     if snapshot is None:
         prior = []
@@ -55,15 +59,16 @@ def _morning(doc, scan, snapshot, split_run):
                                   close=last["close"], move_pct=round(100*(last["close"]/prev-1), 4)))
         return dict(basis="previous close", stocks=sorted(prior, key=lambda r: (-abs(r["move_pct"]), r["symbol"]))[:3])
     splits = {e["symbol"] for e in (split_run or {}).get("events", [])
-              if e["ex_date"] == doc["session"] and e["process_date"] <= doc["session"]}
+              if e["ex_date"] == session and e["process_date"] <= session}
     observations = [_observe(row, snapshot, scan["filters"], splits) for row in stocks]
     eligible = [r for r in observations if r["status"] == "watch"]
-    board = dict(basis="premarket", feed=snapshot["archive"]["feed"], observations=observations)
+    board = dict(basis="premarket", feed=snapshot["archive"]["feed"], observations=observations,
+                 window_minutes=300)
     for side, sign in (("long", 1), ("short", -1)):
         board[side] = []
         for row in _top(eligible, "move_pct", sign):
             idea = row.copy()
-            if doc["speculation"]:
+            if speculate:
                 trigger, invalid = (row["high"], row["low"]) if sign == 1 else (row["low"], row["high"])
                 target = round(2*trigger-invalid, 2)
                 idea.update(trigger=trigger, invalidation=invalid, target=target if target > 0 else None)
@@ -103,6 +108,10 @@ def _evening(doc, scan, record):
     board = dict(basis="regular close", comparable=len(movers), withheld=sorted(blocked),
                  gainers=_top(movers, "move_pct", 1), decliners=_top(movers, "move_pct", -1),
                  long_term=sorted(research, key=lambda r: (-r["sales_yoy_pct"], r["symbol"]))[:3])
+    if "sec" in doc["sources"]:
+        stocks = [r for r in doc["rows"] if raw[r["symbol"]]["kind"] == "stock"]
+        board["sec_coverage"] = dict(stocks=len(stocks), reports=sum(
+            r["sec"]["coverage"] == "recent_submissions" and bool(r["sec"]["financial"]) for r in stocks))
     if doc["speculation"]:
         for side in ("long", "short"):
             results = []
@@ -111,13 +120,15 @@ def _evening(doc, scan, record):
                 if (result["state"] == "ranked" and result["score"] >= 60
                         and result["entry"]["group"] in ("in_zone", "watchlist")):
                     results.append(result)
-            board[side] = sorted(results, key=lambda r: (-r["score"], r["symbol"]))[:3]
+            readiness = {"within_entry_zone": 0, "approaching_entry": 1, "monitoring": 2}
+            board[side] = sorted(results, key=lambda r: (readiness[r["entry"]["status"]],
+                                                         -r["score"], r["symbol"]))[:3]
     return board
 
 
 def build(doc, scan, record, snapshot, split_run):
     if doc["edition"] == "morning":
-        return _morning(doc, scan, snapshot, split_run)
+        return morning(doc["session"], doc["speculation"], scan, snapshot, split_run)
     return _evening(doc, scan, record)
 
 
@@ -142,7 +153,9 @@ def _morning_lines(board, speculate):
         for r in board[side]:
             minute = datetime.fromisoformat(r["minute"]).strftime("%H:%M")
             text = (f"{r['symbol']} {percent(r['move_pct'])} to USD {r['last']:.2f} · {minute} ET bar"
-                    f" · {r['shares']:,} shares across {r['bars']} minutes.")
+                    f" · {r['shares']:,} shares in {r['bars']}/{board['window_minutes']} minute bars.")
+            if r["bars"] * 10 < board["window_minutes"]:
+                text += " Bars cover less than 10% of the window. Check liquidity and feed coverage."
             if speculate:
                 way = "above" if side == "long" else "below"
                 text += (f" After the regular open, watch for a break {way} USD {r['trigger']:.2f}."
@@ -150,10 +163,18 @@ def _morning_lines(board, speculate):
                 if r["target"] is not None:
                     text += f" One range beyond the break is USD {r['target']:.2f}."
             yield "p", text
-    for r in board["observations"]:
-        if r["status"] != "watch":
-            move = f" {percent(r['move_pct'])} raw" if "move_pct" in r else ""
-            yield "small", f"{r['symbol']}{move} · {r['status']}"
+    shown = {r["symbol"] for side in ("long", "short") for r in board[side]}
+    for r in observations:
+        if r["symbol"] in shown:
+            continue
+        move = f" {percent(r['move_pct'])} raw" if "move_pct" in r else ""
+        status = "outside top three" if r["status"] == "watch" else r["status"]
+        if "minute" in r:
+            minute = datetime.fromisoformat(r["minute"]).strftime("%H:%M")
+            status += f" · last bar {minute} ET · {r['bars']}/{board['window_minutes']} bars"
+            if not r["fresh"] and r["status"] != "stale or sparse":
+                status += " · stale or sparse"
+        yield "small", f"{r['symbol']}{move} · {status}"
     yield "small", ("Minimum move 1%. Recheck the range, spreads, news and short availability at 09:30 ET. "
                     "These scenarios are untested. No fills assumed.")
 
@@ -185,21 +206,38 @@ def lines(doc):
                 yield "p", f"No qualifying {side} setup."
             for idea in board[side]:
                 p = idea["levels"]
-                state = idea["entry"]["status"].replace("_", " ")
+                entry = idea["entry"]
+                state = entry["status"].replace("_", " ")
+                if entry["side"] != "inside":
+                    way = "rise" if entry["side"] == "below" else "fall"
+                    state += f" · needs a {entry['distance_pct']:.2f}% {way} from {entry['close']:.2f} to reach the zone"
                 yield "p", (f"{idea['symbol']} · {side} · {p['setup'].replace('_',' ')} · score {idea['score']}"
                             f" · {state}. Zone {p['entry_low']:.2f}–{p['entry_high']:.2f},"
                             f" invalidation {p['invalidation']:.2f}, targets {p['target1']:.2f} and"
                             f" {p['target2']:.2f} ({p['reward_risk']:.2f}R to first).")
+                if (p["close"] <= p["target1"] if side == "short" else p["close"] >= p["target1"]):
+                    yield "small", ("The close already reached or passed the first target level. "
+                                    "This scenario requires a return to the entry zone first.")
                 for caution in idea["cautions"]:
-                    yield "small", caution
+                    if not caution.startswith("Hypothetical short only"):
+                        yield "small", caution
+        if board["short"]:
+            yield "small", "Hypothetical shorts only. Borrow availability and margin have not been checked."
     yield "h3", "Long-term research"
+    if coverage := board.get("sec_coverage"):
+        yield "small", (f"Saved SEC coverage includes a periodic report at the cutoff for "
+                        f"{coverage['reports']} of {coverage['stocks']} selected stocks.")
     if "sec" not in doc["sources"]:
         yield "p", "Attach a saved SEC run with --sec to check sales and operating margins."
     elif not board["long_term"]:
         yield "p", "No comparable stock met the growth, margin and filing checks with the available SEC coverage."
     else:
+        overlap = {idea["symbol"] for idea in board.get("short", [])}
         for r in board["long_term"]:
             yield "p", (f"{r['symbol']} · {r['form']} through {r['through']} · {r['timing']}. "
                         f"Revenue rose {r['sales_yoy_pct']:.2f}% year over year. Operating margin was"
                         f" {r['margin_pct']:.2f}% ({r['change_pp']:+.2f} pp).")
+            if r["symbol"] in overlap:
+                yield "small", (f"{r['symbol']} also appears on short watch. The swing setup tracks recent price "
+                                "weakness. The filing describes earlier business growth and says little about today's valuation.")
         yield "small", "Check whether cash flow supports growth across multiple years, then examine debt and valuation."

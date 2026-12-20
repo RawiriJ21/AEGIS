@@ -6,6 +6,7 @@ from archive import History
 from feeds import FEEDS
 import news_context
 import editorial
+import day_review
 import holdings as portfolio
 import local_editor
 import watchlist
@@ -95,17 +96,22 @@ def _summary(rows, benchmark):
 
 def build(number, record, now, day, edition, *, selection=None, holdings=None, events=None,
           news=None, sec=None, speculate=False, split_run=None, newsletter=False,
-          pre_open=None, positions_file=None, editor=None):
+          pre_open=None, positions_file=None, editor=None, review_open=None):
     end, after, cutoff = _window(day, edition, now)
     source = record if isinstance(record, History) else FEEDS[record["source"]]
     if isinstance(record, History) and end > record.end:
         raise ValueError("Price date outside archive")
-    if not newsletter and any(v is not None for v in (pre_open, positions_file, editor)):
+    if not newsletter and any(v is not None for v in (pre_open, positions_file, editor, review_open)):
         raise ValueError("These options require a newsletter")
     if pre_open is not None and (edition != "morning" or not isinstance(record, History)
             or pre_open["source"] != premarket.source(number, day) or pre_open["cutoff"] != cutoff.isoformat()
             or pre_open["archive"] != splits.binding(number, record)):
         raise ValueError("Use premarket data for this morning and archive")
+    if review_open is not None and (edition != "evening" or not isinstance(record, History)
+            or review_open["source"] != premarket.source(number, day)
+            or review_open["cutoff"] != datetime.combine(day, time(9), NY).isoformat()
+            or review_open["archive"] != splits.binding(number, record)):
+        raise ValueError("Review requires the same archive and US session")
     positions = None
     if positions_file is not None:
         if holdings is not None:
@@ -180,8 +186,27 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
     if newsletter:
         if pre_open is not None:
             sources["premarket"] = dict(run=pre_open["run"], captured=pre_open["captured"])
-        issue = doc["newsletter"] = editorial.compose(doc, record)
-        issue["watch"] = watchlist.build(doc, scan, record, pre_open, split_run)
+        board = watchlist.build(doc, scan, record, pre_open, split_run)
+        observations = {r["symbol"]: r for r in board.get("observations", [])}
+        for row in rows:
+            observation = observations.get(row["symbol"])
+            if not observation or not row.get("scenario"):
+                continue
+            if observation["status"] in ("large move under review", "split on file", "review prices or split"):
+                row["scenario"] = None
+            elif observation["status"] == "watch":
+                row["scenario"].update(
+                    case="Check whether the regular session sustains the premarket direction.",
+                    counter="A return to the previous regular close would erase the premarket move.")
+        issue = doc["newsletter"] = editorial.compose(doc, record, board)
+        issue["watch"] = board
+        if review_open is not None:
+            # Freeze selection and screen inputs at the previous close. Only compare() sees today's bar.
+            previous = DAYS[DAYS.index(day)-1]
+            prior_scan = build_report(number, record, now, previous, selection, details=True)
+            morning = watchlist.morning(str(day), True, prior_scan, review_open, split_run)
+            sources["premarket_review"] = dict(run=review_open["run"], captured=review_open["captured"])
+            issue["day_review"] = day_review.compare(morning, scan, review_open["run"])
         if held:
             issue["holdings"] = portfolio.report(rows, positions)
         if editor is not None:

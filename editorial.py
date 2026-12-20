@@ -116,7 +116,12 @@ def _weight(row, end):
     price = row["price"]
     change = price["moves"]["1d"] if price else {}
     move = abs(change.get("vs_spy_pp") or 0) + abs(change.get("change_pct") or 0)
-    large = bool(_gap(row, end))
+    obs = row.get("premarket", {})
+    large = bool(_gap(row, end)) or obs.get("status") == "large move under review"
+    if obs.get("fresh") and "move_pct" in obs:
+        move = abs(obs["move_pct"])
+        if obs["status"] == "watch":
+            evidence = max(evidence, 1)
     return (max(evidence, 5 if large else 0), large, row["held"], move, price.get("rvol", 0) if price else 0)
 
 
@@ -375,8 +380,8 @@ def _benchmark_reading(row, rows):
     if relative * day["vs_spy_pp"] < 0:
         return f"{row['symbol']} finished between SPY and QQQ. The choice of benchmark changes the comparison."
     side = "ahead of" if relative > 0 else "behind"
-    return (f"Even against QQQ, {row['symbol']} finished {abs(relative):.2f} percentage points {side}. "
-            "The difference persists across both benchmarks.")
+    return (f"{row['symbol']} finished {abs(relative):.2f} percentage points {side} QQQ. "
+            "The comparison points in the same direction against both benchmarks.")
 
 
 def _comparison(row, record, end):
@@ -420,10 +425,69 @@ def _conclusion(row, morning, gap):
     return f"Watch whether {name} {verb} ${level:.2f} {when}. That was the edge of its prior 20-session range."
 
 
-def compose(doc, record):
+def _premarket_story(story, row, obs, speculate):
+    """Separate the previous close, a pre-open observation and the upcoming regular open."""
+    name = row["symbol"]
+    status = obs["status"]
+    story["premarket"] = obs
+    review = status in ("large move under review", "split on file", "review prices or split")
+    if status == "split on file":
+        title = f"{name} has a split on file for this morning"
+        text = "Check the split terms and the share basis before comparing the two sessions."
+    elif "move_pct" not in obs:
+        if not review:
+            return
+        title = f"{name} needs a prior price check"
+        text = "Premarket returns are unavailable without a comparable previous close."
+    else:
+        minute = datetime.fromisoformat(obs["minute"]).strftime("%H:%M")
+        move = obs["move_pct"]
+        title = f"{name} {percent(move)} before the open"
+        if not obs["fresh"]:
+            title = f"{name} has limited premarket data"
+        elif status == "large move under review":
+            title += " · raw move under review"
+        text = (f"The {minute} ET bar closed at ${obs['last']:.2f}, {percent(move)} from the "
+                f"previous regular close of ${obs['prior']:.2f}. "
+                f"Observed premarket prices ranged from ${obs['low']:.2f} to ${obs['high']:.2f}.")
+        if not obs["fresh"]:
+            text += " The sample is stale or sparse."
+        if status == "large move under review":
+            extreme = max((obs["high_pct"], obs["low_pct"]), key=abs)
+            text += f" At its largest, the raw move was {percent(extreme)}, meeting the 25% review threshold."
+        previous = row["price"]["moves"]["1d"]["change_pct"]
+        if obs["fresh"] and move*previous < 0 and abs(previous) >= 1 and abs(move) >= 1:
+            combined = (1 + previous/100) * (1 + move/100) - 1
+            if combined * move > 0:
+                verb = "erased the previous session’s loss" if previous < 0 else "wiped out the previous session’s gain"
+                text += f" On raw prices that more than {verb}."
+        if story["timeline"]:
+            text += " The saved range cannot establish when the move began relative to the news."
+    story["paragraphs"].insert(0, text)
+    story["timeline_index"] = 1
+    story["headline"] = title
+    if review:
+        story["outlook"] = []
+        if (speculate and status == "large move under review" and story["topic"]
+                and not any(m["status"] == "disputed" for m in row.get("research", []))):
+            story["outlook"] = [ANGLES[story["topic"]][1]]
+        story["history"] = None
+        story["tendency"] = "Prior daily returns do not describe this premarket event. Comparisons are withheld."
+        story["conclusion"] = (f"Verify {name} against a second feed and check split records before interpreting "
+                               "the move. No premarket trade levels are assigned.")
+    else:
+        story["tendency"] = "This comparison uses the previous regular session only. " + story["tendency"]
+    if status == "watch":
+        story["conclusion"] = (f"At the regular open, compare {name} with the observed premarket range of "
+                               f"${obs['low']:.2f} to ${obs['high']:.2f}. The last half hour before the open is outside this sample.")
+
+
+def compose(doc, record, board=None):
     morning = doc["edition"] == "morning"
     end = doc["price_session"]
-    selected = _select(doc["rows"], end)
+    observations = {o["symbol"]: o for o in (board or {}).get("observations", [])} if morning else {}
+    rows = [dict(r, premarket=observations.get(r["symbol"], {})) for r in doc["rows"]]
+    selected = _select(rows, end)
     stories = []
     for row, topic, peers in selected:
         gap = _gap(row, end)
@@ -432,7 +496,8 @@ def compose(doc, record):
         sources.extend(src for entry in entries for src in entry["sources"])
         evidence = _financials(row, sources)
         tape = _tape(row, gap, morning)
-        reading = _interpret(row, morning, gap, entries)
+        obs = row["premarket"]
+        reading = "" if obs.get("minute") else _interpret(row, morning, gap, entries)
         paragraphs = [tape]
         benchmark = _benchmark_reading(row, doc["rows"])
         if benchmark:
@@ -462,6 +527,8 @@ def compose(doc, record):
                             outlook=outlook, history=stats, tendency=tendency,
                             conclusion=_conclusion(row, morning, gap),
                             sources=list({s["url"]: s for s in sources}.values())))
+        if obs.get("minute"):
+            _premarket_story(stories[-1], row, obs, doc["speculation"])
     notes = []
     if any(r["gaps"] for r in doc["rows"]):
         names = ", ".join(r["symbol"] for r in doc["rows"] if r["gaps"])

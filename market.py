@@ -1,4 +1,4 @@
-"""AEGIS 0.6.3 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.4 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -201,6 +201,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("action", choices=["brief", "premarket-refresh", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
                     help="Only refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+    ap.add_argument("--review-premarket", metavar="ID", help="Compare pinned morning levels to an evening archive's daily range")
     ap.add_argument("--premarket", metavar="RUN", help="Morning newsletter minute snapshot ID or latest for this archive and date")
     ap.add_argument("--positions", metavar="FILE", help="Private positions CSV for local newsletters")
     ap.add_argument("--local-editor", metavar="MODEL", help="Ask a local Ollama model to select a follow-up question")
@@ -252,6 +253,10 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.review_premarket is not None and (
+            args.action != "brief" or not args.newsletter or args.edition != "evening" or not args.archive
+            or not re.fullmatch(r"[1-9][0-9]{0,17}", args.review_premarket)):
+        ap.error("--review-premarket requires a pinned ID on an evening --archive newsletter")
     if any(v is not None for v in (args.positions, args.local_editor, args.premarket)):
         if args.action != "brief" or not args.newsletter:
             ap.error("--premarket, --positions and --local-editor require brief --newsletter")
@@ -264,7 +269,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         ap.error("--summaries requires news-refresh")
     if args.action == "brief":
         allowed = {"action", "edition", "newsletter", "holdings", "run", "source", "archive", "as_of", "symbols",
-                   "format", "news", "sec", "research", "speculate", "details", "splits", "premarket", "positions", "local_editor"}
+                   "format", "news", "sec", "research", "speculate", "details", "splits", "premarket", "review_premarket",
+                   "positions", "local_editor"}
         if (not args.edition or not args.as_of or (args.run is None) == (args.archive is None)
                 or (args.run is not None and not 1 <= args.run < 10**18)
                 or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
@@ -505,6 +511,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                               newsletter=args.newsletter, positions_file=args.positions, editor=args.local_editor,
                               pre_open=premarket.load(root, args.premarket, num, record, args.as_of, clock)
                               if args.premarket else None,
+                              review_open=premarket.load(root, args.review_premarket, num, record, args.as_of, clock)
+                              if args.review_premarket else None,
                               news=news.load(root, args.news, clock) if args.news else None,
                               sec=sec.load(root, args.sec, clock) if args.sec else None)
             if args.format == "json":

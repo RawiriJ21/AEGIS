@@ -3,6 +3,7 @@ from datetime import datetime
 from html import escape
 from urllib.parse import urlsplit
 
+import day_review
 import holdings
 import watchlist
 
@@ -186,6 +187,9 @@ def _newsletter(doc, line, html, details):
             print(f'<small><a rel="noreferrer noopener" href="{escape(url, quote=True)}">{escape(label)}</a></small>')
         elif details and not html:
             print(f"  {label} · {url}")
+    if "day_review" in issue:
+        for tag, text in day_review.lines(issue["day_review"]):
+            line(tag, text)
     if "holdings" in issue:
         for tag, text in holdings.lines(issue["holdings"]):
             line(tag, text)
@@ -301,7 +305,7 @@ def render(doc, details=False, *, html=False):
         line("p", "IEX only. One exchange supplies these prices and volumes.")
     line("p", f"Evidence window after {_stamp(doc['after'])} through {_stamp(doc['cutoff'])}.")
     for key, src in doc["sources"].items():
-        line("p", f"{key.upper()} run {src['run']} · collected {_stamp(src['captured'])}")
+        line("p", f"{key.replace('_', ' ').upper()} run {src['run']} · collected {_stamp(src['captured'])}")
         if key == "sec":
             line("p", "SEC acceptance is a timing proxy. Coverage is limited to recent supported forms.")
             if not src["includes_late_notices"]:

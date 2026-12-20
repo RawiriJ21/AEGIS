@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.3 preview for macOS
+Stock Trading Indicator · 0.6.4 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -69,6 +69,54 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.4 — Check the morning watchlist at the close
+
+Reuse a saved premarket run from 0.6.3. No new provider request is needed.
+Use the same price archive, US date, symbol selection and split run for both
+editions. Substitute the IDs from your own imports.
+
+```bash
+reports="$(mktemp -d)"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition morning --premarket 1 --splits 1 --research examples/archive-gaps.json --newsletter --speculate --format html > "$reports/morning.html"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition evening --review-premarket 1 --splits 1 --research examples/archive-gaps.json --newsletter --speculate --format html > "$reports/review.html"
+open "$reports/morning.html" "$reports/review.html"
+```
+
+The morning story now separates the last premarket observation from the prior
+regular close. Large raw moves remain visible. Positions under review receive
+no premarket levels or historical tendency based on the previous daily move.
+The premarket window has 300 possible minutes. Fewer than 30 observed bars
+prompt a coverage warning for shortlisted stocks. This is a display rule.
+A missing bar alone cannot distinguish thin trading from a feed limitation.
+
+### What the review measures
+
+`--review-premarket ID` requires an evening archive newsletter and an explicit
+run number. The archive must include the daily session being reviewed.
+AEGIS rebuilds the morning list under the current rules, using prior daily data
+and that run’s saved 04:00–08:59 ET observations. It then checks the levels
+against the daily open, high, low and close. JSON includes `newsletter.day_review`.
+Changing the selection, split inputs or model version can change the list.
+This is a retrospective reconstruction. It does not read an earlier HTML file.
+
+- A break requires trading strictly beyond the trigger. Touching a target or
+  invalidation level counts as reaching that level.
+- An open beyond the trigger or at or past invalidation gets a separate label.
+  When both sides were reached and the open did not settle the question,
+  the order remains unknown. Missing or flagged daily prices stay withheld.
+- A daily range cannot establish an executable trade, its costs or profit.
+  The review does not contribute to scores, backtest statistics or orders.
+
+### Reading the evening screens
+
+The newsletter shows setups in the entry zone first, followed by approaching
+and monitoring setups. Score and ticker break ties within each group.
+Distance is the move required from the close to the nearest edge of the zone.
+A monitoring setup can require a large retracement before entry.
+When short-term weakness and past growth coexist, the newsletter identifies
+the two time horizons. The filing count covers selected stocks only.
+A holding absent from an attached SEC run is labelled explicitly.
 
 ## 0.6.3 — Morning opportunities and closing review
 
