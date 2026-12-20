@@ -95,11 +95,21 @@ python -B market.py backtest --run 4 --direction short --entry touch --valid-day
   issuer identifiers (CIKs) and tickers, then joins recent submissions to company facts by accession
   number. ETFs display as unsupported in combined reports. A company missing from the selected
   SEC run displays as outside the run. Older submissions archives, PDFs and exhibit text are not fetched.
-- **Forms.** `filings` shows up to five recent 8-K, 10-Q, 10-K or amended filings per issuer
+- **Forms.** `filings` shows up to five recent supported filings per issuer (8-K, 10-Q, 10-K, amendments and late notices)
   through a completed US session, plus the latest financial period if needed. Use `--details` for
   the entire captured history through the cutoff, source links and metric tags. Use `--format json`
   for structured output. Form 8-K item numbers describe categories. Read the linked filing to establish
   what happened. Item 5.02 can cover compensation as well as appointments or departures.
+- **Newer disclosures.** A results 8-K (item 2.02) accepted after the latest original periodic
+  report gets a separate review note, even outside the current event window. Read the linked
+  release for updated figures. The figures shown by AEGIS still come from the 10-Q or 10-K.
+  The note indicates timing only. It does not establish a different period or a cause for a price move.
+  An amendment to an old period does not clear the note.
+- **Late notices.** A new SEC refresh also saves NT 10-Q and NT 10-K. A notice stays highlighted
+  until a subsequent original report of the corresponding type is visible. This is a timing
+  heuristic. Review the document for the actual deadline and scope. Old runs remain usable for
+  results warnings but lack late notices. Refresh once to include them. For example, compare
+  `filings --sec latest --symbols NVDA --as-of 2026-12-07` with the same command for 2026-12-10.
 - **Financials.** Only standard US GAAP whole-USD facts from a matching periodic form and filing date
   qualify. The importer prefers revenue excluding assessed tax, then Revenues, then SalesRevenueNet.
   It also checks OperatingIncomeLoss and NetIncomeLoss. Quarterly durations are 80–100 days, annual

@@ -299,3 +299,75 @@ class SecCommands(unittest.TestCase):
         with snapshots.database(self.root, True, sec=True) as db, db:
             db.execute("UPDATE runs SET digest='wrong'")
         self.assertEqual(self.cli("filings --sec latest")[0], 1)
+
+
+class FilingUpdateTests(unittest.TestCase):
+    """A results announcement may precede the full report by several sessions."""
+
+    def timeline(self, notice="NT 10-Q", next_form="10-Q"):
+        data = recent()
+        columns = data["filings"]["recent"]
+        for number, (form, when, period, items) in enumerate([
+                ("8-K", "2026-11-17T21:20:51Z", "2026-11-17", "2.02,9.01"),
+                (notice, "2026-12-04T21:45:13Z", "", ""),
+                (next_form, "2026-12-09T21:41:29Z", "2026-10-25", "")], 5):
+            values = (form, f"0000000001-26-{number:06d}", when[:10], period, when, items)
+            for key, value in zip(sec.COLUMNS, values, strict=True):
+                columns[key].append(value)
+        return collect(data)
+
+    def test_after_close_release_visible_only_at_acceptance(self):
+        saved = self.timeline()
+        self.assertFalse(at(saved, "2026-11-17T21:00:00Z")["updates"])
+        update, = at(saved, "2026-11-17T21:20:51Z")["updates"]
+        self.assertIn("2.02", update["items"])
+
+    def test_gap_window_preserves_old_results_note_without_counting_it_twice(self):
+        saved = self.timeline()
+        gap = sec_context.lookup(saved, "NVDA", datetime.fromisoformat("2026-11-23T14:30:00Z"),
+                                 datetime.fromisoformat("2026-11-20T21:00:00Z"))
+        self.assertEqual([f["accession"] for f in gap["events"]], [EVENT])
+        self.assertEqual(gap["financial"]["accession"], Q)
+        release, = gap["updates"]
+        self.assertEqual(release["form"], "8-K")
+        self.assertEqual(release["metrics"], {})
+        self.assertEqual(gap["financial"]["metrics"]["revenue"]["value"], 120)
+
+    def test_amendment_does_not_hide_release_or_advance_notice(self):
+        before = at(self.timeline(), "2026-12-04T21:00:00Z")
+        self.assertEqual(before["financial"]["accession"], AMEND)
+        self.assertEqual([f["form"] for f in before["updates"]], ["8-K"])
+        self.assertNotIn("NT 10-Q", json.dumps(before))
+
+    def test_late_notice_and_periodic_filing_obey_separate_cutoffs(self):
+        saved = self.timeline()
+        old = at(saved, "2026-12-09T21:00:00Z")
+        self.assertEqual([f["form"] for f in old["updates"]], ["8-K", "NT 10-Q"])
+        self.assertEqual(old["financial"]["period"], "2026-09-30")
+        new = at(saved, "2026-12-09T21:41:29Z")
+        self.assertFalse(new["updates"])
+        self.assertEqual(new["financial"]["period"], "2026-10-25")
+        self.assertIn("NT 10-Q", [f["form"] for f in new["events"]])
+
+    def test_quarterly_form_cannot_clear_annual_notice(self):
+        saved = self.timeline(notice="NT 10-K")
+        self.assertEqual([f["form"] for f in at(saved, NOW.isoformat())["updates"]], ["NT 10-K"])
+
+    def test_older_archive_still_flags_results_and_reports_limited_coverage(self):
+        saved = self.timeline()
+        del saved["includes_late_notices"]
+        saved["issuers"]["NVDA"]["filings"] = [
+            f for f in saved["issuers"]["NVDA"]["filings"] if not f["form"].startswith("NT ")]
+        doc = sec_context.standalone(saved, None, datetime.fromisoformat("2026-11-30").date(), NOW)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sec_context.render(doc, False)
+        self.assertIn("predates NT", out.getvalue())
+        self.assertIn("item 2.02 results disclosure", out.getvalue())
+
+    def test_no_margin_prompt_when_more_recent_results_need_review(self):
+        window = dict(at(self.timeline()), symbol="NVDA", day="2026-11-23", kind="close", events=[])
+        doc = dict(session=window["day"], sec=dict(windows=[window]))
+        note = sec_context.check(dict(symbol="NVDA", gaps=[]), doc)
+        self.assertIn("newer SEC disclosure", note)
+        self.assertNotIn("Operating margin", note)

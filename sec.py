@@ -12,7 +12,7 @@ import snapshots
 SOURCE = "sec-edgar"
 CIKS = {"NVDA": 1045810, "AMD": 2488, "AAPL": 320193, "SOFI": 1818874,
         "CLF": 764065, "JPM": 19617, "LMT": 936468}
-FORMS = {"8-K", "10-Q", "10-K", "8-K/A", "10-Q/A", "10-K/A"}
+FORMS = {"8-K", "10-Q", "10-K", "8-K/A", "10-Q/A", "10-K/A", "NT 10-Q", "NT 10-K"}
 COLUMNS = ("form", "accessionNumber", "filingDate", "reportDate", "acceptanceDateTime", "items")
 TAGS = {
     "revenue": ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"),
@@ -59,7 +59,7 @@ def submissions(data, symbol):
         if period:
             if _date(period) > _date(filed) and form.startswith("10-"):
                 raise ValueError("Report period ends after filing")
-        elif not form.startswith("8-K"):
+        elif form.startswith("10-"):
             raise ValueError("Missing financial period")
         when = stamp(accepted)
         codes = [part.strip() for part in (items or "").split(",") if part.strip()]
@@ -142,7 +142,8 @@ def collect(names, contact, *, now=None, pause=time.sleep):
     captured = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     if any(stamp(f["accepted"]) > captured for issuer in issuers.values() for f in issuer["filings"]):
         raise ValueError("SEC acceptance after snapshot time. Check clock. No run saved.")
-    return dict(schema=1, source=SOURCE, captured=captured.isoformat(), issuers=issuers)
+    return dict(schema=1, source=SOURCE, captured=captured.isoformat(), issuers=issuers,
+                includes_late_notices=True)
 
 
 def load(root, run, now):

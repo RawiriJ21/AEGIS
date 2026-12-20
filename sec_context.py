@@ -7,8 +7,10 @@ from sessions import close, expected
 ITEMS = {
     "1.01": "material agreement",
     "2.02": "results of operations",
+    "3.02": "unregistered sales of equity securities",
     "4.02": "non-reliance on prior financial statements or audit",
     "5.02": "directors, officers or compensation",
+    "5.03": "charter or bylaw amendments or fiscal year change",
     "7.01": "Regulation FD disclosure",
     "8.01": "other events",
     "9.01": "financial statements and exhibits",
@@ -37,6 +39,25 @@ def _public(symbol, f):
                 item_labels=[ITEMS.get(k, "see filing") for k in f["items"]])
 
 
+def _updates(visible, report):
+    """Carry forward salient disclosures, even when they precede a one-day event window."""
+    originals = [f for f in visible if f["form"] in ("10-Q", "10-K")]
+    # A later amendment to an old period cannot stand in for a new report.
+    base = max((stamp(f["accepted"]) for f in originals if f["period"] == report["period"]),
+               default=None) if report else None
+    updates = {}
+    for f in visible:
+        when = stamp(f["accepted"])
+        if f["form"] in ("8-K", "8-K/A") and "2.02" in f["items"]:
+            if base is None or when > base:
+                updates["results"] = f
+        elif f["form"] in ("NT 10-Q", "NT 10-K"):
+            form = f["form"][3:]
+            if not any(r["form"] == form and stamp(r["accepted"]) >= when for r in originals):
+                updates[form] = f
+    return list(updates.values())
+
+
 def lookup(saved, symbol, cutoff, after=None):
     if symbol not in CIKS:
         return dict(coverage="unsupported", events=[], financial=None)
@@ -54,11 +75,13 @@ def lookup(saved, symbol, cutoff, after=None):
                  key=lambda f: (f["period"], stamp(f["accepted"])), default=None)
     return dict(coverage=coverage, timing="retrospective" if captured > cutoff else "captured",
                 events=[_public(symbol, f) for f in reversed(events)],
-                financial=_public(symbol, report) if report else None)
+                financial=_public(symbol, report) if report else None,
+                updates=[_public(symbol, f) for f in _updates(visible, report)])
 
 
 def _meta(saved):
-    return dict(run=saved["run"], captured=saved["captured"], windows=[])
+    return dict(run=saved["run"], captured=saved["captured"], windows=[],
+                includes_late_notices=saved.get("includes_late_notices", False))
 
 
 def attach(doc, saved):
@@ -101,6 +124,8 @@ def check(row, doc):
         for event in window["events"]:
             if code in event["items"]:
                 return f"SEC {day} {event['form']} item {code} ({event['accession']}). {note}"
+    if window.get("updates"):
+        return "Check the newer SEC disclosure before using the periodic figures to interpret this move."
     report = window["financial"]
     if report and report.get("operating_margin"):
         margin = report["operating_margin"]
@@ -137,6 +162,8 @@ def render(doc, details):
     meta = doc["sec"]
     print(f"\nSEC EDGAR run {meta['run']} | captured {meta['captured']} | recent forms only")
     print("Acceptance time is a proxy. Retrospective context cannot validate a price move.")
+    if not meta.get("includes_late_notices"):
+        print("This run predates NT 10-Q and NT 10-K coverage. Refresh to include late filing notices.")
     seen = set()
     for window in meta["windows"]:
         label = window.get("timing", "")
@@ -145,14 +172,23 @@ def render(doc, details):
         events = window["events"]
         if window["kind"] == "filing history" and not details:
             events = events[:5]
+        for update in window.get("updates", []):
+            form = update["form"]
+            if form.startswith("NT "):
+                message = f"{form} late filing notice. Check the filing for scope and timing."
+            else:
+                message = f"{form} item 2.02 results disclosure. Check the release for updated figures."
+            print(f"  Review | {message} Accepted {update['accepted']} | {update['accession']}")
+            if update not in events:
+                print(f"    {update['url']}")
         if not events and label:
-            print("  No matching filings in this window")
+            print("  No new matching filings in this window")
         for event in events:
             _show(event, details)
             seen.add(event["accession"])
         if financial and financial["accession"] not in seen:
-            print("  Latest financial period at cutoff")
+            print("  Latest 10-Q or 10-K period at cutoff")
             _show(financial, details)
             seen.add(financial["accession"])
         elif financial and financial not in events:
-            print(f"  Latest financial period {financial['period']} | {financial['accession']}")
+            print(f"  Latest 10-Q or 10-K period {financial['period']} | {financial['accession']}")
