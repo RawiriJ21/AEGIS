@@ -11,8 +11,8 @@ LIMIT = 256 * 1024
 
 
 @contextmanager
-def database(root, write):
-    path = root / "daily.sqlite3"
+def database(root, write, *, news=False):
+    path = root / ("news.sqlite3" if news else "daily.sqlite3")
     if write:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not root.is_dir():

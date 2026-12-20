@@ -42,9 +42,9 @@ ALPACA_HOST = "data.alpaca.markets"
 
 def download(host, path, *, paper=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
-    headers = {"User-Agent": "AEGIS/0.5.3", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": "AEGIS/0.5.4", "Accept-Encoding": "identity"}
     if paper is not None:
-        if (host != ALPACA_HOST or not path.startswith("/v2/stocks/bars?")
+        if (host != ALPACA_HOST or not path.startswith(("/v2/stocks/bars?", "/v1beta1/news?"))
                 or os.environ.get("SSLKEYLOGFILE")):
             raise ProviderUnavailable("Blocked unsafe credential destination or TLS logging")
         headers.update({"APCA-API-KEY-ID": paper[0], "APCA-API-SECRET-KEY": paper[1]})
@@ -59,6 +59,8 @@ def download(host, path, *, paper=None):
             stage = "waiting for headers"
             response = conn.getresponse()
             if paper is not None and response.status in (401, 403):
+                if path.startswith("/v1beta1/news?"):
+                    raise ProviderUnavailable("Alpaca denied access. Check paper credentials and news access.")
                 raise ProviderUnavailable("Alpaca denied access. Check paper credentials and IEX access.")
             if response.status == 429:
                 raise RateLimit("rate limited; try later")

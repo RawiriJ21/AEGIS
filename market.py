@@ -1,4 +1,4 @@
-"""AEGIS 0.5.3 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.4 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -18,6 +18,9 @@ from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
 from presentation import render
 import snapshots
+import news
+import news_context
+import scenarios
 from research import load_research, attach_research, render_research
 from backtest.diagnostics import compare_gaps, render_diagnostics
 from backtest.report import backtest
@@ -33,6 +36,10 @@ def online_provider(provider, now):
         return provider
     target = expected(now)
     window(target)
+    return AlpacaIEX(paper_credentials(), target)
+
+
+def paper_credentials():
     if not sys.stdin.isatty() or os.environ.get("SSLKEYLOGFILE"):
         raise ValueError("Paper access requires an interactive terminal with TLS logging disabled")
     try:
@@ -46,7 +53,7 @@ def online_provider(provider, now):
                 raise ValueError("Invalid paper secret format")
     except (getpass.GetPassWarning, KeyboardInterrupt, EOFError, OSError):
         raise ValueError("Hidden input unavailable or cancelled") from None
-    return AlpacaIEX((key, secret), target)
+    return key, secret
 
 
 def fetch_series(provider: Feed, symbol):
@@ -171,11 +178,15 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "scan", "swing", "backtest", "doctor", "verify", "compare"],
-                    help="scan, swing, backtest and compare work offline. refresh, doctor and verify connect online")
+    ap.add_argument("action", choices=["refresh", "news-refresh", "scan", "swing", "backtest", "doctor", "verify", "compare"],
+                    help="scan, swing, backtest and compare work offline. refresh, news-refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
     ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for scan, swing or backtest")
+    ap.add_argument("--news", metavar="RUN", help="Attach saved Alpaca news by number or latest, offline")
+    ap.add_argument("--speculate", action="store_true", help="Add conditional hypotheses to a scan")
+    ap.add_argument("--start", type=date.fromisoformat, help="First New York date for news-refresh")
+    ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for news-refresh")
     ap.add_argument("--diagnostics", action="store_true", help="Show filter, gap and return diagnostics for backtest")
     ap.add_argument("--compare-gaps", metavar="RUN", help="Check gaps against a saved opposite feed run ID or latest")
     ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
@@ -203,6 +214,17 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.action == "news-refresh":
+        allowed = {"action", "symbols", "start", "end", "format"}
+        if not args.symbols or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
+            ap.error("news-refresh requires --symbols, --start and --end. Only --format is optional")
+    elif args.start or args.end:
+        ap.error("--start and --end require news-refresh")
+    if args.news is not None and (args.action not in ("scan", "swing", "backtest")
+                                  or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.news)):
+        ap.error("--news requires a positive news run ID or latest on scan, swing or backtest")
+    if args.speculate and args.action != "scan":
+        ap.error("--speculate requires scan")
     if args.research is not None and args.action not in ("scan", "swing", "backtest"):
         ap.error("--research requires scan, swing or backtest")
     if args.action != "backtest" and (args.diagnostics or args.compare_gaps is not None):
@@ -249,6 +271,24 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
+        if args.action == "news-refresh":
+            symbols = select(FEEDS[AlpacaIEX.name], args.symbols)
+            begin, end = news.interval(args.start, args.end, start)
+            result = news.collect(symbols, begin, end, paper_credentials())
+            captured = now or datetime.now(timezone.utc)
+            number = news.save(result, root, captured)
+            summary = {k: v for k, v in result.items() if k != "articles"}
+            summary.update(run=number, versions=len(result["articles"]), captured=captured.isoformat())
+            if args.format == "json":
+                print(json.dumps(summary))
+            else:
+                print(f"Alpaca news run {number} | {','.join(symbols)} | {begin.isoformat()} to {end.isoformat()}")
+                print(f"{summary['versions']} article versions | {result['pages']} page(s) | skipped {result['skipped']}")
+                if result["skipped"]:
+                    print("Partial coverage. Some records were invalid, unrelated or outside the update window.")
+                if not result["articles"]:
+                    print("Query returned no stories. This does not establish absence of news.")
+            return 2 if result["skipped"] else 0
         events = load_research(args.research) if args.research is not None else None
         if args.action in ("verify", "compare"):
             if not args.symbols or not args.as_of or not args.run or args.run < 1:
@@ -307,6 +347,12 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             compare_gaps(doc, ref_num, ref, clock)
         if events:
             attach_research(doc, events)
+        if args.news:
+            news_context.attach_news(doc, news.load(root, args.news, clock))
+        if (args.news or args.speculate) and ("session" in doc or "through" in doc):
+            scenarios.attach_watch(doc, record)
+        if args.speculate:
+            scenarios.speculate(doc, record)
         if provider.name == AlpacaIEX.name:
             doc["coverage"] = "IEX only"
             if args.format != "json":
@@ -324,6 +370,10 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 render_diagnostics(doc)
             if events:
                 render_research(doc, args.details)
+            if args.news:
+                news_context.render_news(doc, args.details)
+            if args.news or args.speculate:
+                scenarios.render(doc)
         return 0 if doc["status"] == "COMPLETE" else 2
     except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, RecursionError):
         print("Scan blocked: invalid or unavailable private storage.", file=sys.stderr)

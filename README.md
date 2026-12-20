@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.3 preview for macOS
+Stock Trading Indicator · 0.5.4 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **news-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -59,7 +59,7 @@ This preview has been tested with simulated API responses. Validate the first li
 python -B market.py refresh --source alpaca-iex --symbols SPY,AAPL
 ```
 
-Only explicit IEX refresh and verify commands request credentials. They use HTTPS GET on
+Explicit IEX refresh and verify commands request credentials. They use HTTPS GET on
 `data.alpaca.markets/v2/stocks/bars` with authentication headers and request raw daily bars from IEX.
 AEGIS does not save the keys. They exist in process memory for the request. It refuses input
 without a hidden terminal prompt or when TLS key logging is enabled. No orders, balances,
@@ -69,6 +69,79 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.5.4 — optional Alpaca news, gap watch and scan hypotheses
+
+### First check on your Mac
+
+Use a trusted Terminal and the hidden **paper** prompts described above. Existing IEX access does
+not establish news access. The first command makes a bounded [Alpaca News](https://docs.alpaca.markets/us/reference/news-3)
+request. The scan below runs offline. Substitute a saved price run covering the date.
+Use the printed news run ID in place of `latest` to reproduce a particular import.
+
+```bash
+python -B market.py news-refresh --symbols NVDA --start 2026-11-20 --end 2026-11-23
+python -B market.py scan --run 4 --as-of 2026-11-23 --symbols NVDA --news latest --speculate
+```
+
+For the cluster of short exits on 5 November, check what appeared by each signal close
+and what appeared afterwards. Run the second command only after a successful import.
+
+```bash
+python -B market.py news-refresh --symbols AMD,NVDA,QQQ --start 2026-10-29 --end 2026-11-05
+python -B market.py backtest --run 4 --direction short --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --diagnostics --news latest
+```
+
+- `news-refresh` sends only the selected approved tickers, timing and paging parameters
+  to the fixed HTTPS GET endpoint `data.alpaca.markets/v1beta1/news` with paper authentication
+  headers. Enter keys only at the hidden prompts. It requests no article bodies and follows no links.
+  Use inclusive New York dates, 1–31 days. The upper bound is capped 16 minutes before the request
+  as a precaution for delayed access. No real-time entitlement or complete coverage is assumed.
+- The Mac keeps separate, numbered news snapshots in
+  `~/Library/Application Support/AEGIS/news.sqlite3`. Each stores query bounds, source, provider ID,
+  headline, URL, requested ticker matches, creation and revision times, and first local receipt
+  of that exact stored version. No new dependency or price database migration is needed.
+  Review provider rights before retaining or redistributing data.
+- Page failures, rate limits, invalid pagination, access denial and oversized runs save nothing.
+  Retry a smaller range for the 40-page or 4 MiB limits. Prior runs stay available.
+  A successful empty response is recorded. Mixed valid and rejected articles give a partial run
+  and exit code 2. A failed import returns 1. A previous run may still be `latest`.
+  The news switch selects one run and never merges or refreshes it.
+
+### Interpreting results
+
+Use `--news NUMBER` or `--news latest` on scan, swing or backtest. Omit it for no news.
+You may also include `--research FILE` for separate curated evidence. Terminal and JSON show
+up to three recent matching stories per window plus the total after deduplication.
+Add `--details` for links, times and windows outside the query. Provider tags can include
+incidental mentions. Repeated IDs, identical headline text and URLs differing only by query
+parameters can collapse. Reworded syndication can survive. Counts do not measure independent sources.
+
+- Look at revisions after the previous regular close through signal close, or through 09:30 New York
+  for a gap. For closed simulations a separate window runs from signal close through exit-day close.
+  It can include stories later than the actual fill. Only the latest eligible version per ID in the
+  selected run is shown. A revised story may have no recoverable original.
+- **Observed** means the Mac had recorded that version by the cutoff. **Retrospective** means it was
+  first captured later. Neither category enters signal scoring, research groups, trade simulation
+  or eligibility. A queried window can still miss coverage. Partial means the request covered only
+  part of the window or some records were rejected. Outside the query means no coverage was requested
+  for that window or symbol. A zero count never proves the absence of a catalyst.
+- **Gap watch** keeps large moves visible separately. A review flag indicates uncertainty about
+  raw prices and corporate actions. It does not diagnose an error. D1 and D5 measure the raw change
+  from the close before the gap to the first and fifth trading closes, counting the gap session
+  as day one. Only completed dates through the replay cutoff qualify. A second large gap or missing
+  session suppresses that comparison. Retention is (later close − prior close) / (gap open − prior close)
+  as a percentage. Zero means a full retracement, 100% means the close equals the gap open.
+  Values can fall below zero or exceed 100%. These observations are not simulated returns.
+  This adapts the event-window idea in [quant-strategies](https://github.com/Carm1ne6/quant-strategies/tree/main/bots/earnings-calendar-drift)
+  to opening gaps, with an independent implementation and no external code execution.
+- **Speculation is off by default.** Add `--speculate` to a scan for conditional scenarios,
+  competing evidence and one- and five-session changes. Relative readings subtract the same-run
+  SPY change in percentage points when available. The two windows overlap. Headline keywords
+  can suggest questions about earnings, leadership, splits, oil or rates. They do not validate news,
+  predict direction or read company filings. Omit the flag to switch these scenarios off.
+  Curated research retains its own hypotheses. No language model, automated delivery or SEC feed
+  is connected. A manual review can still return scan status 2 even when the news import succeeded.
 
 ## 0.5.3 — research context and backtest diagnostics
 
