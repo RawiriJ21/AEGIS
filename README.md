@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.4.2 preview for macOS
+Stock Trading Indicator · 0.5.1 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -16,7 +16,7 @@ source .venv/bin/activate
 python -B -m unittest
 ```
 
-AEGIS itself uses the standard library and needs no personal API keys, Node.js or extensions. Tests run offline. To repeat the original six fictional examples, use `python -I -B aegis.py` and compare with [example-output.txt](example-output.txt).
+AEGIS uses the standard library. Only the optional Alpaca network commands need personal API keys. Tests run offline. To repeat the original six fictional examples, use `python -I -B aegis.py` and compare with [example-output.txt](example-output.txt).
 
 ## Get daily data
 
@@ -43,7 +43,100 @@ python -B market.py refresh --source ibm-demo
 python -B market.py scan --source ibm-demo --details
 ```
 
-Both sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
+Data sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
+
+## Optional Alpaca paper account check
+
+Use [Alpaca paper trading](https://docs.alpaca.markets/us/docs/paper-trading) for a separate IEX daily snapshot.
+The default source and existing runs stay unchanged. No paid data or trading access is needed.
+This preview has been tested with simulated API responses. Validate the first live response before using the results.
+
+1. In Alpaca's paper dashboard, use a paper key ID and its secret. Store them privately in a password manager. Do not replace an existing key used by another app.
+2. Start the command below in a trusted local Terminal. Enter each value separately only at the hidden prompts. Never include a key in the command, Git, screenshots or chat. The PK prefix guard catches common mistakes but cannot verify account type.
+3. Check the printed source, session and run number. A failed IEX import with no usable bars saves nothing. An older run may still exist. Use the new run number explicitly for replays.
+
+```bash
+python -B market.py refresh --source alpaca-iex --symbols SPY,AAPL
+```
+
+Only explicit IEX refresh and verify commands request credentials. They use HTTPS GET on
+`data.alpaca.markets/v2/stocks/bars` with authentication headers and request raw daily bars from IEX.
+AEGIS does not save the keys. They exist in process memory for the request. It refuses input
+without a hidden terminal prompt or when TLS key logging is enabled. No orders, balances,
+positions, streaming or paid feeds are requested. Do not enter credentials on an untrusted computer.
+
+The IEX feed covers one exchange. Daily opens, closes, turnover and relative volume can differ
+from consolidated data. Keep results separate by source. For offline scans and backtests add
+`--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
+are needed for the backtest. No authentication is needed for an offline replay.
+
+## Try the 0.5 offline swing backtest
+
+The examples use one saved market-history run containing SPY and at least 34 completed sessions.
+The examples compare two minimum first-target reward/risk thresholds on the same data.
+No additional packages, account, network connection or refresh are needed.
+
+```bash
+python -B market.py backtest --run 4 --min-rr 1.5 --details
+python -B market.py backtest --run 4 --min-rr 2 --hold 5 --cost-bps 5
+python -B market.py backtest --run 4 --symbols SOFI --as-of 2026-12-18 --format json
+```
+
+The simulator walks scheduled US sessions in order after the initial 33 SPY bars.
+Each close uses only history through that day for the existing swing model, including
+the daily liquidity screen, gap checks and SPY regime. Scores are descriptive unless a minimum score is requested.
+Both in-zone and watchlist setups meeting the exact minimum qualify. The floor defaults
+to zero. A ticker selection never removes the SPY benchmark. The optional US
+`--as-of` date cuts off signals **and** subsequent prices.
+
+### Compare entry assumptions in 0.5.1
+
+```bash
+python -B market.py backtest --run 4 --compare-entries
+python -B market.py backtest --run 4 --entry touch --valid-days 3 --details
+python -B market.py backtest --run 4 --compare-entries --min-score 60 --regime bullish --min-rr 1.5
+```
+
+The comparison reuses one set of frozen signals across the next open, a one-session touch and
+a longer touch window (default 3 sessions, 1–10 with `--valid-days`). Each simulation manages
+its own pending and occupied symbols, so setup counts can differ. The score filter accepts
+0–100 inclusive. The SPY filter uses the original signal day and accepts any, bullish, mixed
+or bearish. JSON comparisons use `aegis.entry_comparison.v1`. The quality report lists the
+affected symbols and reasons. JSON includes individual dates.
+
+With `--entry touch`, an open inside the zone uses the open. An open below the floor cancels
+the setup. From above, a low reaching the ceiling assumes entry at the ceiling. If still above,
+wait up to the selected number of scheduled sessions. The hold clock begins at entry.
+On a downward touch, a high at target may have happened before entry. Only a close at or above
+the target confirms a subsequent reach in this model. Otherwise keep the trade open or use
+the normal timeout. A stop still takes priority. Daily ranges cannot establish the actual path
+or a fill. Waiting setups reserve the symbol until expiry. Pending positions now also block
+a duplicate signal on the final snapshot date.
+
+Net expectancy is mean realised R after assumed costs. Profit factor divides positive net R
+by absolute negative net R and is undefined without losses. Maximum closed drawdown is the
+largest drop from the running peak of cumulative net R starting at zero, grouping all exits
+on the same day. It assumes equal planned risk. It excludes floating losses, cash limits and
+position sizing. A dash means undefined. Simulations on the same data are correlated.
+
+### Daily simulation assumptions
+
+- Freeze the zone, stop and first target at signal close. With the default `--entry open`, simulate a purchase at the next session's opening price only if it falls inside the inclusive zone. Otherwise expire that setup. An intraday touch alone cannot qualify. This conditional opening price is a modelling assumption. It does not establish an obtainable fill.
+- Use at most one open simulation per symbol. A new signal can form on the exit date at the close. Different symbols are independent. There is no pooled cash or portfolio sizing.
+- Count the entry day as day one. Exit at the first target, at the stop or at the final session close after `--hold` sessions (1–20, default 5). Respect the opening price first. Cap favourable gaps at target 1 and use the worse open on a gap through the stop. When daily extremes touch both levels and the open cannot resolve the sequence, assume the stop first and count the ambiguity.
+- A missing scheduled bar or a gap of at least 25% blocks the result and reserves that symbol for the remaining holding window. A snapshot ending before entry or exit leaves a pending result. Neither outcome contributes to closed-trade statistics.
+- One R is the original zone high minus invalidation per share. Net R subtracts `--cost-bps` (0–100, default 5) on each side using that side's price. Five basis points means 0.05% per side. This is an illustrative allowance for fees and slippage. It does not model actual spreads, FX, taxes, dividends or available size.
+
+### Reading the report
+
+`--details` lists each simulation. `--format json` returns `aegis.backtest.v1` with frozen levels, outcomes, counts and costs. Only closed simulations count towards observed win rate, mean and worst net R. Break-even trades stay in the denominator. Empty metrics are null. Screening counts include each symbol on each evaluation day, so a single ticker may be counted repeatedly.
+
+`PARTIAL` flags incomplete sessions or blocked outcomes. `NO_MATCH` means a complete screen found no qualifying setups. Both return exit code 2. Use separate commands when comparing thresholds. Exit code 1 indicates a blocked run.
+
+This is a short-sample diagnostic on up to 100 raw daily bars from a chosen watchlist.
+Revised data, splits, universe selection and missing trades can bias it. The report does
+not estimate future win probability or portfolio performance. Avoid choosing a threshold
+from this sample and treating its result as independent evidence.
 
 ## Try the 0.4 swing scanner
 

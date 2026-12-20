@@ -1,5 +1,8 @@
-"""AEGIS 0.4.2 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.1 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
+import getpass
+import os
+import warnings
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import json
@@ -10,14 +13,38 @@ import sys
 import time
 
 import aegis
-from feeds import FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit
+from feeds import AlpacaIEX, FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit
 from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
 from presentation import render
 import snapshots
+from backtest.report import backtest
+from backtest.terminal import render_backtest
 from swing.report import build_swing, find_replay
 from swing.entry import minimum_rr
 from swing.terminal import ask_budget, render_swing
+
+
+def online_provider(provider, now):
+    """Only called after validating an explicit network command."""
+    if provider.name != AlpacaIEX.name:
+        return provider
+    target = expected(now)
+    window(target)
+    if not sys.stdin.isatty() or os.environ.get("SSLKEYLOGFILE"):
+        raise ValueError("Paper access requires an interactive terminal with TLS logging disabled")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key = getpass.getpass("Alpaca PAPER key ID (hidden): ").strip()
+            if not re.fullmatch(r"PK[A-Z0-9]{10,62}", key):
+                raise ValueError("Expected a PK-prefixed paper key ID. Do not use live credentials.")
+            secret = getpass.getpass("Alpaca PAPER secret (hidden): ").strip()
+            if not re.fullmatch(r"[!-~]{16,128}", secret):
+                raise ValueError("Invalid paper secret format")
+    except (getpass.GetPassWarning, KeyboardInterrupt, EOFError, OSError):
+        raise ValueError("Hidden input unavailable or cancelled") from None
+    return AlpacaIEX((key, secret), target)
 
 
 def fetch_series(provider: Feed, symbol):
@@ -142,23 +169,31 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "scan", "swing", "doctor", "verify", "compare"],
-                    help="scan, swing and compare work offline. refresh, doctor and verify connect online")
+    ap.add_argument("action", choices=["refresh", "scan", "swing", "backtest", "doctor", "verify", "compare"],
+                    help="scan, swing, backtest and compare work offline. refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
-    ap.add_argument("--details", action="store_true", help="Show daily bars or explain each swing score")
+    ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
     ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
     ap.add_argument("--min-rr", type=minimum_rr, metavar="R",
-                    help="Minimum target 1 reward/risk for swing review (default 0)")
+                    help="Minimum target 1 reward/risk for swing or backtest (default 0)")
+    ap.add_argument("--hold", type=int, help="Backtest holding limit in sessions (1-20, default 5)")
+    ap.add_argument("--cost-bps", type=int, help="Backtest cost per side in basis points (0-100, default 5)")
+    models = ap.add_mutually_exclusive_group()
+    models.add_argument("--entry", choices=("open", "touch"), help="Entry simulation (default open)")
+    models.add_argument("--compare-entries", action="store_true", help="Compare next open and touch windows")
+    ap.add_argument("--valid-days", type=int, help="Touch window in sessions (1-10, default 3)")
+    ap.add_argument("--min-score", type=int, help="Minimum signal score (0-100)")
+    ap.add_argument("--regime", choices=("any", "bullish", "mixed", "bearish"), help="SPY on signal day")
     ap.add_argument("--check-on", type=date.fromisoformat, metavar="YYYY-MM-DD",
                     help="Check frozen swing levels on the next US session in the same run")
     ap.add_argument("--find-replay", action="store_true",
                     help="Find the latest earlier swing setup meeting the floor and check the next session")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
-    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, swing, compare or verify")
-    ap.add_argument("--run", type=int, help="Saved run number for scan, swing, compare or verify")
+    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, swing, backtest, compare or verify")
+    ap.add_argument("--run", type=int, help="Saved run number for scan, swing, backtest, compare or verify")
     ap.add_argument("--close", help="Reference USD close (compare only)")
     ap.add_argument("--volume", type=int, help="Reference share count (compare only)")
-    ap.add_argument("--format", choices=["text", "json"], help="Output for scan, swing and refresh")
+    ap.add_argument("--format", choices=["text", "json"], help="Output for scan, swing, backtest and refresh")
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
@@ -167,14 +202,24 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             ap.error("--find-replay requires swing and a positive --run")
         if args.as_of or args.check_on or args.size:
             ap.error("--find-replay selects its own dates and cannot be combined with --size")
-    if args.action != "swing" and (args.min_rr is not None or args.check_on):
-        ap.error("--min-rr and --check-on require swing")
+    if args.action == "backtest":
+        if not args.run or args.run < 1:
+            ap.error("backtest requires a positive --run")
+        if args.valid_days is not None and not (args.entry == "touch" or args.compare_entries):
+            ap.error("--valid-days requires --entry touch or --compare-entries")
+    elif args.compare_entries or any(v is not None for v in (args.hold, args.cost_bps, args.entry,
+                                                            args.valid_days, args.min_score, args.regime)):
+        ap.error("Entry, regime, score, cost and hold options require backtest")
+    if args.action not in ("swing", "backtest") and args.min_rr is not None:
+        ap.error("--min-rr requires swing or backtest")
+    if args.action != "swing" and args.check_on:
+        ap.error("--check-on requires swing")
     if args.check_on and not args.as_of:
         ap.error("--check-on requires --as-of")
     if args.size and (args.action != "swing" or not args.symbols or "," in args.symbols):
         ap.error("--size requires swing with exactly one --symbols ticker")
-    if args.action == "swing" and (args.interval or args.history):
-        ap.error("swing uses fixed daily indicators with up to 100 sessions")
+    if args.action in ("swing", "backtest") and (args.interval or args.history):
+        ap.error("swing and backtest use fixed daily indicators with up to 100 sessions")
     if args.action != "compare" and (args.close is not None or args.volume is not None):
         ap.error("--close and --volume require compare")
     if args.action in ("doctor", "verify", "compare") and (args.details or args.format or args.interval or args.history):
@@ -198,19 +243,30 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             old = saved_session(record, symbols[0], args.as_of, start)
             if args.action == "compare":
                 return compare(provider, symbols[0], old, args.close, args.volume)
-            return verify(provider, symbols[0], old)
+            return verify(online_provider(provider, start), symbols[0], old)
         if args.action == "refresh":
             if args.run is not None or args.as_of is not None:
-                ap.error("--run and --as-of require scan")
+                ap.error("refresh cannot use --run or --as-of")
             symbols = select(provider, args.symbols)
             if args.format != "json":
                 print(f"Requesting {len(symbols)} symbol(s) from {provider.name}...", flush=True)
-            record = collect(provider, symbols, start)
+            record = collect(online_provider(provider, start), symbols, start)
+            if provider.name == AlpacaIEX.name and not record["bars"]:
+                reason = next(iter(record["errors"].values()), "No IEX bars")
+                raise ValueError("IEX refresh blocked. No snapshot saved. " + reason)
             num = snapshots.save(record, root)
         else:
             num, record = snapshots.load(provider.name, args.run, root)
         clock = now or datetime.now(timezone.utc)
-        if args.find_replay:
+        if args.action == "backtest":
+            window_days = 3 if args.entry == "touch" or args.compare_entries else 1
+            doc = backtest(num, record, clock, args.symbols, as_of=args.as_of,
+                           entry_model=args.entry or "open", compare=args.compare_entries,
+                           valid_days=window_days if args.valid_days is None else args.valid_days,
+                           min_score=args.min_score or 0, regime=args.regime or "any",
+                           min_rr=args.min_rr or 0, hold=5 if args.hold is None else args.hold,
+                           cost_bps=5 if args.cost_bps is None else args.cost_bps)
+        elif args.find_replay:
             doc = find_replay(num, record, clock, args.symbols, min_rr=args.min_rr or 0)
         elif args.action == "swing":
             options = dict(min_rr=args.min_rr or 0, check_on=args.check_on)
@@ -221,8 +277,14 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         else:
             doc = build_report(num, record, clock, args.as_of, args.symbols, args.details,
                                interval=args.interval or "1d", history=args.history or 100)
+        if provider.name == AlpacaIEX.name:
+            doc["coverage"] = "IEX only"
+            if args.format != "json":
+                print("IEX only | Prices and volume reflect one exchange. Keep comparisons within this feed.")
         if args.format == "json":
             print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+        elif args.action == "backtest":
+            render_backtest(doc, args.details)
         elif args.action == "swing":
             render_swing(doc, args.details)
         else:
