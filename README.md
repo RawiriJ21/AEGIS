@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.1 preview for macOS
+Stock Trading Indicator · 0.6.2 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -69,6 +69,46 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.2 — Follow a story through the session
+
+Use the saved news run that includes provider summaries. The IDs below are
+examples. No refresh or credentials are required to replay either newsletter.
+
+```bash
+reports="$(mktemp -d)"
+python -B market.py brief --run 4 --as-of 2026-11-23 --edition morning --symbols NVDA,SPY,QQQ --news 3 --sec 2 --research examples/research.json --newsletter --speculate --format html > "$reports/morning.html"
+open "$reports/morning.html"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition evening --symbols AMD,QQQ,SPY --research examples/archive-gaps.json --splits 1 --newsletter --speculate --format html > "$reports/evening.html"
+open "$reports/evening.html"
+```
+
+The heading describes price coverage. The news line shows which symbols the
+saved query covered for the full window. The number of summaries saved at
+import includes other times and versions. Only selected, eligible updates
+appear in the story. The count near the sources refers to those featured updates.
+
+**What changed** orders selected news revisions, curated sources and SEC
+acceptances in New York time. An earlier proposal and a later company statement
+can both matter. A filing code alone cannot confirm the details. Dates describe
+the source records. The retrospective label flags later collection. A local
+keyword check highlights tentative wording and denials. It cannot settle a
+dispute or independently verify a claim.
+
+Distinct provider summaries up to 240 characters appear inline. Longer ones
+expand in HTML or appear with `--details` in text. The HTML file contains
+that text even when collapsed. Keep exports private. JSON includes a timeline
+for each story, with the exact source times and links. Use `timeline_index`
+to insert the timeline before the paragraph at that zero-based position or
+after the last paragraph if the index equals the paragraph count.
+
+**Large gaps** show raw close-to-close and open-to-close returns separately,
+plus the price halfway between the previous close and the open. These figures
+are descriptive. For example, a previous close of $164.67, an open of $226.45
+and a close of $203.71 give +23.71% for the day and −10.04% from the open.
+The midpoint is $195.56. A matching split record suppresses those raw comparisons.
+Missing split records cannot rule out corporate actions. All price review flags
+and exclusions stay in force. A partial price report still returns exit code 2.
 
 ## 0.6.1 — Read the market newsletter
 

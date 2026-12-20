@@ -7,6 +7,7 @@ from history import is_gap
 from news_relevance import mentions, TOPICS
 from screening import saved_bars
 from sessions import DAYS
+from story_evidence import local_time, news_source, timeline
 
 
 def percent(value):
@@ -171,18 +172,19 @@ def _market(doc):
 def _headline(row, topic, morning, gap):
     name, p = row["symbol"], row["price"]
     if gap:
+        if _split_check(row, gap).get("events"):
+            return f"{name} has a split record on the gap date"
         direction = "higher" if gap["change_pct"] > 0 else "lower"
         if morning:
             return f"{name} under review after a {abs(gap['change_pct']):.2f}% opening gap last session"
         headline = f"{name} opens {abs(gap['change_pct']):.2f}% {direction}"
-        if not any(c["events"] for c in row.get("split_checks", [])):
-            if p["intraday_pct"] * gap["change_pct"] > 0:
-                headline += " and extends the move"
-            elif p["intraday_pct"] * gap["change_pct"] < 0:
-                if (gap["open"] - gap["close"]) * (p["close"] - gap["close"]) <= 0:
-                    headline += " before erasing the move"
-                else:
-                    headline += " before giving back ground" if direction == "higher" else " before a partial recovery"
+        if p["intraday_pct"] * gap["change_pct"] > 0:
+            headline += " and extends the move"
+        elif p["intraday_pct"] * gap["change_pct"] < 0:
+            if (gap["open"] - gap["close"]) * (p["close"] - gap["close"]) <= 0:
+                headline += " before erasing the move"
+            else:
+                headline += " before giving back ground" if direction == "higher" else " before a partial recovery"
         return headline
     if topic:
         label = ANGLES[topic][0]
@@ -207,6 +209,10 @@ def _headline(row, topic, morning, gap):
     return f"{name} {verb} {abs(move):.2f}% {'in the previous session' if morning else 'on the day'}"
 
 
+def _split_check(row, gap):
+    return next((c for c in row.get("split_checks", []) if c["day"] == gap["session"]), {})
+
+
 def _tape(row, gap, morning):
     p, symbol = row["price"], row["symbol"]
     if not p:
@@ -215,10 +221,14 @@ def _tape(row, gap, morning):
         direction = "above" if p["close"] > gap["open"] else "below" if p["close"] < gap["open"] else "at"
         line = (f"From a prior close of ${gap['close']:.2f}, {symbol} opened at ${gap['open']:.2f} "
                 f"and finished at ${p['close']:.2f}, {direction} the open. ")
-        check = next((c for c in row.get("split_checks", []) if c["day"] == gap["session"]), {})
+        check = _split_check(row, gap)
         if "residual_pct" in check:
             line += f"On the recorded split basis the gap was {percent(check['residual_pct'])}. "
         elif check.get("status") in (None, "no_split_match"):
+            # Descriptive only. Keep the screened return unavailable.
+            daily = 100 * (p["close"] / gap["close"] - 1)
+            line += (f"On raw prices, the close-to-close return was {percent(daily)}, "
+                     f"versus {percent(p['intraday_pct'])} from the open. ")
             retained = 100 * (p["close"] - gap["close"]) / (gap["open"] - gap["close"])
             if not morning:
                 if 0 < retained < 100:
@@ -247,16 +257,6 @@ def _tape(row, gap, morning):
     return text
 
 
-def _time(value):
-    return datetime.fromisoformat(value).astimezone(NY).strftime("%d %b %H:%M %Z")
-
-
-def _news_source(n):
-    basis = "headline and summary" if n.get("summary") else "headline"
-    return dict(label=f"{n['source']} #{n['id']} · {n['timing']} · {basis} · updated {_time(n['updated_at'])}",
-                url=n["url"])
-
-
 def _related(row, peers, sources):
     """Compare only names linked by evidence, without implying a sector-wide result."""
     if not row["price"] or row["gaps"]:
@@ -270,12 +270,12 @@ def _related(row, peers, sources):
     event = next(iter(peer.get("research", [])), None)
     if event:
         for src in event["sources"]:
-            sources.append(dict(label=f"{src['origin']} · {src['stance']} · {_time(src['available_at'])}",
+            sources.append(dict(label=f"{src['origin']} · {src['stance']} · {local_time(src['available_at'])}",
                                 url=src["url"]))
     else:
         for item in peer.get("news", {}).get("stories", []):
             if _news_topic(item) == _topic(peer):
-                sources.append(_news_source(item))
+                sources.append(news_source(item))
                 break
         for item in peer.get("sec", {}).get("events", [])[:1]:
             sources.append(dict(label=f"{item['form']} · {item['accession']}", url=item["url"]))
@@ -287,50 +287,9 @@ def _related(row, peers, sources):
     return line
 
 
-def _evidence(row, morning, sources, topic):
+def _financials(row, sources):
     paragraphs = []
-    for event in row.get("research", [])[:2]:
-        status = event["status"]
-        if status == "disputed":
-            paragraphs.append("The supplied sources dispute this claim, which remains unresolved. "
-                              f"“{event['claim']}”")
-        else:
-            first = min(event["sources"], key=lambda s: datetime.fromisoformat(s["available_at"]))
-            stamp = _time(first["available_at"])
-            if event["link"] == "thematic":
-                text = f"{event['claim']} The connection to {row['symbol']} is thematic."
-            elif status == "primary":
-                text = f"{event['claim']} The research file dates the release to {stamp}."
-            elif status == "multiple_origins":
-                text = f"{event['claim']} The file cites {event['origins']} reporting groups."
-            else:
-                text = f"{event['claim']} This account rests on a single report from {first['origin']}."
-            paragraphs.append(text)
-        for source in event["sources"]:
-            sources.append(dict(label=f"{source['origin']} · {source['stance']} · {_time(source['available_at'])}",
-                                url=source["url"]))
-    stories = row.get("news", {}).get("stories", [])
-    if topic:
-        stories = sorted(stories, key=lambda story: _news_topic(story) != topic)
-    for n in stories[:1 if morning and paragraphs else 2]:
-        index = " on the underlying index" if n["relevance"] == "index_context" else ""
-        timing = " (retrieved later)" if n["timing"] == "retrospective" else ""
-        text = f"{n['source']} reported{index}{timing} — “{n['headline']}”"
-        if mentions(r"push(?:es|ing)? for|propos(?:es?|als?|ed)|in talks|consider(?:s|ing)", n["headline"]):
-            text += " This headline describes a possibility. It does not confirm the outcome."
-        paragraphs.append(text)
-        sources.append(_news_source(n))
     info = row.get("sec", {})
-    if info.get("events"):
-        f = info["events"][0]
-        items = ", ".join(f["item_labels"])
-        text = f"EDGAR recorded Form {f['form']} at {_time(f['accepted'])}."
-        if items:
-            text += f" It lists {items}."
-        if "5.02" in f["items"]:
-            text += " The item code alone cannot establish who changed roles or when."
-        paragraphs.append(text)
-        sources.append(dict(label=f"{f['form']} · {f['accession']}", url=f["url"]))
     report = info.get("financial")
     if report and report["metrics"]:
         sales = report["metrics"].get("revenue", {})
@@ -353,19 +312,22 @@ def _evidence(row, morning, sources, topic):
         if f["form"].startswith("NT "):
             paragraphs.append(f"A {f['form']} late filing notice is still flagged.")
         else:
-            paragraphs.append("A separate results disclosure is flagged for review. Check it for updated figures.")
+            paragraphs.append(f"An earnings disclosure on {local_time(f['accepted'])} may contain newer "
+                              "figures. Check the release before relying on the prior financial statements.")
         sources.append(dict(label=f"{f['form']} · {f['accession']}", url=f["url"]))
     return paragraphs
 
 
-def _interpret(row, morning, gap, has_news):
+def _interpret(row, morning, gap, entries):
     if not row["price"] or row["gaps"]:
-        if any(check["events"] for check in row.get("split_checks", [])):
+        if gap and _split_check(row, gap).get("events"):
             return ""
-        if gap and has_news and not morning:
+        if gap and entries and not morning:
             opening = datetime.combine(date.fromisoformat(gap["session"]), time(9, 30), NY)
             times = [datetime.fromisoformat(s["available_at"]) for m in row.get("research", [])[:2]
                      if m["link"] == "direct" and m["status"] != "disputed" for s in m["sources"]]
+            if any(e["label"] == "Research update" for e in entries):
+                return "An earlier claim received fresh coverage. The update alone cannot explain the opening gap."
             if times:
                 minutes = (opening - min(times)).total_seconds() / 60
                 if minutes >= 1:
@@ -378,7 +340,7 @@ def _interpret(row, morning, gap, has_news):
     p = row["price"]
     day = p["moves"]["1d"]
     spread = day["vs_spy_pp"]
-    if morning and has_news:
+    if morning and entries:
         text = "The previous close came before this news window."
         if spread is not None and abs(spread) >= 1:
             text += (" The question at the open is whether the gap with SPY narrows "
@@ -431,11 +393,18 @@ def _comparison(row, record, end):
                    f"return was {percent(stats['median_pct'])}. These are price matches only.")
 
 
-def _conclusion(row, morning):
+def _conclusion(row, morning, gap):
     name, p = row["symbol"], row["price"]
     if row["gaps"]:
-        return (f"Check {name} against a second price feed and the corporate action record before "
-                "drawing conclusions from the raw move.")
+        if gap and _split_check(row, gap).get("events"):
+            return f"Verify the split terms and price adjustment for {name} before comparing closes."
+        if gap:
+            midpoint = (round(100 * gap["open"]) + round(100 * gap["close"])) / 200
+            level = f"${midpoint:.3f}" if round(midpoint * 1000) % 10 else f"${midpoint:.2f}"
+            side = "above" if gap["open"] > gap["close"] else "below"
+            return (f"The midpoint of the raw gap is {level}. A close {side} it would retain more than "
+                    "half the move. Verify the prices and corporate actions before interpreting that level.")
+        return f"Check the earlier gap in {name} against another price feed and the corporate action record."
     if not p:
         return f"Resolve the missing price history for {name} before assessing the reaction."
     level = p["prior_low"] if p["position"] == "below" else p["prior_high"]
@@ -455,17 +424,20 @@ def compose(doc, record):
     for row, topic, peers in selected:
         gap = _gap(row, end)
         sources = []
-        evidence = _evidence(row, morning, sources, topic)
+        entries = timeline(row, morning, topic, _news_topic, doc["after"])
+        sources.extend(src for entry in entries for src in entry["sources"])
+        evidence = _financials(row, sources)
         tape = _tape(row, gap, morning)
-        fresh = bool(row.get("research") or row.get("news", {}).get("stories") or row.get("sec", {}).get("events"))
-        reading = _interpret(row, morning, gap, fresh)
-        paragraphs = [tape, *evidence] if morning else [*evidence, tape]
+        reading = _interpret(row, morning, gap, entries)
+        paragraphs = [tape]
         benchmark = _benchmark_reading(row, doc["rows"])
         if benchmark:
-            paragraphs.insert(1 if morning else len(paragraphs), benchmark)
+            paragraphs.append(benchmark)
         related = _related(row, peers, sources)
         if related:
             paragraphs.append(related)
+        before_timeline = len(paragraphs) if morning else 0
+        paragraphs.extend(evidence)
         if reading and (morning or not benchmark):
             paragraphs.append(reading)
         scenario = row.get("scenario")
@@ -477,26 +449,40 @@ def compose(doc, record):
             outlook = [*notes, scenario["case"], scenario["counter"]]
         elif (gap and topic and doc["speculation"] and not morning
               and not any(m["status"] == "disputed" for m in row.get("research", []))
-              and not any(c["events"] for c in row.get("split_checks", []))):
+              and not _split_check(row, gap).get("events")):
             outlook = [ANGLES[topic][1]]
         stats, tendency = _comparison(row, record, end)
         stories.append(dict(symbol=row["symbol"], held=row["held"], topic=topic,
                             headline=_headline(row, topic, morning, gap), paragraphs=paragraphs,
+                            timeline=entries, timeline_index=before_timeline,
                             outlook=outlook, history=stats, tendency=tendency,
-                            conclusion=_conclusion(row, morning),
+                            conclusion=_conclusion(row, morning, gap),
                             sources=list({s["url"]: s for s in sources}.values())))
     notes = []
     if any(r["gaps"] for r in doc["rows"]):
         names = ", ".join(r["symbol"] for r in doc["rows"] if r["gaps"])
         notes.append(f"Opening gaps under review · {names}. Use --details for the price checks.")
+    info = {}
     if "news" in doc["sources"]:
-        complete = sum(r["news"]["coverage"] == "queried" for r in doc["rows"])
-        notes.append(f"News queries covered the full window for {complete} of {len(doc['rows'])} symbols.")
-        notes.append("Topic labels use headlines and any saved provider summaries. Coverage can be incomplete.")
+        covered = [r["symbol"] for r in doc["rows"] if r["news"]["coverage"] == "queried"]
+        partial = [r["symbol"] for r in doc["rows"] if r["news"]["coverage"] == "partial"]
+        info["coverage"] = (f"News run {doc['sources']['news']['run']} · Full query window for "
+                            f"{len(covered)} of {len(doc['rows'])} selected symbols")
+        if covered and len(covered) != len(doc["rows"]):
+            info["coverage"] += " (" + ", ".join(covered) + ")"
+        if partial:
+            info["coverage"] += " · Partial query for " + ", ".join(partial)
+        quoted = [e for story in stories for e in story["timeline"] if e["kind"] == "news"]
+        summaries = sum(e["summary_used"] for e in quoted)
+        if quoted:
+            notes.append(f"Provider summaries available for {summaries} of {len(quoted)} featured news updates. "
+                         "News times refer to the selected revision.")
+        else:
+            notes.append("No news updates were selected. Coverage may be incomplete.")
     if any(r.get("news", {}).get("withheld_count") for r in doc["rows"]):
         notes.append("Some ticker matches were withheld for review.")
     if any(r.get("sec", {}).get("timing") == "retrospective" for r in doc["rows"]):
         notes.append("SEC records were collected after the cutoff.")
     if not stories:
         notes.append("No comparable prices or new evidence to feature. Check the selected snapshot.")
-    return dict(schema="aegis.newsletter.v1", market=_market(doc), stories=stories, notes=notes)
+    return dict(info, schema="aegis.newsletter.v1", market=_market(doc), stories=stories, notes=notes)

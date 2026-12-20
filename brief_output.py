@@ -128,24 +128,58 @@ article h2{font:normal 32px/1.18 Georgia,serif;letter-spacing:0}
 h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#17605a;margin:20px 0 4px}
 h1,h2,h3,small{break-after:avoid}article p,article small,article h1,article h2{overflow-wrap:anywhere}
 article p:last-of-type{font-weight:bold}div{margin-bottom:15px}
+ol{list-style:none;margin:12px 0 20px;padding:0 0 0 18px;border-left:2px solid #8eaca1}
+li{margin:0 0 16px;break-inside:avoid;overflow-wrap:anywhere}
+details{font:15px/1.55 system-ui,sans-serif;padding:8px 0}
+summary{color:#17605a;cursor:pointer;font-weight:600}
+li strong{font-size:13px;color:#17605a;letter-spacing:.04em}
+article li p:last-of-type{font-weight:normal;margin:4px 0}
+footer{margin-top:20px}
 @media print{article p{font-size:11pt;orphans:3;widows:3}article{padding:10px 0}h1{font-size:26pt}}
 """
+
+
+def _timeline(entries, line, html, details):
+    if not entries:
+        return
+    line("h3", "What changed" if html else "\nWhat changed")
+    if html:
+        print("<ol>")
+    for entry in entries:
+        if html:
+            print("<li>")
+        line("strong", f"{entry['local']} · {entry['label']}")
+        line("p", entry["text"])
+        if extra := entry.get("extended_summary"):
+            if html:
+                print("<details><summary>Read provider summary</summary>" + escape(extra) + "</details>")
+            elif details:
+                print(f"  Provider summary · {extra}")
+        if html:
+            print("</li>")
+    if html:
+        print("</ol>")
 
 
 def _newsletter(doc, line, html, details):
     issue = doc["newsletter"]
     morning = doc["edition"] == "morning"
     line("div", issue["market"])
+    if "coverage" in issue:
+        line("small", issue["coverage"])
     for index, story in enumerate(issue["stories"], 1):
         print("<article>" if html else "")
         name = "Before the bell" if morning else "After the close"
         held = " · Holding" if story["held"] else ""
         line("small", f"{name}  /  {index:02d}{held}")
         line("h1" if index == 1 else "h2", story["headline"])
-        for paragraph in story["paragraphs"]:
-            if not html:
-                print()
-            line("p", paragraph)
+        for position in range(len(story["paragraphs"]) + 1):
+            if position == story["timeline_index"]:
+                _timeline(story["timeline"], line, html, details)
+            if position < len(story["paragraphs"]):
+                if not html:
+                    print()
+                line("p", story["paragraphs"][position])
         if story["outlook"]:
             line("h3", "What could change the picture" if html else "\nWhat could change the picture")
             line("p", " ".join(story["outlook"]))
@@ -214,7 +248,8 @@ def render(doc, details=False, *, html=False):
         css = STYLE + PAPER if "newsletter" in doc else STYLE
         print(f"<style>{css}</style><body><main><header><b>AEGIS</b>")
     kind = "NEWSLETTER" if "newsletter" in doc else "BRIEF"
-    title = f"{doc['edition'].upper()} {kind} · {doc['session']} US · {doc['status']}"
+    status = ("PRICES " if "newsletter" in doc else "") + doc["status"]
+    title = f"{doc['edition'].upper()} {kind} · {doc['session']} US · {status}"
     line("strong", title if html else "AEGIS " + doc["version"] + " | " + title)
     if html:
         print("</header>")
