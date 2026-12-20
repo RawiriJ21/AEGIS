@@ -73,7 +73,13 @@ def lookup(saved, symbol, cutoff, after=None):
     # A late amendment to a prior period must not become the latest reporting period.
     report = max((f for f in visible if f["form"].startswith("10-")),
                  key=lambda f: (f["period"], stamp(f["accepted"])), default=None)
-    return dict(coverage=coverage, timing="retrospective" if captured > cutoff else "captured",
+    warnings = {}
+    if report:
+        notice = next((f for f in reversed(visible) if "4.02" in f["items"]
+                       and stamp(f["accepted"]) >= stamp(report["accepted"])), None)
+        if notice:
+            warnings["non_reliance"] = _public(symbol, notice)
+    return dict(**warnings, coverage=coverage, timing="retrospective" if captured > cutoff else "captured",
                 events=[_public(symbol, f) for f in reversed(events)],
                 financial=_public(symbol, report) if report else None,
                 updates=[_public(symbol, f) for f in _updates(visible, report)])
@@ -105,7 +111,7 @@ def standalone(saved, selection, day, now):
         result = lookup(saved, symbol, cutoff)
         meta["windows"].append(dict(symbol=symbol, day=str(day), kind="filing history",
                                     cutoff=cutoff.isoformat(), **result))
-    return dict(schema="aegis.filings.v1", version="0.6.2", sec=meta)
+    return dict(schema="aegis.filings.v1", version="0.6.3", sec=meta)
 
 
 def check(row, doc):

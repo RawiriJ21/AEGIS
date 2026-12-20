@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.2 preview for macOS
+Stock Trading Indicator · 0.6.3 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -69,6 +69,104 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.3 — Morning opportunities and closing review
+
+The local newsletter adds a watchlist above the stories in text and HTML.
+JSON stores it under `newsletter.watch`. Use your own saved IDs in these
+examples. No model, hosting or new Python package is required.
+
+### Morning
+
+Without minute data the morning list shows the three largest absolute moves
+among comparable selected stocks at the **previous regular close**. It never
+uses that morning's regular open or close. For premarket observations, first
+run this explicit online import with your hidden Alpaca paper credentials.
+Use a daily Alpaca archive covering the prior US session. Omit `--symbols`
+to request the archive's entire universe.
+
+```bash
+python -B market.py premarket-refresh --archive 1 --as-of 2025-10-06
+reports="$(mktemp -d)"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition morning --premarket latest --splits 1 --research examples/archive-gaps.json --newsletter --speculate --format html > "$reports/morning.html"
+open "$reports/morning.html"
+```
+
+- AEGIS requests [historical minute bars](https://docs.alpaca.markets/us/reference/stockbars)
+  from 04:00 through 08:59 New York time on the same raw SIP or IEX feed.
+  The cutoff is 09:00 ET. Refresh is available from 09:16 ET to allow for delay.
+  The separate [overnight session](https://docs.alpaca.markets/us/docs/245-trading)
+  and the final half-hour before the regular open are outside this sample.
+- A separate private premarket.sqlite3 file saves each symbol's minute count,
+  last minute and close, range and summed shares. Prices are integer cents in
+  storage and USD in the report. A missing symbol gives refresh exit code 2.
+  Pin the printed ID in place of latest for repeatable offline replay. Latest
+  means the last query for that archive and date, which may cover fewer names.
+  A later download may include corrections. Treat this as a historical exercise.
+- Stocks need comparable daily data, the existing $5 and $20M turnover floors,
+  at least five observed minutes, a final bar starting at 08:55 or later,
+  a nonzero range and a 1% move versus the prior close. Premarket shares times
+  the low must reach $100,000. A move of 25% or more at either extreme stays
+  visible for review. A matching same-day split in the supplied split records
+  also blocks a setup. Verify corporate actions separately.
+- Up to three rises and three falls appear by move size. With `--speculate`,
+  watch for a break of the observed high for a long or low for a short after
+  the regular open. The opposite edge invalidates that scenario. One full
+  range beyond the break gives an illustrative target. Recheck prices and
+  spreads before interpreting it. These new thresholds are research defaults
+  without a forward test. No overnight prices, live alerts, fills or orders.
+
+### Evening
+
+```bash
+python -B market.py brief --run 4 --as-of 2026-11-05 --edition evening --news 2 --sec 2 --newsletter --speculate --format html > "$reports/evening.html"
+open "$reports/evening.html"
+```
+
+- The top three gainers and decliners use comparable selected stocks and ETFs.
+  Each shows its close-to-close and open-to-close changes. Flat, unavailable
+  and review rows cannot fill either ranking. Ties use alphabetical order.
+- `--speculate` adds up to three swing candidates per side using the existing
+  daily models, a minimum score of 60 and at least 1.5R to the first target
+  before costs. An empty list is valid. Borrow and margin remain unchecked.
+- `--sec` adds up to three stock research leads by year-over-year sales growth.
+  The latest visible periodic report must end within 180 days, with rising
+  sales and a positive operating margin that held or improved. Missing
+  comparatives, short coverage, outstanding results or late notices and
+  newer non-reliance disclosures block inclusion. Review cash flow, leverage,
+  valuation and multiple periods separately. This is one financial screen.
+
+### Private holdings and optional local editing
+
+Use `--holdings AMD,NVDA` to include relative performance and filing alerts.
+For listed value, weights and unrealized price P&L, use `--positions FILE`
+instead. Keep the input and exports outside the checkout and shared folders.
+Example format with fictional quantities and average purchase prices in USD
+per share, on the same share basis as the raw close.
+
+```csv
+as_of,symbol,shares,average_cost_usd
+2026-11-05,AMD,1.5,100
+2026-11-05,NVDA,2,120
+```
+
+Use the last regular close date, including the previous session for mornings.
+Include each ticker once in the CSV and in the selection. Positive long
+quantities only. Totals and weights require valid prices for every row.
+Cash, dividends, FX, fees and taxes are excluded. AEGIS does not store the CSV.
+Reports contain sensitive values. No brokerage connection is involved.
+
+By default the editor uses local rules. To test AI selection, run an existing
+local [Ollama](https://docs.ollama.com/faq) installation with cloud features
+disabled (`OLLAMA_NO_CLOUD=1` on the server). Add `--local-editor MODEL` to
+a newsletter using an installed local model name from `ollama list`. Only
+the loopback endpoint at 127.0.0.1:11434 is contacted. AEGIS checks model
+metadata before sending the generated lead headline, topic, evidence types,
+historical comparison and a shortlist of follow-up questions. No article
+bodies, holdings flags, position values or credentials are sent. The headline
+can reveal the selected ticker. The model only picks a question by key.
+Unavailable or invalid responses leave the standard edition intact. Scores,
+levels, article prose and rankings stay under the existing rules.
 
 ## 0.6.2 — Follow a story through the session
 
@@ -556,7 +654,7 @@ parameters can collapse. Reworded syndication can survive. Counts do not measure
   SPY change in percentage points when available. The two windows overlap. Headline keywords
   can suggest questions about earnings, leadership, splits, oil or rates. They do not validate news,
   predict direction or read company filings. Omit the flag to switch these scenarios off.
-  Curated research retains its own hypotheses. No language model or automated delivery is connected.
+  Curated research retains its own hypotheses. No language model or automated delivery is connected to the scan.
   Use the separate `--sec` option for filing context. A manual review can still return scan status 2 even when the news import succeeded.
 
 ## 0.5.3 — research context and backtest diagnostics

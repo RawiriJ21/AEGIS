@@ -47,7 +47,7 @@ CONTACT = re.compile(r"[a-zA-Z0-9._%+~-]{1,64}@[a-zA-Z0-9.-]{1,180}\.[a-zA-Z]{2,
 
 def download(host, path, *, paper=None, sec_contact=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
-    headers = {"User-Agent": "AEGIS/0.6.2", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": "AEGIS/0.6.3", "Accept-Encoding": "identity"}
     limit = MAX_BYTES
     if sec_contact is not None or host == SEC_HOST:
         if (host != SEC_HOST or not SEC_PATH.fullmatch(path) or paper is not None

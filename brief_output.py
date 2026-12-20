@@ -3,6 +3,9 @@ from datetime import datetime
 from html import escape
 from urllib.parse import urlsplit
 
+import holdings
+import watchlist
+
 from aegis import NY, NZ
 from editorial import percent
 
@@ -135,6 +138,11 @@ summary{color:#17605a;cursor:pointer;font-weight:600}
 li strong{font-size:13px;color:#17605a;letter-spacing:.04em}
 article li p:last-of-type{font-weight:normal;margin:4px 0}
 footer{margin-top:20px}
+section{padding:0 0 16px;margin-top:20px;border-top:2px solid #163b3b;overflow-wrap:anywhere}
+section p{font-variant-numeric:tabular-nums;line-height:1.45;margin:8px 0}
+section strong{display:block;font-size:15px;margin-top:12px}
+section small{margin:6px 0}
+section h3+small{margin-top:0}
 @media print{article p{font-size:11pt;orphans:3;widows:3}article{padding:10px 0}h1{font-size:26pt}}
 """
 
@@ -167,6 +175,24 @@ def _newsletter(doc, line, html, details):
     line("div", issue["market"])
     if "coverage" in issue:
         line("small", issue["coverage"])
+    if html:
+        print("<section>")
+    for tag, text in watchlist.lines(doc):
+        line(tag, text)
+    for candidate in issue["watch"].get("long_term", []):
+        url = candidate["url"]
+        label = candidate["symbol"] + " · SEC " + candidate["form"]
+        if html and urlsplit(url).scheme == "https":
+            print(f'<small><a rel="noreferrer noopener" href="{escape(url, quote=True)}">{escape(label)}</a></small>')
+        elif details and not html:
+            print(f"  {label} · {url}")
+    if "holdings" in issue:
+        for tag, text in holdings.lines(issue["holdings"]):
+            line(tag, text)
+    if html:
+        print("</section>")
+    if issue.get("editor", {}).get("status") == "unavailable":
+        line("small", "Local editor unavailable. Using the standard edition.")
     for index, story in enumerate(issue["stories"], 1):
         print("<article>" if html else "")
         name = "Before the bell" if morning else "After the close"
@@ -187,6 +213,9 @@ def _newsletter(doc, line, html, details):
         line("p", story["tendency"])
         line("h3", "What to watch" if html else "\nWhat to watch")
         line("p", story["conclusion"])
+        if index == 1 and issue.get("editor", {}).get("status") == "selected":
+            line("h3", "Follow-up selected by local AI")
+            line("p", issue["editor"]["question"])
         if story["sources"]:
             line("h3", "Sources" if html else "\nSources")
             for source in story["sources"]:
@@ -248,14 +277,16 @@ def render(doc, details=False, *, html=False):
         css = STYLE + PAPER if "newsletter" in doc else STYLE
         print(f"<style>{css}</style><body><main><header><b>AEGIS</b>")
     kind = "NEWSLETTER" if "newsletter" in doc else "BRIEF"
-    status = ("PRICES " if "newsletter" in doc else "") + doc["status"]
+    prefix = "DAILY PRICES " if "premarket" in doc["sources"] else "PRICES "
+    status = (prefix if "newsletter" in doc else "") + doc["status"]
     title = f"{doc['edition'].upper()} {kind} · {doc['session']} US · {status}"
     line("strong", title if html else "AEGIS " + doc["version"] + " | " + title)
     if html:
         print("</header>")
     line("small", f"Cutoff {_stamp(doc['cutoff'])} / {_stamp(doc['auckland'], NZ)}")
     line("p", f"Raw USD closes through {doc['price_session']}. " +
-         ("Pre-open edition. No current-session prices." if doc["edition"] == "morning"
+         ("Separate premarket observations through 08:59 ET." if "premarket" in doc["sources"] else
+          "Pre-open edition. No current-session prices." if doc["edition"] == "morning"
           else "Closing edition. After-hours events excluded."))
     if "newsletter" in doc:
         _newsletter(doc, line, html, details)

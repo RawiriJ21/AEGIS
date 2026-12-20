@@ -6,6 +6,10 @@ from archive import History
 from feeds import FEEDS
 import news_context
 import editorial
+import holdings as portfolio
+import local_editor
+import watchlist
+import premarket
 import research
 import scenarios
 import sec_context
@@ -90,13 +94,26 @@ def _summary(rows, benchmark):
 
 
 def build(number, record, now, day, edition, *, selection=None, holdings=None, events=None,
-          news=None, sec=None, speculate=False, split_run=None, newsletter=False):
+          news=None, sec=None, speculate=False, split_run=None, newsletter=False,
+          pre_open=None, positions_file=None, editor=None):
     end, after, cutoff = _window(day, edition, now)
     source = record if isinstance(record, History) else FEEDS[record["source"]]
     if isinstance(record, History) and end > record.end:
         raise ValueError("Price date outside archive")
+    if not newsletter and any(v is not None for v in (pre_open, positions_file, editor)):
+        raise ValueError("These options require a newsletter")
+    if pre_open is not None and (edition != "morning" or not isinstance(record, History)
+            or pre_open["source"] != premarket.source(number, day) or pre_open["cutoff"] != cutoff.isoformat()
+            or pre_open["archive"] != splits.binding(number, record)):
+        raise ValueError("Use premarket data for this morning and archive")
+    positions = None
+    if positions_file is not None:
+        if holdings is not None:
+            raise ValueError("Use either positions or holdings")
+        positions = portfolio.read(positions_file, str(end))
+        holdings = ",".join(positions)
     held = select(source, holdings) if holdings is not None else []
-    scan = build_report(number, record, now, end, selection)
+    scan = build_report(number, record, now, end, selection, details=newsletter)
     chosen = {r["symbol"] for r in scan["rows"]}
     if not set(held) <= chosen:
         raise ValueError("Include every holding in the selected symbols")
@@ -161,5 +178,12 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
                 close_basis=scan["close_basis"], summary=summary, rows=rows, sources=sources,
                 speculation=speculate, research_only=True)
     if newsletter:
-        doc["newsletter"] = editorial.compose(doc, record)
+        if pre_open is not None:
+            sources["premarket"] = dict(run=pre_open["run"], captured=pre_open["captured"])
+        issue = doc["newsletter"] = editorial.compose(doc, record)
+        issue["watch"] = watchlist.build(doc, scan, record, pre_open, split_run)
+        if held:
+            issue["holdings"] = portfolio.report(rows, positions)
+        if editor is not None:
+            issue["editor"] = local_editor.choose(editor, issue["stories"])
     return doc

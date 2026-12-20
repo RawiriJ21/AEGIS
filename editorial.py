@@ -204,7 +204,7 @@ def _headline(row, topic, morning, gap):
     if row.get("news", {}).get("stories") or row.get("research"):
         return f"{name} in the news {'before the bell' if morning else 'at the close'}"
     if abs(move) < 0.005:
-        return f"{name} ends the session nearly flat"
+        return f"{name} ended the previous session nearly flat" if morning else f"{name} ends the session nearly flat"
     verb = "gained" if move > 0 else "lost"
     return f"{name} {verb} {abs(move):.2f}% {'in the previous session' if morning else 'on the day'}"
 
@@ -291,7 +291,11 @@ def _financials(row, sources):
     paragraphs = []
     info = row.get("sec", {})
     report = info.get("financial")
-    if report and report["metrics"]:
+    if notice := info.get("non_reliance"):
+        paragraphs.append("An item 4.02 filing flags earlier financial statements or an audit for review. "
+                          "Check which periods it covers before interpreting growth or margins.")
+        sources.append(dict(label=f"{notice['form']} · {notice['accession']}", url=notice["url"]))
+    elif report and report["metrics"]:
         sales = report["metrics"].get("revenue", {})
         margin = report.get("operating_margin") or {}
         parts = []

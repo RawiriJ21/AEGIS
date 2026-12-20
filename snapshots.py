@@ -13,8 +13,8 @@ SEC_LIMIT = 8 * 1024 * 1024
 
 
 @contextmanager
-def database(root, write, *, news=False, sec=False, history=False, splits=False):
-    path = root / ("splits.sqlite3" if splits else "history.sqlite3" if history else "sec.sqlite3" if sec else
+def database(root, write, *, news=False, sec=False, history=False, splits=False, premarket=False):
+    path = root / ("premarket.sqlite3" if premarket else "splits.sqlite3" if splits else "history.sqlite3" if history else "sec.sqlite3" if sec else
                    "news.sqlite3" if news else "daily.sqlite3")
     if write:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -45,7 +45,8 @@ def save(record, root=ROOT):
     if len(raw) > (HISTORY_LIMIT if history else SEC_LIMIT if sec else LIMIT):
         raise ValueError("Snapshot exceeds limit")
     digest = hashlib.sha256(raw).hexdigest()
-    with database(root, True, sec=sec, history=history, splits=record["source"].startswith("alpaca-splits:")) as db, db:
+    with database(root, True, sec=sec, history=history, splits=record["source"].startswith("alpaca-splits:"),
+                  premarket=record["source"].startswith("alpaca-premarket:")) as db, db:
         return db.execute("INSERT INTO runs(source,payload,digest) VALUES (?,?,?)",
                           (record["source"], raw, digest)).lastrowid
 
@@ -54,7 +55,8 @@ def load(source, run_id=None, root=ROOT):
     sec = source == "sec-edgar"
     history = source == "alpaca-history"
     limit = HISTORY_LIMIT if history else SEC_LIMIT if sec else LIMIT
-    with database(root, False, sec=sec, history=history, splits=source.startswith("alpaca-splits:")) as db:
+    with database(root, False, sec=sec, history=history, splits=source.startswith("alpaca-splits:"),
+                  premarket=source.startswith("alpaca-premarket:")) as db:
         row = db.execute("""SELECT id, substr(payload,1,?), digest FROM runs
                          WHERE source=? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1""",
                          (limit+1, source, run_id, run_id)).fetchone()
