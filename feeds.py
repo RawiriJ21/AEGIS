@@ -1,5 +1,6 @@
 """Read-only daily feeds. Each request has a fixed destination and symbol allowlist."""
 import errno
+import os
 import http.client
 import json
 import re
@@ -36,8 +37,17 @@ class Feed(Protocol):
     def fetch(self, symbol: str) -> tuple[Bar, ...]: ...
 
 
-def download(host, path):
+ALPACA_HOST = "data.alpaca.markets"
+
+
+def download(host, path, *, paper=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
+    headers = {"User-Agent": "AEGIS/0.5.1", "Accept-Encoding": "identity"}
+    if paper is not None:
+        if (host != ALPACA_HOST or not path.startswith("/v2/stocks/bars?")
+                or os.environ.get("SSLKEYLOGFILE")):
+            raise ProviderUnavailable("Blocked unsafe credential destination or TLS logging")
+        headers.update({"APCA-API-KEY-ID": paper[0], "APCA-API-SECRET-KEY": paper[1]})
     try:
         context = ssl.create_default_context()
     except OSError as exc:
@@ -45,9 +55,11 @@ def download(host, path):
     stage = "connecting or sending request"
     try:
         with closing(http.client.HTTPSConnection(host, timeout=12, context=context)) as conn:
-            conn.request("GET", path, headers={"User-Agent": "AEGIS/0.5.0", "Accept-Encoding": "identity"})
+            conn.request("GET", path, headers=headers)
             stage = "waiting for headers"
             response = conn.getresponse()
+            if paper is not None and response.status in (401, 403):
+                raise ProviderUnavailable("Alpaca denied access. Check paper credentials and IEX access.")
             if response.status == 429:
                 raise RateLimit("rate limited; try later")
             if response.status != 200:
@@ -187,4 +199,41 @@ class IBMExample:
                         for day in sorted(data)])
 
 
-FEEDS = {provider.name: provider for provider in (MarketHistory(), IBMExample())}
+class AlpacaIEX:
+    """One local session of daily data. The registry instance holds no credentials."""
+    name = "alpaca-iex"
+    universe = UNIVERSE
+
+    def __init__(self, paper=None, target=None):
+        self._paper = paper
+        self._target = target
+
+    def fetch(self, symbol):
+        from sessions import DAYS, close
+        if symbol not in self.universe or self._paper is None or self._target not in DAYS:
+            raise ProviderUnavailable("Expected approved symbol, paper credentials and completed session")
+        start = DAYS[max(0, DAYS.index(self._target) - 99)]
+        end = close(self._target).strftime("%Y-%m-%dT%H:%M:%SZ")
+        path = (f"/v2/stocks/bars?symbols={symbol}&timeframe=1Day&feed=iex&adjustment=raw"
+                f"&start={start}T00:00:00Z&end={end}&sort=asc&limit=200")
+        raw = download(ALPACA_HOST, path, paper=self._paper)
+        data = decode(raw)
+        if not isinstance(data, dict) or data.get("next_page_token") is not None:
+            raise FeedError("incomplete Alpaca response")
+        groups = data.get("bars")
+        if not isinstance(groups, dict) or set(groups) != {symbol} or not isinstance(groups[symbol], list):
+            raise FeedError("missing or unexpected IEX symbol")
+        bars = []
+        for item in groups[symbol]:
+            ts = datetime.fromisoformat(item["t"])
+            if ts.utcoffset() is None:
+                raise FeedError("missing IEX timezone")
+            local = ts.astimezone(NY)
+            if (any((local.hour, local.minute, local.second, local.microsecond))
+                    or not start <= local.date() <= self._target or local.date() not in DAYS):
+                raise FeedError("unexpected IEX session")
+            bars.append(make_bar(local.date(), [item[k] for k in ("o", "h", "l", "c", "v")]))
+        return ordered(bars)
+
+
+FEEDS = {provider.name: provider for provider in (MarketHistory(), IBMExample(), AlpacaIEX())}

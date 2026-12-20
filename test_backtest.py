@@ -136,7 +136,9 @@ class SnapshotBacktest(unittest.TestCase):
         for bar in record["bars"]["AAPL"][-3:]:
             bar[2:6] = [5050, 4950, 5000, 5_000_000]
         doc = backtest(4, record, NOW, hold=2, cost_bps=0)
-        self.assertEqual(doc["screening"]["overlap"], 1)
+        # The second trade is still open at the final close and owns that slot.
+        self.assertEqual(doc["screening"]["overlap"], 2)
+        self.assertEqual(doc["outcomes"], {"timeout": 1, "pending": 1})
         self.assertEqual(doc["stats"]["flat"], 1)
         self.assertEqual(doc["rows"][0]["exit_day"], doc["rows"][1]["signal_day"])
 
