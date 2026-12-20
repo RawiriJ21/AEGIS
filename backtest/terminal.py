@@ -15,10 +15,15 @@ def render_backtest(doc, details=False):
     print(f"AEGIS {doc['version']} | OFFLINE BACKTEST | run {doc['run']} | {doc['source']} | {doc['status']}")
     print(f"{doc['first_signal_date']} to {doc['through']} US | {doc['sessions']} sessions "
           f"({doc['partial_sessions']} partial) | {len(doc['symbols'])} symbols")
+    print(f"Direction: {doc.get('direction', 'long').upper()} | {doc['signal_model']}")
     print(f"Signal score >= {rules['minimum_score']} | SPY {rules['regime']} | "
           f"minimum T1/R {rules['minimum_rr']:g} | max hold {rules['hold_sessions']} | "
           f"{rules['cost_bps_per_side']} bps per side")
     if compare:
+        basis = "stop minus zone low" if doc.get("direction") == "short" else "zone high minus stop"
+        print(f"1R = {basis}. Only closed simulations count. Raw prices, no portfolio return.")
+        if doc.get("direction") == "short":
+            print("Hypothetical shorts; no borrow costs, locates, margin, dividends or short-sale restrictions modelled.")
         print("Entry   Days Setups Closed Missed Pending Blocked  Mean R  Profit factor  Max DD (R)")
         for item in reports:
             config, stats, counts = item["rules"], item["stats"], item["outcomes"]
@@ -71,5 +76,8 @@ def render_one(doc, details):
                 note += f" ({row['reason']})"
             print(f"{row['signal_day']}  {row['symbol']:<6} {row['score']:>4}   {row['entry_day'] or '-':10}  "
                   f"{entry:>9}  {row['exit_day'] or '-':10}  {price:>8}  {net:>6}  {row['outcome']}{note}")
-    print("1R = zone high minus stop. Only closed simulations count. Raw prices, no portfolio return.")
+    basis = "stop minus zone low" if doc.get("direction") == "short" else "zone high minus stop"
+    print(f"1R = {basis}. Only closed simulations count. Raw prices, no portfolio return.")
+    if doc.get("direction") == "short":
+        print("Hypothetical shorts; no borrow costs, locates, margin, dividends or short-sale restrictions modelled.")
     print("Small, selected sample. Missing data and corporate actions can bias results. No orders placed.")

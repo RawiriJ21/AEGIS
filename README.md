@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.1 preview for macOS
+Stock Trading Indicator · 0.5.2 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -138,6 +138,57 @@ Revised data, splits, universe selection and missing trades can bias it. The rep
 not estimate future win probability or portfolio performance. Avoid choosing a threshold
 from this sample and treating its result as independent evidence.
 
+## 0.5.2 — experimental bearish breakdown research
+
+The default remains long-only (`swing.long.v1`). Explicitly select the independent
+`swing.short.breakdown.v1` hypothesis for short candidates and simulated trades.
+Compare the two directions with separate runs; their scores are not calibrated
+probabilities. No snapshot migration, keys, network or orders are required.
+
+```bash
+python -B market.py swing --run 4 --as-of 2026-12-18 --direction short --details
+python -B market.py swing --run 4 --direction short --find-replay --min-rr 1.5
+python -B market.py backtest --run 4 --direction short --compare-entries
+python -B market.py backtest --run 4 --direction short --compare-entries --min-score 60 --min-rr 1.5
+python -B market.py backtest --run 4 --direction short --compare-entries --min-score 60 --regime bearish --min-rr 1.5
+```
+
+- The same daily liquidity, prior 20 sessions, indicator history, benchmark and gap checks apply.
+  A short setup must close strictly below the prior 20-session low; a red candle, wick below support
+  or close equal to support alone does not qualify.
+- Freeze a retest zone just below broken support (its upper edge), up to a quarter ATR wide,
+  bounded by the signal close. Place invalidation one ATR above support. Target 1 is half
+  the prior 20-session range below support; target 2 is the full range below support.
+  Reject invalid or nonpositive prices. Integer cents and unrounded R comparisons are unchanged.
+- Bearish trend and momentum checks use price below SMA20/EMA20, negative 20-session move,
+  RSI 30–50, negative MACD and histogram; the structure checks use lower highs, lower half
+  of the range and distance to the entry ceiling. Mixed and bearish SPY regimes receive
+  the directional market points. Liquidity and R weights remain unchanged.
+- Review a later close against the original levels. A high at or above the stop invalidates.
+  A close below the zone within one ATR is approaching; do not chase price.
+- Offline short fills use an opening price in the frozen zone, or a hypothetical upward
+  touch from below at the zone floor. An open above the zone expires that entry.
+  On the touch day, a low at target might precede the fill; the close must confirm the
+  target, otherwise the normal hold/timeout applies. Stop first on ambiguous bars.
+  Adverse gaps use the worse opening price, favourable gaps are capped at target 1.
+  Fixed 1R is stop minus the zone floor. Gross R is (entry minus exit)/1R; costs
+  reduce R in both directions. Only closed simulations enter performance metrics.
+- Short sizing is disabled. Borrow availability, borrow cost, margin, dividends,
+  short-sale restrictions and actual fills are not modelled. This is a testable research
+  hypothesis, not evidence of shortability or a deployable trading system.
+
+### Roadmap after short baseline
+
+1. Validate both directions independently on the same saved Market History and IEX
+   snapshots; compare unrestricted, score/R-filtered and regime-filtered runs, including
+   missed fills, pending outcomes and data-quality blocks. Preserve the v0.5.1 long baseline.
+2. Strengthen history import (pagination and multi-year storage), corporate-action
+   and gap classification, distinguish adjusted from raw prices, and add cross-provider
+   verification. Do not mix provider prices or volumes.
+3. Expand the universe and reserve unseen dates for validation before tuning scores.
+   Add short pullbacks, explicit borrow/shortability and financing models only as separate
+   hypotheses, after the breakdown-only baseline has been measured.
+
 ## Try the 0.4 swing scanner
 
 `swing` replays one saved daily snapshot offline. Use a run containing SPY and the instruments of interest. The first command ranks the watchlist. The second explains one ticker. The third returns the same research in a machine-readable form. Replace the example run and session with yours.
@@ -150,7 +201,7 @@ python -B market.py swing --run 4 --as-of 2026-12-18 --format json
 
 Without a run or date, AEGIS checks the latest snapshot against the latest expected session. Use `scan` to inspect the underlying data. No additional packages, accounts or database conversion are needed.
 
-**Research only.** The long-only model `swing.long.v1` uses provisional weights. A score measures how many rules a scenario meets. It has no calibrated relationship to a return or probability of success. Even a high score can have a first target below 1R. Backtesting, execution costs, corporate-action adjustments and live quotes remain outside this model.
+**Research only.** The default long-only model `swing.long.v1` uses provisional weights. A score measures how many rules a scenario meets. It has no calibrated relationship to a return or probability of success. Even a high score can have a first target below 1R. Backtesting, execution costs, corporate-action adjustments and live quotes remain outside this model.
 
 ### Entry review and minimum reward relative to risk
 

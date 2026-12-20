@@ -8,14 +8,16 @@ from sessions import DAYS, expected
 
 from .entry import assess, minimum_rr, unavailable
 from .levels import public_levels, scenario
-from .scoring import MODEL, WEIGHTS, regime, score
+from .scoring import MODEL, SHORT_MODEL, WEIGHTS, regime, score
 
 
-def evaluate(row, market, budget, minimum, record, check_on):
+def evaluate(row, market, budget, minimum, record, check_on, direction="long"):
     state = row["state"]
     result = dict(symbol=row["symbol"], kind=row["kind"], screen_state=state,
                   state=state, reasons=row["reasons"], gaps=row["gaps"],
                   score=None, components=None, levels=None, whole_shares=None, cautions=[], entry=None)
+    if direction == "short":
+        result["direction"] = direction
     if state != "qualified":
         return result
     info = row["indicators"]
@@ -26,7 +28,7 @@ def evaluate(row, market, budget, minimum, record, check_on):
     if market == "unknown":
         result.update(state="missing_benchmark", reasons=["Need valid SPY in this snapshot"])
         return result
-    plan, reason = scenario(row)
+    plan, reason = scenario(row, direction)
     if plan is None:
         result.update(state="no_setup", reasons=[reason])
         return result
@@ -42,11 +44,14 @@ def evaluate(row, market, budget, minimum, record, check_on):
         elif is_gap(bars[-2], bars[-1]):
             observation = unavailable("Next open gapped at least 25%. Review corporate actions")
         else:
-            observation = assess(plan, minimum, close=bars[-1].close, low=bars[-1].low)
-    if observation["status"] == "monitoring" and observation["side"] == "above":
-        result["cautions"].append("Close is more than one ATR above the entry zone")
-    if market == "bearish":
-        result["cautions"].append("SPY trend is bearish")
+            observation = assess(plan, minimum, close=bars[-1].close, low=bars[-1].low, high=bars[-1].high)
+    away = "below" if direction == "short" else "above"
+    if observation["status"] == "monitoring" and observation["side"] == away:
+        result["cautions"].append(f"Close is more than one ATR {away} the entry zone")
+    if market == ("bullish" if direction == "short" else "bearish"):
+        result["cautions"].append(f"SPY trend is {market}")
+    if direction == "short":
+        result["cautions"].append("Hypothetical short only; borrow availability and margin not checked")
     result.update(state="ranked", score=total, components=parts, levels=public_levels(plan),
                   entry=observation)
     if budget is not None and observation["group"] in ("in_zone", "watchlist"):
@@ -55,8 +60,12 @@ def evaluate(row, market, budget, minimum, record, check_on):
 
 
 def build_swing(num, record, now, as_of=None, selection=None, budget=None, *,
-                min_rr=0, check_on=None):
+                min_rr=0, check_on=None, direction="long"):
     """A ticker subset can use SPY outside the selection, never outside this run."""
+    if direction not in ("long", "short"):
+        raise ValueError("Invalid direction")
+    if direction == "short" and budget is not None:
+        raise ValueError("Short sizing is not implemented")
     minimum = minimum_rr(min_rr)
     doc = build_report(num, record, now, as_of, selection, details=True)
     if check_on is not None:
@@ -73,7 +82,7 @@ def build_swing(num, record, now, as_of=None, selection=None, budget=None, *,
     if spy is None and "SPY" in record["symbols"]:
         spy = build_report(num, record, now, as_of, "SPY")["rows"][0]
     market = regime(spy)
-    results = [evaluate(row, market, budget, minimum, record, check_on) for row in doc["rows"]]
+    results = [evaluate(row, market, budget, minimum, record, check_on, direction) for row in doc["rows"]]
     # For equal scores, use the ticker without a second volume comparison.
     results.sort(key=lambda r: (-(r["score"] if r["score"] is not None else -1), r["symbol"]))
     ranked = sum(r["state"] == "ranked" for r in results)
@@ -86,8 +95,8 @@ def build_swing(num, record, now, as_of=None, selection=None, budget=None, *,
     status = "COMPLETE"
     if incomplete:
         status = "UNAVAILABLE" if incomplete == len(results) else "PARTIAL"
-    return dict(schema="aegis.swing.v1", version=doc["version"], model=MODEL,
-                research_only=True, backtested=False, currency="USD", source=doc["source"],
+    return dict(schema="aegis.swing.v1", version=doc["version"], model=SHORT_MODEL if direction == "short" else MODEL,
+                direction=direction, research_only=True, backtested=False, currency="USD", source=doc["source"],
                 session=doc["session"], replay=doc["replay"], run=num, started=doc["started"],
                 close_basis=doc["close_basis"], adjusted=False, benchmark="SPY", regime=market,
                 weights=dict(WEIGHTS), status=status, screen_status=doc["status"],
@@ -98,8 +107,10 @@ def build_swing(num, record, now, as_of=None, selection=None, budget=None, *,
                 rows=results)
 
 
-def find_replay(num, record, now, selection=None, *, min_rr=0):
+def find_replay(num, record, now, selection=None, *, min_rr=0, direction="long"):
     """Choose the newest qualifying signal before examining its follow-up."""
+    if direction not in ("long", "short"):
+        raise ValueError("Invalid direction")
     started = datetime.fromisoformat(record["started"])
     if started > now:
         raise ValueError("Snapshot time is in the future. Check the system clock.")
@@ -115,15 +126,15 @@ def find_replay(num, record, now, selection=None, *, min_rr=0):
         day = bar.session
         if day >= last:
             continue
-        signal = build_swing(num, record, now, day, selection, min_rr=minimum)
+        signal = build_swing(num, record, now, day, selection, min_rr=minimum, direction=direction)
         searched += 1
         groups = signal["entry_review"]["groups"]
         if groups["in_zone"] or groups["watchlist"]:
             check = DAYS[bisect_right(DAYS, day)]
-            result = build_swing(num, record, now, day, selection, min_rr=minimum, check_on=check)
+            result = build_swing(num, record, now, day, selection, min_rr=minimum, check_on=check, direction=direction)
             result["replay_search"] = dict(sessions_checked=searched,
                                            signal_candidates=groups["in_zone"] + groups["watchlist"])
             return result
-    return dict(schema="aegis.replay_search.v1", run=num, source=record["source"],
+    return dict(schema="aegis.replay_search.v1", run=num, source=record["source"], direction=direction,
                 status="NO_MATCH", sessions_checked=searched, minimum_rr=float(minimum),
                 message="No earlier ranked setup met the selected filters in this snapshot.")

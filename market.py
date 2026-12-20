@@ -1,4 +1,4 @@
-"""AEGIS 0.5.1 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.2 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -174,6 +174,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
     ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
+    ap.add_argument("--direction", choices=("long", "short"), help="Research direction for swing or backtest (default long)")
     ap.add_argument("--min-rr", type=minimum_rr, metavar="R",
                     help="Minimum target 1 reward/risk for swing or backtest (default 0)")
     ap.add_argument("--hold", type=int, help="Backtest holding limit in sessions (1-20, default 5)")
@@ -210,6 +211,10 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     elif args.compare_entries or any(v is not None for v in (args.hold, args.cost_bps, args.entry,
                                                             args.valid_days, args.min_score, args.regime)):
         ap.error("Entry, regime, score, cost and hold options require backtest")
+    if args.action not in ("swing", "backtest") and args.direction is not None:
+        ap.error("--direction requires swing or backtest")
+    if args.direction == "short" and args.size:
+        ap.error("--size is not implemented for shorts")
     if args.action not in ("swing", "backtest") and args.min_rr is not None:
         ap.error("--min-rr requires swing or backtest")
     if args.action != "swing" and args.check_on:
@@ -265,11 +270,12 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                            valid_days=window_days if args.valid_days is None else args.valid_days,
                            min_score=args.min_score or 0, regime=args.regime or "any",
                            min_rr=args.min_rr or 0, hold=5 if args.hold is None else args.hold,
-                           cost_bps=5 if args.cost_bps is None else args.cost_bps)
+                           cost_bps=5 if args.cost_bps is None else args.cost_bps,
+                           direction=args.direction or "long")
         elif args.find_replay:
-            doc = find_replay(num, record, clock, args.symbols, min_rr=args.min_rr or 0)
+            doc = find_replay(num, record, clock, args.symbols, min_rr=args.min_rr or 0, direction=args.direction or "long")
         elif args.action == "swing":
-            options = dict(min_rr=args.min_rr or 0, check_on=args.check_on)
+            options = dict(min_rr=args.min_rr or 0, check_on=args.check_on, direction=args.direction or "long")
             doc = build_swing(num, record, clock, args.as_of, args.symbols, **options)
             groups = doc["entry_review"]["groups"]
             if args.size and (groups["in_zone"] or groups["watchlist"]):

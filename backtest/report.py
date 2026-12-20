@@ -7,9 +7,9 @@ from sessions import DAYS, expected
 from swing.entry import minimum_rr
 from swing.levels import cents
 from swing.report import build_swing
-from swing.scoring import MODEL as SIGNAL_MODEL
+from swing.scoring import MODEL as SIGNAL_MODEL, SHORT_MODEL
 
-from .execution import MODEL, TOUCH, simulate
+from .execution import MODEL, TOUCH, SHORT_TOUCH, simulate
 
 
 def performance(rows):
@@ -40,7 +40,9 @@ def performance(rows):
 
 
 def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, cost_bps=5,
-             entry_model="open", valid_days=1, min_score=0, regime="any", compare=False):
+             entry_model="open", valid_days=1, min_score=0, regime="any", compare=False, direction="long"):
+    if direction not in ("long", "short"):
+        raise ValueError("Invalid direction")
     if type(hold) is not int or not 1 <= hold <= 20:
         raise ValueError("Hold must be 1 to 20 sessions")
     if type(cost_bps) is not int or not 0 <= cost_bps <= 100:
@@ -72,7 +74,7 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
     states, history, signals, issues = Counter(), {}, [], []
     partial_days = 0
     for i, day in enumerate(days):
-        doc = build_swing(num, record, now, day, selection, min_rr=minimum)
+        doc = build_swing(num, record, now, day, selection, min_rr=minimum, direction=direction)
         partial_days += doc["status"] != "COMPLETE"
         for row in doc["rows"]:
             sym = row["symbol"]
@@ -92,13 +94,15 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
                     history[sym] = {b.session: b for b in saved_bars(record, sym, end)}
                 signals.append((i, row, doc["regime"]))
     common = dict(version=doc["version"], source=doc["source"], run=num, research_only=True,
-                  adjusted=False, currency="USD", signal_model=SIGNAL_MODEL, started=doc["started"],
+                  adjusted=False, currency="USD", signal_model=SHORT_MODEL if direction == "short" else SIGNAL_MODEL,
+                  direction=direction, started=doc["started"],
                   first_signal_date=str(days[0]), through=str(end), sessions=len(days),
                   partial_sessions=partial_days, symbols=sorted(r["symbol"] for r in doc["rows"]),
                   quality_issues=issues)
     rules = dict(hold_sessions=hold, cost_bps_per_side=cost_bps, minimum_rr=float(minimum),
                  minimum_score=min_score, regime=regime,
-                 risk_basis="zone_high_minus_stop", ambiguous_bar="stop_first")
+                 risk_basis="stop_minus_zone_low" if direction == "short" else "zone_high_minus_stop",
+                 ambiguous_bar="stop_first")
 
     def run(model, window):
         return evaluate(common, rules, states.copy(), history, days, signals, model, window)
@@ -122,11 +126,12 @@ def evaluate(common, rules, states, history, days, signals, model, window):
         states["tested"] += 1
         levels = row["levels"]
         plan = {k: cents(levels[k]) for k in ("entry_low", "entry_high", "invalidation", "target1")}
+        plan["direction"] = common["direction"]
         prices = history[sym]
         result, busy[sym] = simulate(plan, prices[day], days[i+1:], prices, rules["hold_sessions"],
                                     rules["cost_bps_per_side"], entry_model=model, valid_days=window)
         rows.append(dict(signal_day=str(day), symbol=sym, score=row["score"], regime=regime,
-                         levels=levels, **result))
+                         direction=common["direction"], levels=levels, **result))
     stats = performance(rows)
     for row in rows:
         for key in ("gross_r", "net_r"):
@@ -137,6 +142,6 @@ def evaluate(common, rules, states, history, days, signals, model, window):
     if not rows and status == "COMPLETE":
         status = "NO_MATCH"
     return dict(common, schema="aegis.backtest.v1", status=status,
-                execution_model=MODEL if model == "open" else TOUCH,
+                execution_model=MODEL if model == "open" else (SHORT_TOUCH if common["direction"] == "short" else TOUCH),
                 rules=dict(rules, entry_model=model, valid_days=window),
                 screening=dict(states), outcomes=dict(outcomes), stats=stats, rows=rows)
