@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.7 preview for macOS
+Stock Trading Indicator · 0.5.8 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **history-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -69,6 +69,57 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.5.8 — Reconcile archived trades and stock splits
+
+Reuse the archive number from `history-refresh`. The first command works offline.
+The optional second command requests [Alpaca corporate actions](https://docs.alpaca.markets/us/reference/corporateactions-1)
+using the hidden paper credentials. The last command runs the same audit with saved split data.
+Change `--direction long` to `--direction short` for the short model.
+
+```bash
+python -B market.py backtest --archive 1 --holdout 2025-01-02 --direction long --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --cost-bps 5 --audit
+python -B market.py splits-refresh --archive 1
+python -B market.py backtest --archive 1 --holdout 2025-01-02 --direction long --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --cost-bps 5 --splits latest
+```
+
+### What the audit checks
+
+- Recount symbol-days, reviewed dates, setups and outcomes. Check closed entry and exit
+  prices against the saved bars and frozen levels. Recalculate gross R, costs, net R,
+  win/loss counts, mean, profit factor, worst trade and exit-day drawdown before
+  display rounding. A disagreement blocks the report. This checks internal consistency.
+  It cannot verify vendor accuracy, actual fills or the order of intraday prices.
+- Read the worst close in each period alongside its stop, exit open and modelled costs.
+  An ordinary stop can lose more than 1R after costs. A stop crossed at the next open
+  can lose more than 1R even before costs. The audit lists blocked signals separately.
+- A single opening gap can appear in 20 screening windows. The report separates
+  distinct gaps from affected symbol-days. Split events can also appear without
+  a 25% gap. Check warnings where a closed simulation's indicator history or
+  execution window crosses a split. SPY can affect another symbol's signal.
+- `--format json` adds an `audit` object to each period. `--compare-entries` gets a
+  separate ledger per entry model. The original scores, trades and review flags
+  stay unchanged, including any trades flagged for possible split exposure.
+
+### How split comparisons work
+
+The import requests forward and reverse splits for the archive's tickers. It pads the
+process-date query by 30 calendar days on each side, capped at today in New York.
+It retains only ex-dates inside the archive. Matching uses the exact symbol and ex-date.
+Both processing and ex-date must fall on or before the replay cutoff. A delayed or
+missing record, ticker change or other corporate action can leave a gap unexplained.
+The evidence is retrospective and never enters the strategy.
+
+For one matching record, multiply the previous close by old shares divided by new
+shares. Compare the raw open with that reference before rounding. A residual move
+of at least 25% in either direction remains labelled large. Multiple records on one
+date or missing adjacent bars prevent an automatic calculation. No adjusted series
+is written. Dividends, spin-offs and other actions remain outside this check.
+
+The separate owner-only `splits.sqlite3` stores completed runs. `--splits latest`
+selects the newest saved split run for the specified archive. Pin a run number
+for repeatable comparisons. A failed refresh saves nothing. After a failure,
+use `--audit` alone to check prices and arithmetic without any split lookup.
 
 ## 0.5.7 — Multi-year backtests and a separate holdout
 
@@ -480,8 +531,8 @@ python -B market.py backtest --run 4 --direction short --compare-entries --min-s
 1. Validate both directions independently on the same saved Market History and IEX
    snapshots; compare unrestricted, score/R-filtered and regime-filtered runs, including
    missed fills, pending outcomes and data-quality blocks. Preserve the v0.5.1 long baseline.
-2. Validate historical feed coverage on the Mac. Improve corporate-action and gap
-   classification, distinguish adjusted from raw prices, and extend the offline gap comparison to full-session
+2. Check live split records against the saved archive. Expand corporate-action coverage
+   and extend the offline gap comparison to full-session
    cross-provider verification. Do not mix provider prices or volumes.
 3. Expand the universe and reserve unseen dates for validation before tuning scores.
    Add short pullbacks, explicit borrow/shortability and financing models only as separate

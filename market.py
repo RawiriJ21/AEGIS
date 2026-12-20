@@ -1,4 +1,4 @@
-"""AEGIS 0.5.7 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.8 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -14,6 +14,8 @@ import time
 
 import aegis
 import archive
+import splits
+from backtest import audit
 from feeds import AlpacaIEX, FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit
 from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
@@ -192,9 +194,9 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "history-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
+    ap.add_argument("action", choices=["refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
-                    help="Only refresh, history-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+                    help="Only refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
     ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for scan, swing or backtest")
@@ -204,7 +206,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--start", type=date.fromisoformat, help="First New York date for history-refresh or news-refresh")
     ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for history-refresh or news-refresh")
     ap.add_argument("--feed", choices=("sip", "iex"), help="Historical Alpaca feed (history-refresh only, default sip)")
-    ap.add_argument("--archive", type=int, help="Offline multi-year history ID for backtest")
+    ap.add_argument("--archive", type=int, help="Saved history ID for backtest or splits-refresh")
+    ap.add_argument("--audit", action="store_true", help="Recheck archive counts, trade prices and net R")
+    ap.add_argument("--splits", metavar="RUN", help="Audit against saved splits for this archive by ID or latest")
     ap.add_argument("--holdout", type=date.fromisoformat, help="First US signal session for a separate holdout backtest")
     ap.add_argument("--diagnostics", action="store_true", help="Show filter, gap and return diagnostics for backtest")
     ap.add_argument("--compare-gaps", metavar="RUN", help="Check gaps against a saved opposite feed run ID or latest")
@@ -240,8 +244,18 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             ap.error("history-refresh requires --symbols, --start and --end. Only --feed and --format are optional")
     elif args.feed is not None:
         ap.error("--feed requires history-refresh")
-    if args.action != "backtest" and (args.archive is not None or args.holdout):
-        ap.error("--archive and --holdout require backtest")
+    if args.action == "splits-refresh":
+        allowed = {"action", "archive", "format"}
+        if not args.archive or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
+            ap.error("splits-refresh requires --archive. Only --format is optional")
+    elif args.action != "backtest" and (args.archive is not None or args.holdout):
+        ap.error("--archive requires backtest or splits-refresh. --holdout requires backtest")
+    if args.splits is not None:
+        if not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.splits):
+            ap.error("Use --splits with a positive split run ID or latest")
+        args.audit = True
+    if args.audit and (args.action != "backtest" or args.archive is None):
+        ap.error("--audit and --splits require backtest --archive")
     if args.archive is not None and (not 1 <= args.archive < 10**18 or args.run is not None
                                      or args.source or args.compare_gaps is not None):
         ap.error("Use a positive --archive ID without --run, --source or --compare-gaps")
@@ -392,10 +406,25 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         elif args.archive is not None:
             num, raw = snapshots.load(archive.SOURCE, args.archive, root)
             record = archive.History(raw)
+            if args.action == "splits-refresh":
+                if datetime.fromisoformat(record["started"]) > start:
+                    raise ValueError("Archive time is in the future")
+                saved = splits.collect(num, record, start, paper_credentials())
+                run = snapshots.save(saved, root)
+                if args.format == "json":
+                    print(json.dumps(dict(saved, run=run)))
+                else:
+                    print(f"Alpaca split run {run} | archive {num} | {len(saved['events'])} records | "
+                          f"{saved['pages']} page(s) | retrospective")
+                    for e in saved["events"]:
+                        print(f"{e['symbol']} {e['ex_date']} | {e['kind']} {e['new_rate']} for {e['old_rate']}")
+                    print("Missing records do not rule out a corporate action. Raw prices unchanged.")
+                return 0
         else:
             num, record = snapshots.load(provider.name, args.run, root)
         clock = now or datetime.now(timezone.utc)
         if args.action == "backtest":
+            split_run = splits.load(root, args.splits, num, record, clock) if args.splits else None
             window_days = 3 if args.entry == "touch" or args.compare_entries else 1
             doc = backtest(num, record, clock, args.symbols, as_of=args.as_of, holdout=args.holdout,
                            entry_model=args.entry or "open", compare=args.compare_entries,
@@ -415,6 +444,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         else:
             doc = build_report(num, record, clock, args.as_of, args.symbols, args.details,
                                interval=args.interval or "1d", history=args.history or 100)
+        if args.audit:
+            for period_doc in doc.get("periods", {"full": doc}).values():
+                audit.attach(period_doc, record, split_run)
         result = doc
         news_run = news.load(root, args.news, clock) if args.news else None
         sec_run = sec.load(root, args.sec, clock) if args.sec else None
@@ -451,6 +483,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 continue
             if args.action == "backtest":
                 render_backtest(doc, args.details)
+                if args.audit:
+                    audit.render(doc)
             elif args.action == "swing":
                 render_swing(doc, args.details)
             else:
