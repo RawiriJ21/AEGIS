@@ -48,7 +48,7 @@ def clean(value, limit):
     return value
 
 
-def article(row, symbols):
+def article(row, symbols, *, summaries=False):
     """Keep only the fields we display or use for matching, never HTML or full text."""
     key, tags = row["id"], row["symbols"]
     if type(key) is not int or not 0 < key < 2**63 or not isinstance(tags, list):
@@ -64,13 +64,21 @@ def article(row, symbols):
             or not parsed.hostname or parsed.netloc.lower() != parsed.hostname
             or not re.fullmatch("[a-z0-9.-]+", parsed.hostname)):
         raise ValueError
-    return dict(id=key, symbols=sorted(set(tags).intersection(symbols)),
+    extra = {}
+    if summaries and row.get("summary"):
+        try:
+            summary = clean(row["summary"], 1600)
+            if "<" not in summary and ">" not in summary:
+                extra["summary"] = summary
+        except ValueError:
+            pass  # Keep a usable headline if the optional abstract is unsuitable.
+    return dict(extra, id=key, symbols=sorted(set(tags).intersection(symbols)),
                 source=clean(row["source"], 120), headline=clean(row["headline"], 1200),
                 url=url, created_at=created.isoformat(),
                 updated_at=updated.isoformat(timespec="microseconds"))
 
 
-def collect(symbols, start, end, paper):
+def collect(symbols, start, end, paper, *, summaries=False):
     if (not symbols or not set(symbols) <= feeds.UNIVERSE.keys() or not paper
             or not start < end <= start + timedelta(days=32)):
         raise ValueError("Expected approved tickers, paper access and a bounded news window")
@@ -86,7 +94,7 @@ def collect(symbols, start, end, paper):
                 raise ValueError
             for row in rows:
                 try:
-                    item = article(row, symbols)
+                    item = article(row, symbols, summaries=summaries)
                 except (TypeError, ValueError, KeyError, OverflowError):
                     skipped += 1
                     continue
@@ -154,7 +162,7 @@ def load(root, run, now):
                 or type(record["skipped"]) is not int or type(record["pages"]) is not int):
             raise ValueError
         for item in record["articles"]:
-            if (dict(article(item, record["symbols"]), first_seen=item["first_seen"]) != item
+            if (dict(article(item, record["symbols"], summaries=True), first_seen=item["first_seen"]) != item
                     or not stamp(item["updated_at"]) <= stamp(item["first_seen"]) <= captured):
                 raise ValueError
         return dict(record, run=number)

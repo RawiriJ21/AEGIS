@@ -5,6 +5,7 @@ from aegis import NY, NZ
 from archive import History
 from feeds import FEEDS
 import news_context
+import editorial
 import research
 import scenarios
 import sec_context
@@ -74,13 +75,14 @@ def _summary(rows, benchmark):
     headline = "No comparable closes in this selection"
     if len(changes) == 1:
         value, symbol = changes[0]
-        headline = f"{symbol} returned {value:+.2f}% for the session."
+        headline = f"{symbol} returned {editorial.percent(value)} for the session."
     elif changes:
         top, bottom = max(changes), min(changes)
         if top[0] == bottom[0]:
-            headline = f"All {len(changes)} comparable symbols returned {top[0]:+.2f}%."
+            headline = f"All {len(changes)} comparable symbols returned {editorial.percent(top[0])}."
         else:
-            headline = f"{top[1]} led at {top[0]:+.2f}%. {bottom[1]} trailed at {bottom[0]:+.2f}%."
+            headline = (f"{top[1]} led at {editorial.percent(top[0])}. "
+                        f"{bottom[1]} trailed at {editorial.percent(bottom[0])}.")
     return dict(headline=headline, advancing=advancing, declining=declining,
                 flat=len(changes)-advancing-declining, comparable=len(changes),
                 total=len(rows), qualified=sum(r["state"] == "qualified" for r in rows),
@@ -88,7 +90,7 @@ def _summary(rows, benchmark):
 
 
 def build(number, record, now, day, edition, *, selection=None, holdings=None, events=None,
-          news=None, sec=None, speculate=False, split_run=None):
+          news=None, sec=None, speculate=False, split_run=None, newsletter=False):
     end, after, cutoff = _window(day, edition, now)
     source = record if isinstance(record, History) else FEEDS[record["source"]]
     if isinstance(record, History) and end > record.end:
@@ -120,7 +122,7 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
         if events is not None:
             row["research"] = [{k: v for k, v in m.items() if k != "reason"} for m in matches]
         if news is not None:
-            row["news"] = news_context.lookup(news, sym, after, cutoff)
+            row["news"] = news_context.lookup(news, sym, after, cutoff, summaries=newsletter)
         if sec is not None:
             row["sec"] = sec_context.lookup(sec, sym, cutoff, after)
         if speculate:
@@ -152,9 +154,12 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
     if sec:
         sources["sec"] = dict(run=sec["run"], captured=sec["captured"],
                               includes_late_notices=sec.get("includes_late_notices", False))
-    return dict(schema="aegis.brief.v1", version=scan["version"], edition=edition, session=str(day),
+    doc = dict(schema="aegis.brief.v1", version=scan["version"], edition=edition, session=str(day),
                 price_session=str(end), after=after.astimezone(NY).isoformat(), cutoff=cutoff.isoformat(),
                 auckland=cutoff.astimezone(NZ).isoformat(), source=scan["source"], run=number,
                 archive=isinstance(record, History), started=scan["started"], status=scan["status"],
                 close_basis=scan["close_basis"], summary=summary, rows=rows, sources=sources,
                 speculation=speculate, research_only=True)
+    if newsletter:
+        doc["newsletter"] = editorial.compose(doc, record)
+    return doc

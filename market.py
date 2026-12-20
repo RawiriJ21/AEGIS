@@ -1,4 +1,4 @@
-"""AEGIS 0.6.0 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.1 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -200,6 +200,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("action", choices=["brief", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
                     help="Only refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+    ap.add_argument("--newsletter", action="store_true", help="Write a story-led brief with historical comparisons")
+    ap.add_argument("--summaries", action="store_true", help="Save optional short provider abstracts on news-refresh")
     ap.add_argument("--edition", choices=("morning", "evening"), help="US watchlist brief edition")
     ap.add_argument("--holdings", help="Comma-separated tickers to highlight in a brief, no quantities")
     ap.add_argument("--source", choices=tuple(FEEDS))
@@ -246,15 +248,17 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.summaries and args.action != "news-refresh":
+        ap.error("--summaries requires news-refresh")
     if args.action == "brief":
-        allowed = {"action", "edition", "holdings", "run", "source", "archive", "as_of", "symbols",
+        allowed = {"action", "edition", "newsletter", "holdings", "run", "source", "archive", "as_of", "symbols",
                    "format", "news", "sec", "research", "speculate", "details", "splits"}
         if (not args.edition or not args.as_of or (args.run is None) == (args.archive is None)
                 or (args.run is not None and not 1 <= args.run < 10**18)
                 or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
             ap.error("brief requires --edition, --as-of and exactly one positive --run or --archive")
-    elif args.edition or args.holdings is not None or args.format == "html":
-        ap.error("--edition, --holdings and HTML output require brief")
+    elif args.newsletter or args.edition or args.holdings is not None or args.format == "html":
+        ap.error("--newsletter, --edition, --holdings and HTML output require brief")
     portfolio = None
     overrides = {k: v for k, v in vars(args).items()
                  if k in ("risk_bps", "max_risk_bps", "max_positions") and v is not None}
@@ -305,9 +309,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                                  or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.sec)):
         ap.error("--sec requires a positive SEC run ID or latest on filings, brief, scan, swing or backtest")
     if args.action == "news-refresh":
-        allowed = {"action", "symbols", "start", "end", "format"}
+        allowed = {"action", "symbols", "start", "end", "format", "summaries"}
         if not args.symbols or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
-            ap.error("news-refresh requires --symbols, --start and --end. Only --format is optional")
+            ap.error("news-refresh requires --symbols, --start and --end. Optional flags are --format and --summaries")
     elif args.action != "history-refresh" and (args.start or args.end):
         ap.error("--start and --end require news-refresh or history-refresh")
     if args.news is not None and (args.action not in ("brief", "scan", "swing", "backtest")
@@ -397,16 +401,20 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         if args.action == "news-refresh":
             symbols = select(FEEDS[AlpacaIEX.name], args.symbols)
             begin, end = news.interval(args.start, args.end, start)
-            result = news.collect(symbols, begin, end, paper_credentials())
+            result = news.collect(symbols, begin, end, paper_credentials(), summaries=args.summaries)
             captured = now or datetime.now(timezone.utc)
             number = news.save(result, root, captured)
             summary = {k: v for k, v in result.items() if k != "articles"}
+            if args.summaries:
+                summary["summaries"] = sum("summary" in a for a in result["articles"])
             summary.update(run=number, versions=len(result["articles"]), captured=captured.isoformat())
             if args.format == "json":
                 print(json.dumps(summary))
             else:
                 print(f"Alpaca news run {number} | {','.join(symbols)} | {begin.isoformat()} to {end.isoformat()}")
                 print(f"{summary['versions']} article versions | {result['pages']} page(s) | skipped {result['skipped']}")
+                if args.summaries:
+                    print(f"Provider summaries saved · {summary['summaries']}")
                 if result["skipped"]:
                     print("Partial coverage. Some records were invalid, unrelated or outside the update window.")
                 if not result["articles"]:
@@ -461,6 +469,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             split_run = splits.load(root, args.splits, num, record, clock) if args.splits else None
             doc = brief.build(num, record, clock, args.as_of, args.edition, selection=args.symbols,
                               holdings=args.holdings, events=events, speculate=args.speculate, split_run=split_run,
+                              newsletter=args.newsletter,
                               news=news.load(root, args.news, clock) if args.news else None,
                               sec=sec.load(root, args.sec, clock) if args.sec else None)
             if args.format == "json":

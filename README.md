@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.0 preview for macOS
+Stock Trading Indicator · 0.6.1 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -69,6 +69,69 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.1 — Read the market newsletter
+
+Add `--newsletter` to either brief. The morning edition leads with the previous
+close and overnight developments through 09:00 New York time. The evening
+edition leads with the day's events and examines the move from open to close.
+Both use the existing price and evidence cutoffs below.
+
+```bash
+python -B market.py brief --run 4 --as-of 2026-11-23 --edition morning --symbols NVDA,SPY,QQQ --news 1 --sec 2 --research examples/research.json --newsletter --speculate
+
+report="$(mktemp -d)/AEGIS-newsletter.html"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition evening --symbols AMD,QQQ,SPY --research examples/archive-gaps.json --splits 1 --newsletter --speculate --format html > "$report"
+open "$report"
+```
+
+Use your own saved IDs. The AMD replay is expected to show a gap under review
+if the archive contains the raw price jump. Open the file separately even when
+the command returns 2. Remove `--speculate` to omit the outlook. Use
+`--details` to append the full watchlist or omit `--newsletter` for the original brief.
+JSON keeps the original rows and adds a `newsletter` object with schema
+`aegis.newsletter.v1`, sources and the dates behind historical comparisons.
+
+### How the editor works
+
+- A local rules engine selects up to three stories. Direct research, material
+  gaps, thematic context, filings and relevant headlines take priority over
+  prices alone. Holdings break ties before relative moves and volume. Shared
+  events or topics get one lead. A quiet session gets at most one price story.
+  This is a watchlist view. A handful of names cannot establish market-wide sentiment.
+- The text compares SPY and QQQ when available. It checks publication timing,
+  quotes selected headlines, interprets comparable SEC figures and labels
+  unresolved claims. Themes such as cybersecurity come from keywords and
+  curated tags. A headline, a keyword and a filing code can each be ambiguous.
+  Check the linked sources. Retrospective evidence can include later revisions.
+- With `--speculate`, the outlook can include a possible mechanism, a price
+  scenario and a counterexample. Rows under gap review have no price scenario
+  or historical estimate. A business question may still appear. No part of the
+  newsletter changes scores, simulated trades or risk limits.
+- History uses up to 756 prior US sessions in the same price file. Match the
+  sign and size of the latest daily return. Absolute bands start at 0%, 1%, 3%
+  and 5%, with flat closes separate. Both the matching move and the next
+  session must finish before the reference date. Skip missing bars and opening
+  gaps of at least 25% across either step. With at least ten matches, report
+  the number of higher next closes and the median next-session raw return.
+  The sample can overlap and reflects similar price moves only. It cannot
+  estimate how often a particular news event will recur or produce a profit.
+
+### Optional provider summaries
+
+Existing headline archives work as saved. On a new import, opt in to retain
+short provider summaries in the private news database.
+
+```bash
+python -B market.py news-refresh --symbols NVDA --start 2026-11-20 --end 2026-11-23 --summaries
+```
+
+Use the printed run number with `--news`. Plain text summaries up to 1,600
+characters can inform topic selection after headline relevance checks. Missing,
+oversized or markup-containing summaries leave the headline usable. Different
+stored versions have separate first-receipt times. Newsletter JSON can include
+the saved summary. No article pages are fetched, no model service receives
+data and no edition is sent out. Check rights before sharing any export.
 
 ## 0.6.0 — Morning and evening watchlist briefs
 

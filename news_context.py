@@ -6,7 +6,7 @@ from research import evidence_windows
 from news_relevance import classify, priority
 
 
-def lookup(snapshot, symbol, after, cutoff, limit=3, *, details=False):
+def lookup(snapshot, symbol, after, cutoff, limit=3, *, details=False, summaries=False):
     """Select revisions before deduplication. Timestamp overlap alone cannot establish causation."""
     start, end = stamp(snapshot["start"]), stamp(snapshot["end"])
     if symbol not in snapshot["symbols"] or start > cutoff or end <= after:
@@ -35,6 +35,8 @@ def lookup(snapshot, symbol, after, cutoff, limit=3, *, details=False):
         timing = "observed" if stamp(item["first_seen"]) <= cutoff else "retrospective"
         relevance, topic = classify(symbol, item["headline"])
         group = stories if relevance in ("named", "index_context") else withheld
+        if not summaries and "summary" in item:
+            item = {k: v for k, v in item.items() if k != "summary"}
         group.append(dict(item, timing=timing, revision=stamp(item["created_at"]) <= after,
                           relevance=relevance, topic=topic))
     stories.sort(key=priority, reverse=True)

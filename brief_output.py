@@ -4,6 +4,7 @@ from html import escape
 from urllib.parse import urlsplit
 
 from aegis import NY, NZ
+from editorial import percent
 
 
 def _stamp(value, zone=NY):
@@ -11,7 +12,7 @@ def _stamp(value, zone=NY):
 
 
 def _pct(value):
-    return "—" if value is None else f"{value:+.2f}%"
+    return "—" if value is None else percent(value)
 
 
 def _filing(item):
@@ -120,24 +121,58 @@ article,footer{display:block}footer{border-top:3px solid #142f31;padding-top:14p
 """
 
 
-def render(doc, details=False, *, html=False):
-    def line(tag, text):
-        print(f"<{tag}>{escape(text)}</{tag}>" if html else text)
+PAPER = """
+main{max-width:900px}article{border-top:2px solid #163b3b;padding:24px 0;break-inside:auto}
+article p{font:19px/1.6 Georgia,serif;margin:12px 0}article small{margin:10px 0;font-size:13px}
+article h2{font:normal 32px/1.18 Georgia,serif;letter-spacing:0}
+h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#17605a;margin:20px 0 4px}
+h1,h2,h3,small{break-after:avoid}article p,article small,article h1,article h2{overflow-wrap:anywhere}
+article p:last-of-type{font-weight:bold}div{margin-bottom:15px}
+@media print{article p{font-size:11pt;orphans:3;widows:3}article{padding:10px 0}h1{font-size:26pt}}
+"""
 
-    if html:
-        print('<!doctype html><html lang="en"><meta charset="utf-8">'
-              '<meta name="viewport" content="width=device-width, initial-scale=1">'
-              '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">')
-        line("title", f"AEGIS · {doc['session']} · {doc['edition']}")
-        print(f"<style>{STYLE}</style><body><main><header><b>AEGIS</b>")
-    title = f"{doc['edition'].upper()} BRIEF · {doc['session']} US · {doc['status']}"
-    line("strong", title if html else "AEGIS " + doc["version"] + " | " + title)
-    if html:
-        print("</header>")
-    line("small", f"Cutoff {_stamp(doc['cutoff'])} / {_stamp(doc['auckland'], NZ)}")
-    line("p", f"Raw USD closes through {doc['price_session']}. " +
-         ("Pre-open edition. No current-session prices." if doc["edition"] == "morning"
-          else "Closing edition. After-hours events excluded."))
+
+def _newsletter(doc, line, html, details):
+    issue = doc["newsletter"]
+    morning = doc["edition"] == "morning"
+    line("div", issue["market"])
+    for index, story in enumerate(issue["stories"], 1):
+        print("<article>" if html else "")
+        name = "Before the bell" if morning else "After the close"
+        held = " · Holding" if story["held"] else ""
+        line("small", f"{name}  /  {index:02d}{held}")
+        line("h1" if index == 1 else "h2", story["headline"])
+        for paragraph in story["paragraphs"]:
+            if not html:
+                print()
+            line("p", paragraph)
+        if story["outlook"]:
+            line("h3", "What could change the picture" if html else "\nWhat could change the picture")
+            line("p", " ".join(story["outlook"]))
+        line("h3", "The historical record" if html else "\nThe historical record")
+        line("p", story["tendency"])
+        line("h3", "What to watch" if html else "\nWhat to watch")
+        line("p", story["conclusion"])
+        if story["sources"]:
+            line("h3", "Sources" if html else "\nSources")
+            for source in story["sources"]:
+                url = source["url"]
+                if html and urlsplit(url).scheme == "https":
+                    print(f'<small><a rel="noreferrer noopener" href="{escape(url, quote=True)}">'
+                          f'{escape(source["label"])}</a></small>')
+                else:
+                    line("small", source["label"])
+                    if details and not html:
+                        print(f"  {url}")
+        if html:
+            print("</article>")
+    for note in issue["notes"]:
+        line("small", note)
+    if details:
+        line("h2", "Watchlist appendix")
+
+
+def _watchlist(doc, line, html, details):
     summary = doc["summary"]
     line("h1", summary["headline"])
     for focus in summary["focus"]:
@@ -165,6 +200,32 @@ def render(doc, details=False, *, html=False):
                     print(f"    {url}")
         if html:
             print("</article>")
+
+
+def render(doc, details=False, *, html=False):
+    def line(tag, text):
+        print(f"<{tag}>{escape(text)}</{tag}>" if html else text)
+
+    if html:
+        print('<!doctype html><html lang="en"><meta charset="utf-8">'
+              '<meta name="viewport" content="width=device-width, initial-scale=1">'
+              '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">')
+        line("title", f"AEGIS · {doc['session']} · {doc['edition']}")
+        css = STYLE + PAPER if "newsletter" in doc else STYLE
+        print(f"<style>{css}</style><body><main><header><b>AEGIS</b>")
+    kind = "NEWSLETTER" if "newsletter" in doc else "BRIEF"
+    title = f"{doc['edition'].upper()} {kind} · {doc['session']} US · {doc['status']}"
+    line("strong", title if html else "AEGIS " + doc["version"] + " | " + title)
+    if html:
+        print("</header>")
+    line("small", f"Cutoff {_stamp(doc['cutoff'])} / {_stamp(doc['auckland'], NZ)}")
+    line("p", f"Raw USD closes through {doc['price_session']}. " +
+         ("Pre-open edition. No current-session prices." if doc["edition"] == "morning"
+          else "Closing edition. After-hours events excluded."))
+    if "newsletter" in doc:
+        _newsletter(doc, line, html, details)
+    if "newsletter" not in doc or details:
+        _watchlist(doc, line, html, details)
     print("<footer>" if html else "")
     kind = "archive" if doc["archive"] else "run"
     line("p", f"AEGIS {doc['version']} · {doc['source']} {kind} {doc['run']} · saved from {_stamp(doc['started'])}")
