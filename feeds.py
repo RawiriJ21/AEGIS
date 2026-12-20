@@ -45,7 +45,7 @@ def download(host, path):
     stage = "connecting or sending request"
     try:
         with closing(http.client.HTTPSConnection(host, timeout=12, context=context)) as conn:
-            conn.request("GET", path, headers={"User-Agent": "AEGIS/0.4", "Accept-Encoding": "identity"})
+            conn.request("GET", path, headers={"User-Agent": "AEGIS/0.4.1", "Accept-Encoding": "identity"})
             stage = "waiting for headers"
             response = conn.getresponse()
             if response.status == 429:

@@ -19,6 +19,44 @@ def ask_budget():
         raise ValueError("Private sizing cancelled") from None
 
 
+def render_entry_review(doc):
+    review = doc["entry_review"]
+    groups = review["groups"]
+    floor = review["minimum_rr"]
+    threshold = f"{floor:.6f}".rstrip("0").rstrip(".") + "R" if floor else "off"
+    print(f"\nEntry review at {review['session']} close | Minimum T1/R: {threshold}")
+    if review["next_session"]:
+        print(f"Levels and scores frozen on {doc['session']}. A low at or below invalidation cancels a setup.")
+    print("In zone and passes filter: " + (", ".join(groups["in_zone"]) or "none"))
+    print("Watchlist passing filter: " + (", ".join(groups["watchlist"]) or "none"))
+    if groups["below_min_rr"]:
+        print("Below minimum T1/R: " + ", ".join(groups["below_min_rr"]))
+    print("Symbol     Close    To zone   Side     Setup status          T1/R    Filter")
+    for row in doc["rows"]:
+        entry = row["entry"]
+        if entry is None:
+            continue
+        if entry["status"] == "unavailable":
+            print(f"{row['symbol']:7} unavailable | {entry['reason']}")
+            continue
+        ratio = row["levels"]["reward_risk"]
+        # Show extra digits when a 2-decimal value would obscure a filter decision.
+        label = f"{ratio:.2f}"
+        if floor and float(label) == floor:
+            label = f"{ratio:.6f}"
+        verdict = "pass" if entry["passes_min_rr"] else "below"
+        status = entry["status"].replace("_", " ")
+        distance = f"{entry['distance_pct']:.2f}%"
+        if entry["side"] != "inside" and distance == "0.00%":
+            distance = "<0.01%"
+        print(f"{row['symbol']:7} {entry['close']:8.2f} {distance:>10}   {entry['side']:8} "
+              f"{status:19} {label:>7}    {verdict if floor else 'off'}")
+        if entry["status"] == "invalidated":
+            print(f"  Session low {entry['session_low']:.2f} reached invalidation "
+                  f"{row['levels']['invalidation']:.2f}")
+    print("Distance uses the nearest zone edge as a percentage of the observed close. Review only.")
+
+
 def render_swing(doc, details=False):
     mode = "HISTORICAL REPLAY" if doc["replay"] else "LAST EXPECTED SESSION"
     print(f"AEGIS {doc['version']} | {doc['model']} | {mode} | run {doc['run']}")
@@ -27,7 +65,9 @@ def render_swing(doc, details=False):
           "Long-only research | Experimental score /100 | No backtest or win probability")
     print("Hypothetical next-session levels in raw USD. No fills assumed. Check gaps, splits and feed coverage.")
     if doc["counts"]["ranked"]:
-        print("\nSymbol  Score     Close  Scenario               Entry zone   Invalid        T1        T2    T1/R")
+        render_entry_review(doc)
+        print(f"\nResearch scores on {doc['session']} | All ranked candidates before the entry filter")
+        print("Symbol  Score     Close  Scenario               Entry zone   Invalid        T1        T2    T1/R")
     for row in doc["rows"]:
         if row["state"] != "ranked":
             continue

@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.4 preview for macOS
+Stock Trading Indicator · 0.4.1 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -59,6 +59,31 @@ Without a run or date, AEGIS checks the latest snapshot against the latest expec
 
 **Research only.** The long-only model `swing.long.v1` uses provisional weights. A score measures how many rules a scenario meets. It has no calibrated relationship to a return or probability of success. Even a high score can have a first target below 1R. Backtesting, execution costs, corporate-action adjustments and live quotes remain outside this model.
 
+### Entry review and minimum reward relative to risk
+
+The research score describes the setup. The entry review separately checks where the daily close sits relative to its zone. A high score alone never puts a symbol on the in-zone list. This is an end-of-day research check. There is no live quote or execution signal.
+
+```bash
+python -B market.py swing --run 4 --as-of 2026-12-18 --min-rr 1.5
+python -B market.py swing --run 4 --as-of 2026-12-18 --min-rr 2 --format json
+python -B market.py swing --run 4 --as-of 2026-12-17 --check-on 2026-12-18 --min-rr 1.5
+```
+
+Omit `--min-rr` or set it to zero to disable the filter. It accepts a nonnegative decimal with up to six places. Thresholds above are examples. The comparison uses the exact target 1 reward divided by risk at the top of the zone. Equality passes. A displayed 1.29R can be below 1.29R before rounding. Below-minimum rows keep their original scores for comparison and stay off both shortlists.
+
+**To zone** is the absolute percentage move from the observed close to the nearest boundary, or zero inside. For a close of 105 and a zone of 98–100, the distance is 5 / 105 × 100 = 4.76%. The side column distinguishes above, inside and below.
+
+| Setup status | Rule |
+| --- | --- |
+| Within entry zone | Close is inside the zone, including either boundary. Only these setups can enter the in-zone review list after the R filter. |
+| Approaching entry | Close is above the zone by at most one ATR14. This label measures proximity only. |
+| Monitoring | Close is farther above the zone, or below its floor but above invalidation. |
+| Invalidated | The next session's low touched or crossed invalidation, even if the close recovered. This takes precedence over the other states. |
+
+On the signal date the new zone is capped at the close. The scanner never uses that day's earlier low to invalidate a plan created after the close. To check an existing setup, use `--as-of` for the signal session and `--check-on` for the immediately following scheduled US session. Choose one snapshot covering both. The score, SPY regime, ATR and all levels stay frozen on the signal date. Only the second date's opening gap, low and close are checked. The research table still shows the original close. A missing follow-up bar or an opening gap of at least 25% blocks entry review for that symbol. These checks cannot establish whether an order filled or which price was reached first.
+
+The JSON report retains the score-sorted research rows. `entry_review.groups` supplies separate ticker lists for `in_zone`, `watchlist`, `below_min_rr`, `invalidated` and `unavailable`. Use `entry.ready_for_review` for the in-zone list. Each ranked row also includes `entry.status`, `distance_pct`, `side`, `close`, `session_low` and `passes_min_rr` inside its entry object. Unranked rows have a null entry. The original `counts.ranked` counts research scores regardless of filter. An empty shortlist alone is a valid result.
+
 ### Which symbols get ranked
 
 Only symbols passing the existing daily screen can earn points. Each needs at least 34 continuous daily bars through the requested session for the MACD signal. Up to 100 daily bars are used. The model fixes these settings for repeatable comparisons. An earlier gap can shorten the usable history.
@@ -93,7 +118,7 @@ The model uses the preceding 20 sessions for support and resistance, leaving out
 python -B market.py swing --run 4 --as-of 2026-12-18 --symbols CLF --size
 ```
 
-For a single ranked ticker in an interactive Terminal, enter hypothetical cash in NZD, risk budget in NZD, and the applicable USD per NZD rate. Type plain numbers without commas. The prompts hide input and the program does not save these amounts or fetch FX. Only the resulting share count appears in the report. Keep reports private.
+For a single ranked ticker in an interactive Terminal, enter hypothetical cash in NZD, risk budget in NZD, and the applicable USD per NZD rate. Type plain numbers without commas. The prompts hide input and the program does not save these amounts or fetch FX. Only the resulting share count appears in the report. Keep reports private. Sizing is available for both the in-zone and watchlist groups as an illustration at the entry ceiling. Invalidated, unavailable and below-minimum setups skip the prompt.
 
 The estimate uses the smaller of cash divided by the zone high and risk budget divided by 1R, after conversion to USD and rounding down to whole shares. Zero is possible. It assumes a single position and ignores fees, spreads, slippage and FX changes. Losses can exceed the budget if the price gaps through invalidation. See [CME on sizing](https://www.cmegroup.com/education/courses/trade-and-risk-management/proper-position-size) and [FINRA on stop execution](https://www.finra.org/sites/default/files/notice_other_file_ref/Regulatory-Notice-16-19.pdf).
 
