@@ -2,14 +2,16 @@
 from collections import Counter
 from datetime import datetime
 
+from archive import History
 from screening import saved_bars
-from sessions import DAYS, expected
+from sessions import DAYS, DAY_SET, expected
 from swing.entry import minimum_rr
 from swing.levels import cents
 from swing.report import build_swing
 from swing.scoring import MODEL as SIGNAL_MODEL, SHORT_MODEL
 
 from .diagnostics import collect_gaps, diagnostics
+from .validation import conditions, validation
 from .execution import MODEL, TOUCH, SHORT_TOUCH, simulate
 
 
@@ -40,7 +42,24 @@ def performance(rows):
                 uncertain_targets=sum(r["uncertain_target"] for r in rows))
 
 
-def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, cost_bps=5,
+def backtest(num, record, now, selection=None, *, as_of=None, holdout=None, **options):
+    if holdout is None:
+        return _period(num, record, now, selection, as_of=as_of, **options)
+    if holdout not in DAY_SET or holdout <= DAYS[33]:
+        raise ValueError("Holdout must start on a supported trading day after warm-up")
+    boundary = DAYS[DAYS.index(holdout)-1]
+    if as_of is not None and as_of < holdout:
+        raise ValueError("Holdout starts after the selected end")
+    # Rebuild from an empty busy map. Training cannot see fills after its own end.
+    train = _period(num, record, now, selection, as_of=boundary, checks=True, **options)
+    test = _period(num, record, now, selection, as_of=as_of, first=holdout, checks=True, **options)
+    statuses = {train["status"], test["status"]}
+    status = "PARTIAL" if "PARTIAL" in statuses else "NO_MATCH" if "NO_MATCH" in statuses else "COMPLETE"
+    return dict(schema="aegis.holdout.v1", version=train["version"], status=status,
+                holdout=str(holdout), periods={"in_sample": train, "holdout": test})
+
+
+def _period(num, record, now, selection, *, as_of=None, first=None, checks=False, min_rr=0, hold=5, cost_bps=5,
              entry_model="open", valid_days=1, min_score=0, regime="any", compare=False, direction="long"):
     if direction not in ("long", "short"):
         raise ValueError("Invalid direction")
@@ -61,17 +80,27 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
     if started > now:
         raise ValueError("Snapshot time is in the future")
     last = expected(started)
+    if isinstance(record, History):
+        last = min(record.end, last)
+        checks = True
+        if selection is not None and not {s.strip().upper() for s in selection.split(",")} <= set(record["symbols"]):
+            raise ValueError("Select only symbols saved in this archive")
     end = as_of or last
     if end > last or end not in DAYS:
         raise ValueError("Use a completed US session covered by the snapshot")
     if "SPY" not in record["symbols"] or "SPY" in record["errors"]:
         raise ValueError("Backtest needs SPY in the same run")
     benchmark = saved_bars(record, "SPY", end)
-    if len(benchmark) < 34 or any(bar.session not in DAYS for bar in benchmark):
+    if len(benchmark) < 34 or any(bar.session not in DAY_SET for bar in benchmark):
         raise ValueError("Need at least 34 daily SPY bars in the supported calendar")
     days = DAYS[DAYS.index(benchmark[0].session) + 33:DAYS.index(end) + 1]
-    if not 1 <= len(days) <= 100:
+    if not days or (len(days) > 100 and not isinstance(record, History)):
         raise ValueError("Invalid snapshot session span")
+    if first is not None:
+        if first not in days:
+            raise ValueError("Holdout start is outside the signal range")
+        days = days[days.index(first):]
+    regimes = {}
     states, history, signals, issues = Counter(), {}, [], []
     gap_events = {}
     rejected = dict(min_rr=0, min_score=0, regime=0)
@@ -79,6 +108,7 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
     partial_days = 0
     for i, day in enumerate(days):
         doc = build_swing(num, record, now, day, selection, min_rr=minimum, direction=direction)
+        regimes[day] = doc["regime"]
         partial_days += doc["status"] != "COMPLETE"
         for row in doc["rows"]:
             sym = row["symbol"]
@@ -116,8 +146,10 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
                  risk_basis="stop_minus_zone_low" if direction == "short" else "zone_high_minus_stop",
                  ambiguous_bar="stop_first")
 
+    labels = conditions(benchmark, regimes) if checks else None
+
     def run(model, window):
-        return evaluate(common, rules, states.copy(), history, days, signals, model, window)
+        return evaluate(common, rules, states.copy(), history, days, signals, model, window, labels)
 
     if not compare:
         return run(entry_model, valid_days)
@@ -128,7 +160,7 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
     return dict(common, schema="aegis.entry_comparison.v1", status=status, reports=reports)
 
 
-def evaluate(common, rules, states, history, days, signals, model, window):
+def evaluate(common, rules, states, history, days, signals, model, window, labels=None):
     busy, rows = {}, []
     for i, row, regime in signals:
         day, sym = days[i], row["symbol"]
@@ -146,6 +178,7 @@ def evaluate(common, rules, states, history, days, signals, model, window):
                          direction=common["direction"], levels=levels, **result))
     stats = performance(rows)
     breakdown = diagnostics(rows)
+    extra = {} if labels is None else dict(validation=validation(rows, history, days, labels))
     for row in rows:
         for key in ("gross_r", "net_r"):
             if row[key] is not None:
@@ -158,4 +191,4 @@ def evaluate(common, rules, states, history, days, signals, model, window):
                 execution_model=MODEL if model == "open" else (SHORT_TOUCH if common["direction"] == "short" else TOUCH),
                 rules=dict(rules, entry_model=model, valid_days=window),
                 screening=dict(states), outcomes=dict(outcomes), stats=stats, rows=rows,
-                diagnostics=breakdown)
+                diagnostics=breakdown, **extra)

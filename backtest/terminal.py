@@ -12,7 +12,8 @@ def render_backtest(doc, details=False):
     compare = "reports" in doc
     reports = doc["reports"] if compare else [doc]
     rules = reports[0]["rules"]
-    print(f"AEGIS {doc['version']} | OFFLINE BACKTEST | run {doc['run']} | {doc['source']} | {doc['status']}")
+    kind = "archive" if doc["source"].startswith("alpaca-history-") else "run"
+    print(f"AEGIS {doc['version']} | OFFLINE BACKTEST | {kind} {doc['run']} | {doc['source']} | {doc['status']}")
     print(f"{doc['first_signal_date']} to {doc['through']} US | {doc['sessions']} sessions "
           f"({doc['partial_sessions']} partial) | {len(doc['symbols'])} symbols")
     print(f"Direction: {doc.get('direction', 'long').upper()} | {doc['signal_model']}")
@@ -41,6 +42,9 @@ def render_backtest(doc, details=False):
     if not compare or details:
         for report in reports:
             render_one(report, details)
+    for report in reports:
+        if "validation" in report:
+            render_checks(report)
     issues = Counter((i["symbol"], i["state"], ", ".join(i["reasons"])) for i in doc["quality_issues"])
     for (symbol, state, reason), n in sorted(issues.items()):
         print(f"Data quality | {symbol} | {state} | {n} session(s) | {reason}")
@@ -81,3 +85,25 @@ def render_one(doc, details):
     if doc.get("direction") == "short":
         print("Hypothetical shorts; no borrow costs, locates, margin, dividends or short-sale restrictions modelled.")
     print("Small, selected sample. Missing data and corporate actions can bias results. No orders placed.")
+
+
+def render_checks(report):
+    result = report["validation"]
+    rules = report["rules"]
+    print(f"Checks | {rules['entry_model']} {rules['valid_days']}d | closed trades in R | "
+          f"gross {metric(result['gross_r'])} | costs {metric(result['costs_r'])} | net {metric(result['net_r'])}")
+    best = report["diagnostics"]["best_exit_day"]
+    if best:
+        print(f"Best exit {best['day']} | {best['winning_r_pct']:.1f}% of winning R | "
+              f"without it {best['remaining_closed']} closed, mean {metric(best['remaining_mean_r'])} R")
+    e = result["exposure"]
+    print(f"Daily overlap | peak {e['peak_positions']} positions | {e['concurrent_sessions']} sessions with 2+ | "
+          f"{e['pairs']} pairs | prior 20d correlation >=0.70 for {e['highly_correlated']} | unknown {e['unknown']}")
+    if top := e["highest"]:
+        print(f"Highest correlation {top['rho']:.3f} | {' / '.join(top['symbols'])} | first overlap {top['day']}")
+    print("Signal close     Group       Sessions   Closed    Net R   Mean R")
+    for field, groups in result["groups"].items():
+        for name, g in groups.items():
+            print(f"{field:<16} {name:<11} {g['sessions']:>8} {g['closed']:>8} "
+                  f"{metric(g['net_r']):>8} {metric(g['mean_net_r']):>8}")
+    print("SPY 20-session move within ±2% = sideways. Annualised volatility low <15%, high >=25%.")

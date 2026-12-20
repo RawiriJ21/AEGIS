@@ -1,4 +1,4 @@
-"""AEGIS 0.5.6 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.7 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -13,6 +13,7 @@ import sys
 import time
 
 import aegis
+import archive
 from feeds import AlpacaIEX, FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit
 from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
@@ -191,17 +192,20 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
+    ap.add_argument("action", choices=["refresh", "history-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
-                    help="Only refresh, news-refresh, sec-refresh, doctor and verify connect online")
+                    help="Only refresh, history-refresh, news-refresh, sec-refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
     ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for scan, swing or backtest")
     ap.add_argument("--sec", metavar="RUN", help="Use a saved SEC run by number or latest, offline")
     ap.add_argument("--news", metavar="RUN", help="Attach saved Alpaca news by number or latest, offline")
     ap.add_argument("--speculate", action="store_true", help="Add conditional hypotheses to a scan")
-    ap.add_argument("--start", type=date.fromisoformat, help="First New York date for news-refresh")
-    ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for news-refresh")
+    ap.add_argument("--start", type=date.fromisoformat, help="First New York date for history-refresh or news-refresh")
+    ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for history-refresh or news-refresh")
+    ap.add_argument("--feed", choices=("sip", "iex"), help="Historical Alpaca feed (history-refresh only, default sip)")
+    ap.add_argument("--archive", type=int, help="Offline multi-year history ID for backtest")
+    ap.add_argument("--holdout", type=date.fromisoformat, help="First US signal session for a separate holdout backtest")
     ap.add_argument("--diagnostics", action="store_true", help="Show filter, gap and return diagnostics for backtest")
     ap.add_argument("--compare-gaps", metavar="RUN", help="Check gaps against a saved opposite feed run ID or latest")
     ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
@@ -229,6 +233,18 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.action == "history-refresh":
+        allowed = {"action", "symbols", "start", "end", "feed", "format"}
+        if (not args.symbols or not args.start or not args.end or
+                any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
+            ap.error("history-refresh requires --symbols, --start and --end. Only --feed and --format are optional")
+    elif args.feed is not None:
+        ap.error("--feed requires history-refresh")
+    if args.action != "backtest" and (args.archive is not None or args.holdout):
+        ap.error("--archive and --holdout require backtest")
+    if args.archive is not None and (not 1 <= args.archive < 10**18 or args.run is not None
+                                     or args.source or args.compare_gaps is not None):
+        ap.error("Use a positive --archive ID without --run, --source or --compare-gaps")
     if args.action in ("sec-refresh", "filings"):
         allowed = {"action", "symbols", "format"}
         if args.action == "filings":
@@ -244,8 +260,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         allowed = {"action", "symbols", "start", "end", "format"}
         if not args.symbols or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
             ap.error("news-refresh requires --symbols, --start and --end. Only --format is optional")
-    elif args.start or args.end:
-        ap.error("--start and --end require news-refresh")
+    elif args.action != "history-refresh" and (args.start or args.end):
+        ap.error("--start and --end require news-refresh or history-refresh")
     if args.news is not None and (args.action not in ("scan", "swing", "backtest")
                                   or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.news)):
         ap.error("--news requires a positive news run ID or latest on scan, swing or backtest")
@@ -265,8 +281,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         if args.as_of or args.check_on or args.size:
             ap.error("--find-replay selects its own dates and cannot be combined with --size")
     if args.action == "backtest":
-        if not args.run or args.run < 1:
-            ap.error("backtest requires a positive --run")
+        if args.archive is None and (not args.run or args.run < 1):
+            ap.error("backtest requires a positive --run or --archive")
         if args.valid_days is not None and not (args.entry == "touch" or args.compare_entries):
             ap.error("--valid-days requires --entry touch or --compare-entries")
     elif args.compare_entries or any(v is not None for v in (args.hold, args.cost_bps, args.entry,
@@ -297,6 +313,20 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
+        if args.action == "history-refresh":
+            names = select(archive.History, args.symbols)
+            archive.interval(names, args.start, args.end, start)
+            record = archive.collect(names, args.start, args.end, start, args.feed or "sip", paper_credentials())
+            number = snapshots.save(record, root)
+            info = archive.summary(number, record)
+            if args.format == "json":
+                print(json.dumps(info))
+            else:
+                print(f"Alpaca archive {number} | {info['feed']} raw | {info['start']} to {info['end']} | "
+                      f"{info['sessions']} sessions | {info['pages']} pages")
+                for sym, item in info["coverage"].items():
+                    print(f"{sym} | {item['bars']} bars from {item['first']} | missing {item['missing']}")
+            return 2 if any(c["missing"] for c in info["coverage"].values()) else 0
         if args.action == "sec-refresh":
             names = sec.symbols(args.symbols)
             result = sec.collect(names, sec_contact(), now=now)
@@ -359,12 +389,15 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 reason = next(iter(record["errors"].values()), "No IEX bars")
                 raise ValueError("IEX refresh blocked. No snapshot saved. " + reason)
             num = snapshots.save(record, root)
+        elif args.archive is not None:
+            num, raw = snapshots.load(archive.SOURCE, args.archive, root)
+            record = archive.History(raw)
         else:
             num, record = snapshots.load(provider.name, args.run, root)
         clock = now or datetime.now(timezone.utc)
         if args.action == "backtest":
             window_days = 3 if args.entry == "touch" or args.compare_entries else 1
-            doc = backtest(num, record, clock, args.symbols, as_of=args.as_of,
+            doc = backtest(num, record, clock, args.symbols, as_of=args.as_of, holdout=args.holdout,
                            entry_model=args.entry or "open", compare=args.compare_entries,
                            valid_days=window_days if args.valid_days is None else args.valid_days,
                            min_score=args.min_score or 0, regime=args.regime or "any",
@@ -382,39 +415,46 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         else:
             doc = build_report(num, record, clock, args.as_of, args.symbols, args.details,
                                interval=args.interval or "1d", history=args.history or 100)
+        result = doc
+        news_run = news.load(root, args.news, clock) if args.news else None
+        sec_run = sec.load(root, args.sec, clock) if args.sec else None
+        reference = None
         if args.compare_gaps is not None:
             peer = "market-history" if provider.name == AlpacaIEX.name else AlpacaIEX.name
             peer_run = None if args.compare_gaps == "latest" else int(args.compare_gaps)
             try:
-                ref_num, ref = snapshots.load(peer, peer_run, root)
+                reference = snapshots.load(peer, peer_run, root)
             except ValueError as exc:
                 raise ValueError(f"Gap comparison with {peer} unavailable: {exc}") from None
-            compare_gaps(doc, ref_num, ref, clock)
-        if args.diagnostics:
-            scenarios.attach_exit_context(doc, record)
-        if events:
-            attach_research(doc, events)
-        if args.news:
-            news_context.attach_news(doc, news.load(root, args.news, clock), details=args.details)
-        if args.sec:
-            sec_context.attach(doc, sec.load(root, args.sec, clock))
-        if (args.news or args.speculate) and ("session" in doc or "through" in doc):
-            scenarios.attach_watch(doc, record)
-        if args.speculate:
-            scenarios.speculate(doc, record)
-        if provider.name == AlpacaIEX.name:
-            doc["coverage"] = "IEX only"
-            if args.format != "json":
-                print("IEX only | Prices and volume reflect one exchange. Keep comparisons within this feed.")
-        if args.format == "json":
-            print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
-        elif args.action == "backtest":
-            render_backtest(doc, args.details)
-        elif args.action == "swing":
-            render_swing(doc, args.details)
-        else:
-            render(doc)
-        if args.format != "json":
+        for period, doc in result.get("periods", {"full": result}).items():
+            if period != "full" and args.format != "json":
+                print(f"\n{period.upper()} | independent simulation | earlier prices for warm-up only")
+            if reference:
+                compare_gaps(doc, *reference, clock)
+            if args.diagnostics:
+                scenarios.attach_exit_context(doc, record)
+            if events:
+                attach_research(doc, events)
+            if args.news:
+                news_context.attach_news(doc, news_run, details=args.details)
+            if args.sec:
+                sec_context.attach(doc, sec_run)
+            if (args.news or args.speculate) and ("session" in doc or "through" in doc):
+                scenarios.attach_watch(doc, record)
+            if args.speculate:
+                scenarios.speculate(doc, record)
+            if provider.name == AlpacaIEX.name or doc.get("source") == "alpaca-history-iex":
+                doc["coverage"] = "IEX only"
+                if args.format != "json":
+                    print("IEX only | Prices and volume reflect one exchange. Keep comparisons within this feed.")
+            if args.format == "json":
+                continue
+            if args.action == "backtest":
+                render_backtest(doc, args.details)
+            elif args.action == "swing":
+                render_swing(doc, args.details)
+            else:
+                render(doc)
             if args.diagnostics:
                 render_diagnostics(doc)
             if events:
@@ -425,7 +465,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 sec_context.render(doc, args.details)
             if args.news or args.speculate or args.diagnostics:
                 scenarios.render(doc)
-        return 0 if doc["status"] == "COMPLETE" else 2
+        if args.format == "json":
+            print(json.dumps(result, allow_nan=False, separators=(",", ":")))
+        return 0 if result["status"] == "COMPLETE" else 2
     except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, RecursionError):
         print("Scan blocked: invalid or unavailable private storage.", file=sys.stderr)
     except ValueError as exc:

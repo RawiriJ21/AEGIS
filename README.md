@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.6 preview for macOS
+Stock Trading Indicator · 0.5.7 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **history-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -69,6 +69,70 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.5.7 — Multi-year backtests and a separate holdout
+
+Use one private archive for both directions. The example keeps the earlier run 4 dates
+out of this comparison. Fix the universe, window, rules and costs before viewing 2025.
+Once you use those results to choose settings, reserve another untouched period.
+
+```bash
+python -B market.py history-refresh --symbols SPY,QQQ,IWM,NVDA,AAPL,AMD,SOFI,JPM,CLF,LMT --start 2022-01-01 --end 2025-12-31
+python -B market.py backtest --archive 1 --holdout 2025-01-02 --direction short --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --cost-bps 5
+python -B market.py backtest --archive 1 --holdout 2025-01-02 --direction long --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --cost-bps 5
+```
+
+Replace `1` with the archive number printed by the import. The scheduled benchmark
+count here is 1,003 sessions. After 33 warm-up sessions that leaves 720 in sample
+and 250 in the holdout. A missing session or gap can further limit usable signals.
+For a cost sensitivity check, repeat with `--cost-bps 15` and keep all other inputs fixed.
+
+### Collect daily history
+
+- Only `history-refresh` connects for this workflow. Use the same hidden Alpaca paper
+  prompts as the IEX check above. [Historical bars](https://docs.alpaca.markets/us/reference/stockbars)
+  use raw daily prices from SIP by default. See [feed access](https://docs.alpaca.markets/us/docs/market-data-faq).
+  To run a separate single-exchange study, explicitly add `--feed iex`. There is no automatic switch.
+- AEGIS sends the approved tickers, dates and paging settings to Alpaca. Symbol mapping
+  is disabled. Check ticker reuse, listing dates and changes of name independently.
+  The dates are inclusive US dates, trimmed inward to scheduled sessions. Include SPY
+  and at least 34 completed sessions. The same one-hour close buffer applies.
+- Results are stored in a separate owner-only `history.sqlite3` in the AEGIS data folder.
+  Each import gets a new archive ID. No daily snapshots change. Interrupted requests,
+  repeated page tokens, missing symbols, missing final bars or incomplete SPY coverage
+  block saving. Other missing sessions remain absent and appear in the import counts
+  with exit code 2. Gaps of at least 25% still trigger review during replay.
+
+### Read the results
+
+- `--archive ID` replaces `--run ID` for offline backtests. The archive fixes the source
+  and last session. Use `--as-of` for an earlier cutoff. `--compare-gaps` stays limited
+  to daily snapshots. `--holdout` also works with ordinary daily backtests.
+- The split date is the **first holdout signal close**. Each period simulates trades
+  separately. Unresolved orders and positions stay pending at the first cutoff. The
+  second period starts flat with earlier prices for indicator and risk history.
+  Omit the split for a continuous simulation. The model still uses at most 100 bars per
+  indicator and never fits parameters. JSON with a split uses `aegis.holdout.v1` and
+  `periods.in_sample` and `periods.holdout`. Each entry model gets its own checks.
+- Gross R minus two-sided costs gives total net R for closed simulations. Review net
+  expectancy, drawdown and the mean excluding the best exit date. Small counts and
+  dependence on one date weaken any claim of repeatability. Undefined values display as —.
+- Each breakdown groups the same results by signal date. Session counts cover all
+  evaluated days, including days with zero closes. The model's bullish, mixed and bearish
+  SPY regimes are separate from the trend check. A 20-session SPY change within ±2%
+  counts as sideways. Volatility uses the sample standard deviation of the last 20
+  daily simple SPY returns through the signal close, multiplied by √252. Low is below
+  15%, medium is 15% to below 25% and high is at least 25%. These descriptive thresholds
+  do not affect scores or eligibility.
+- Daily overlap includes both entry and exit dates. Pending positions count through the
+  cutoff and interrupted positions through the first blocked day. Daily bars cannot prove
+  simultaneous exposure within a session. Each overlapping trade pair counts once.
+  Pearson correlation uses 20 daily returns ending **before** the first shared session.
+  A coefficient of 0.70 or higher flags similar movement. Missing windows, flagged gaps
+  and constant returns leave correlation unknown.
+- Results describe a selected watchlist with possible survivorship bias and vendor revisions.
+  Raw prices can reflect splits. The simulation omits capital limits, dividends, borrowing
+  and financing. Sums in R assume equal risk per trade and do not measure portfolio returns.
 
 ## 0.5.6 — SEC filings and financials
 
@@ -416,8 +480,8 @@ python -B market.py backtest --run 4 --direction short --compare-entries --min-s
 1. Validate both directions independently on the same saved Market History and IEX
    snapshots; compare unrestricted, score/R-filtered and regime-filtered runs, including
    missed fills, pending outcomes and data-quality blocks. Preserve the v0.5.1 long baseline.
-2. Strengthen history import (pagination and multi-year storage), corporate-action
-   and gap classification, distinguish adjusted from raw prices, and extend the offline gap comparison to full-session
+2. Validate historical feed coverage on the Mac. Improve corporate-action and gap
+   classification, distinguish adjusted from raw prices, and extend the offline gap comparison to full-session
    cross-provider verification. Do not mix provider prices or volumes.
 3. Expand the universe and reserve unseen dates for validation before tuning scores.
    Add short pullbacks, explicit borrow/shortability and financing models only as separate
@@ -591,7 +655,7 @@ Run `python -B market.py doctor` for one HTTPS request to Market History for AAP
 
 ## Session dates and offline replay
 
-The [NYSE schedule](https://www.nyse.com/trade/hours-calendars) covers scheduled US holidays and short sessions in 2026–2028. The calendar needs 21 supported sessions and cannot anticipate emergency closures. The expected date advances one hour after the scheduled New York close. This is a conservative buffer and providers may still be late. Auckland time is shown alongside the US session. Refresh again after the buffer if you ran too early.
+The [NYSE schedule](https://www.nyse.com/trade/hours-calendars) covers scheduled US holidays and short sessions in 2020–2028. The historical calendar includes the 9 January 2025 closure. The calendar needs 21 supported sessions and cannot anticipate emergency closures. The expected date advances one hour after the scheduled New York close. This is a conservative buffer and providers may still be late. Auckland time is shown alongside the US session. Refresh again after the buffer if you ran too early.
 
 `scan` evaluates the latest stored run for the selected source against the expected session. A stale run will not pass as current. To replay a prior date explicitly, substitute a saved run number and a trading date with at least 20 preceding bars in that snapshot.
 
