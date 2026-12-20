@@ -42,7 +42,7 @@ ALPACA_HOST = "data.alpaca.markets"
 
 def download(host, path, *, paper=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
-    headers = {"User-Agent": "AEGIS/0.5.2", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": "AEGIS/0.5.3", "Accept-Encoding": "identity"}
     if paper is not None:
         if (host != ALPACA_HOST or not path.startswith("/v2/stocks/bars?")
                 or os.environ.get("SSLKEYLOGFILE")):

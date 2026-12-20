@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.2 preview for macOS
+Stock Trading Indicator · 0.5.3 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -69,6 +69,79 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.5.3 — research context and backtest diagnostics
+
+All examples below run offline. Use your local Market History run ID and a date it covers.
+The sample is a small retrospective illustration. It has no scheduled updates.
+
+```bash
+python -B market.py scan --run 4 --as-of 2026-12-18 --symbols NVDA,SPY,QQQ --research examples/research.json
+python -B market.py backtest --run 4 --direction short --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --diagnostics --research examples/research.json
+```
+
+### What did the research file contain at decision time?
+
+`--research FILE` adds dated source notes to scan, swing, replay and backtest output.
+Use `--details` for source links or `--format json` for structured evidence. Read the
+[example file](examples/research.json) for the exact schema. To start your own
+collection, copy it to an ignored path such as `local/research.json`.
+
+- Use one immutable claim per event ID. Give each source a public HTTPS URL, an
+  original reporting group (`origin`), a `kind` of `primary` or `report`, and a
+  `stance` of `supports` or `disputes`. Group reprints under their original source.
+  Keep the claim, reason and ticker mappings limited to what was knowable when
+  the first evidence appeared. Record new facts as new events. Archive file versions
+  with the corresponding runs for repeatability.
+- Set explicit timezone offsets on `available_at` and `expires_at`. Include evidence
+  from availability up to, but excluding, expiry. For prospective research use the
+  later of source publication and first receipt. Avoid retroactively backdating revisions.
+  The example uses NVIDIA's 08:55 ET release and conservative next-day availability
+  for two retrospective Reuters summaries. The example expiry times are illustrative.
+- Use `symbols` for directly named companies. A separate `watch` list associates
+  a theme with selected instruments as a hypothesis. The sample uses SPY and QQQ
+  for broader context. These are subjective mappings. AEGIS does not infer the
+  direction of oil, gold or equity returns or download commodity prices.
+- A dispute takes precedence. Otherwise, evidence is labelled by count of distinct
+  origins, primary source or single report. The tool checks the supplied structure
+  and dates. It cannot authenticate sources, verify their independence or prove causality.
+  It never retrieves links or assigns additional score points. Use trusted files only.
+- At a signal, use the scheduled US close, including early closes. A later replay
+  check leaves signal context frozen. For a gap use 09:30 New York time on the gap
+  date and require at least one visible source newly available since the previous
+  close. An expired story can still appear in historical gap evidence. An announcement
+  on Monday morning cannot appear in Friday's signal. News never clears a gap review.
+- Closed simulations are grouped once each by disputed, direct, thematic or unmatched
+  signal context, in that order. An unmatched row means no matching entry in this
+  file. Group means use the reported six-decimal net R. Manually selected examples
+  cannot establish predictive value. Validate on unseen dates before changing weights.
+
+### What drives the result?
+
+`backtest --diagnostics` lists rejections for each filter alone and in order
+(minimum R, score, SPY regime), before symbol overlap. Independent counts can overlap.
+It groups closed R by ticker, signal-day regime and exit day. The longest losing streak
+uses consecutive net-negative exit dates because the order of same-day exits is unknown.
+The best positive net exit day (earliest in a tie) also shows its share of positive
+trade R, plus the remaining count and mean if those exits were removed. This diagnostic
+does not resimulate freed positions. A dash indicates insufficient observations.
+JSON includes `diagnostics`, `filter_counts` and `gap_events` without a display flag.
+
+The gap summary identifies each symbol and close/open date pair once, plus every
+affected screening session. For an optional second quote, use a saved snapshot from
+the other feed. Prefer an explicit reference run ID for repeatable comparisons.
+
+```bash
+python -B market.py backtest --run 4 --direction short --symbols NVDA --compare-gaps latest --research examples/research.json
+```
+
+`--compare-gaps` implies diagnostics. It looks up the same symbol and both exact dates
+in the opposite provider's snapshot, respecting the backtest cutoff. It reports
+missing coverage, direction differences, a smaller move, or a large same-direction gap.
+The latter means both moves reached 25% in the same direction. It does not validate
+the exact prices or distinguish a split from a market move. Feed coverage and closing
+conventions differ. No fallback prices, adjustments, automatic unblocking or writes
+occur. If no snapshot exists for the other source, omit the comparison flag.
 
 ## Try the 0.5 offline swing backtest
 
@@ -183,8 +256,8 @@ python -B market.py backtest --run 4 --direction short --compare-entries --min-s
    snapshots; compare unrestricted, score/R-filtered and regime-filtered runs, including
    missed fills, pending outcomes and data-quality blocks. Preserve the v0.5.1 long baseline.
 2. Strengthen history import (pagination and multi-year storage), corporate-action
-   and gap classification, distinguish adjusted from raw prices, and add cross-provider
-   verification. Do not mix provider prices or volumes.
+   and gap classification, distinguish adjusted from raw prices, and extend the offline gap comparison to full-session
+   cross-provider verification. Do not mix provider prices or volumes.
 3. Expand the universe and reserve unseen dates for validation before tuning scores.
    Add short pullbacks, explicit borrow/shortability and financing models only as separate
    hypotheses, after the breakdown-only baseline has been measured.

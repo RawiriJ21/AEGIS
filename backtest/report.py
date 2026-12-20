@@ -9,6 +9,7 @@ from swing.levels import cents
 from swing.report import build_swing
 from swing.scoring import MODEL as SIGNAL_MODEL, SHORT_MODEL
 
+from .diagnostics import collect_gaps, diagnostics
 from .execution import MODEL, TOUCH, SHORT_TOUCH, simulate
 
 
@@ -72,17 +73,25 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
     if not 1 <= len(days) <= 100:
         raise ValueError("Invalid snapshot session span")
     states, history, signals, issues = Counter(), {}, [], []
+    gap_events = {}
+    rejected = dict(min_rr=0, min_score=0, regime=0)
+    ranked = 0
     partial_days = 0
     for i, day in enumerate(days):
         doc = build_swing(num, record, now, day, selection, min_rr=minimum, direction=direction)
         partial_days += doc["status"] != "COMPLETE"
         for row in doc["rows"]:
             sym = row["symbol"]
+            collect_gaps(gap_events, sym, row["gaps"], day)
             if row["state"] != "ranked":
                 states[row["state"]] += 1
                 if row["state"] in ("excluded", "manual_review", "insufficient_history", "missing_benchmark"):
                     issues.append(dict(day=str(day), symbol=sym, state=row["state"], reasons=row["reasons"]))
                 continue
+            ranked += 1
+            rejected["min_rr"] += not row["entry"]["passes_min_rr"]
+            rejected["min_score"] += row["score"] < min_score
+            rejected["regime"] += regime != "any" and regime != doc["regime"]
             if row["entry"]["group"] not in ("in_zone", "watchlist"):
                 states[row["entry"]["group"]] += 1
             elif row["score"] < min_score:
@@ -93,12 +102,15 @@ def backtest(num, record, now, selection=None, *, as_of=None, min_rr=0, hold=5, 
                 if sym not in history:
                     history[sym] = {b.session: b for b in saved_bars(record, sym, end)}
                 signals.append((i, row, doc["regime"]))
+    sequential = dict(min_rr=states["below_min_rr"], min_score=states["below_min_score"],
+                      regime=states["regime_filtered"])
+    filters = dict(ranked=ranked, alone=rejected, sequential=sequential, passed=len(signals))
     common = dict(version=doc["version"], source=doc["source"], run=num, research_only=True,
                   adjusted=False, currency="USD", signal_model=SHORT_MODEL if direction == "short" else SIGNAL_MODEL,
                   direction=direction, started=doc["started"],
                   first_signal_date=str(days[0]), through=str(end), sessions=len(days),
                   partial_sessions=partial_days, symbols=sorted(r["symbol"] for r in doc["rows"]),
-                  quality_issues=issues)
+                  quality_issues=issues, gap_events=list(gap_events.values()), filter_counts=filters)
     rules = dict(hold_sessions=hold, cost_bps_per_side=cost_bps, minimum_rr=float(minimum),
                  minimum_score=min_score, regime=regime,
                  risk_basis="stop_minus_zone_low" if direction == "short" else "zone_high_minus_stop",
@@ -133,6 +145,7 @@ def evaluate(common, rules, states, history, days, signals, model, window):
         rows.append(dict(signal_day=str(day), symbol=sym, score=row["score"], regime=regime,
                          direction=common["direction"], levels=levels, **result))
     stats = performance(rows)
+    breakdown = diagnostics(rows)
     for row in rows:
         for key in ("gross_r", "net_r"):
             if row[key] is not None:
@@ -144,4 +157,5 @@ def evaluate(common, rules, states, history, days, signals, model, window):
     return dict(common, schema="aegis.backtest.v1", status=status,
                 execution_model=MODEL if model == "open" else (SHORT_TOUCH if common["direction"] == "short" else TOUCH),
                 rules=dict(rules, entry_model=model, valid_days=window),
-                screening=dict(states), outcomes=dict(outcomes), stats=stats, rows=rows)
+                screening=dict(states), outcomes=dict(outcomes), stats=stats, rows=rows,
+                diagnostics=breakdown)

@@ -1,4 +1,4 @@
-"""AEGIS 0.5.2 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.3 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -18,6 +18,8 @@ from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
 from presentation import render
 import snapshots
+from research import load_research, attach_research, render_research
+from backtest.diagnostics import compare_gaps, render_diagnostics
 from backtest.report import backtest
 from backtest.terminal import render_backtest
 from swing.report import build_swing, find_replay
@@ -173,6 +175,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                     help="scan, swing, backtest and compare work offline. refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
+    ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for scan, swing or backtest")
+    ap.add_argument("--diagnostics", action="store_true", help="Show filter, gap and return diagnostics for backtest")
+    ap.add_argument("--compare-gaps", metavar="RUN", help="Check gaps against a saved opposite feed run ID or latest")
     ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
     ap.add_argument("--direction", choices=("long", "short"), help="Research direction for swing or backtest (default long)")
     ap.add_argument("--min-rr", type=minimum_rr, metavar="R",
@@ -198,6 +203,14 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.research is not None and args.action not in ("scan", "swing", "backtest"):
+        ap.error("--research requires scan, swing or backtest")
+    if args.action != "backtest" and (args.diagnostics or args.compare_gaps is not None):
+        ap.error("--diagnostics and --compare-gaps require backtest")
+    if args.compare_gaps is not None:
+        if args.source == "ibm-demo" or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.compare_gaps):
+            ap.error("--compare-gaps requires a positive run ID or latest and Market History or Alpaca IEX")
+        args.diagnostics = True
     if args.find_replay:
         if args.action != "swing" or not args.run or args.run < 1:
             ap.error("--find-replay requires swing and a positive --run")
@@ -236,6 +249,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
+        events = load_research(args.research) if args.research is not None else None
         if args.action in ("verify", "compare"):
             if not args.symbols or not args.as_of or not args.run or args.run < 1:
                 ap.error("provide --run, --as-of and one --symbols ticker")
@@ -283,6 +297,16 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         else:
             doc = build_report(num, record, clock, args.as_of, args.symbols, args.details,
                                interval=args.interval or "1d", history=args.history or 100)
+        if args.compare_gaps is not None:
+            peer = "market-history" if provider.name == AlpacaIEX.name else AlpacaIEX.name
+            peer_run = None if args.compare_gaps == "latest" else int(args.compare_gaps)
+            try:
+                ref_num, ref = snapshots.load(peer, peer_run, root)
+            except ValueError as exc:
+                raise ValueError(f"Gap comparison with {peer} unavailable: {exc}") from None
+            compare_gaps(doc, ref_num, ref, clock)
+        if events:
+            attach_research(doc, events)
         if provider.name == AlpacaIEX.name:
             doc["coverage"] = "IEX only"
             if args.format != "json":
@@ -295,6 +319,11 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             render_swing(doc, args.details)
         else:
             render(doc)
+        if args.format != "json":
+            if args.diagnostics:
+                render_diagnostics(doc)
+            if events:
+                render_research(doc, args.details)
         return 0 if doc["status"] == "COMPLETE" else 2
     except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, RecursionError):
         print("Scan blocked: invalid or unavailable private storage.", file=sys.stderr)
