@@ -1,9 +1,9 @@
 """Optional, price-based hypotheses. No orders, signal changes or inferred headline sentiment."""
 from datetime import date
-import re
 from itertools import pairwise
 
 from history import is_gap
+from news_relevance import PROMPTS
 from screening import saved_bars
 from sessions import DAYS
 
@@ -63,6 +63,32 @@ def attach_watch(doc, record):
                                      drift=_drift(symbol, gap, bars, spy, end)))
 
 
+def attach_exit_context(doc, record):
+    """Compare underlying close-to-close moves on shared exit dates within each model."""
+    end = date.fromisoformat(doc["through"])
+    prices = {"SPY": _history(record, "SPY", end)}
+    for report in doc.get("reports", [doc]):
+        groups = {}
+        for row in report["rows"]:
+            if row["net_r"] is not None and row["exit_day"]:
+                groups.setdefault(row["exit_day"], set()).add(row["symbol"])
+        clusters = []
+        for day, symbols in sorted(groups.items()):
+            if len(symbols) < 2:
+                continue
+            i = DAYS.index(date.fromisoformat(day))
+            if i == 0 or DAYS[i] > end:
+                continue
+            days = DAYS[i-1:i+1]
+            moves = {}
+            for symbol in sorted(symbols):
+                if symbol not in prices:
+                    prices[symbol] = _history(record, symbol, end)
+                moves[symbol] = _relative(prices[symbol], prices["SPY"], days, symbol)
+            clusters.append(dict(day=day, spy_pct=_change(prices["SPY"], days), moves=moves))
+        report["shared_exits"] = clusters
+
+
 def _thesis(metrics, bars, floor):
     high = metrics["prior_high"]
     low = min(b.low for b in bars[:-1]) / 100
@@ -82,20 +108,6 @@ def _thesis(metrics, bars, floor):
             f"A close outside that range on at least {floor:.2f}x relative volume would challenge it.")
 
 
-# These are prompts to investigate a mechanism. A keyword is never a verified event.
-TOPICS = (
-    (r"split|reverse split", "Check the split ratio and effective date before interpreting the raw price move."),
-    (r"earnings|eps|guidance|revenue|profit|margin",
-     "An outlook change could shift expected cash flows. Compare guidance and margins with the prior filing."),
-    (r"ceo|leadership|chief executive|management|cfo",
-     "A leadership change could alter expectations. Verify the effective date and look for changes to guidance."),
-    (r"oil|crude|brent|shipping|tanker",
-     "Higher input costs could squeeze margins, while producers may benefit. Check actual fuel exposure and oil prices."),
-    (r"yields?|fed|rates?|inflation|gold",
-     "A rate shock could change valuations. Check Treasury yields and the dollar against the timing of the move."),
-)
-
-
 def _evidence(row, doc):
     gap = row["gaps"][-1] if row["gaps"] else None
     day = gap["session"] if gap else doc["session"]
@@ -104,14 +116,20 @@ def _evidence(row, doc):
     if any(m["status"] == "disputed" for m in evidence):
         return "Sources disagree. Resolve the conflicting accounts before assigning a catalyst."
     windows = doc.get("news", {}).get("windows", [])
-    stories = [s for w in windows if w["symbol"] == row["symbol"] and w["day"] == day
-               and w["kind"] == kind for s in w["stories"]]
+    window = next((w for w in windows if w["symbol"] == row["symbol"] and w["day"] == day
+                   and w["kind"] == kind), {})
+    # Expanding the audit trail with --details must never change the hypothesis.
+    stories = window.get("stories", [])[:3]
     for story in stories:
-        for pattern, question in TOPICS:
-            if re.search(r"\b(?:" + pattern + r")\b", story["headline"], re.I):
-                return f"{day} {story['timing']} headline #{story['id']} (keyword only). {question}"
+        if story["relevance"] == "named" and story["topic"]:
+            prompt = PROMPTS[story["topic"]]
+            return f"{day} {story['timing']} headline #{story['id']} (keyword only). {prompt}"
     if evidence:
         return f"{day} {evidence[0]['link']} research. {evidence[0]['reason']}"
+    if stories and all(s["relevance"] == "index_context" for s in stories):
+        return "Index context only. Check fund-specific flows and holdings before attributing the move."
+    if not stories and window.get("withheld_count"):
+        return "The tagged headlines could not be matched to this instrument. Check the issuer and exchange."
     if stories:
         return "Check the tagged stories against the original announcement and sector moves. Timing alone is weak evidence."
     return "No direct catalyst established here. Compare the move with peers and check filings."
@@ -165,9 +183,18 @@ def speculate(doc, record):
 def render(doc):
     def change(move):
         if move["change_pct"] is None:
-            return "unavailable"
+            return "unavailable (gap or missing prices)"
         spread = move["vs_spy_pp"]
         return f"{move['change_pct']:+.2f}%" + ("" if spread is None else f" ({spread:+.2f} pp vs SPY)")
+
+    for report in doc.get("reports", [doc]):
+        for group in report.get("shared_exits", []):
+            rules, spy = report["rules"], group["spy_pct"]
+            benchmark = "unavailable" if spy is None else f"{spy:+.2f}%"
+            print(f"\nShared exits {group['day']} | {rules['entry_model']} {rules['valid_days']}d | SPY {benchmark}")
+            print("Underlying close-to-close changes can include moves after simulated exits.")
+            for symbol, move in group["moves"].items():
+                print(f"  {symbol} {change(move)}")
 
     if doc.get("gap_watch"):
         print("\nGap watch | raw prices from pre-gap close | corporate actions unresolved | review retained")

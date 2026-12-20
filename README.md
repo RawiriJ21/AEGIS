@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.4 preview for macOS
+Stock Trading Indicator · 0.5.5 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -70,6 +70,35 @@ from consolidated data. Keep results separate by source. For offline scans and b
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
 
+## 0.5.5 — headline relevance and shared exit dates
+
+Replay existing news snapshots directly. Replace the example IDs with local run numbers.
+These commands work offline and leave the original headlines intact.
+
+```bash
+python -B market.py scan --run 4 --as-of 2026-11-30 --symbols NVDA --news 1 --speculate
+python -B market.py backtest --run 4 --direction short --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --diagnostics --news 2
+```
+
+- A headline must mention the issuer, a recognised stock ticker, the fund or its underlying index
+  to count as a match. `named` indicates a text match. It cannot establish which company drove the
+  move. `index_context` gives background only. Ambiguous ETF codes require additional context.
+  For example, [Questcorp Mining on the CSE](https://thecse.com/listings/questcorp-mining-inc/)
+  shares QQQ with [Invesco QQQ](https://www.invesco.com/qqq-etf/en/home.html).
+- `tag_only` and `symbol_conflict` go into a separate review list. Counts appear even when the
+  list is hidden. Use `--details` to inspect every deduplicated headline and its link, including
+  withheld items. These checks can miss valid stories and incidental mentions can still pass.
+- Display order prefers versions already observed at the cutoff, then instrument mentions,
+  recognised event language and recency. Only named stories in the first three matches can drive
+  headline prompts. A job title alone cannot trigger a leadership-change prompt. Proposals need
+  independent confirmation. Changing display detail leaves hypotheses and simulated trades unchanged.
+- `backtest --diagnostics` groups distinct symbols that closed on the same day **within each
+  entry model**. Compare each underlying's close-to-close change to SPY in the same price run.
+  Changes can include moves after the simulated exit. They do not measure trade returns or prove
+  a common catalyst. Missing prices or a gap at the review threshold suppress the affected change.
+- A gap can make the ordinary five-session change unavailable while Gap Watch still reports D5.
+  Gap Watch deliberately measures across the initial gap. The normal trend calculation skips it.
+
 ## 0.5.4 — optional Alpaca news, gap watch and scan hypotheses
 
 ### First check on your Mac
@@ -112,7 +141,7 @@ python -B market.py backtest --run 4 --direction short --entry touch --valid-day
 
 Use `--news NUMBER` or `--news latest` on scan, swing or backtest. Omit it for no news.
 You may also include `--research FILE` for separate curated evidence. Terminal and JSON show
-up to three recent matching stories per window plus the total after deduplication.
+up to three ranked matches per window by default plus the total after deduplication.
 Add `--details` for links, times and windows outside the query. Provider tags can include
 incidental mentions. Repeated IDs, identical headline text and URLs differing only by query
 parameters can collapse. Reworded syndication can survive. Counts do not measure independent sources.

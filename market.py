@@ -1,4 +1,4 @@
-"""AEGIS 0.5.4 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.5 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -345,10 +345,12 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             except ValueError as exc:
                 raise ValueError(f"Gap comparison with {peer} unavailable: {exc}") from None
             compare_gaps(doc, ref_num, ref, clock)
+        if args.diagnostics:
+            scenarios.attach_exit_context(doc, record)
         if events:
             attach_research(doc, events)
         if args.news:
-            news_context.attach_news(doc, news.load(root, args.news, clock))
+            news_context.attach_news(doc, news.load(root, args.news, clock), details=args.details)
         if (args.news or args.speculate) and ("session" in doc or "through" in doc):
             scenarios.attach_watch(doc, record)
         if args.speculate:
@@ -372,7 +374,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 render_research(doc, args.details)
             if args.news:
                 news_context.render_news(doc, args.details)
-            if args.news or args.speculate:
+            if args.news or args.speculate or args.diagnostics:
                 scenarios.render(doc)
         return 0 if doc["status"] == "COMPLETE" else 2
     except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, RecursionError):

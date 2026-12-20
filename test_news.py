@@ -28,7 +28,7 @@ from test_swing import sample
 
 
 def story(key=1, at="2026-11-23T14:25:00Z", **changes):
-    row = dict(id=key, source="wire", symbols=["NVDA"], headline=f"CEO update {key}",
+    row = dict(id=key, source="wire", symbols=["NVDA"], headline=f"NVIDIA leadership transition, CEO update {key}",
                url=f"https://example.org/story/{key}", created_at=at, updated_at=at,
                content="never store HTML", summary="not used")
     return dict(row, **changes)
@@ -152,7 +152,7 @@ class NewsTests(unittest.TestCase):
 
     def test_duplicate_urls_and_syndicated_headlines(self):
         result = self.ingest(story(), story(2, url=story()["url"]+"?tracking=1"),
-                             story(3, headline="CEO UPDATE 2"), story(4))
+                             story(3, headline=story(2)["headline"].upper()), story(4))
         # One headline and its copy. Exact URL reprints also count once.
         self.assertEqual(self.overnight(result)["count"], 2)
         result = self.ingest(story(), story(2, url=story()["url"]+"?tracking=1"))
@@ -168,14 +168,14 @@ class NewsTests(unittest.TestCase):
     def test_reimports_and_revisions_preserve_first_receipt(self):
         old = NOW - timedelta(days=3)
         first = self.ingest(story(), now=old)
-        new = story(updated_at="2026-11-23T14:32:00Z", headline="A correction")
+        new = story(updated_at="2026-11-23T14:32:00Z", headline="NVIDIA correction")
         last = self.ingest(story(), new)
         self.assertEqual(last["articles"][0]["first_seen"], old.isoformat())
         self.assertEqual(last["articles"][1]["first_seen"], NOW.isoformat())
         self.assertEqual(news.load(self.root, "1", NOW), first)
         self.assertEqual(self.overnight(last)["stories"][0]["headline"], story()["headline"])
         day = news_context.lookup(last, "NVDA", close(date(2026, 11, 20)), close(date(2026, 11, 23)))
-        self.assertEqual(day["stories"][0]["headline"], "A correction")
+        self.assertEqual(day["stories"][0]["headline"], "NVIDIA correction")
         self.assertEqual(day["count"], 1)
 
     def overnight(self, saved, symbol="NVDA"):
@@ -245,7 +245,7 @@ class NewsTests(unittest.TestCase):
         before = deepcopy(doc)
         day = signal_date(record)
         after = close(day) + timedelta(minutes=5)
-        saved = self.ingest(story(1, after.isoformat(), symbols=["AAPL"]),
+        saved = self.ingest(story(1, after.isoformat(), symbols=["AAPL"], headline="Apple reports results"),
                             cmd="news-refresh --symbols AAPL --start 2026-12-01 --end 2026-12-18")
         news_context.attach_news(doc, saved)
         windows = doc.pop("news")["windows"]
