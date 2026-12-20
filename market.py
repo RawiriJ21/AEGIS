@@ -1,4 +1,4 @@
-"""AEGIS 0.3 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.4.2 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -15,6 +15,9 @@ from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
 from presentation import render
 import snapshots
+from swing.report import build_swing, find_replay
+from swing.entry import minimum_rr
+from swing.terminal import ask_budget, render_swing
 
 
 def fetch_series(provider: Feed, symbol):
@@ -139,19 +142,39 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "scan", "doctor", "verify", "compare"],
-                    help="scan and compare work offline. refresh, doctor and verify connect online")
+    ap.add_argument("action", choices=["refresh", "scan", "swing", "doctor", "verify", "compare"],
+                    help="scan, swing and compare work offline. refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
-    ap.add_argument("--details", action="store_true", help="Print the 21 validated daily bars per symbol")
+    ap.add_argument("--details", action="store_true", help="Show daily bars or explain each swing score")
+    ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
+    ap.add_argument("--min-rr", type=minimum_rr, metavar="R",
+                    help="Minimum target 1 reward/risk for swing review (default 0)")
+    ap.add_argument("--check-on", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                    help="Check frozen swing levels on the next US session in the same run")
+    ap.add_argument("--find-replay", action="store_true",
+                    help="Find the latest earlier swing setup meeting the floor and check the next session")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
-    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, compare or verify")
-    ap.add_argument("--run", type=int, help="Saved run number for scan, compare or verify")
+    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, swing, compare or verify")
+    ap.add_argument("--run", type=int, help="Saved run number for scan, swing, compare or verify")
     ap.add_argument("--close", help="Reference USD close (compare only)")
     ap.add_argument("--volume", type=int, help="Reference share count (compare only)")
-    ap.add_argument("--format", choices=["text", "json"], help="Output for scan and refresh")
+    ap.add_argument("--format", choices=["text", "json"], help="Output for scan, swing and refresh")
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.find_replay:
+        if args.action != "swing" or not args.run or args.run < 1:
+            ap.error("--find-replay requires swing and a positive --run")
+        if args.as_of or args.check_on or args.size:
+            ap.error("--find-replay selects its own dates and cannot be combined with --size")
+    if args.action != "swing" and (args.min_rr is not None or args.check_on):
+        ap.error("--min-rr and --check-on require swing")
+    if args.check_on and not args.as_of:
+        ap.error("--check-on requires --as-of")
+    if args.size and (args.action != "swing" or not args.symbols or "," in args.symbols):
+        ap.error("--size requires swing with exactly one --symbols ticker")
+    if args.action == "swing" and (args.interval or args.history):
+        ap.error("swing uses fixed daily indicators with up to 100 sessions")
     if args.action != "compare" and (args.close is not None or args.volume is not None):
         ap.error("--close and --volume require compare")
     if args.action in ("doctor", "verify", "compare") and (args.details or args.format or args.interval or args.history):
@@ -186,11 +209,22 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             num = snapshots.save(record, root)
         else:
             num, record = snapshots.load(provider.name, args.run, root)
-        doc = build_report(num, record, now or datetime.now(timezone.utc), args.as_of,
-                           args.symbols, args.details, interval=args.interval or "1d",
-                           history=args.history or 100)
+        clock = now or datetime.now(timezone.utc)
+        if args.find_replay:
+            doc = find_replay(num, record, clock, args.symbols, min_rr=args.min_rr or 0)
+        elif args.action == "swing":
+            options = dict(min_rr=args.min_rr or 0, check_on=args.check_on)
+            doc = build_swing(num, record, clock, args.as_of, args.symbols, **options)
+            groups = doc["entry_review"]["groups"]
+            if args.size and (groups["in_zone"] or groups["watchlist"]):
+                doc = build_swing(num, record, clock, args.as_of, args.symbols, ask_budget(), **options)
+        else:
+            doc = build_report(num, record, clock, args.as_of, args.symbols, args.details,
+                               interval=args.interval or "1d", history=args.history or 100)
         if args.format == "json":
             print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+        elif args.action == "swing":
+            render_swing(doc, args.details)
         else:
             render(doc)
         return 0 if doc["status"] == "COMPLETE" else 2
