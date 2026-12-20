@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.4.2 preview for macOS
+Stock Trading Indicator · 0.5.0 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -44,6 +44,44 @@ python -B market.py scan --source ibm-demo --details
 ```
 
 Both sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
+
+## Try the 0.5 offline swing backtest
+
+Use one saved market-history run containing SPY and at least 34 completed sessions.
+The examples compare two minimum first-target reward/risk thresholds on the same data.
+No additional packages, account, network connection or refresh are needed.
+
+```bash
+python -B market.py backtest --run 4 --min-rr 1.5 --details
+python -B market.py backtest --run 4 --min-rr 2 --hold 5 --cost-bps 5
+python -B market.py backtest --run 4 --symbols SOFI --as-of 2026-12-18 --format json
+```
+
+The simulator walks scheduled US sessions in order after the initial 33 SPY bars.
+Each close uses only history through that day for the existing swing model, including
+the daily liquidity screen, gap checks and SPY regime. A score is descriptive.
+Both in-zone and watchlist setups meeting the exact minimum qualify. The floor defaults
+to zero. A ticker selection never removes the SPY benchmark. The optional US
+`--as-of` date cuts off signals **and** subsequent prices.
+
+### Daily simulation assumptions
+
+- Freeze the zone, stop and first target at signal close. Simulate a purchase at the next session's opening price only if it falls inside the inclusive zone. Otherwise expire that setup. An intraday touch alone cannot qualify. This conditional opening price is a modelling assumption. It does not establish an obtainable fill.
+- Use at most one open simulation per symbol. A new signal can form on the exit date at the close. Different symbols are independent. There is no pooled cash or portfolio sizing.
+- Count the entry day as day one. Exit at the first target, at the stop or at the final session close after `--hold` sessions (1–20, default 5). Respect the opening price first. Cap favourable gaps at target 1 and use the worse open on a gap through the stop. When daily extremes touch both levels and the open cannot resolve the sequence, assume the stop first and count the ambiguity.
+- A missing scheduled bar or a gap of at least 25% blocks the result and reserves that symbol for the remaining holding window. A snapshot ending before entry or exit leaves a pending result. Neither outcome contributes to closed-trade statistics.
+- One R is the original zone high minus invalidation per share. Net R subtracts `--cost-bps` (0–100, default 5) on each side using that side's price. Five basis points means 0.05% per side. This is an illustrative allowance for fees and slippage. It does not model actual spreads, FX, taxes, dividends or available size.
+
+### Reading the report
+
+`--details` lists each simulation. `--format json` returns `aegis.backtest.v1` with frozen levels, outcomes, counts and costs. Only closed simulations count towards observed win rate, mean and worst net R. Break-even trades stay in the denominator. Empty metrics are null. Screening counts include each symbol on each evaluation day, so a single ticker may be counted repeatedly.
+
+`PARTIAL` flags incomplete sessions or blocked outcomes. `NO_MATCH` means a complete screen found no qualifying setups. Both return exit code 2. Use separate commands when comparing thresholds. Exit code 1 indicates a blocked run.
+
+This is a short-sample diagnostic on up to 100 raw daily bars from a chosen watchlist.
+Revised data, splits, universe selection and missing trades can bias it. The report does
+not estimate future win probability or portfolio performance. Avoid choosing a threshold
+from this sample and treating its result as independent evidence.
 
 ## Try the 0.4 swing scanner
 
