@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.8 preview for macOS
+Stock Trading Indicator · 0.5.9 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -69,6 +69,60 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.5.9 — Optional portfolio simulation
+
+Use a hypothetical starting balance in **whole USD**. Use test amounts only because
+command arguments can appear in shell history. Both examples reuse a local price
+archive and split run. Change their IDs to match your own. No network calls are made.
+
+```bash
+python -B market.py backtest --archive 1 --holdout 2025-01-02 --direction long --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --cost-bps 5 --portfolio-usd 10000 --splits 1 --research examples/archive-gaps.json
+python -B market.py backtest --archive 1 --holdout 2025-01-02 --direction short --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --cost-bps 5 --portfolio-usd 10000 --splits 1 --research examples/archive-gaps.json
+```
+
+Omit `--splits 1` if you have no saved split run. The portfolio works with either
+`--run` or `--archive`. Omitting `--portfolio-usd` leaves the original R report alone.
+The optional research file contains two hand-selected announcements published
+before their respective openings. They are possible catalysts. The timing cannot
+establish causation. Their presence in the report never changes a trade.
+
+| Option | Example or default | Meaning |
+| --- | ---: | --- |
+| `--portfolio-usd` | 10000 example | Starting USD for each independent simulation |
+| `--risk-bps` | 50 | Planned loss per order, 0.50% of realised equity |
+| `--max-risk-bps` | 100 | Combined planned loss at allocation, 1% of realised equity |
+| `--max-positions` | 3 | Combined number of waiting orders and positions |
+
+The limits are illustrative test inputs. Each period, direction and entry model starts
+fresh. Adding the long and short results would double count the available capital.
+
+### What happens each session
+
+1. Apply exits and expiries at the close, grouping same-day gains and losses for
+   drawdown. Use only realised proceeds. Reserve for new candidates in descending
+   score order with alphabetical ties. The baseline still suppresses overlapping
+   same-symbol setups even when the portfolio skips a candidate.
+2. Size whole shares before the next session using the frozen zone. Reserve the
+   zone high plus entry costs per share or the planned stop loss including both
+   costs, whichever is larger. The least favourable entry for planned loss is the
+   zone high for longs and zone low for shorts. Apply cash, per-order risk, total
+   risk and slot limits. Existing positions retain their initial reservations.
+3. Waiting orders reserve funds even if they later miss. A flagged gap before a
+   fill cancels the hypothetical order. A missing bar on a reserved order or a
+   flagged gap during an open trade halts portfolio accounting before that day.
+   A halted report shows only earlier settlements. Subsequent cash is unknown.
+4. Check every settlement against the unrounded trade R. Report each loss above
+   its planned budget. A gap beyond a stop can exceed either risk limit. The USD
+   results omit unrealised gains and losses, dividends, taxes, FX and interest.
+   Short simulations reserve full notional without reusing proceeds. They omit
+   borrow availability, borrowing fees and brokerage margin requirements.
+
+Use `--details` to inspect individual allocations or `--format json` for the
+`portfolio.decisions` ledger and exact signal dates. Display values are rounded
+after sizing and settlement. A positive balance in a limited sample cannot establish
+future performance. The 2025 results have already been reviewed, so reserve other
+dates to evaluate changes inspired by that period.
 
 ## 0.5.8 — Reconcile archived trades and stock splits
 
@@ -471,7 +525,7 @@ position sizing. A dash means undefined. Simulations on the same data are correl
 ### Daily simulation assumptions
 
 - Freeze the zone, stop and first target at signal close. With the default `--entry open`, simulate a purchase at the next session's opening price only if it falls inside the inclusive zone. Otherwise expire that setup. An intraday touch alone cannot qualify. This conditional opening price is a modelling assumption. It does not establish an obtainable fill.
-- Use at most one open simulation per symbol. A new signal can form on the exit date at the close. Different symbols are independent. There is no pooled cash or portfolio sizing.
+- Use at most one open simulation per symbol. A new signal can form on the exit date at the close. The baseline R simulation treats different symbols independently. The optional portfolio applies shared limits to those candidates.
 - Count the entry day as day one. Exit at the first target, at the stop or at the final session close after `--hold` sessions (1–20, default 5). Respect the opening price first. Cap favourable gaps at target 1 and use the worse open on a gap through the stop. When daily extremes touch both levels and the open cannot resolve the sequence, assume the stop first and count the ambiguity.
 - A missing scheduled bar or a gap of at least 25% blocks the result and reserves that symbol for the remaining holding window. A snapshot ending before entry or exit leaves a pending result. Neither outcome contributes to closed-trade statistics.
 - One R is the original zone high minus invalidation per share. Net R subtracts `--cost-bps` (0–100, default 5) on each side using that side's price. Five basis points means 0.05% per side. This is an illustrative allowance for fees and slippage. It does not model actual spreads, FX, taxes, dividends or available size.
@@ -522,7 +576,7 @@ python -B market.py backtest --run 4 --direction short --compare-entries --min-s
   Adverse gaps use the worse opening price, favourable gaps are capped at target 1.
   Fixed 1R is stop minus the zone floor. Gross R is (entry minus exit)/1R; costs
   reduce R in both directions. Only closed simulations enter performance metrics.
-- Short sizing is disabled. Borrow availability, borrow cost, margin, dividends,
+- The swing scanner disables short sizing. The offline portfolio can simulate hypothetical short quantities. Borrow availability, borrow cost, margin, dividends,
   short-sale restrictions and actual fills are not modelled. This is a testable research
   hypothesis, not evidence of shortability or a deployable trading system.
 
@@ -531,7 +585,7 @@ python -B market.py backtest --run 4 --direction short --compare-entries --min-s
 1. Validate both directions independently on the same saved Market History and IEX
    snapshots; compare unrestricted, score/R-filtered and regime-filtered runs, including
    missed fills, pending outcomes and data-quality blocks. Preserve the v0.5.1 long baseline.
-2. Check live split records against the saved archive. Expand corporate-action coverage
+2. Expand corporate-action coverage beyond the split checks
    and extend the offline gap comparison to full-session
    cross-provider verification. Do not mix provider prices or volumes.
 3. Expand the universe and reserve unseen dates for validation before tuning scores.

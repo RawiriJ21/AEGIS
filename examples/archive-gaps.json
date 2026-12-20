@@ -1,0 +1,38 @@
+[
+  {
+    "id": "nvda-outlook-20230524",
+    "claim": "NVIDIA reported $7.19 billion in quarterly revenue and projected $11 billion for the following quarter.",
+    "symbols": ["NVDA"],
+    "themes": ["earnings", "guidance"],
+    "watch": [],
+    "reason": "The outlook could change growth expectations. Compare with forecasts available before the release and check the wider semiconductor move.",
+    "sources": [
+      {
+        "origin": "nvidia",
+        "kind": "primary",
+        "stance": "supports",
+        "available_at": "2023-05-24T16:20:00-04:00",
+        "expires_at": "2023-05-26T00:00:00-04:00",
+        "url": "https://www.globenewswire.com/news-release/2023/05/24/2675692/0/en/nvidia-announces-financial-results-for-first-quarter-fiscal-2024.html"
+      }
+    ]
+  },
+  {
+    "id": "amd-openai-20251006",
+    "claim": "AMD and OpenAI announced a multiyear agreement covering six gigawatts of GPU deployments.",
+    "symbols": ["AMD"],
+    "themes": ["ai", "partnership"],
+    "watch": [],
+    "reason": "The announcement could shift demand expectations. Check deployment milestones and warrant dilution before estimating shareholder impact.",
+    "sources": [
+      {
+        "origin": "amd",
+        "kind": "primary",
+        "stance": "supports",
+        "available_at": "2025-10-06T07:00:00-04:00",
+        "expires_at": "2025-10-07T00:00:00-04:00",
+        "url": "https://www.globenewswire.com/news-release/2025/10/06/3161591/0/en/index.html"
+      }
+    ]
+  }
+]

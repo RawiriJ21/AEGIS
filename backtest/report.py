@@ -12,6 +12,7 @@ from swing.scoring import MODEL as SIGNAL_MODEL, SHORT_MODEL
 
 from .diagnostics import collect_gaps, diagnostics
 from .validation import conditions, validation
+from .portfolio import allocate
 from .execution import MODEL, TOUCH, SHORT_TOUCH, simulate
 
 
@@ -59,7 +60,7 @@ def backtest(num, record, now, selection=None, *, as_of=None, holdout=None, **op
                 holdout=str(holdout), periods={"in_sample": train, "holdout": test})
 
 
-def _period(num, record, now, selection, *, as_of=None, first=None, checks=False, min_rr=0, hold=5, cost_bps=5,
+def _period(num, record, now, selection, *, as_of=None, first=None, checks=False, portfolio=None, min_rr=0, hold=5, cost_bps=5,
              entry_model="open", valid_days=1, min_score=0, regime="any", compare=False, direction="long"):
     if direction not in ("long", "short"):
         raise ValueError("Invalid direction")
@@ -149,7 +150,7 @@ def _period(num, record, now, selection, *, as_of=None, first=None, checks=False
     labels = conditions(benchmark, regimes) if checks else None
 
     def run(model, window):
-        return evaluate(common, rules, states.copy(), history, days, signals, model, window, labels)
+        return evaluate(common, rules, states.copy(), history, days, signals, model, window, labels, portfolio)
 
     if not compare:
         return run(entry_model, valid_days)
@@ -160,8 +161,8 @@ def _period(num, record, now, selection, *, as_of=None, first=None, checks=False
     return dict(common, schema="aegis.entry_comparison.v1", status=status, reports=reports)
 
 
-def evaluate(common, rules, states, history, days, signals, model, window, labels=None):
-    busy, rows = {}, []
+def evaluate(common, rules, states, history, days, signals, model, window, labels=None, portfolio=None):
+    busy, rows, releases = {}, [], []
     for i, row, regime in signals:
         day, sym = days[i], row["symbol"]
         if sym in busy and (busy[sym] is None or day < busy[sym]):
@@ -174,11 +175,14 @@ def evaluate(common, rules, states, history, days, signals, model, window, label
         prices = history[sym]
         result, busy[sym] = simulate(plan, prices[day], days[i+1:], prices, rules["hold_sessions"],
                                     rules["cost_bps_per_side"], entry_model=model, valid_days=window)
+        releases.append(busy[sym])
         rows.append(dict(signal_day=str(day), symbol=sym, score=row["score"], regime=regime,
                          direction=common["direction"], levels=levels, **result))
     stats = performance(rows)
     breakdown = diagnostics(rows)
     extra = {} if labels is None else dict(validation=validation(rows, history, days, labels))
+    if portfolio is not None:
+        extra["portfolio"] = allocate(portfolio, rules["cost_bps_per_side"], days, rows, releases)
     for row in rows:
         for key in ("gross_r", "net_r"):
             if row[key] is not None:

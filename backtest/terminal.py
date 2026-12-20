@@ -45,6 +45,8 @@ def render_backtest(doc, details=False):
     for report in reports:
         if "validation" in report:
             render_checks(report)
+        if "portfolio" in report:
+            render_portfolio(report, details)
     issues = Counter((i["symbol"], i["state"], ", ".join(i["reasons"])) for i in doc["quality_issues"])
     for (symbol, state, reason), n in sorted(issues.items()):
         print(f"Data quality | {symbol} | {state} | {n} session(s) | {reason}")
@@ -107,3 +109,35 @@ def render_checks(report):
             print(f"{field:<16} {name:<11} {g['sessions']:>8} {g['closed']:>8} "
                   f"{metric(g['net_r']):>8} {metric(g['mean_net_r']):>8}")
     print("SPY 20-session move within ±2% = sideways. Annualised volatility low <15%, high >=25%.")
+
+
+def _money(usd):
+    return f"{'-' if usd < 0 else ''}${abs(usd):,.2f}"
+
+
+def render_portfolio(report, details):
+    book = report["portfolio"]
+    rules, limits, counts = report["rules"], book["limits"], book["counts"]
+    print(f"Hypothetical portfolio | {rules['entry_model']} {rules['valid_days']}d | "
+          f"USD {limits['capital_usd']:,} | {limits['risk_bps']} bps per order | "
+          f"{limits['max_risk_bps']} bps combined | {limits['max_positions']} slots")
+    if book["halted_on"]:
+        print(f"INCOMPLETE | stopped before {book['halted_on']} due to missing or flagged prices | "
+              f"{book['unprocessed']} setups unevaluated")
+    print("  Orders | " + " | ".join(f"{k} {counts.get(k, 0)}" for k in
+          ("closed", "missed", "blocked", "skipped", "pending", "unresolved")))
+    if book["skipped_by"]:
+        print("  Skipped | " + " | ".join(f"{k} {v}" for k, v in sorted(book["skipped_by"].items())))
+    print(f"  Peak slots {book['peak_slots']} | peak reserved ${book['peak_reserved_usd']:,.2f} | "
+          f"peak planned loss ${book['peak_planned_loss_usd']:,.2f}")
+    print(f"  Closed only | gross {_money(book['gross_usd'])} | costs ${book['costs_usd']:,.2f} | "
+          f"net {_money(book['net_usd'])} | realised equity {_money(book['realized_equity_usd'])}")
+    print(f"  Max closed drawdown ${book['max_closed_drawdown_usd']:,.2f} | "
+          f"losses beyond plan {book['losses_beyond_plan']}")
+    for d in book["decisions"]:
+        if details or d.get("exceeded_plan"):
+            net = f" | net {_money(d['net_usd'])}" if "net_usd" in d else ""
+            excess = f" | over plan ${d['excess_loss_usd']:,.2f}" if d.get("exceeded_plan") else ""
+            print(f"    {d['signal_day']} {d['symbol']} | {d['status']} | {d['shares']} shares | "
+                  f"planned loss ${d['planned_loss_usd']:,.2f}{net}{excess}")
+    print("  Whole shares. Waiting entries reserve cash. Open positions are unvalued. Stops can gap.")

@@ -1,4 +1,4 @@
-"""AEGIS 0.5.8 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.9 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -16,6 +16,7 @@ import aegis
 import archive
 import splits
 from backtest import audit
+from backtest.portfolio import Limits
 from feeds import AlpacaIEX, FEEDS, Feed, FeedError, ProviderUnavailable, RateLimit
 from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
@@ -209,6 +210,10 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--archive", type=int, help="Saved history ID for backtest or splits-refresh")
     ap.add_argument("--audit", action="store_true", help="Recheck archive counts, trade prices and net R")
     ap.add_argument("--splits", metavar="RUN", help="Audit against saved splits for this archive by ID or latest")
+    ap.add_argument("--portfolio-usd", type=int, help="Simulate a hypothetical whole USD starting balance")
+    ap.add_argument("--risk-bps", type=int, help="Planned loss per order in basis points (default 50)")
+    ap.add_argument("--max-risk-bps", type=int, help="Combined planned loss in basis points (default 100)")
+    ap.add_argument("--max-positions", type=int, help="Open and waiting orders combined (default 3)")
     ap.add_argument("--holdout", type=date.fromisoformat, help="First US signal session for a separate holdout backtest")
     ap.add_argument("--diagnostics", action="store_true", help="Show filter, gap and return diagnostics for backtest")
     ap.add_argument("--compare-gaps", metavar="RUN", help="Check gaps against a saved opposite feed run ID or latest")
@@ -237,6 +242,18 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    portfolio = None
+    overrides = {k: v for k, v in vars(args).items()
+                 if k in ("risk_bps", "max_risk_bps", "max_positions") and v is not None}
+    if args.portfolio_usd is not None:
+        if args.action != "backtest":
+            ap.error("--portfolio-usd requires backtest")
+        try:
+            portfolio = Limits(args.portfolio_usd, **overrides)
+        except ValueError as exc:
+            ap.error(str(exc))
+    elif overrides:
+        ap.error("Portfolio limits require --portfolio-usd")
     if args.action == "history-refresh":
         allowed = {"action", "symbols", "start", "end", "feed", "format"}
         if (not args.symbols or not args.start or not args.end or
@@ -427,7 +444,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             split_run = splits.load(root, args.splits, num, record, clock) if args.splits else None
             window_days = 3 if args.entry == "touch" or args.compare_entries else 1
             doc = backtest(num, record, clock, args.symbols, as_of=args.as_of, holdout=args.holdout,
-                           entry_model=args.entry or "open", compare=args.compare_entries,
+                           portfolio=portfolio, entry_model=args.entry or "open", compare=args.compare_entries,
                            valid_days=window_days if args.valid_days is None else args.valid_days,
                            min_score=args.min_score or 0, regime=args.regime or "any",
                            min_rr=args.min_rr or 0, hold=5 if args.hold is None else args.hold,
