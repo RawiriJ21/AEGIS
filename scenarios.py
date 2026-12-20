@@ -2,6 +2,7 @@
 from datetime import date
 from itertools import pairwise
 
+import sec_context
 from history import is_gap
 from news_relevance import PROMPTS
 from screening import saved_bars
@@ -178,6 +179,8 @@ def speculate(doc, record):
         doc["scenarios"].append(dict(symbol=symbol, moves=moves, hypothesis=thesis,
                                      alternative=alternative, trend=_trend(moves),
                                      evidence_check=_evidence(row, doc)))
+        if "sec" in doc:
+            doc["scenarios"][-1]["sec_check"] = sec_context.check(row, doc)
 
 
 def render(doc):
@@ -212,3 +215,5 @@ def render(doc):
                 print("  " + item["trend"])
             for key in ("hypothesis", "alternative", "evidence_check"):
                 print("  " + item[key])
+            if item.get("sec_check"):
+                print("  " + item["sec_check"])

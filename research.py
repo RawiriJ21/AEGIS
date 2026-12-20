@@ -7,7 +7,7 @@ import re
 from urllib.parse import urlsplit
 
 from aegis import NY
-from sessions import close
+from sessions import DAYS, close
 
 MAX_BYTES = 512 * 1024
 
@@ -183,3 +183,26 @@ def render_research(doc, details=False):
                 print(f"  {key}: {group['closed']} closed | mean {group['mean_net_r']:+.3f}R")
     if not shown:
         print("No matching evidence in this file at the evaluated times.")
+
+
+def evidence_windows(doc):
+    """Use the same scheduled boundaries for SEC events and headlines."""
+    def gap_open(symbol, gap):
+        day = date.fromisoformat(gap["session"])
+        return (symbol, gap["session"], "gap open", close(date.fromisoformat(gap["previous"])),
+                datetime.combine(day, time(9, 30), NY))
+
+    for gap in doc.get("gap_events", []):
+        yield gap_open(gap["symbol"], gap)
+    for report in doc.get("reports", [doc]):
+        for row in report.get("rows", []):
+            for gap in row.get("gaps", []):
+                yield gap_open(row["symbol"], gap)
+            day = row.get("signal_day", doc.get("session"))
+            session = date.fromisoformat(day)
+            cutoff = close(session)
+            yield (row["symbol"], day, "signal close" if "signal_day" in row else "close",
+                   close(DAYS[DAYS.index(session)-1]), cutoff)
+            if row.get("exit_day"):
+                yield (row["symbol"], row["exit_day"], "after signal through exit-day close",
+                       cutoff, close(date.fromisoformat(row["exit_day"])))

@@ -40,9 +40,21 @@ class Feed(Protocol):
 ALPACA_HOST = "data.alpaca.markets"
 
 
-def download(host, path, *, paper=None):
+SEC_HOST = "data.sec.gov"
+SEC_PATH = re.compile(r"/(?:submissions|api/xbrl/companyfacts)/CIK[0-9]{10}\.json")
+CONTACT = re.compile(r"[a-zA-Z0-9._%+~-]{1,64}@[a-zA-Z0-9.-]{1,180}\.[a-zA-Z]{2,24}")
+
+
+def download(host, path, *, paper=None, sec_contact=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
-    headers = {"User-Agent": "AEGIS/0.5.5", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": "AEGIS/0.5.6", "Accept-Encoding": "identity"}
+    limit = MAX_BYTES
+    if sec_contact is not None or host == SEC_HOST:
+        if (host != SEC_HOST or not SEC_PATH.fullmatch(path) or paper is not None
+                or not CONTACT.fullmatch(sec_contact or "") or os.environ.get("SSLKEYLOGFILE")):
+            raise ProviderUnavailable("Blocked unsafe SEC request, invalid contact or TLS logging")
+        headers["User-Agent"] += " " + sec_contact
+        limit = (48 if "/companyfacts/" in path else 4) * 1024 * 1024
     if paper is not None:
         if (host != ALPACA_HOST or not path.startswith(("/v2/stocks/bars?", "/v1beta1/news?"))
                 or os.environ.get("SSLKEYLOGFILE")):
@@ -69,8 +81,8 @@ def download(host, path, *, paper=None):
             if response.getheader("Content-Encoding", "identity").lower() != "identity":
                 raise FeedError("unexpected compression")
             stage = "reading response"
-            data = response.read(MAX_BYTES + 1)
-            if len(data) > MAX_BYTES or not data:
+            data = response.read(limit + 1)
+            if len(data) > limit or not data:
                 raise FeedError("empty or oversized response")
             if response.length:
                 raise FeedError("truncated response")

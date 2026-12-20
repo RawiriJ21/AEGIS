@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.5.5 preview for macOS
+Stock Trading Indicator · 0.5.6 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **news-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -69,6 +69,55 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.5.6 — SEC filings and financials
+
+Run one explicit [EDGAR refresh](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
+and save the printed SEC run number. At the hidden prompt, enter a contact email that may be sent
+to the SEC. The [SEC requests a declared User-Agent](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data).
+AEGIS sends the address in that header only to `data.sec.gov`. It does not save the address.
+No Alpaca login, SEC key, package installation or account connection is needed for this step.
+
+```bash
+python -B market.py sec-refresh --symbols NVDA,AMD
+```
+
+After the refresh succeeds, try the following offline commands. Replace the example price and news
+run numbers with yours. Pin `--sec` to the printed ID instead of `latest` when comparing runs.
+
+```bash
+python -B market.py filings --sec latest --as-of 2026-11-30 --symbols NVDA,AMD
+python -B market.py scan --run 4 --as-of 2026-11-30 --symbols NVDA --news 1 --sec latest --speculate
+python -B market.py backtest --run 4 --direction short --entry touch --valid-days 3 --min-score 60 --min-rr 1.5 --diagnostics --news 2 --sec latest
+```
+
+- **Coverage.** The company universe is NVDA, AMD, AAPL, JPM, LMT, SOFI and CLF. AEGIS checks
+  issuer identifiers (CIKs) and tickers, then joins recent submissions to company facts by accession
+  number. ETFs display as unsupported in combined reports. A company missing from the selected
+  SEC run displays as outside the run. Older submissions archives, PDFs and exhibit text are not fetched.
+- **Forms.** `filings` shows up to five recent 8-K, 10-Q, 10-K or amended filings per issuer
+  through a completed US session, plus the latest financial period if needed. Use `--details` for
+  the entire captured history through the cutoff, source links and metric tags. Use `--format json`
+  for structured output. Form 8-K item numbers describe categories. Read the linked filing to establish
+  what happened. Item 5.02 can cover compensation as well as appointments or departures.
+- **Financials.** Only standard US GAAP whole-USD facts from a matching periodic form and filing date
+  qualify. The importer prefers revenue excluding assessed tax, then Revenues, then SalesRevenueNet.
+  It also checks OperatingIncomeLoss and NetIncomeLoss. Quarterly durations are 80–100 days, annual
+  durations 350–380 days. It omits missing or ambiguous values. A prior-year figure must use the
+  same tag and accession, start and end 350–380 days earlier, and differ in length by at most seven days.
+  These are the comparative figures presented in that filing. They can differ from earlier reports.
+  Percentage growth requires a positive prior figure. Operating margin requires positive revenue and
+  matching period dates. Differences are in percentage points. Banks and custom tags may have sparse data.
+- **Timing.** Add `--sec ID` on scan, swing or backtest. The same gap-open, signal-close and
+  post-signal windows apply as for news. Only filings accepted by the cutoff can appear. SEC acceptance
+  is a proxy for availability. Delivery and extraction can lag. A later download is labelled
+  retrospective. A snapshot ending before the cutoff is flagged. An amendment is separate and can
+  supersede the same period only from its acceptance. Missing amended numbers stay missing.
+  This is research context only. No score, fill, return or gap exclusion changes.
+- **Storage.** Two fixed HTTPS GETs per company, separated by at least 250 ms. No redirects or
+  automatic retries. Submissions and company facts have 4 MiB and 48 MiB response limits respectively.
+  Only a fully parsed batch gets a new run in `~/Library/Application Support/AEGIS/sec.sqlite3`.
+  Failed imports leave older runs intact. Inspect the printed ID before using `latest`.
 
 ## 0.5.5 — headline relevance and shared exit dates
 
@@ -169,8 +218,8 @@ parameters can collapse. Reworded syndication can survive. Counts do not measure
   SPY change in percentage points when available. The two windows overlap. Headline keywords
   can suggest questions about earnings, leadership, splits, oil or rates. They do not validate news,
   predict direction or read company filings. Omit the flag to switch these scenarios off.
-  Curated research retains its own hypotheses. No language model, automated delivery or SEC feed
-  is connected. A manual review can still return scan status 2 even when the news import succeeded.
+  Curated research retains its own hypotheses. No language model or automated delivery is connected.
+  Use the separate `--sec` option for filing context. A manual review can still return scan status 2 even when the news import succeeded.
 
 ## 0.5.3 — research context and backtest diagnostics
 

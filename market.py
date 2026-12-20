@@ -1,4 +1,4 @@
-"""AEGIS 0.5.5 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.5.6 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -18,6 +18,8 @@ from sessions import DAYS, FIRST, expected, window
 from screening import analyse, build_report, saved_bars, select
 from presentation import render
 import snapshots
+import sec
+import sec_context
 import news
 import news_context
 import scenarios
@@ -54,6 +56,17 @@ def paper_credentials():
     except (getpass.GetPassWarning, KeyboardInterrupt, EOFError, OSError):
         raise ValueError("Hidden input unavailable or cancelled") from None
     return key, secret
+
+
+def sec_contact():
+    if not sys.stdin.isatty() or os.environ.get("SSLKEYLOGFILE"):
+        raise ValueError("SEC access requires an interactive terminal with TLS logging disabled")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            return getpass.getpass("Contact email sent to data.sec.gov in User-Agent (hidden): ").strip()
+    except (getpass.GetPassWarning, KeyboardInterrupt, EOFError, OSError):
+        raise ValueError("Hidden input unavailable or cancelled") from None
 
 
 def fetch_series(provider: Feed, symbol):
@@ -178,11 +191,13 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["refresh", "news-refresh", "scan", "swing", "backtest", "doctor", "verify", "compare"],
-                    help="scan, swing, backtest and compare work offline. refresh, news-refresh, doctor and verify connect online")
+    ap.add_argument("action", choices=["refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
+                                       "backtest", "doctor", "verify", "compare"],
+                    help="Only refresh, news-refresh, sec-refresh, doctor and verify connect online")
     ap.add_argument("--source", choices=tuple(FEEDS))
     ap.add_argument("--details", action="store_true", help="Show daily bars, swing scores or individual backtest outcomes")
     ap.add_argument("--research", metavar="FILE", help="Local, timestamped evidence for scan, swing or backtest")
+    ap.add_argument("--sec", metavar="RUN", help="Use a saved SEC run by number or latest, offline")
     ap.add_argument("--news", metavar="RUN", help="Attach saved Alpaca news by number or latest, offline")
     ap.add_argument("--speculate", action="store_true", help="Add conditional hypotheses to a scan")
     ap.add_argument("--start", type=date.fromisoformat, help="First New York date for news-refresh")
@@ -206,14 +221,25 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--find-replay", action="store_true",
                     help="Find the latest earlier swing setup meeting the floor and check the next session")
     ap.add_argument("--symbols", help="Comma-separated subset of approved tickers")
-    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for scan, swing, backtest, compare or verify")
+    ap.add_argument("--as-of", type=date.fromisoformat, help="US session for filings, scan, swing, backtest, compare or verify")
     ap.add_argument("--run", type=int, help="Saved run number for scan, swing, backtest, compare or verify")
     ap.add_argument("--close", help="Reference USD close (compare only)")
     ap.add_argument("--volume", type=int, help="Reference share count (compare only)")
-    ap.add_argument("--format", choices=["text", "json"], help="Output for scan, swing, backtest and refresh")
+    ap.add_argument("--format", choices=["text", "json"], help="Report output format")
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.action in ("sec-refresh", "filings"):
+        allowed = {"action", "symbols", "format"}
+        if args.action == "filings":
+            allowed.update(("as_of", "sec", "details"))
+            if args.sec is None:
+                ap.error("filings requires --sec RUN or --sec latest")
+        if any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
+            ap.error(f"{args.action} accepts only " + ", ".join(sorted(allowed - {"action"})))
+    if args.sec is not None and (args.action not in ("scan", "swing", "backtest", "filings")
+                                 or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.sec)):
+        ap.error("--sec requires a positive SEC run ID or latest on filings, scan, swing or backtest")
     if args.action == "news-refresh":
         allowed = {"action", "symbols", "start", "end", "format"}
         if not args.symbols or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
@@ -271,6 +297,25 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
+        if args.action == "sec-refresh":
+            names = sec.symbols(args.symbols)
+            result = sec.collect(names, sec_contact(), now=now)
+            number = snapshots.save(result, root)
+            counts = {s: len(issuer["filings"]) for s, issuer in result["issuers"].items()}
+            if args.format == "json":
+                print(json.dumps(dict(run=number, source=sec.SOURCE, captured=result["captured"], counts=counts)))
+            else:
+                print(f"SEC EDGAR run {number} | captured {result['captured']} | recent forms")
+                for symbol, count in counts.items():
+                    print(f"{symbol} | CIK {sec.CIKS[symbol]:010d} | {count} filings")
+            return 0
+        if args.action == "filings":
+            doc = sec_context.standalone(sec.load(root, args.sec, start), args.symbols, args.as_of, start)
+            if args.format == "json":
+                print(json.dumps(doc, allow_nan=False))
+            else:
+                sec_context.render(doc, args.details)
+            return 0 if all(w["events"] for w in doc["sec"]["windows"]) else 2
         if args.action == "news-refresh":
             symbols = select(FEEDS[AlpacaIEX.name], args.symbols)
             begin, end = news.interval(args.start, args.end, start)
@@ -351,6 +396,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             attach_research(doc, events)
         if args.news:
             news_context.attach_news(doc, news.load(root, args.news, clock), details=args.details)
+        if args.sec:
+            sec_context.attach(doc, sec.load(root, args.sec, clock))
         if (args.news or args.speculate) and ("session" in doc or "through" in doc):
             scenarios.attach_watch(doc, record)
         if args.speculate:
@@ -374,6 +421,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 render_research(doc, args.details)
             if args.news:
                 news_context.render_news(doc, args.details)
+            if args.sec:
+                sec_context.render(doc, args.details)
             if args.news or args.speculate or args.diagnostics:
                 scenarios.render(doc)
         return 0 if doc["status"] == "COMPLETE" else 2

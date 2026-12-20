@@ -8,11 +8,12 @@ from contextlib import closing, contextmanager
 
 ROOT = Path.home() / "Library" / "Application Support" / "AEGIS"
 LIMIT = 256 * 1024
+SEC_LIMIT = 8 * 1024 * 1024
 
 
 @contextmanager
-def database(root, write, *, news=False):
-    path = root / ("news.sqlite3" if news else "daily.sqlite3")
+def database(root, write, *, news=False, sec=False):
+    path = root / ("sec.sqlite3" if sec else "news.sqlite3" if news else "daily.sqlite3")
     if write:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not root.is_dir():
@@ -37,23 +38,26 @@ def database(root, write, *, news=False):
 
 def save(record, root=ROOT):
     raw = json.dumps(record, allow_nan=False, separators=(",", ":")).encode()
-    if len(raw) > LIMIT:
+    sec = record["source"] == "sec-edgar"
+    if len(raw) > (SEC_LIMIT if sec else LIMIT):
         raise ValueError("Snapshot exceeds limit")
     digest = hashlib.sha256(raw).hexdigest()
-    with database(root, True) as db, db:
+    with database(root, True, sec=sec) as db, db:
         return db.execute("INSERT INTO runs(source,payload,digest) VALUES (?,?,?)",
                           (record["source"], raw, digest)).lastrowid
 
 
 def load(source, run_id=None, root=ROOT):
-    with database(root, False) as db:
+    sec = source == "sec-edgar"
+    limit = SEC_LIMIT if sec else LIMIT
+    with database(root, False, sec=sec) as db:
         row = db.execute("""SELECT id, substr(payload,1,?), digest FROM runs
                          WHERE source=? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1""",
-                         (LIMIT+1, source, run_id, run_id)).fetchone()
+                         (limit+1, source, run_id, run_id)).fetchone()
     if row is None:
         raise ValueError("No matching snapshot. Check source and run number.")
     num, raw, digest = row
-    if not isinstance(raw, bytes) or len(raw) > LIMIT or hashlib.sha256(raw).hexdigest() != digest:
+    if not isinstance(raw, bytes) or len(raw) > limit or hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("Snapshot integrity check failed")
     obj = json.loads(raw)
     if obj["source"] != source or obj["schema"] != 1:

@@ -1,10 +1,8 @@
 """Offline context after all trade decisions. Never promote a headline to verified evidence."""
-from datetime import date, datetime, time
 from urllib.parse import urlsplit
 
-from aegis import NY
 from news import UTC, stamp
-from sessions import DAYS, close
+from research import evidence_windows
 from news_relevance import classify, priority
 
 
@@ -53,32 +51,12 @@ def lookup(snapshot, symbol, after, cutoff, limit=3, *, details=False):
 def attach_news(doc, snapshot, *, details=False):
     # Keep all retrospective material out of the signal rows and curated research groups.
     windows = {}
-    def add(symbol, day, kind, after, cutoff):
+    for symbol, day, kind, after, cutoff in evidence_windows(doc):
         key = symbol, day, kind, after
         if key not in windows:
             result = lookup(snapshot, symbol, after, cutoff, details=details)
             windows[key] = dict(symbol=symbol, day=day, kind=kind, after=after.isoformat(),
                                 cutoff=cutoff.isoformat(), **result)
-
-    def gap_open(symbol, gap):
-        day = date.fromisoformat(gap["session"])
-        add(symbol, gap["session"], "gap open", close(date.fromisoformat(gap["previous"])),
-            datetime.combine(day, time(9, 30), NY))
-
-    for gap in doc.get("gap_events", []):
-        gap_open(gap["symbol"], gap)
-    for report in doc.get("reports", [doc]):
-        for row in report.get("rows", []):
-            for gap in row.get("gaps", []):
-                gap_open(row["symbol"], gap)
-            day = row.get("signal_day", doc.get("session"))
-            session = date.fromisoformat(day)
-            cutoff = close(session)
-            add(row["symbol"], day, "signal close" if "signal_day" in row else "close",
-                close(DAYS[DAYS.index(session)-1]), cutoff)
-            if row.get("exit_day"):
-                add(row["symbol"], row["exit_day"], "after signal through exit-day close",
-                    cutoff, close(date.fromisoformat(row["exit_day"])))
     doc["news"] = {k: v for k, v in snapshot.items() if k != "articles"}
     doc["news"]["windows"] = list(windows.values())
 
