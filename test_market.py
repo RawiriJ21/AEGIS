@@ -1,5 +1,5 @@
 """Isolated 0.2 coverage. Only generated bars, fake HTTPS and temporary storage."""
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import closing, redirect_stdout, redirect_stderr
 from datetime import date, datetime, timedelta, timezone
 import errno
 import io
@@ -314,7 +314,7 @@ class CacheAndCLI(unittest.TestCase):
 
     def test_corrupt_cache(self):
         self.refresh()
-        with sqlite3.connect(self.root/"daily.sqlite3") as db:
+        with closing(sqlite3.connect(self.root/"daily.sqlite3")) as db, db:
             db.execute("UPDATE runs SET payload=?", (b"{}",))
         self.assertIn("integrity check failed", self.call("scan")[1])
 
