@@ -1,9 +1,11 @@
 """Local text and self-contained HTML for the intraday comparison."""
+from datetime import datetime
 from html import escape
 
 from brief_output import STYLE
 import execution_costs
 import minute_review
+import setup_study
 
 NAMES = {"immediate": "First break", "confirm_close": "Close confirms",
          "wait_5": "Wait 5 min", "wait_15": "Wait 15 min", "wait_30": "Wait 30 min"}
@@ -72,6 +74,8 @@ def session_table(part):
 
 
 def diagnostics(part, line, html):
+    if "setups" in part:
+        setup_panel(part, line, html)
     line("strong", "When did the rules sit out?")
     line("small", "Strict replay · each session counts once per rule. With complete coverage, a rule can have "
          "no candidates or skip every candidate. Partial days with no entry count separately. "
@@ -97,7 +101,8 @@ def count(n, noun):
 def aligned(rows, *headings):
     """Reuse the full report's cells with shorter headings for Terminal."""
     rows = iter(rows)
-    next(rows)
+    original = next(rows)
+    headings = headings or original
     data = [headings, *(tuple(map(str, row)) for row in rows)]
     widths = [max(map(len, column)) for column in zip(*data, strict=True)]
     for row in data:
@@ -105,7 +110,96 @@ def aligned(rows, *headings):
                         for i, value in enumerate(row)))
 
 
+def _signed(value):
+    return "—" if value is None else f"{value:+.3f}"
+
+
+def _setup_scores(rows):
+    yield ("Rule", "Trades", "Skip", "Unknown", "W/L", "Mean R", "Sum R", "Ex-best")
+    for row in rows:
+        yield (setup_study.NAMES[row["rule"]], row["modelled"], row["skipped"], row["unresolved"],
+               f"{row['positive']}/{row['negative']}", _signed(row["mean_net_r"]),
+               _signed(row["sum_net_r"]), _signed(row["mean_without_best"]))
+
+
+def _payoff_scores(rows):
+    def percent(x):
+        return "—" if x is None else f"{x:.1%}"
+
+    yield ("Rule", "Avg win R", "Avg loss R", "Win %", "Break-even", "2× cost R")
+    for r in rows:
+        loss = r["mean_loss_magnitude_r"]
+        yield (setup_study.NAMES[r["rule"]], _signed(r["mean_win_r"]),
+               _signed(-loss if loss is not None else None), percent(r["nonflat_win_rate"]),
+               percent(r["breakeven_nonflat_win_rate"]), _signed(r["mean_double_cost_r"]))
+
+
+def _paired_scores(rows):
+    yield ("Rule", "Control", "Both", "Mean ΔR", "Skipped", "Missed R")
+    for row in rows:
+        if row["control"] == row["rule"]:
+            continue
+        yield (setup_study.NAMES[row["rule"]], setup_study.NAMES[row["control"]], row["matched"],
+               _signed(row["mean_paired_delta_r"]), row["control_only"], _signed(row["mean_control_only_r"]))
+
+
+def setup_panel(part, line, html):
+    info = part["setups"]
+    line("strong", "Setup tests · strict opens and complete minutes only" + (" · PARTIAL" if info["partial"] else ""))
+    line("small", f"Candidates with price conflicts · {info['price_conflicts']} | "
+         f"Missing minutes · {info['incomplete']}")
+    for table_fn in (_setup_scores, _payoff_scores, _paired_scores):
+        rows = table_fn(info["summary"])
+        if html:
+            show(rows, True)
+        else:
+            aligned(rows)
+    volume = next(r for r in info["summary"] if r["rule"] == "volume")
+    early = volume["reasons"].get("Fewer than five prior minutes", 0)
+    line("small", f"Breaks before five prior minutes were available · {early}")
+
+
+def setup_notes(line):
+    line("small", "Retest needs a later touch and close beyond. Reversal trades an inside close.")
+    line("small", "Enter at the next minute open. Reversal stop is 1¢ past the break extreme.")
+    line("small", "Volume close requires ≥1.5× the prior five-minute median and a close beyond.")
+    line("small", "Exit 30m caps the first-break hold. Ex-best is mean net R without the top trade.")
+    line("small", "Win rates exclude flats. Break-even uses observed mean net wins and losses.")
+    line("small", "2× cost R is mean R with twice the assumed spread and slippage.")
+    line("small", "Both counts shared trades. Mean ΔR compares rule minus control on those trades.")
+    line("small", "Skipped counts control trades the rule skipped. Missed R is their mean net R.")
+    line("small", "Pairs exclude unknowns. Reusing dates makes the results exploratory.")
+
+
+def setup_details(day, row, line):
+    start = datetime.fromisoformat(day["start"])
+    for rule in setup_study.EXPERIMENTS:
+        m = row["setups"][rule]
+        title = setup_study.NAMES[rule]
+        if "signal_minute" in m:
+            stamp = start + m["signal_minute"] * minute_review.MINUTE
+            title += f" · {stamp:%H:%M} ET signal bar · {m['side']} · stop {m['stop']:.2f} · target {m['target']:.2f}"
+        if "break_shares" in m:
+            title += f" · {m['break_shares']} shares vs median {m['prior_median_shares']}"
+        line("strong", title)
+        if m["status"] == "modelled":
+            line("p", execution_costs.describe(day, m))
+        else:
+            reason = minute_review.LABELS.get(m["reason"], m["reason"])
+            if "ambiguous_minute" in m:
+                stamp = start + m["ambiguous_minute"] * minute_review.MINUTE
+                reason += f" at {stamp:%H:%M} ET"
+            if "next_open" in m:
+                reason += f" · {m['next_open']:.2f}"
+            line("small", ("Unresolved" if m["status"] == "unresolved" else "Skipped") + " · " + reason)
+
+
 def compact_period(part):
+    if "setups" in part:
+        setup_panel(part, lambda tag, value: print(value), False)
+        if "open_comparison" not in part:
+            return
+        print("Original five rules · separate opening comparison")
     scores = ("Rule", "Trades", "Skip", "Unknown", "Inside", "+ / − / 0", "Mean R", "Sum R")
     print("Strict · net results")
     aligned(table(part["summary"]), *scores)
@@ -131,7 +225,10 @@ def compact(doc):
     costs = doc["costs"]
     print(f"Simulated · {costs['full_spread_bps']} bps full spread · "
           f"{costs['slippage_bps_per_side']} bps slippage per side")
-    print("Inside = entry on or inside trigger. Skips and unknowns have no return.")
+    if "setup_model" in doc:
+        setup_notes(lambda tag, value: print(value))
+    else:
+        print("Inside = entry on or inside trigger. Skips and unknowns have no return.")
     if "periods" in doc:
         for key, label in (("in_sample", "Development"), ("holdout", "Holdout")):
             part = doc["periods"][key]
@@ -165,8 +262,10 @@ def render(doc, details, html, *, summary_only=False):
     if summary_only:
         compact(doc)
         return
+    if "setup_model" in doc:
+        setup_notes(line)
     if "periods" in doc:
-        line("div", "All five rules use the same shortlist within each period. The holdout begins on "
+        line("div", "All rules use the same shortlist within each period. The holdout begins on "
              + doc["holdout"] + ". Reusing these dates to tune an entry rule makes them exploratory.")
         for key, label in (("in_sample", "Development"), ("holdout", "Holdout")):
             part = doc["periods"][key]
@@ -218,6 +317,10 @@ def render(doc, details, html, *, summary_only=False):
                 if unknown:
                     line("small", "Unresolved · " + ", ".join(unknown) + ". Use --details for reasons.")
                 continue
+            if "setups" in row:
+                line("strong", "Setup tests · strict")
+                setup_details(day, row, line)
+                line("strong", "Original five rules")
             outcomes = row["outcomes"]
             if seq["status"] == "price_conflict":
                 line("strong", "Strict replay · all five rules unresolved")

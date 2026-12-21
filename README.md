@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.10 preview for macOS
+Stock Trading Indicator · 0.6.11 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,85 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.11 — Test entries and exits against the same morning shortlist
+
+Add `--setups` to the saved validation command to compare four fixed experiments
+with First break and Close confirms. The script prints compact Terminal tables.
+It keeps the original study available without that flag. Use the IDs printed by
+your refresh. The following example assumes pairs 6:6 through 25:25.
+
+```bash
+pairs='6:6,7:7,8:8,9:9,10:10,11:11,12:12,13:13,14:14,15:15,16:16,17:17,18:18,19:19,20:20,21:21,22:22,23:23,24:24,25:25'
+bash examples/validate-stocks.sh --pairs "$pairs" --setups
+```
+
+Use `--details` for signal bars, directions, levels, simulated executions and
+skip reasons. Add `--html` for a detailed browser copy. The new comparison
+uses strict opening checks and requires every scheduled regular minute for
+each candidate, including its controls. A missing minute marks that candidate
+unknown throughout the setup tables, even if a legacy rule exited earlier.
+The original study can still show that early exit. A missing premarket
+observation for another stock can make a day partial. Check the counts before
+comparing periods. Price conflicts and missing bars can overlap.
+
+### Rules fixed before the next replay
+
+The premarket selection, trigger and original exit levels stay fixed.
+Use the first regular break with the existing gap and ambiguity checks.
+Skip if the original target is unavailable or reached on the break bar.
+Use a single attempt and the next regular minute's open after the signal.
+Reject entries on or beyond either exit. Unresolved trade order has no return.
+A stop gap uses the worse open, a favourable gap uses the target, and a position
+still open at the end uses the last available scheduled close.
+
+| Experiment | Signal and exits |
+|---|---|
+| Retest | After the break, take the first later minute that touches or crosses the trigger and closes strictly beyond it in the original direction. This includes a reclaim after an inside close. Cancel if either original exit is touched before or during that minute. Keep the original exits. |
+| Reversal | If the break minute closes strictly inside the range, reverse direction. Stop one cent past that bar's extreme and target the opposite premarket boundary. A close exactly on the trigger does not qualify. |
+| Volume close | Require a close strictly beyond the trigger and at least 1.5 times the median shares of the preceding five completed regular minutes. Skip earlier breaks and zero baselines. Keep the original exits. |
+| Exit 30m | Use First break's entry and levels. Exit at the close of the 30th bar including entry, or the regular close if earlier. Stop and target take priority on the final bar. |
+
+These are research assumptions. A minute bar cannot establish the actual fill.
+A tight reversal stop can amplify costs and gap losses in R. Borrow, available
+size, and fees are outside the model.
+
+### Reading the tables
+
+- **Mean R** averages net profit per share divided by the original distance
+  from entry to that trade's stop. **Ex-best** removes one highest net R trade.
+  **2× cost R** holds the trades fixed and doubles spread and slippage.
+- **Break-even** equals average loss magnitude divided by the sum of average
+  win and average loss magnitude, all after costs in R. The displayed win rate
+  excludes flat trades. The break-even estimate needs both a win and a loss.
+  It describes these payoffs and does not predict the next trade.
+- **Both** counts matched date and symbol pairs. **Mean ΔR** averages the
+  rule's net R minus the control's net R on those pairs. Reversal changes
+  direction and stop distance, so the units refer to each trade's own risk.
+  **Skipped** and **Missed R** in the paired table show how many control trades
+  the alternative skipped and their average net R. Unknowns are excluded.
+  Volume uses Close confirms as its control. Their shared trades are identical,
+  so inspect the trades the filter skipped. Other comparisons use First break.
+- Custom `intraday-backtest --setups` JSON includes per-row `setups` and
+  per-period summaries (at the root for an unsplit study). Adding
+  `--compare-opens` separately applies only to the original five rules.
+
+### Later dates
+
+The November example guided these hypotheses, so treat both halves as
+exploratory. For archive 1 with coverage through 31 December 2025 and split
+run 1, the following optional online command collects 16 subsequent sessions.
+It uses the same selection and cost assumptions. Save the printed replay command.
+
+```bash
+bash examples/validate-stocks.sh --december --setups --refresh
+```
+
+The two windows are 9–18 December and 19–31 December 2025, eight sessions
+each. The script respects the shortened 24 December session. Keep the rules
+unchanged across both windows. If these dates have already guided decisions,
+choose unseen dates for independent testing. A small positive sample alone
+cannot establish an edge.
 
 ## 0.6.10 — Stock validation in Terminal
 

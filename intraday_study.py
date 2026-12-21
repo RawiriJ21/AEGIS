@@ -13,6 +13,7 @@ import minute_review
 import premarket
 import screening
 import sessions
+import setup_study
 import snapshots
 import splits
 import study_output
@@ -56,7 +57,7 @@ def compare(row, bars, expected, costs, *, compare_opens=False):
     return result
 
 
-def replay(number, history, day, pair, stocks, root, now, split_run, costs, *, compare_opens=False):
+def replay(number, history, day, pair, stocks, root, now, split_run, costs, *, compare_opens=False, setups=False):
     pre = premarket.load(root, pair[0], number, history, day, now)
     regular = intraday.load(root, pair[1], number, day)
     expected = intraday.validate(regular, number, history, day, now)
@@ -69,11 +70,16 @@ def replay(number, history, day, pair, stocks, root, now, split_run, costs, *, c
     review = day_review.compare(morning, evening, pre["run"])
     rows = [compare(r, regular["bars"].get(r["symbol"]), expected, costs, compare_opens=compare_opens)
             for r in review["rows"]]
+    if setups:
+        for row in rows:
+            row["setups"] = setup_study.evaluate(row, regular["bars"].get(row["symbol"]), costs)
     coverage = {o["symbol"]: o["status"] for o in morning["observations"]}
     partial = (any(s in ("outside query", "no bars", "stale or sparse", "review prices or split",
                          "large move under review", "split on file") for s in coverage.values())
                or any(out["execution"]["status"] == "unresolved" or out["sequence"]["bars"] < expected
                       for r in rows for out in r["outcomes"].values()))
+    if setups:
+        partial |= any(m["status"] == "unresolved" for r in rows for m in r["setups"].values())
     return dict(session=str(day), start=regular["start"], expected=expected, partial=partial,
                 spy_regime=regime(spy), spy_as_of=str(previous),
                 premarket=pre["run"], intraday=regular["run"], premarket_captured=pre["captured"],
@@ -219,10 +225,10 @@ def run(args, root, now, costs, credentials):
     for day, pair in zip(days, pairs, strict=True):
         try:
             results.append(replay(number, history, day, pair, stocks, root, clock, split_run, costs,
-                                  compare_opens=args.compare_opens))
+                                  compare_opens=args.compare_opens, setups=args.setups))
         except ValueError as exc:
             raise ValueError(f"{day} pair {pair[0]}:{pair[1]} · {exc}") from None
-    doc = dict(schema="aegis.intraday-study.v1", version="0.6.10", archive=number, feed=history["feed"],
+    doc = dict(schema="aegis.intraday-study.v1", version="0.6.11", archive=number, feed=history["feed"],
                symbols=stocks, excluded=excluded, splits=split_run["run"] if split_run else None, retrospective=True,
                status="PARTIAL" if any(d["partial"] for d in results) else "COMPLETE",
                costs=costs, days=results)
@@ -235,6 +241,13 @@ def run(args, root, now, costs, credentials):
         rows = [r for day in results for r in day["rows"]]
         doc["summary"] = [summarize(rows, rule) for rule in RULES]
         doc.update(diagnostics(results, rows, args.compare_opens))
+    if args.setups:
+        doc["setup_model"] = "aegis.strict-setups.v1"
+        if args.holdout:
+            for key, subset in (("in_sample", results[:cut]), ("holdout", results[cut:])):
+                doc["periods"][key]["setups"] = setup_study.summarize(subset)
+        else:
+            doc["setups"] = setup_study.summarize(results)
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
     else:

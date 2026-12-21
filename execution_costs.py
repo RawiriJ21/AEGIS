@@ -11,7 +11,7 @@ def assumptions(spread_bps, slippage_bps):
     return dict(model="next_minute_open.v1", full_spread_bps=spread_bps, slippage_bps_per_side=slippage_bps)
 
 
-def _estimate(entry, exit_price, sign, stop, settings):
+def estimate(entry, exit_price, sign, stop, settings):
     # Reference prices in cents. Half the assumed full spread on each leg.
     gross = sign * (exit_price-entry)
     risk = abs(entry-stop)
@@ -57,7 +57,7 @@ def simulate(row, bars, settings):
     return dict(status="modelled", entry_minute=entry_minute, exit_minute=exit_minute,
                 entry_reference=entry/100, exit_reference=exit_price/100, exit_reason=reason,
                 beyond_trigger_at_entry=sign*(entry-round(row["trigger"]*100)) > 0,
-                **_estimate(entry, exit_price, sign, stop, settings))
+                **estimate(entry, exit_price, sign, stop, settings))
 
 
 def attach(review, snapshot, settings):
@@ -74,7 +74,7 @@ SKIPS = {
     "session_ended": "No regular minute followed the break.",
 }
 EXITS = {"target": "target", "stop": "invalidation", "gap_stop": "gap through invalidation",
-         "time_exit": "last minute close"}
+         "hold_limit": "30-minute close", "time_exit": "last minute close"}
 
 
 def header(settings):
@@ -97,7 +97,7 @@ def describe(meta, result):
                 "already at or beyond an exit level.")
     if status != "modelled":
         return "No estimate · " + SKIPS[status]
-    retraced = "" if result["beyond_trigger_at_entry"] else " Price had already returned to or inside the premarket range at entry."
+    retraced = "" if result.get("reversal") or result["beyond_trigger_at_entry"] else " Price had already returned to or inside the premarket range at entry."
     return (f"Simulation · {clock(result['entry_minute'])} ET entry {result['entry_reference']:.2f} → "
             f"{clock(result['exit_minute'])} ET {EXITS[result['exit_reason']]} {result['exit_reference']:.2f}. "
             f"Gross {result['gross_usd']:+.4f} · costs {result['costs_usd']:.4f} · "

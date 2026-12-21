@@ -5,14 +5,17 @@ umask 077
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo 'Usage: bash examples/validate-stocks.sh (--pairs LIST | --october | --refresh) [--details] [--html]'
-    echo 'Replay saved pairs offline or use --refresh to download 20 sessions.'
+    echo 'Usage: bash examples/validate-stocks.sh (--pairs LIST | --october | --refresh) [--december] [--setups] [--details] [--html]'
+    echo 'Replay saved pairs offline or use --refresh to download 20 sessions (16 with --december).'
+    echo 'Use --setups for strict entry and exit tests. --december selects 9–31 December 2025.'
     echo 'Print a Terminal summary by default. Add --details for trades or --html for a browser copy.'
 }
 
 mode=
 output=--summary-only
 html=0
+december=0
+setups=0
 while (( $# )); do
     case "$1" in
         --refresh|--october|--pairs)
@@ -27,6 +30,8 @@ while (( $# )); do
                 pairs="$1"
             fi
             ;;
+        --december) december=1 ;;
+        --setups) setups=1 ;;
         --details) output=--details ;;
         --html) html=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -38,10 +43,18 @@ done
 selection=(--archive 1 --exclude NVDA)
 dates=(--start 2025-11-10 --end 2025-12-08)
 validation=(--holdout 2025-11-24)
+replay='bash examples/validate-stocks.sh'
+if [[ $december == 1 ]]; then
+    if [[ $mode == --october ]]; then usage >&2; exit 1; fi
+    dates=(--start 2025-12-09 --end 2025-12-31)
+    validation=(--holdout 2025-12-19)
+    replay="$replay --december"
+fi
+if [[ $setups == 1 ]]; then replay="$replay --setups"; fi
 case "$mode" in
     --refresh)
         pairs="$(python -B market.py intraday-range-refresh "${selection[@]}" "${dates[@]}")"
-        printf 'Replay offline with bash examples/validate-stocks.sh --pairs %s\n' "$pairs"
+        printf 'Replay offline with %s --pairs %s\n' "$replay" "$pairs"
         ;;
     --october)
         dates=(--start 2025-10-06 --end 2025-10-10)
@@ -54,7 +67,12 @@ case "$mode" in
 esac
 
 study=(python -B market.py intraday-backtest "${selection[@]}" "${dates[@]}" "${validation[@]}"
-       --compare-opens --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3)
+       --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3)
+if [[ $setups == 1 ]]; then
+    study+=(--setups)
+else
+    study+=(--compare-opens)
+fi
 # A partial study returns 2 with a report. Argument errors return 2 without one.
 status=0
 terminal="$("${study[@]}" --format text "$output")" || status=$?
