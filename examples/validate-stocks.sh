@@ -5,9 +5,10 @@ umask 077
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo 'Usage: bash examples/validate-stocks.sh (--pairs LIST | --october | --refresh | --combined) [--december] [--setups] [--quant] [--details] [--html]'
+    echo 'Usage: bash examples/validate-stocks.sh (--pairs LIST | --october | --refresh | --combined) [--december] [--setups] [--quant | --risk] [--details] [--html]'
     echo 'Replay saved pairs offline or use --refresh to download 20 sessions (16 with --december).'
     echo 'Use --combined for saved pairs 6 through 41. Add --quant to audit skipped trades.'
+    echo 'Use --risk to compare a one-ATR stop cap with the 30-minute baseline.'
     echo 'Use --setups for strict entry and exit tests. --december selects 9–31 December 2025.'
     echo 'Print a Terminal summary by default. Add --details for trades or --html for a browser copy.'
 }
@@ -17,7 +18,7 @@ output=--summary-only
 html=0
 december=0
 setups=0
-quant=0
+audit=
 while (( $# )); do
     case "$1" in
         --refresh|--october|--combined|--pairs)
@@ -34,7 +35,10 @@ while (( $# )); do
             ;;
         --december) december=1 ;;
         --setups) setups=1 ;;
-        --quant) quant=1 ;;
+        --quant|--risk)
+            if [[ -n $audit ]]; then usage >&2; exit 1; fi
+            audit="$1"
+            ;;
         --details) output=--details ;;
         --html) html=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -53,8 +57,8 @@ if [[ $december == 1 ]]; then
     validation=(--holdout 2025-12-19)
     replay="$replay --december"
 fi
-if [[ $quant == 1 ]]; then
-    replay="$replay --quant"
+if [[ -n $audit ]]; then
+    replay="$replay $audit"
 elif [[ $setups == 1 ]]; then
     replay="$replay --setups"
 fi
@@ -82,8 +86,8 @@ esac
 
 study=(python -B market.py intraday-backtest "${selection[@]}" "${dates[@]}" "${validation[@]}"
        --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3)
-if [[ $quant == 1 ]]; then
-    study+=(--quant)
+if [[ -n $audit ]]; then
+    study+=("$audit")
 elif [[ $setups == 1 ]]; then
     study+=(--setups)
 else

@@ -74,6 +74,8 @@ def session_table(part):
 
 
 def diagnostics(part, line, html):
+    if "risk" in part:
+        risk_panel(part, line, html)
     if "quant" in part:
         quant_panel(part, line, html)
     if "setups" in part:
@@ -196,6 +198,62 @@ def setup_details(day, row, line):
             line("small", ("Unresolved" if m["status"] == "unresolved" else "Skipped") + " · " + reason)
 
 
+def risk_notes(line):
+    line("small", "Risk audit v1 · first break, next open, 30m cap. Both use original entry risk in R.")
+    line("small", "Cap stop distance at one prior ATR14. Keep target and share count fixed.")
+    line("small", "ET = break minute · ATR in USD · Fast = ATR5/14 · Range and Stop in ATR units.")
+    line("small", "Up/Down = favourable/adverse moves in R, excluding unordered exit wicks.")
+
+
+def risk_panel(part, line, html):
+    r = part["risk"]
+    line("strong", f"Exit 30m · {len(r['trades'])} modelled · {r['no_entry']} no entry · "
+         f"{r['unresolved']} unresolved · sum {_signed(r['all_r'])}R")
+    line("small", f"Price conflicts {part['setups']['price_conflicts']} · "
+         f"Missing minutes {part['setups']['incomplete']}")
+    line("small", f"09:30 breaks {r['opening']} · sum without 09:30 {_signed(r['without_opening_r'])}R")
+    for sym, g in r["stocks"].items():
+        line("small", f"{sym} · {count(g['n'], 'trade')} · {_signed(g['sum_r'])}R · "
+             f"sum without {sym} {_signed(g['without_r'])}R")
+    line("strong", f"{r['pairs']} pairs · {r['tightened']} tightened in pairs · "
+         f"{r['unrated']} no ATR · {r['ambiguous']} ambiguous cap exits")
+    if r["pairs"]:
+        line("small", f"Paired sums · original {_signed(r['base_r'])}R · capped {_signed(r['cap_r'])}R · "
+             f"ΔR {_signed(r['delta_r'])} · ΔR at 2× costs {_signed(r['double_delta_r'])}")
+        line("small", f"Improved {r['improved']} · worse {r['worse']} · "
+             f"unchanged {r['pairs']-r['improved']-r['worse']}")
+        if not r["tightened"]:
+            line("small", "No paired stop changed. This sample cannot distinguish the rules.")
+    else:
+        line("small", "No paired estimates.")
+    if not r["trades"]:
+        return
+    rows = [("Date", "Stock", "Side", "ET", "ATR", "Fast", "Range", "Stop", "Up", "Down", "Base R", "Cap R")]
+    for t in r["trades"]:
+        mins = 570+t["signal_minute"]
+        cap = _signed(t["cap_r"]) if t["status"] == "paired" else t["status"]
+        rows.append((t["session"], t["symbol"], t["side"], f"{mins//60:02}:{mins%60:02}",
+                     *(f"{t[k]:.2f}" if k in t else "—" for k in ("atr_usd", "fast_slow", "range_at_break_atr",
+                                                                   "stop_atr", "favourable_r", "adverse_r")),
+                     _signed(t["base_r"]), cap))
+    if html:
+        show(rows, True)
+    else:
+        aligned(rows)
+
+
+def risk_details(day, audit, line):
+    if audit["status"] != "paired":
+        line("small", f"ATR stop · {audit['status']} · {audit['reason']}")
+        return
+    m = audit["execution"]
+    start = datetime.fromisoformat(day["start"])
+    stamp = start + m["exit_minute"] * minute_review.MINUTE
+    line("small", f"ATR through {audit['as_of']} · stop {audit['cap_stop']:.2f} · "
+         f"{stamp:%H:%M} ET {execution_costs.EXITS[m['exit_reason']]} {m['exit_reference']:.2f} · "
+         f"net {m['net_usd']:+.4f} USD/share ({audit['cap_r']:+.3f} original R)")
+
+
 def quant_notes(line):
     line("small", "Shadow test v1 · strict first break, next open, 30-minute cap. Research only.")
     line("small", "Skip only if same-clock RVOL < 1 and side-adjusted close vs VWAP ≤ 0.")
@@ -251,6 +309,9 @@ def quant_panel(part, line, html):
 
 
 def compact_period(part):
+    if "risk" in part:
+        risk_panel(part, lambda tag, value: print(value), False)
+        return
     if "quant" in part:
         quant_panel(part, lambda tag, value: print(value), False)
         return
@@ -284,7 +345,9 @@ def compact(doc):
     costs = doc["costs"]
     print(f"Simulated · {costs['full_spread_bps']} bps full spread · "
           f"{costs['slippage_bps_per_side']} bps slippage per side")
-    if "quant_model" in doc:
+    if "risk_model" in doc:
+        risk_notes(lambda tag, value: print(value))
+    elif "quant_model" in doc:
         quant_notes(lambda tag, value: print(value))
     elif "setup_model" in doc:
         setup_notes(lambda tag, value: print(value))
@@ -323,6 +386,8 @@ def render(doc, details, html, *, summary_only=False):
     if summary_only:
         compact(doc)
         return
+    if "risk_model" in doc:
+        risk_notes(line)
     if "quant_model" in doc:
         quant_notes(line)
     if "setup_model" in doc:
@@ -383,6 +448,8 @@ def render(doc, details, html, *, summary_only=False):
             if "setups" in row:
                 line("strong", "Setup tests · strict")
                 setup_details(day, row, line)
+                if "risk" in row:
+                    risk_details(day, row["risk"], line)
                 line("strong", "Original five rules")
             outcomes = row["outcomes"]
             if seq["status"] == "price_conflict":

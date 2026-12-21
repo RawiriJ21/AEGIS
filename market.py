@@ -1,4 +1,4 @@
-"""AEGIS 0.6.12 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.13 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -211,6 +211,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--exclude", help="Comma-separated stocks to leave out of an intraday range refresh or backtest")
     ap.add_argument("--compare-opens", action="store_true",
                     help="Add a separate exploratory replay of opening discrepancies to intraday-backtest")
+    ap.add_argument("--risk", action="store_true",
+                    help="Compare a one-ATR stop cap with strict 30-minute exits on the same entries")
     ap.add_argument("--quant", action="store_true",
                     help="Audit a fixed same-clock volume and VWAP filter on strict 30-minute exits")
     ap.add_argument("--setups", action="store_true",
@@ -272,6 +274,10 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
     study = args.action == "intraday-backtest"
+    if args.risk:
+        if not study or args.compare_opens or args.quant or not args.splits:
+            ap.error("--risk requires intraday-backtest with --splits and without --compare-opens or --quant")
+        args.setups = True
     if args.quant:
         if not study or args.compare_opens:
             ap.error("--quant requires intraday-backtest without --compare-opens")
@@ -284,7 +290,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     if study or batch:
         allowed = {"action", "archive", "start", "end", "symbols", "format", "exclude"}
         if study:
-            allowed.update(("quant", "setups", "compare_opens", "pairs", "holdout", "splits", "details", "summary_only",
+            allowed.update(("risk", "quant", "setups", "compare_opens", "pairs", "holdout", "splits", "details", "summary_only",
                             "spread_bps", "slippage_bps"))
             if not args.pairs or args.spread_bps is None or args.slippage_bps is None:
                 ap.error("intraday-backtest requires --pairs, --spread-bps and --slippage-bps")

@@ -12,6 +12,7 @@ import intraday
 import minute_review
 import premarket
 import quant_study
+import risk_study
 import screening
 import sessions
 import setup_study
@@ -59,7 +60,7 @@ def compare(row, bars, expected, costs, *, compare_opens=False):
 
 
 def replay(number, history, day, pair, stocks, root, now, split_run, costs, *,
-           compare_opens=False, setups=False, quant_history=None):
+           compare_opens=False, setups=False, quant_history=None, risk=False):
     pre = premarket.load(root, pair[0], number, history, day, now)
     regular = intraday.load(root, pair[1], number, day)
     expected = intraday.validate(regular, number, history, day, now)
@@ -76,6 +77,8 @@ def replay(number, history, day, pair, stocks, root, now, split_run, costs, *,
         for row in rows:
             bars = regular["bars"].get(row["symbol"])
             row["setups"] = setup_study.evaluate(row, bars, costs)
+            if risk:
+                row["risk"] = risk_study.evaluate(row, bars, history, day, split_run, costs)
             if quant_history is not None:
                 row["quant"] = quant_study.observe(row, bars, quant_history, str(day), split_run)
     if quant_history is not None:
@@ -87,6 +90,8 @@ def replay(number, history, day, pair, stocks, root, now, split_run, costs, *,
                       for r in rows for out in r["outcomes"].values()))
     if setups:
         partial |= any(m["status"] == "unresolved" for r in rows for m in r["setups"].values())
+    if risk:
+        partial |= any(r["risk"]["status"] in ("ambiguous", "unrated") for r in rows)
     return dict(session=str(day), start=regular["start"], expected=expected, partial=partial,
                 spy_regime=regime(spy), spy_as_of=str(previous),
                 premarket=pre["run"], intraday=regular["run"], premarket_captured=pre["captured"],
@@ -233,10 +238,10 @@ def run(args, root, now, costs, credentials):
     for day, pair in zip(days, pairs, strict=True):
         try:
             results.append(replay(number, history, day, pair, stocks, root, clock, split_run, costs,
-                                  compare_opens=args.compare_opens, setups=args.setups, quant_history=prior))
+                                  compare_opens=args.compare_opens, setups=args.setups, quant_history=prior, risk=args.risk))
         except ValueError as exc:
             raise ValueError(f"{day} pair {pair[0]}:{pair[1]} · {exc}") from None
-    doc = dict(schema="aegis.intraday-study.v1", version="0.6.12", archive=number, feed=history["feed"],
+    doc = dict(schema="aegis.intraday-study.v1", version="0.6.13", archive=number, feed=history["feed"],
                symbols=stocks, excluded=excluded, splits=split_run["run"] if split_run else None, retrospective=True,
                status="PARTIAL" if any(d["partial"] for d in results) else "COMPLETE",
                costs=costs, days=results)
@@ -253,6 +258,8 @@ def run(args, root, now, costs, credentials):
         doc["setup_model"] = "aegis.strict-setups.v1"
         if args.quant:
             doc["quant_model"] = quant_study.MODEL
+        if args.risk:
+            doc["risk_model"] = risk_study.MODEL
         parts = [(doc, results)]
         if args.holdout:
             parts = [(doc["periods"]["in_sample"], results[:cut]), (doc["periods"]["holdout"], results[cut:])]
@@ -260,6 +267,8 @@ def run(args, root, now, costs, credentials):
             part["setups"] = setup_study.summarize(subset)
             if args.quant:
                 part["quant"] = quant_study.summarize(subset)
+            if args.risk:
+                part["risk"] = risk_study.summarize(subset)
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
     else:

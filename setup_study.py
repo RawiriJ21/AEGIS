@@ -20,7 +20,7 @@ def _extremes(bar, sign):
     return (bar[2], bar[3]) if sign == 1 else (-bar[3], -bar[2])
 
 
-def _trade(bars, signal, sign, trigger, stop, target, costs, limit=None):
+def simulate_trade(bars, signal, sign, trigger, stop, target, costs, limit=None):
     """Enter at the next open. Inspect exits from that bar, including its open."""
     entry = signal + 1
     plan = dict(signal_minute=signal, side="long" if sign == 1 else "short",
@@ -66,7 +66,7 @@ def _retest(bars, start, sign, trigger, stop, target, costs):
             return _skip("Exit touched before retest confirmation")
         # The later bar must actually trade at the level and close back through it.
         if worst <= sign*trigger < sign*bars[i][4]:
-            return _trade(bars, i, sign, trigger, stop, target, costs)
+            return simulate_trade(bars, i, sign, trigger, stop, target, costs)
     return _skip("No later retest and close beyond")
 
 
@@ -94,7 +94,7 @@ def evaluate(row, bars, costs):
         return all_skip("Exit touched on break bar")
     close = sign*(bar[4]-trigger)
     results = dict(retest=_retest(bars, i, sign, trigger, stop, target, costs),
-                   exit_30=_trade(bars, i, sign, trigger, stop, target, costs, HOLD))
+                   exit_30=simulate_trade(bars, i, sign, trigger, stop, target, costs, HOLD))
     # Opposite direction. Risk extends one cent past the actual failed excursion.
     reverse_stop = sign*(best+1)
     if close >= 0:
@@ -102,7 +102,7 @@ def evaluate(row, bars, costs):
     elif reverse_stop <= 0:
         results["reversal"] = _skip("Nonpositive reversal stop")
     else:
-        results["reversal"] = _trade(bars, i, -sign, trigger, reverse_stop, stop, costs)
+        results["reversal"] = simulate_trade(bars, i, -sign, trigger, reverse_stop, stop, costs)
 
     results["reversal"]["reversal"] = True
     if i < VOLUME_LOOKBACK:
@@ -116,7 +116,7 @@ def evaluate(row, bars, costs):
         elif bar[5]*2 < reference*3:
             volume = _skip("Volume below 1.5x median")
         else:
-            volume = _trade(bars, i, sign, trigger, stop, target, costs)
+            volume = simulate_trade(bars, i, sign, trigger, stop, target, costs)
         volume.update(break_shares=bar[5], prior_median_shares=reference)
     results["volume"] = volume
     return results

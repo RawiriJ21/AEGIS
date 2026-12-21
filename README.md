@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.12 preview for macOS
+Stock Trading Indicator · 0.6.13 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,59 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.13 — How sensitive are the 30-minute results to stop distance?
+
+```bash
+bash examples/validate-stocks.sh --combined --risk
+```
+
+This offline example uses the same two inspected windows and pins as 0.6.12.
+It prints compact text. Add `--details` for each simulation or `--html` for a
+local browser copy. For other ranges use `market.py intraday-backtest` with
+`--risk`, the saved pairs, costs and a pinned split run. Keep `--quant` and
+`--compare-opens` in separate runs. No filter changes the original shortlist.
+
+**Control.** Start with every modelled strict Exit 30m trade, including
+breaks during the first five sessions. Show net R by stock and the sum left
+after removing each stock separately. Repeat after excluding 09:30 ET
+breaks (09:31 modelled entries). These are exploratory concentration checks.
+The rule still accepts opening signals.
+
+**One fixed change.** At the next minute's open, cap the distance to the
+stop at one prior daily ATR14, rounded down to whole cents. A closer stop
+stays in place. Entry, target, units, costs and the 30-minute maximum hold
+stay identical. A gap can still lose more than the planned stop distance.
+The shadow test uses the same minute simulator in both directions.
+
+**Reading the columns**
+
+- ATR is the smoothed daily true range in USD using the 21 consecutive
+  scheduled sessions ending yesterday. The first range is high minus low.
+  Later ranges include the previous close. Wilder smoothing starts at the
+  arithmetic mean of the first 14 ranges. Fast divides the five-session
+  ATR by ATR14 using the same history. Above one means the shorter average
+  exceeds the longer one. These are historical measures of volatility.
+- Range is the regular-session range through the break, including yesterday's
+  close, divided by ATR14. Stop is the original entry-to-stop distance
+  divided by ATR14. Neither is a forecast or an entry requirement.
+- Up and Down show maximum favourable and adverse moves for the original
+  trade as positive magnitudes in initial R, before costs. Direction flips for
+  shorts. These retrospective lower bounds include the entry, completed bars
+  and exit price. For a price exit, omit the exit minute's extremes because
+  their order is unknown. For a timed close, include the complete final bar.
+- Base R and Cap R divide net USD per share by the **original** stop distance.
+  This holds risk units constant. In JSON use `risk.cap_r` for that comparison.
+  The nested `risk.execution.net_r` uses the shadow stop's own risk unit.
+  ΔR is capped minus original across matched trades. The stress check doubles
+  assumed spread and slippage while holding the reference prices fixed.
+
+Gaps in daily history, a split across the window through the trade date,
+or an ATR below one cent leave the original result visible but unpaired.
+An ambiguous cap exit also stays unpaired. Missing or conflicting baseline
+outcomes remain unresolved. A dash means no estimate. Review the number of
+stops actually tightened before interpreting ΔR. Use previously unseen
+sessions for subsequent evaluation and keep the version and assumptions fixed.
 
 ## 0.6.12 — Does sitting out improve the result?
 
