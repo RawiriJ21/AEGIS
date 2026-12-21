@@ -41,7 +41,7 @@ def database(root, write, *, news=False, sec=False, history=False, splits=False,
 
 
 def _storage(source):
-    flags = dict(sec=source == "sec-edgar", history=source == "alpaca-history",
+    flags = dict(sec=source == "sec-edgar", history=source in ("alpaca-history", "alpaca-pairs-v1"),
                  splits=source.startswith("alpaca-splits:"), premarket=source.startswith("alpaca-premarket:"),
                  intraday=source.startswith("alpaca-intraday:"))
     limit = HISTORY_LIMIT if flags["history"] or flags["intraday"] else SEC_LIMIT if flags["sec"] else LIMIT

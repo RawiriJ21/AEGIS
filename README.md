@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.16 preview for macOS
+Stock Trading Indicator · 0.7.0 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -22,7 +22,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor** and **breadth.py --refresh** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh** and **pairs.py --refresh** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -71,6 +71,86 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.7.0 — Do related stocks converge after a divergence?
+
+Run this independent daily study from the project folder. The existing
+breakout model stays frozen. The intraday `--pairs` option still refers to
+saved premarket and intraday snapshots.
+
+```bash
+python -B pairs.py --plan
+python -B pairs.py --refresh
+python -B pairs.py
+python -B pairs.py --format json
+```
+
+The plan reads no data. The first refresh prompts for Alpaca paper keys
+and requests [daily historical bars](https://docs.alpaca.markets/us/reference/stockbars)
+from the SIP feed for 2 January 2020 through 31 December 2025. It pins a
+single validated snapshot in the private `pairs-v1` folder under the AEGIS
+data directory. Repeat refreshes reuse that snapshot. Plain replay and
+JSON run offline. The April 2026 reserve stays unopened.
+
+The six ordered pairs are XOM/CVX, JPM/BAC, AMD/NVDA, MRK/PFE, WMT/COST
+and MA/V. SPY labels the market. The adjusted archive has its own source
+and never supplies raw breakout history. Alpaca's `adjustment=all` includes
+splits, dividends and spin-offs. Symbol mapping is disabled. Prices are
+rounded to cents. These revised series approximate total returns and can
+differ from data available on the day. Do not add dividends again.
+
+### Fixed annual experiment
+
+- For each year from 2021 through 2025, regress log A on a constant and
+  log B using the preceding 252 session closes. Freeze the intercept, hedge
+  ratio and residual standard deviation (two fitted parameters) for the year.
+  Missing training bars or degenerate regressions disqualify that pair-year.
+- Regress the change in the residual on its previous value without a
+  constant or extra lags. Compare the slope t-statistic with the 5% critical
+  value from [MacKinnon, Table 2](https://qed.econ.queensu.ca/pub/faculty/mackinnon/working-papers/qed_wp_1227.pdf#page=15)
+  for two series with an intercept and 251 differences. Require a positive
+  hedge ratio and an AR(1) coefficient rho strictly between zero and one.
+  Report half-life in sessions as log(0.5) / log(rho).
+  This Engle–Granger screen assumes both log prices are integrated of order
+  one. That assumption and residual whiteness are unverified. The 30 tests
+  have no multiple-testing correction. A pass is exploratory.
+- At the close, divide the residual by the frozen standard deviation.
+  A fresh crossing from |z| below 2 to 2 ≤ |z| < 3.5 queues both legs for
+  the following open. Positive z sells A short and buys B. Negative z reverses
+  both. Keep a single position per pair. Initial absolute dollar weights
+  are proportional to 1 and beta, with fractional quantities held fixed.
+  The hedge can retain market exposure.
+- Exit at the next open after a close within 0.5 standard deviations on
+  the entry side or through the mean, an adverse move to 3.5 or beyond,
+  or 20 held sessions. A stop suspends the pair until the next annual fit.
+  It flags potential divergence and cannot guarantee a loss limit or
+  diagnose a structural break. Flatten at the final open of each test year.
+  Skip new signals in its last two sessions. A missing leg suspends replay
+  for that pair-year and leaves any outstanding signal or trade unresolved.
+- Label each signal rising if SPY closes above its rising 200-session
+  average, falling if below its falling average, otherwise mixed. Compare
+  the average with 20 sessions earlier. These labels use the signal close
+  and never change the rules.
+
+### Reading the output
+
+Returns use basis points of initial gross exposure across both legs.
+Each leg incurs 5 bp of its own value at entry and exit (half of a 4 bp
+spread plus 3 bp slippage). Assume 5% annual long funding and 3% annual
+short borrow on starting notionals over actual calendar days divided by
+365. The stress column doubles all costs. These are assumptions. The
+replay lacks historical locates, changing rates, recalls, margin calls,
+cash rebates, quote depth and evidence of simultaneous fills.
+
+Compare net means, worst trades, distinct signal dates, market conditions
+and results after removing the pair with the largest sum of net bp.
+The SPY session counts cover the full test calendar, including days with
+no eligible pair. Missing estimates display a dash. JSON includes all
+fits, halt reasons, unresolved cases and trade records. Side +1 buys A,
+side −1 shorts A. Groups overlap and simultaneous trades can share risk.
+Hand-picked surviving tickers and previously inspected dates limit inference.
+These figures describe individual simulations. A portfolio test and fresh
+unseen data are still needed before drawing conclusions about resilience.
 
 ## 0.6.16 — How does the ranking compare on the same dates and sides?
 

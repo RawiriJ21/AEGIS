@@ -10,7 +10,7 @@ from sessions import DAYS, FIRST, LAST, close, expected
 SOURCE = "alpaca-history"
 MAX_PAGES = 100
 # Explicit historical selections only. Daily refresh and news keep their original lists.
-ARCHIVE_UNIVERSE = dict(feeds.UNIVERSE, TM="stock", MA="stock", AMZN="stock", COST="stock", VOO="ETF")
+ARCHIVE_UNIVERSE = dict(feeds.UNIVERSE, TM="stock", MA="stock", V="stock", AMZN="stock", COST="stock", VOO="ETF")
 
 
 # Fixed six-stock panels for breadth v1. Only historical archives gain symbols.
@@ -39,15 +39,18 @@ def interval(symbols, start, end, now):
 class History(dict):
     """Validate once on import and again on replay. Expose only prefixes to screening."""
     universe = ARCHIVE_UNIVERSE
+    source = SOURCE
+    adjustment = "raw"
 
     def __init__(self, record):
         super().__init__(record)
         start, end = date.fromisoformat(self["start"]), date.fromisoformat(self["end"])
         days = interval(self["symbols"], start, end, datetime.fromisoformat(self["started"]))
-        if (self["source"] != SOURCE or self["feed"] not in ("sip", "iex") or self["errors"]
+        if (self["source"] != self.source or self.get("adjustment", "raw") != self.adjustment
+                or self["feed"] not in ("sip", "iex") or self["errors"]
                 or set(self["bars"]) != set(self["symbols"]) or (start, end) != (days[0], days[-1])):
             raise ValueError("Invalid archive metadata")
-        self.name = SOURCE + "-" + self["feed"]
+        self.name = self.source + "-" + self["feed"]
         self.end = end
         self.series, self.dates = {}, {}
         allowed = set(days)
@@ -85,11 +88,18 @@ def _append(groups, rows):
             rows[sym].append([str(bar.session), bar.opening, bar.high, bar.low, bar.close, bar.volume])
 
 
-def collect(symbols, start, end, now, feed, paper):
+class AdjustedHistory(History):
+    """Separate namespace for the fixed pairs study. Never label these rows as raw."""
+    source = "alpaca-pairs-v1"
+    adjustment = "all"
+
+
+def collect(symbols, start, end, now, feed, paper, *, adjusted=False):
+    kind = AdjustedHistory if adjusted else History
     days = interval(symbols, start, end, now)
     if feed not in ("sip", "iex") or not paper:
         raise ValueError("Choose a supported history feed and use paper credentials")
-    query = dict(symbols=",".join(symbols), timeframe="1Day", feed=feed, adjustment="raw",
+    query = dict(symbols=",".join(symbols), timeframe="1Day", feed=feed, adjustment=kind.adjustment,
                  asof="-", start=f"{days[0]}T00:00:00Z", end=close(days[-1]).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  sort="asc", limit=1000)
     rows, seen = {s: [] for s in symbols}, set()
@@ -111,9 +121,12 @@ def collect(symbols, start, end, now, feed, paper):
             raise feeds.FeedError("Invalid Alpaca history page. No archive saved.") from None
     else:
         raise feeds.FeedError("History page limit reached. Request a smaller range.")
-    return History(dict(source=SOURCE, schema=1, feed=feed, started=now.isoformat(),
-                        start=str(days[0]), end=str(days[-1]), symbols=symbols,
-                        pages=page, bars=rows, errors={}))
+    record = dict(source=kind.source, schema=1, feed=feed, started=now.isoformat(),
+                  start=str(days[0]), end=str(days[-1]), symbols=symbols,
+                  pages=page, bars=rows, errors={})
+    if adjusted:
+        record["adjustment"] = kind.adjustment
+    return kind(record)
 
 
 def summary(number, record):

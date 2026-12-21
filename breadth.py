@@ -157,7 +157,7 @@ def study(root, reserve, refresh, clock, *, audit=False, matched=False):
                             scores={k: summarize(v) for k, v in results.items()}))
         if audit:
             windows[-1]["audit"] = breadth_audit.audit(results, matched=matched)
-    doc = dict(schema="aegis.breadth.v1", version="0.6.16", reserve=reserve, groups=groups,
+    doc = dict(schema="aegis.breadth.v1", version="0.7.0", reserve=reserve, groups=groups,
                costs=COSTS, feed="sip", hold_minutes=setup_study.HOLD, windows=windows,
                pooled_by_group=attribution(totals["Pooled"], groups),
                totals={k: summarize(v) for k, v in totals.items()})
