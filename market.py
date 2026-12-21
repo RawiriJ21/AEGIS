@@ -1,4 +1,4 @@
-"""AEGIS 0.6.9 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.10 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -211,6 +211,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--exclude", help="Comma-separated stocks to leave out of an intraday range refresh or backtest")
     ap.add_argument("--compare-opens", action="store_true",
                     help="Add a separate exploratory replay of opening discrepancies to intraday-backtest")
+    ap.add_argument("--summary-only", action="store_true",
+                    help="Print compact intraday-backtest tables in text, omitting daily replays")
     ap.add_argument("--pairs", help="Ordered premarket:intraday run IDs per session for intraday-backtest")
     ap.add_argument("--intraday", metavar="ID", help="Replay a pinned regular-session minute run with --review-premarket")
     ap.add_argument("--review-premarket", metavar="ID", help="Compare pinned morning levels to an evening archive's daily range")
@@ -266,11 +268,14 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
     study = args.action == "intraday-backtest"
+    if args.summary_only and (not study or args.details or args.format not in (None, "text")):
+        ap.error("--summary-only requires intraday-backtest text output without --details")
     batch = args.action == "intraday-range-refresh"
     if study or batch:
         allowed = {"action", "archive", "start", "end", "symbols", "format", "exclude"}
         if study:
-            allowed.update(("compare_opens", "pairs", "holdout", "splits", "details", "spread_bps", "slippage_bps"))
+            allowed.update(("compare_opens", "pairs", "holdout", "splits", "details", "summary_only",
+                            "spread_bps", "slippage_bps"))
             if not args.pairs or args.spread_bps is None or args.slippage_bps is None:
                 ap.error("intraday-backtest requires --pairs, --spread-bps and --slippage-bps")
             if args.splits is not None and not re.fullmatch(r"[1-9][0-9]{0,17}", args.splits):

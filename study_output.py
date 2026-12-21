@@ -94,7 +94,59 @@ def count(n, noun):
     return f"{n} {noun}" + ("" if n == 1 else "s")
 
 
-def render(doc, details, html):
+def aligned(rows, *headings):
+    """Reuse the full report's cells with shorter headings for Terminal."""
+    rows = iter(rows)
+    next(rows)
+    data = [headings, *(tuple(map(str, row)) for row in rows)]
+    widths = [max(map(len, column)) for column in zip(*data, strict=True)]
+    for row in data:
+        print("  ".join(value.rjust(widths[i]) if i else value.ljust(widths[i])
+                        for i, value in enumerate(row)))
+
+
+def compact_period(part):
+    scores = ("Rule", "Trades", "Skip", "Unknown", "Inside", "+ / − / 0", "Mean R", "Sum R")
+    print("Strict · net results")
+    aligned(table(part["summary"]), *scores)
+    if "sides" in part:
+        print("Mean net R without the best day or stock, removed separately")
+        aligned(dependence(part), "Rule", "Days", "Best date", "Ex-date R", "Stocks", "Best", "Ex-stock R")
+        print("Direction and prior SPY trend · trades / mean net R")
+        labels = (NAMES[r["rule"]].replace("Close confirms", "Confirm").replace(" min", "m")
+                  for r in part["summary"])
+        aligned(groups(part), "Group", *labels)
+    print("Strict sessions · mixed = modelled + unknown, partial = partial with no entry")
+    aligned(session_table(part), "Rule", "Modelled", "Mixed", "Empty", "All skipped", "Partial", "Unknown")
+    if "open_comparison" in part:
+        check = part["open_comparison"]
+        print(f"Opening checks · {count(check['conflicts'], 'conflict')} · {check['replayed']} replayed · "
+              f"{check['withheld']} withheld")
+        if check["replayed"]:
+            print("Exploratory · same shortlist including unchanged results. Do not add to strict.")
+            aligned(table(check["summary"]), *scores)
+
+
+def compact(doc):
+    costs = doc["costs"]
+    print(f"Simulated · {costs['full_spread_bps']} bps full spread · "
+          f"{costs['slippage_bps_per_side']} bps slippage per side")
+    print("Inside = entry on or inside trigger. Skips and unknowns have no return.")
+    if "periods" in doc:
+        for key, label in (("in_sample", "Development"), ("holdout", "Holdout")):
+            part = doc["periods"][key]
+            print(f"\n{label} · {part['start']} to {part['end']}")
+            print(f"{count(part['sessions'], 'session')} · {count(part['candidates'], 'candidate')} · "
+                  f"{part['empty_sessions']} without candidates · {part['partial_sessions']} partial")
+            compact_period(part)
+    else:
+        compact_period(doc)
+    print("\nRetrospective simulation. Summed R ignores overlap and capital limits.")
+    if doc["status"] == "PARTIAL":
+        print("Partial coverage · use --details for exclusions and unresolved cases.")
+
+
+def render(doc, details, html, *, summary_only=False):
     def line(tag, value):
         print(f"<{tag}>{escape(value)}</{tag}>" if html else value)
 
@@ -110,6 +162,9 @@ def render(doc, details, html):
     line("small", "Selected stocks · " + ", ".join(doc["symbols"]))
     if doc["excluded"]:
         line("small", "Excluded before ranking · " + ", ".join(doc["excluded"]))
+    if summary_only:
+        compact(doc)
+        return
     if "periods" in doc:
         line("div", "All five rules use the same shortlist within each period. The holdout begins on "
              + doc["holdout"] + ". Reusing these dates to tune an entry rule makes them exploratory.")

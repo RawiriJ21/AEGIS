@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.9 preview for macOS
+Stock Trading Indicator · 0.6.10 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -72,6 +72,37 @@ from consolidated data. Keep results separate by source. For offline scans and b
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
 
+## 0.6.10 — Stock validation in Terminal
+
+Run the saved `bash examples/validate-stocks.sh --pairs ...` command from
+your original refresh. By default it prints the development and holdout
+tables in Terminal. No browser opens and no report file is created.
+The report includes costs, coverage, direction, prior SPY trend, sensitivity
+to the best day or stock, and separate opening checks. “Unknown” means
+unresolved. “Empty” means no candidates with complete coverage in the
+strict session table. The period totals count all sessions without candidates.
+
+- Add `--details` to include daily exclusions, minute replays and simulations in Terminal.
+- Add `--html` to also save a detailed private HTML copy and open it on macOS.
+  Both outputs use the same saved pairs. You can combine these flags.
+- To display and save the text, append `| tee "$HOME/Desktop/AEGIS-validation.txt"`
+  to your replay command. Choose a fresh filename to keep previous copies.
+
+The same options work with `--october` and `--refresh`. Only `--refresh`
+downloads new data. For example, replay the first five saved pairs offline
+with the following commands.
+
+```bash
+bash examples/validate-stocks.sh --october
+bash examples/validate-stocks.sh --october --html
+bash examples/validate-stocks.sh --october --details
+```
+
+For a custom `intraday-backtest`, add `--summary-only` to text output. It
+omits the daily log and cannot be combined with `--details`, HTML or JSON.
+The direct command still returns 2 for partial coverage. The example script
+accepts a valid partial report and keeps its warning visible.
+
 ## 0.6.9 — Separate no-entry days from incomplete evidence
 
 The stock validation script now runs a strict study and a separate opening
@@ -126,7 +157,7 @@ bash examples/validate-stocks.sh --refresh
 ```
 
 This requests both minute windows using paper credentials once, leaves NVDA
-out of both queries and opens a private local HTML report on macOS. The
+out of both queries and prints the summary in Terminal. The
 example uses AAPL, AMD, SOFI, JPM, CLF and LMT from that archive, 4 bps full
 spread and 3 bps slippage per side. Save the printed `--pairs` command for
 offline reuse. Repeating `--refresh` creates new runs. For the previously
@@ -157,7 +188,7 @@ pairs="$(python -B market.py intraday-range-refresh --archive 1 --exclude NVDA \
   --start 2025-11-10 --end 2025-12-08)" &&
 python -B market.py intraday-backtest --archive 1 --exclude NVDA \
   --start 2025-11-10 --end 2025-12-08 --holdout 2025-11-24 \
-  --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3 --compare-opens --details
+  --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3 --compare-opens --summary-only
 ```
 
 - `--exclude` takes a comma-separated subset of the selected archived
