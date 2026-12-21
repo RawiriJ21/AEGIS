@@ -1,4 +1,4 @@
-"""AEGIS 0.6.6 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.7 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -17,6 +17,7 @@ import brief
 import brief_output
 import premarket
 import intraday
+import intraday_study
 import execution_costs
 import archive
 import splits
@@ -200,11 +201,14 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["brief", "intraday-refresh", "premarket-refresh", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
+    ap.add_argument("action", choices=["brief", "intraday-backtest", "intraday-range-refresh",
+                                       "intraday-refresh", "premarket-refresh", "refresh", "history-refresh",
+                                       "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
-                    help="Only refresh, intraday-refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
-    ap.add_argument("--spread-bps", type=int, help="Assumed full spread in bps, pair with --slippage-bps on --intraday")
-    ap.add_argument("--slippage-bps", type=int, help="Assumed slippage per side in bps, pair with --spread-bps on --intraday")
+                    help="Only refresh, intraday-range-refresh, intraday-refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+    ap.add_argument("--spread-bps", type=int, help="Assumed full spread in bps, pair with --slippage-bps on --intraday or intraday-backtest")
+    ap.add_argument("--slippage-bps", type=int, help="Assumed slippage per side in bps, pair with --spread-bps on --intraday or intraday-backtest")
+    ap.add_argument("--pairs", help="Ordered premarket:intraday run IDs per session for intraday-backtest")
     ap.add_argument("--intraday", metavar="ID", help="Replay a pinned regular-session minute run with --review-premarket")
     ap.add_argument("--review-premarket", metavar="ID", help="Compare pinned morning levels to an evening archive's daily range")
     ap.add_argument("--premarket", metavar="RUN", help="Morning newsletter minute snapshot ID or latest for this archive and date")
@@ -220,10 +224,10 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--sec", metavar="RUN", help="Use a saved SEC run by number or latest, offline")
     ap.add_argument("--news", metavar="RUN", help="Attach saved Alpaca news by number or latest, offline")
     ap.add_argument("--speculate", action="store_true", help="Add conditional hypotheses to a scan or brief")
-    ap.add_argument("--start", type=date.fromisoformat, help="First New York date for history-refresh or news-refresh")
-    ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for history-refresh or news-refresh")
+    ap.add_argument("--start", type=date.fromisoformat, help="First New York date for history-refresh, news-refresh or an intraday range")
+    ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for history-refresh, news-refresh or an intraday range")
     ap.add_argument("--feed", choices=("sip", "iex"), help="Historical Alpaca feed (history-refresh only, default sip)")
-    ap.add_argument("--archive", type=int, help="Saved history ID for brief, backtest, intraday-refresh, premarket-refresh or splits-refresh")
+    ap.add_argument("--archive", type=int, help="Saved history ID for brief, backtests or archive-bound refreshes")
     ap.add_argument("--audit", action="store_true", help="Recheck archive counts, trade prices and net R")
     ap.add_argument("--splits", metavar="RUN", help="Audit against saved splits for this archive by ID or latest")
     ap.add_argument("--portfolio-usd", type=int, help="Simulate a hypothetical whole USD starting balance")
@@ -258,9 +262,24 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    study = args.action == "intraday-backtest"
+    batch = args.action == "intraday-range-refresh"
+    if study or batch:
+        allowed = {"action", "archive", "start", "end", "symbols", "format"}
+        if study:
+            allowed.update(("pairs", "splits", "details", "spread_bps", "slippage_bps"))
+            if not args.pairs or args.spread_bps is None or args.slippage_bps is None:
+                ap.error("intraday-backtest requires --pairs, --spread-bps and --slippage-bps")
+            if args.splits is not None and not re.fullmatch(r"[1-9][0-9]{0,17}", args.splits):
+                ap.error("Pin --splits to a positive run ID")
+        if (not args.archive or not args.start or not args.end
+                or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
+            ap.error(f"{args.action} requires --archive, --start and --end with supported options only")
+    elif args.pairs is not None:
+        ap.error("--pairs requires intraday-backtest")
     costs = None
     if args.spread_bps is not None or args.slippage_bps is not None:
-        if not args.intraday:
+        if not args.intraday and not study:
             ap.error("--spread-bps and --slippage-bps require --intraday")
         try:
             costs = execution_costs.assumptions(args.spread_bps, args.slippage_bps)
@@ -291,8 +310,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 or (args.run is not None and not 1 <= args.run < 10**18)
                 or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
             ap.error("brief requires --edition, --as-of and exactly one positive --run or --archive")
-    elif args.newsletter or args.edition or args.holdings is not None or args.format == "html":
-        ap.error("--newsletter, --edition, --holdings and HTML output require brief")
+    elif args.newsletter or args.edition or args.holdings is not None or (args.format == "html" and not study):
+        ap.error("--newsletter, --edition, --holdings require brief. HTML also supports intraday-backtest")
     portfolio = None
     overrides = {k: v for k, v in vars(args).items()
                  if k in ("risk_bps", "max_risk_bps", "max_positions") and v is not None}
@@ -321,9 +340,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         allowed = {"action", "archive", "format"}
         if not args.archive or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
             ap.error("splits-refresh requires --archive. Only --format is optional")
-    elif args.action not in ("brief", "backtest") and (args.archive is not None or args.holdout):
+    elif not (study or batch) and args.action not in ("brief", "backtest") and (args.archive is not None or args.holdout):
         ap.error("--archive requires brief, backtest or splits-refresh. --holdout requires backtest")
-    if args.splits is not None:
+    if args.splits is not None and not study:
         if not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.splits):
             ap.error("Use --splits with a positive split run ID or latest")
         if args.action == "brief":
@@ -351,7 +370,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         allowed = {"action", "symbols", "start", "end", "format", "summaries"}
         if not args.symbols or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
             ap.error("news-refresh requires --symbols, --start and --end. Optional flags are --format and --summaries")
-    elif args.action != "history-refresh" and (args.start or args.end):
+    elif not (study or batch) and args.action != "history-refresh" and (args.start or args.end):
         ap.error("--start and --end require news-refresh or history-refresh")
     if args.news is not None and (args.action not in ("brief", "scan", "swing", "backtest")
                                   or not re.fullmatch(r"latest|[1-9][0-9]{0,17}", args.news)):
@@ -404,6 +423,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     provider = FEEDS[args.source or "market-history"]
     start = now or datetime.now(timezone.utc)
     try:
+        if study or batch:
+            return intraday_study.run(args, root, now, costs, paper_credentials)
         if args.action == "history-refresh":
             names = select(archive.History, args.symbols)
             archive.interval(names, args.start, args.end, start)

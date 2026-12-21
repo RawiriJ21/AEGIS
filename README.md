@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.6 preview for macOS
+Stock Trading Indicator · 0.6.7 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -69,6 +69,77 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.7 — Compare intraday entries across sessions
+
+Use a saved raw Alpaca daily archive with SPY and at least one stock. Pick a
+date range inside the archive with at least 21 prior sessions. Reuse existing
+minute runs offline. For example, if premarket run 1 and intraday run 1 both
+cover 6 October and belong to archive 1, try this first.
+
+```bash
+python -B market.py intraday-backtest --archive 1 \
+  --start 2025-10-06 --end 2025-10-06 --pairs 1:1 \
+  --splits 1 --spread-bps 4 --slippage-bps 3 --details
+```
+
+To extend the comparison through Friday, download just the four remaining
+sessions. This optional refresh uses the archive feed, prompts for paper
+credentials once, and requests both windows for all selected stocks.
+It skips ETFs. The existing morning and evening newsletter commands are unchanged.
+
+```bash
+reports="$(mktemp -d)"
+pairs="$(python -B market.py intraday-range-refresh --archive 1 \
+  --start 2025-10-07 --end 2025-10-10)" &&
+python -B market.py intraday-backtest --archive 1 \
+  --start 2025-10-06 --end 2025-10-10 --pairs "1:1,$pairs" \
+  --splits 1 --spread-bps 4 --slippage-bps 3 --details \
+  --format html > "$reports/entries.html"
+test -s "$reports/entries.html" && open "$reports/entries.html"
+```
+
+- Refresh up to 20 US sessions per request. Progress and completed pairs go
+  to stderr. Standard output contains only the comma-separated list on success,
+  or a dated manifest with `--format json`. Earlier saves survive a failure.
+  Resume from the first missing day and combine the printed pairs in date order.
+- Replay takes exactly one `premarket:intraday` pair per US session in order.
+  Weekends and holidays need no pair. Incorrect dates, feeds or archive
+  bindings block replay. Each pair is shown in the report for offline reuse.
+  Both cost inputs are required, including explicit zeros. Omit `--splits`
+  if unavailable or pin an ID. Using `latest` is unsupported here.
+- Use the same optional `--symbols` selection throughout. Narrowing the
+  universe can change the top three per side. Each morning uses only the
+  previous daily window and the saved 04:00–08:59 ET sample for prices.
+  Retrospective splits use the newsletter's ex-date and processing date checks.
+  Later daily and regular-session data check the replay after selection.
+  The final half hour before the open remains outside the sample.
+
+### Five rules on the same watchlist
+
+1. **First break** reproduces the newsletter simulation. The reference entry
+   is the next minute's open after a strict crossing.
+2. **Close confirms** also requires that first break minute to close strictly
+   beyond the trigger. A failed confirmation ends the watch. A confirmed
+   close can still be followed by an open back inside.
+3. **Wait 5, 15 or 30 minutes** starts looking for a crossing at 09:35,
+   09:45 or 10:00 ET respectively. Earlier crossings are ignored. Touching
+   either exit before the window cancels the watch. The premarket range stays
+   fixed. Opening beyond the trigger when eligible skips entry.
+
+Each rule allows one attempt. See the cost model below for exit assumptions.
+`--details` shows each sequence and its break close when known.
+JSON always includes the individual results. Exit 0 indicates complete study
+coverage, 2 a usable partial report, and 1 a blocked run after option parsing.
+Partial coverage includes stale, missing or reviewed morning data, incomplete
+candidate minutes or unresolved sequences. A gap after a decisive event does
+not erase that event. A gap before the decision prevents estimation.
+
+Only modelled cases contribute to net R. Compare counts alongside means.
+A rule may skip both winners and losers. Empty samples show a dash. Trades
+can overlap and each has its own risk denominator. Summed R cannot measure
+account performance. Treat comparisons on dates used to design rules as
+exploratory and reserve fresh dates for evaluation.
 
 ## 0.6.6 — Stress-test spread and slippage offline
 

@@ -4,7 +4,7 @@ from datetime import datetime
 from intraday import MINUTE
 
 
-def sequence(levels, bars, expected):
+def sequence(levels, bars, expected, *, wait=0, confirm_close=False):
     result = dict(bars=len(bars or []), expected=expected, events=[])
     if levels["status"] == "withheld":
         return dict(result, status="withheld")
@@ -53,11 +53,17 @@ def sequence(levels, bars, expected):
         event(status, offset)
         return dict(result, status=status)
 
-    for index, (offset, opening, high, low, _, _) in enumerate(bars):
+    for index, (offset, opening, high, low, closing, _) in enumerate(bars):
         if index != offset:
             return finish("incomplete", index)
         first = sign * opening
         best, worst = (high, low) if sign == 1 else (-low, -high)
+        # Delay from the regular open. Retain the original boundaries and
+        # never resurrect an idea that hit either exit during the wait.
+        if offset < wait:
+            if worst <= invalid or (target is not None and best >= target):
+                return finish("expired_while_waiting", offset)
+            continue
         # The opening print precedes both extrema. A gap through the trigger
         # is reported separately, including gaps between two adjacent bars.
         if not active:
@@ -71,6 +77,9 @@ def sequence(levels, bars, expected):
                 continue
             active = True
             event("break", offset)
+            if (confirm_close and sign * closing <= trigger
+                    and (target is None or best < target)):
+                return finish("unconfirmed", offset)
 
         if first <= invalid:
             return finish("invalid_after_break", offset)
@@ -84,6 +93,8 @@ def sequence(levels, bars, expected):
 
     if len(bars) < expected:
         return finish("incomplete", len(bars))
+    if wait and not active:
+        return dict(result, status="no_break_after_wait")
     return dict(result, status="break_only" if active else "no_break")
 
 
@@ -94,6 +105,9 @@ def attach(review, snapshot, count):
 
 
 LABELS = {
+    "no_break_after_wait": "No break after the wait.",
+    "unconfirmed": "Break minute closed on or inside the trigger. Watch cancelled.",
+    "expired_while_waiting": "Target or invalidation reached during the wait.",
     "outside_query": "Outside this minute query.",
     "no_bars": "No regular-session bars returned.",
     "price_conflict": "Daily and minute prices disagree on the open, range or levels. Sequence withheld.",
