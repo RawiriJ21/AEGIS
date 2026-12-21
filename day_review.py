@@ -1,4 +1,5 @@
 """Check reconstructed morning levels against a saved daily range, without inferring fills."""
+import minute_review
 
 
 def _result(idea, side, row):
@@ -52,17 +53,26 @@ LABELS = {
 
 def lines(review):
     yield "h3", "Morning levels at the close"
+    replay = review.get("intraday")
+    basis = (f"Daily range and retrospective {review['feed'].upper()} minute run {replay['run']}. "
+             "Times mark bar starts. Replay stops at the first decisive event, missing minute or unresolved order."
+             if replay else "Daily range checks only.")
     yield "small", (f"Reconstructed from premarket run {review['run']} with this selection and current rules. "
-                    "Daily range checks only. No assumed fills, wins or returns.")
+                    f"{basis} No assumed fills, wins or returns.")
     if not review["rows"]:
         yield "p", "No qualifying morning levels to check."
     for r in review["rows"]:
-        yield "strong", f"{r['symbol']} · {r['side']} · {LABELS[r['status']]}"
+        label = LABELS[r["status"]]
+        if replay and r["status"] == "order_unknown":
+            label = "Daily range reached both sides."
+        yield "strong", f"{r['symbol']} · {r['side']} · {label}"
         if r["status"] == "withheld":
             continue
         target = f"{r['target']:.2f}" if r["target"] is not None else "unavailable"
         yield "p", (f"Trigger {r['trigger']:.2f} · target {target} · invalidation {r['invalidation']:.2f}. "
                     f"Opened at {r['open']:.2f}, traded between {r['low']:.2f} and {r['high']:.2f} "
                     f"and closed at {r['close']:.2f}.")
+        if replay:
+            yield "p", minute_review.describe(replay, r["sequence"])
     if review["reviewed"]:
         yield "small", "Under review before the open · " + ", ".join(sorted(review["reviewed"]))

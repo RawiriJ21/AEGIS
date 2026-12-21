@@ -1,10 +1,8 @@
 """Archive-bound premarket observations. Only refresh reaches the data provider."""
-from datetime import datetime, time, timedelta, timezone
-import re
-from urllib.parse import urlencode
+from datetime import datetime, time, timedelta
 
 from aegis import NY
-import feeds
+import minute_bars
 from sessions import DAYS
 import snapshots
 from splits import binding
@@ -28,22 +26,6 @@ def window(history, day, now, symbols):
     return cutoff.replace(hour=4), cutoff
 
 
-def _append(rows, data, start, end):
-    if not isinstance(data, dict):
-        raise ValueError
-    for symbol, bars in data.items():
-        if symbol not in rows or not isinstance(bars, list):
-            raise ValueError
-        group = rows[symbol]
-        for bar in bars:
-            if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:00(?:\.0+)?(?:Z|[+-]\d\d:\d\d)", bar["t"]):
-                raise ValueError
-            stamp = datetime.fromisoformat(bar["t"]).astimezone(NY)
-            if not start <= stamp < end or (group and stamp <= group[-1][0]):
-                raise ValueError
-            group.append((stamp, feeds.make_bar(start.date(), [bar[k] for k in ("o", "h", "l", "c", "v")])))
-
-
 def _summary(group):
     if not group:
         return None
@@ -55,28 +37,7 @@ def _summary(group):
 
 def collect(number, history, day, now, symbols, paper):
     start, end = window(history, day, now, symbols)
-    if not paper:
-        raise ValueError("Use paper credentials for the premarket refresh")
-    query = dict(symbols=",".join(symbols), timeframe="1Min", feed=history["feed"], adjustment="raw",
-                 asof="-", start=start.astimezone(timezone.utc).isoformat(),
-                 end=(end-timedelta(minutes=1)).astimezone(timezone.utc).isoformat(), sort="asc", limit=1000)
-    rows, seen = {s: [] for s in symbols}, set()
-    for page in range(1, 11):
-        raw = feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?" + urlencode(query), paper=paper)
-        try:
-            data = feeds.decode(raw)
-            _append(rows, data["bars"], start, end)
-            token = data.get("next_page_token")
-            if token is None:
-                break
-            if not isinstance(token, str) or not 1 <= len(token) <= 2048 or token in seen:
-                raise ValueError
-            seen.add(token)
-            query["page_token"] = token
-        except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
-            raise feeds.FeedError("Invalid premarket page or minute. No snapshot saved.") from None
-    else:
-        raise feeds.FeedError("Premarket page limit reached. No snapshot saved.")
+    rows, page = minute_bars.download(history, symbols, paper, start, end)
     return dict(source=source(number, day), schema=1, archive=binding(number, history),
                 captured=now.isoformat(), pages=page, cutoff=end.isoformat(),
                 observations={s: _summary(group) for s, group in rows.items()})

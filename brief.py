@@ -7,6 +7,8 @@ from feeds import FEEDS
 import news_context
 import editorial
 import day_review
+import intraday
+import minute_review
 import holdings as portfolio
 import local_editor
 import watchlist
@@ -96,7 +98,7 @@ def _summary(rows, benchmark):
 
 def build(number, record, now, day, edition, *, selection=None, holdings=None, events=None,
           news=None, sec=None, speculate=False, split_run=None, newsletter=False,
-          pre_open=None, positions_file=None, editor=None, review_open=None):
+          pre_open=None, positions_file=None, editor=None, review_open=None, regular=None):
     end, after, cutoff = _window(day, edition, now)
     source = record if isinstance(record, History) else FEEDS[record["source"]]
     if isinstance(record, History) and end > record.end:
@@ -112,6 +114,10 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
             or review_open["cutoff"] != datetime.combine(day, time(9), NY).isoformat()
             or review_open["archive"] != splits.binding(number, record)):
         raise ValueError("Review requires the same archive and US session")
+    if regular is not None:
+        if review_open is None:
+            raise ValueError("Minute replay requires a morning run to review")
+        minute_count = intraday.validate(regular, number, record, day, now)
     positions = None
     if positions_file is not None:
         if holdings is not None:
@@ -201,12 +207,15 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
         issue = doc["newsletter"] = editorial.compose(doc, record, board)
         issue["watch"] = board
         if review_open is not None:
-            # Freeze selection and screen inputs at the previous close. Only compare() sees today's bar.
+            # Rebuild morning levels before comparing them with regular-session prices.
             previous = DAYS[DAYS.index(day)-1]
             prior_scan = build_report(number, record, now, previous, selection, details=True)
             morning = watchlist.morning(str(day), True, prior_scan, review_open, split_run)
             sources["premarket_review"] = dict(run=review_open["run"], captured=review_open["captured"])
             issue["day_review"] = day_review.compare(morning, scan, review_open["run"])
+            if regular is not None:
+                sources["intraday"] = dict(run=regular["run"], captured=regular["captured"])
+                minute_review.attach(issue["day_review"], regular, minute_count)
         if held:
             issue["holdings"] = portfolio.report(rows, positions)
         if editor is not None:

@@ -281,7 +281,7 @@ def render(doc, details=False, *, html=False):
         css = STYLE + PAPER if "newsletter" in doc else STYLE
         print(f"<style>{css}</style><body><main><header><b>AEGIS</b>")
     kind = "NEWSLETTER" if "newsletter" in doc else "BRIEF"
-    prefix = "DAILY PRICES " if "premarket" in doc["sources"] else "PRICES "
+    prefix = "DAILY PRICES " if {"premarket", "intraday"} & doc["sources"].keys() else "PRICES "
     status = (prefix if "newsletter" in doc else "") + doc["status"]
     title = f"{doc['edition'].upper()} {kind} · {doc['session']} US · {status}"
     line("strong", title if html else "AEGIS " + doc["version"] + " | " + title)

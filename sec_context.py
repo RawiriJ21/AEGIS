@@ -111,7 +111,7 @@ def standalone(saved, selection, day, now):
         result = lookup(saved, symbol, cutoff)
         meta["windows"].append(dict(symbol=symbol, day=str(day), kind="filing history",
                                     cutoff=cutoff.isoformat(), **result))
-    return dict(schema="aegis.filings.v1", version="0.6.4", sec=meta)
+    return dict(schema="aegis.filings.v1", version="0.6.5", sec=meta)
 
 
 def check(row, doc):

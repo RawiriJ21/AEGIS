@@ -1,4 +1,4 @@
-"""AEGIS 0.6.4 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.5 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -16,6 +16,7 @@ import aegis
 import brief
 import brief_output
 import premarket
+import intraday
 import archive
 import splits
 from backtest import audit
@@ -198,9 +199,10 @@ def history_limit(text):
 
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("action", choices=["brief", "premarket-refresh", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
+    ap.add_argument("action", choices=["brief", "intraday-refresh", "premarket-refresh", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
-                    help="Only refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+                    help="Only refresh, intraday-refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+    ap.add_argument("--intraday", metavar="ID", help="Replay a pinned regular-session minute run with --review-premarket")
     ap.add_argument("--review-premarket", metavar="ID", help="Compare pinned morning levels to an evening archive's daily range")
     ap.add_argument("--premarket", metavar="RUN", help="Morning newsletter minute snapshot ID or latest for this archive and date")
     ap.add_argument("--positions", metavar="FILE", help="Private positions CSV for local newsletters")
@@ -218,7 +220,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--start", type=date.fromisoformat, help="First New York date for history-refresh or news-refresh")
     ap.add_argument("--end", type=date.fromisoformat, help="Last New York date for history-refresh or news-refresh")
     ap.add_argument("--feed", choices=("sip", "iex"), help="Historical Alpaca feed (history-refresh only, default sip)")
-    ap.add_argument("--archive", type=int, help="Saved history ID for brief, backtest, premarket-refresh or splits-refresh")
+    ap.add_argument("--archive", type=int, help="Saved history ID for brief, backtest, intraday-refresh, premarket-refresh or splits-refresh")
     ap.add_argument("--audit", action="store_true", help="Recheck archive counts, trade prices and net R")
     ap.add_argument("--splits", metavar="RUN", help="Audit against saved splits for this archive by ID or latest")
     ap.add_argument("--portfolio-usd", type=int, help="Simulate a hypothetical whole USD starting balance")
@@ -253,6 +255,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    if args.intraday is not None and (
+            not args.review_premarket or not re.fullmatch(r"[1-9][0-9]{0,17}", args.intraday)):
+        ap.error("--intraday requires a pinned ID and --review-premarket")
     if args.review_premarket is not None and (
             args.action != "brief" or not args.newsletter or args.edition != "evening" or not args.archive
             or not re.fullmatch(r"[1-9][0-9]{0,17}", args.review_premarket)):
@@ -269,7 +274,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         ap.error("--summaries requires news-refresh")
     if args.action == "brief":
         allowed = {"action", "edition", "newsletter", "holdings", "run", "source", "archive", "as_of", "symbols",
-                   "format", "news", "sec", "research", "speculate", "details", "splits", "premarket", "review_premarket",
+                   "format", "news", "sec", "research", "speculate", "details", "splits", "premarket", "review_premarket", "intraday",
                    "positions", "local_editor"}
         if (not args.edition or not args.as_of or (args.run is None) == (args.archive is None)
                 or (args.run is not None and not 1 <= args.run < 10**18)
@@ -296,11 +301,11 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
             ap.error("history-refresh requires --symbols, --start and --end. Only --feed and --format are optional")
     elif args.feed is not None:
         ap.error("--feed requires history-refresh")
-    if args.action == "premarket-refresh":
+    if args.action in ("premarket-refresh", "intraday-refresh"):
         allowed = {"action", "archive", "as_of", "symbols", "format"}
         if (not args.archive or not args.as_of
                 or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
-            ap.error("premarket-refresh requires --archive and --as-of, optionally --symbols and --format")
+            ap.error(f"{args.action} requires --archive and --as-of, optionally --symbols and --format")
     elif args.action == "splits-refresh":
         allowed = {"action", "archive", "format"}
         if not args.archive or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed):
@@ -471,19 +476,24 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         elif args.archive is not None:
             num, raw = snapshots.load(archive.SOURCE, args.archive, root)
             record = archive.History(raw)
-            if args.action == "premarket-refresh":
+            if args.action in ("premarket-refresh", "intraday-refresh"):
                 names = select(record, args.symbols) if args.symbols is not None else record["symbols"]
-                premarket.window(record, args.as_of, start, names)
-                saved = premarket.collect(num, record, args.as_of, start, names, paper_credentials())
+                regular = args.action == "intraday-refresh"
+                module = intraday if regular else premarket
+                begin, end = module.window(record, args.as_of, start, names)
+                saved = module.collect(num, record, args.as_of, start, names, paper_credentials())
                 saved["captured"] = (now or datetime.now(timezone.utc)).isoformat()
                 run = snapshots.save(saved, root)
-                counts = {s: obs["count"] if obs else 0 for s, obs in saved["observations"].items()}
+                if regular:
+                    counts = {s: len(rows) for s, rows in saved["bars"].items()}
+                else:
+                    counts = {s: obs["count"] if obs else 0 for s, obs in saved["observations"].items()}
                 if args.format == "json":
                     print(json.dumps(dict(run=run, archive=num, feed=record["feed"], cutoff=saved["cutoff"],
                                           pages=saved["pages"], minutes=counts)))
                 else:
-                    print(f"Alpaca premarket run {run} | archive {num} | {record['feed']} raw | "
-                          f"{args.as_of} 04:00 to 09:00 ET | retrospective")
+                    print(f"Alpaca {module.__name__} run {run} | archive {num} | {record['feed']} raw | "
+                          f"{args.as_of} {begin:%H:%M} to {end:%H:%M} ET | retrospective")
                     for symbol, count in counts.items():
                         print(f"{symbol} | {count} minute bars")
                 return 0 if all(counts.values()) else 2
@@ -513,6 +523,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                               if args.premarket else None,
                               review_open=premarket.load(root, args.review_premarket, num, record, args.as_of, clock)
                               if args.review_premarket else None,
+                              regular=intraday.load(root, args.intraday, num, args.as_of) if args.intraday else None,
                               news=news.load(root, args.news, clock) if args.news else None,
                               sec=sec.load(root, args.sec, clock) if args.sec else None)
             if args.format == "json":

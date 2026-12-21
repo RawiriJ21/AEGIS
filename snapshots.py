@@ -13,9 +13,11 @@ SEC_LIMIT = 8 * 1024 * 1024
 
 
 @contextmanager
-def database(root, write, *, news=False, sec=False, history=False, splits=False, premarket=False):
-    path = root / ("premarket.sqlite3" if premarket else "splits.sqlite3" if splits else "history.sqlite3" if history else "sec.sqlite3" if sec else
-                   "news.sqlite3" if news else "daily.sqlite3")
+def database(root, write, *, news=False, sec=False, history=False, splits=False, premarket=False, intraday=False):
+    files = (("intraday", intraday), ("premarket", premarket), ("splits", splits),
+             ("history", history), ("sec", sec), ("news", news))
+    name = next((key for key, enabled in files if enabled), "daily")
+    path = root / (name + ".sqlite3")
     if write:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not root.is_dir():
@@ -38,25 +40,28 @@ def database(root, write, *, news=False, sec=False, history=False, splits=False,
         yield db
 
 
+def _storage(source):
+    flags = dict(sec=source == "sec-edgar", history=source == "alpaca-history",
+                 splits=source.startswith("alpaca-splits:"), premarket=source.startswith("alpaca-premarket:"),
+                 intraday=source.startswith("alpaca-intraday:"))
+    limit = HISTORY_LIMIT if flags["history"] or flags["intraday"] else SEC_LIMIT if flags["sec"] else LIMIT
+    return flags, limit
+
+
 def save(record, root=ROOT):
     raw = json.dumps(record, allow_nan=False, separators=(",", ":")).encode()
-    sec = record["source"] == "sec-edgar"
-    history = record["source"] == "alpaca-history"
-    if len(raw) > (HISTORY_LIMIT if history else SEC_LIMIT if sec else LIMIT):
+    flags, limit = _storage(record["source"])
+    if len(raw) > limit:
         raise ValueError("Snapshot exceeds limit")
     digest = hashlib.sha256(raw).hexdigest()
-    with database(root, True, sec=sec, history=history, splits=record["source"].startswith("alpaca-splits:"),
-                  premarket=record["source"].startswith("alpaca-premarket:")) as db, db:
+    with database(root, True, **flags) as db, db:
         return db.execute("INSERT INTO runs(source,payload,digest) VALUES (?,?,?)",
                           (record["source"], raw, digest)).lastrowid
 
 
 def load(source, run_id=None, root=ROOT):
-    sec = source == "sec-edgar"
-    history = source == "alpaca-history"
-    limit = HISTORY_LIMIT if history else SEC_LIMIT if sec else LIMIT
-    with database(root, False, sec=sec, history=history, splits=source.startswith("alpaca-splits:"),
-                  premarket=source.startswith("alpaca-premarket:")) as db:
+    flags, limit = _storage(source)
+    with database(root, False, **flags) as db:
         row = db.execute("""SELECT id, substr(payload,1,?), digest FROM runs
                          WHERE source=? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1""",
                          (limit+1, source, run_id, run_id)).fetchone()

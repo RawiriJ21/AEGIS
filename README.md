@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.4 preview for macOS
+Stock Trading Indicator · 0.6.5 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -20,7 +20,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -69,6 +69,50 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.5 — Replay the morning levels minute by minute
+
+For a completed session, use the archive and premarket IDs from your morning
+edition. Fetch the regular session once. Only the first command contacts
+Alpaca. Enter paper credentials at the hidden prompts. Replace the example
+`--intraday 1` with the run number printed by that import.
+
+```bash
+python -B market.py intraday-refresh --archive 1 --as-of 2025-10-06 --symbols SOFI,CLF,NVDA
+reports="$(mktemp -d)"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition evening --review-premarket 1 --intraday 1 --splits 1 --research examples/archive-gaps.json --newsletter --speculate --format html > "$reports/replay.html"
+open "$reports/replay.html"
+```
+
+Use the original morning selection on the brief. Limiting the import to a few
+symbols saves data without changing the watchlist. Omit `--symbols` on the
+import to fetch the archive universe. Both replay IDs must be explicit. Without
+`--intraday`, the review uses the daily range alone.
+
+- The import uses raw one-minute bars from the archive feed. It starts at
+  09:30 New York time and excludes the scheduled closing minute, giving 390
+  possible bars on a normal day and 210 on an early close. The gap between
+  the 09:00 morning cutoff and 09:30 remains outside both windows.
+- Each run goes into the separate owner-only intraday.sqlite3 file. It records
+  the archive binding, session, capture time, page count and per-symbol rows
+  of minutes since open, OHLC in cents and share volume. A malformed page
+  aborts the import. A missing symbol gets an empty series and exit code 2.
+- The evening review reconstructs the morning under the current rules. It
+  checks the first strict break, counting equality at target or invalidation.
+  Invalidation first cancels the watch. An open through the trigger gets
+  a separate label, including at the start of a later minute.
+- The opening price is observable before the rest of a bar. When that price
+  cannot settle competing events within a minute, their order stays unknown.
+  A missing minute before resolution stops the sequence at that point. A
+  later gap leaves earlier resolved events intact. Coverage counts reflect
+  the entire session. Gaps alone cannot identify a halt or a feed issue.
+- Daily review flags still apply. A conflicting open, a minute outside the
+  daily range, or conflicting level crossings with complete minutes withhold
+  the sequence. Daily completeness in the header applies only to daily prices.
+- Text and HTML show bar start times in ET. JSON adds `sequence` to each
+  `newsletter.day_review.rows` entry, including the event offsets and observed
+  bar prices in USD. This is retrospective evidence about price levels.
+  It assumes no fills, estimates no profit and leaves swing backtests unchanged.
 
 ## 0.6.4 — Check the morning watchlist at the close
 
