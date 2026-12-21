@@ -3,6 +3,8 @@ Stock Trading Indicator · 0.6.7 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
+[Development roadmap](#development-roadmap)
+
 ## First run
 
 Use Python 3.13 from [Python.org](https://www.python.org/downloads/macos/). Complete the [macOS certificate setup](https://docs.python.org/3.13/using/mac.html) once for that installation. Open `/Applications/Python 3.13/Install Certificates.command` and wait for `update complete`. This installer downloads Python's trust bundle.
@@ -1051,7 +1053,7 @@ python -B market.py backtest --run 4 --direction short --compare-entries --min-s
   short-sale restrictions and actual fills are not modelled. This is a testable research
   hypothesis, not evidence of shortability or a deployable trading system.
 
-### Roadmap after short baseline
+### Swing validation backlog
 
 1. Validate both directions independently on the same saved Market History and IEX
    snapshots; compare unrestricted, score/R-filtered and regime-filtered runs, including
@@ -1240,6 +1242,47 @@ python -B market.py scan --run 1 --as-of 2026-12-17
 ```
 
 A replay uses only bars through the selected date. It reflects the vendor history as collected, including any earlier revisions. An unavailable refresh is recorded separately. No older run is silently reused. If a rate limit appears, wait before retrying. On a TLS error check the clock and Python certificate setup. Do not disable certificate verification.
+
+## Development roadmap
+
+These are development priorities. A successful test run verifies software behaviour.
+Strategy research also needs evidence from dates kept separate from development.
+
+1. **Intraday strategy validation.** Compare the five entry rules on the same
+   morning candidates across more sessions and market conditions. Reserve unseen
+   dates, report missing data and check how much one session changes the result.
+2. **Day trading strategy validation.** Replay each day as one account. Define
+   which simultaneous signals get capital, position limits, maximum daily loss,
+   re-entry rules and when to flatten. Track daily net results, drawdown and
+   days with no trades. Keep unresolved exits visible.
+3. **Liquidity intelligence.** Measure volume against the same time of day.
+   Use quote data to check spreads and depth where available. Retest the first
+   two stages with updated costs and short availability.
+4. **Entry mechanics.** Test opening ranges, VWAP and retests separately against
+   the existing baseline. Freeze each rule before testing it on fresh dates.
+5. **Company fundamentals.** Build multi-year financial histories from filings
+   available at the time. Compare cash generation, leverage, dilution and valuation.
+6. **Portfolio intelligence.** Combine holdings, cash, currency exposure,
+   concentration, correlations and risk across strategies.
+7. **AI-assisted analysis.** Summarise the evidence, cite sources and challenge
+   assumptions. Keep calculations reproducible and decisions with the user.
+
+### Beyond the seven priorities
+
+- **Discovery and data quality.** Expand beyond the current seven stocks and
+  three ETFs. Preserve historical membership, delistings and corporate actions.
+  Reconcile conflicting sources and track scheduled catalysts. Investigate
+  replay discrepancies as they arise during validation.
+- **Investment research and swing trading.** Test long-term selection, allocation,
+  rebalancing and exit rules against benchmarks. Continue the
+  [swing validation backlog](#swing-validation-backlog).
+- **Live observation and paper testing.** Capture time-stamped signals as they
+  occur, flag stale feeds, issue alerts and compare simulated fills with replay.
+  Keep a journal of manual decisions and costs in USD and NZD.
+- **Daily use.** Build a private local dashboard, scheduled briefs, data health
+  checks and tested backup and restore. Keep online delivery optional.
+- **Additional markets.** Evaluate options, FX and crypto independently, each
+  with its own data, trading hours, costs, risk controls and validation.
 
 ## Privacy and maintenance
 
