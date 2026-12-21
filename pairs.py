@@ -80,7 +80,7 @@ def report(number, data, *, audit=False):
     extra = {}
     if audit:
         extra["audit"] = diagnostics(folds, regimes, checks, trades)
-    return dict(**extra, schema="aegis.pairs.v1", version="0.7.1", archive=number, captured=data["started"],
+    return dict(**extra, schema="aegis.pairs.v1", version="0.7.2", archive=number, captured=data["started"],
                 source=SOURCE, feed="sip", adjustment="all", start=str(START), end=str(END),
                 sessions=len(data.series["SPY"]), symbols=SYMBOLS,
                 missing={s: len(data.series["SPY"])-len(rows) for s, rows in data.series.items()},

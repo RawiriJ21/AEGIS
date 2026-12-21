@@ -56,3 +56,8 @@ class MatchedStudy(unittest.TestCase):
         self.assertEqual((strict["summary"]["days"], strict["summary"]["tied"]), (1, 1))
         self.assertEqual((alt["summary"]["days"], alt["summary"]["delta"]), (2, -1))
         self.assertEqual(strict, matched_study.evaluate(left, right))
+
+    def test_contrast_rejects_shared_stock_dates(self):
+        group = {("1", "A"): trade(1)}
+        with self.assertRaises(ValueError):
+            matched_study.contrast(group, group)

@@ -289,3 +289,59 @@ class Breadth(unittest.TestCase):
         self.key.assert_not_called()
         self.get.assert_not_called()
         self.assertFalse(list(self.root.iterdir()))
+
+    def test_tech_audit_preserves_strict_rechecks_both_groups_offline(self):
+        folder = self.short()
+
+        def different_opens(host, url, paper):
+            raw = fixture(host, url, paper)
+            if "1Min" in url:
+                bars = json.loads(raw)["bars"]
+                if len(bars["AMD"]) == 390:
+                    for symbol in ("BAC", "AMD"):
+                        bars[symbol][0]["o"] = 52.01
+                    return response(bars)
+            return raw
+
+        with patch(__name__ + ".ACTIVE", ("AAPL", "AMD", "BAC", "CVX")):
+            self.get.side_effect = different_opens
+            self.command("--refresh")
+        self.get.reset_mock()
+        self.key.reset_mock()
+        original = json.loads(self.command("--ex-tech", "--format", "json")[0])["total"]
+        doc = json.loads(self.command("--tech-audit", "--format", "json")[0])
+        total = doc["total"]
+        self.assertEqual(total, doc["windows"][0]["comparison"])
+        self.assertEqual(total["strict"]["scores"]["Tech"], original["scores"]["removed"])
+        self.assertEqual(total["strict"]["scores"]["Other"], original["scores"]["retained"])
+        self.assertEqual(total["strict"]["matched"]["Tech"]["days"], 0)
+        for name in ("Tech", "Other"):
+            self.assertEqual(total["coverage"][name]["conflicts"], 4)
+            self.assertEqual(total["coverage"][name]["replays"], {"modelled": 4})
+            self.assertEqual(total["exploratory"]["scores"][name]["unknown"], 0)
+        matched = total["exploratory"]["matched"]
+        self.assertEqual(matched["Tech"]["days"], 4)
+        self.assertEqual(matched["Tech"]["delta"], 0)
+        self.assertEqual(matched["Ex both"]["left_n"], 4)
+        self.assertEqual(matched["Ex both"]["right_n"], 4)
+        self.assertIn("Tech audit", self.command("--tech-audit")[0])
+        self.assertFalse((folder.parent / breadth.RESERVE[0]).exists())
+        self.get.assert_not_called()
+        self.key.assert_not_called()
+
+    def test_tech_audit_closed_to_reserve_refresh_and_empty_cache(self):
+        self.command("--tech-audit", "--reserve", code=1)
+        self.command("--tech-audit", code=1)
+        with self.assertRaises(SystemExit):
+            self.command("--tech-audit", "--refresh")
+        self.assertFalse(list(self.root.iterdir()))
+        self.get.assert_not_called()
+        self.key.assert_not_called()
+
+    def test_tech_audit_empty_comparison_keeps_missing_estimates(self):
+        self.short()
+        self.command("--refresh")
+        doc = json.loads(self.command("--tech-audit", "--format", "json")[0])
+        self.assertIsNone(doc["total"]["strict"]["matched"]["Tech"]["delta"])
+        self.assertEqual(doc["total"]["strict"]["scores"]["Other"]["candidates"], 0)
+        self.assertIn("—", self.command("--tech-audit")[0])

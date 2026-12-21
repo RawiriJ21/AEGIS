@@ -193,3 +193,66 @@ def tech_terminal(doc):
                   f"sum {_signed(s['sum_r'])}R · mean {_signed(s['mean_r'])}R · 2× {_signed(s['double_mean_r'])}R")
     print("Overlapping samples. Skips and unknowns have no return. A dash means no estimate.")
     print("Exploratory only. Sums ignore capital limits and overlap. No change to the scanner.")
+
+
+def tech_evidence(groups):
+    """Attribute the original shortlist. Fix omissions across windows and replay modes."""
+    pooled = _index(groups["Pooled"])
+    tech = {k: r for k, r in pooled.items() if k[1] in TECH_PROXY}
+    other = {k: r for k, r in pooled.items() if k[1] not in TECH_PROXY}
+    samples = {"Tech": tech, "Other": other,
+               "Ex PLTR": {k: r for k, r in tech.items() if k[1] != "PLTR"},
+               "Ex both": {k: r for k, r in tech.items() if k[1] not in ("PLTR", "AAPL")}}
+    blocks = {}
+    for mode, alt in (("strict", False), ("exploratory", True)):
+        scores = {name: _score(index, alt) for name, index in samples.items()}
+        matched = {name: matched_study.contrast(index, other, alternate=alt)
+                   for name, index in samples.items() if name != "Other"}
+        blocks[mode] = dict(scores=scores, matched=matched)
+    reasons = {}
+    for name, sample in samples.items():
+        unknown = [r for r in sample.values() if r["setups"]["exit_30"]["status"] == "unresolved"]
+        reasons[name] = dict(reasons=dict(Counter(_reason(r) for r in unknown)),
+                             conflicts=sum(r["outcomes"]["immediate"]["sequence"]["status"] == "price_conflict"
+                                           for r in unknown),
+                             replays=dict(Counter(r["opening_30"]["status"] for r in unknown if "opening_30" in r)))
+    days = groups["Pooled"]
+    return dict(sessions=len(days), partial=sum(d["partial"] for d in days), coverage=reasons, **blocks)
+
+
+def evidence_terminal(doc):
+    total = doc["total"]
+    print(f"AEGIS {doc['version']} · Tech audit · {total['sessions']} discovery dates · {total['partial']} partial")
+    print("Original shortlist · first break · next open · 30m · 4 bp spread + 3 bp slippage per side")
+    print("Tech proxy · " + ", ".join(doc["proxy"]))
+    print("Ex PLTR and Ex both remove PLTR, then PLTR and AAPL from Tech. No replacements.")
+    print("\nAll candidates · strict unknowns and outcomes of the guarded opening replays")
+    rows = [("Group", "Cands", "Unknown", "Unknown %", "Conflicts", "Replayed", "Trades added", "Still unknown")]
+    for name, coverage in total["coverage"].items():
+        s = total["strict"]["scores"][name]
+        count = s["candidates"]
+        pct = f"{100*s['unknown']/count:.1f}%" if count else "—"
+        replay = coverage["replays"]
+        rows.append((name, count, s["unknown"], pct, coverage["conflicts"], sum(replay.values()),
+                     replay.get("modelled", 0), total["exploratory"]["scores"][name]["unknown"]))
+    aligned(rows)
+    print("\nBefore matching · exploratory repeats strict with opening rechecks. Never add modes.")
+    rows = [("Mode", "Group", "Trades", "Days", "Names", "Sum R", "Mean R", "2× mean")]
+    for mode in ("strict", "exploratory"):
+        for name, s in total[mode]["scores"].items():
+            rows.append((mode, name, s["trades"], s["days"], s["names"], _signed(s["sum_r"]),
+                         _signed(s["mean_r"]), _signed(s["double_mean_r"])))
+    aligned(rows)
+    print("\nSame date and direction · equal weight per direction within date, then per date")
+    print("T/O = matched tech/other trades. Δ = tech minus other mean net R. Rematch after each removal.")
+    rows = [("Mode", "Window", "Tech set", "Days", "T/O", "Tech R", "Other R", "ΔR", "2× Tech", "2× ΔR")]
+    for mode in ("strict", "exploratory"):
+        for window, block in [(w["start"], w["comparison"]) for w in doc["windows"]] + [("All", total)]:
+            for name, s in block[mode]["matched"].items():
+                if window != "All" and name != "Tech":
+                    continue
+                rows.append((mode, window, name, s["days"], f"{s['left_n']}/{s['right_n']}",
+                             *(_signed(s[k]) for k in ("left", "right", "delta", "left_2x", "delta_2x"))))
+    aligned(rows)
+    print("2× doubles costs. Unmatched, skipped and unknown cases have no weight. A dash means no estimate.")
+    print("Inspected data and omissions. Relative differences do not establish profitability or an AI effect.")

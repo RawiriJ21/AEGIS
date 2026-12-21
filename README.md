@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.7.1 preview for macOS
+Stock Trading Indicator · 0.7.2 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,41 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.7.2 — Do tech and other picks differ on the same dates and sides?
+
+```bash
+python -B breadth.py --tech-audit
+```
+
+This offline audit uses the original 24-stock discovery shortlist. It
+leaves the ranking, signals, exits and April 2026 reserve alone. The tech
+proxy is the same seven names used by `--ex-tech`. The comparison group
+contains only original picks outside that basket. The reranked replacements
+from `--ex-tech` never enter this comparison.
+
+- Check unresolved candidates as a share of all candidates in each group.
+  The report separates price conflicts, guarded opening replays, additional
+  modelled trades and cases still unresolved. A replay can also produce a
+  skip. The exploratory results include unchanged observations. Keep them
+  separate from strict results.
+- Check the mean and summed net R across all modelled picks before matching.
+  **Ex PLTR** removes all PLTR outcomes from the tech sample. **Ex both**
+  also removes AAPL. The two names came from inspected results and stay
+  fixed across windows and replay modes.
+- Match only modelled trades on both the US session and direction. Average
+  stocks within each group and direction, then give equal weight to matched
+  directions within each date and to each matched date. Repeat the matching
+  after removals. The other group's dates and returns can change too.
+- ΔR is the tech mean minus the other mean on the matched sample. A positive
+  difference can occur when both groups lose. The 2× columns double assumed
+  trading costs. No matched dates means no estimate. Different missing-data
+  rates can still bias the comparison. This is an exploratory check of
+  concentration, with no causal inference about AI.
+
+Use `--format json` for matched dates, counts, results after each omission
+in each window, and reasons for unresolved outcomes. In the matched JSON,
+`left` denotes the indicated tech subset and `right` denotes the other group.
 
 ## 0.7.1 — Check market coverage and reliance on a few stocks
 

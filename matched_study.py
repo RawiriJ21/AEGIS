@@ -109,3 +109,15 @@ def terminal(doc):
             print(f"{best} has no matched trades in this comparison.")
     print("\nThe two samples overlap. A dash means no estimate. Positive Δ can occur when both groups lose.")
     print("Inspected dates only. Unmatched trades, skips and unknowns receive no weight.")
+
+
+def contrast(left, right, *, alternate=False):
+    """Same date/side weights as ranking, with neutral labels for two disjoint cohorts."""
+    if left.keys() & right.keys():
+        raise ValueError("Matched cohorts must be disjoint")
+    daily = _compare(_trades(left, alternate)[0], _trades(right, alternate)[0])
+    s = _summary(daily)
+    return dict(days=s["days"], cells=s["cells"], dates=[d["session"] for d in daily],
+                left_n=s["pooled_n"], right_n=s["dropped_n"], ahead=s["ahead"],
+                tied=s["tied"], behind=s["behind"], left=s["pooled"], right=s["dropped"],
+                delta=s["delta"], left_2x=s["pooled_2x"], right_2x=s["dropped_2x"], delta_2x=s["delta_2x"])

@@ -76,3 +76,22 @@ class Audit(unittest.TestCase):
         self.assertEqual(two["remaining"]["sum_r"], -1)
         self.assertEqual(two["remaining"]["unknown"], 1)
         self.assertAlmostEqual(two["remaining"]["double_mean_r"], -1.1)
+
+    def test_fixed_omissions_rematch_dates_and_sides(self):
+        def row(symbol, net, side="long"):
+            trade = dict(status="modelled", net_r=net, net_usd=net, gross_usd=net+0.1, risk_usd=1, costs_usd=0.1)
+            return dict(symbol=symbol, side=side, setups=dict(exit_30=trade))
+
+        days = [dict(session="1", partial=False, rows=[row("PLTR", 4), row("BAC", 1)]),
+                dict(session="2", partial=True, rows=[row("AAPL", 2), row("CLF", 1)]),
+                dict(session="3", partial=False, rows=[row("MSFT", -1), row("JPM", 0)]),
+                dict(session="4", partial=False, rows=[row("MSFT", 5), row("CLF", 2, "short")])]
+        result = breadth_audit.tech_evidence({"Pooled": days})
+        self.assertEqual(result["strict"], result["exploratory"])
+        matched = result["strict"]["matched"]
+        self.assertEqual(matched["Tech"]["dates"], ["1", "2", "3"])
+        self.assertEqual(matched["Tech"]["delta"], 1)
+        self.assertEqual(matched["Ex PLTR"]["delta"], 0)
+        self.assertEqual(matched["Ex both"]["dates"], ["3"])
+        self.assertEqual(matched["Ex both"]["delta"], -1)
+        self.assertEqual(matched["Ex both"]["left_2x"], -1.1)

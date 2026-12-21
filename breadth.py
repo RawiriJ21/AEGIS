@@ -22,7 +22,7 @@ import snapshots
 import splits
 from study_output import aligned, _signed
 
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 DISCOVERY = ("2023-02-01", "2024-05-01", "2025-08-01")
 RESERVE = ("2026-04-01",)
 COSTS = execution_costs.assumptions(4, 3)
@@ -133,12 +133,19 @@ def attribution(days, groups):
     return result
 
 
-def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=False):
-    audit = audit or matched
+def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=False, tech_audit=False):
+    if tech_audit and (audit or matched or ex_tech):
+        raise ValueError("Choose a single comparison")
+    audit = audit or matched or tech_audit
     if audit and (reserve or refresh):
         raise ValueError("Audit requires offline discovery snapshots")
     groups = panels(reserve)
+    comparison = None
+    if tech_audit:
+        groups = {"Pooled": groups["Pooled"]}
+        comparison = breadth_audit.tech_evidence
     if ex_tech:
+        comparison = breadth_audit.tech_comparison
         if refresh or reserve or audit:
             raise ValueError("Tech comparison requires offline discovery snapshots only")
         pooled = groups["Pooled"]
@@ -159,18 +166,19 @@ def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=
             pins, results = replay_window(folder, start, groups, clock, None, audit=audit)
         for label, days in results.items():
             totals[label].extend(days)
-        if ex_tech:
+        if comparison:
             windows.append(dict(start=start, end=results["Pooled"][-1]["session"], pins=pins,
-                                comparison=breadth_audit.tech_comparison(results)))
+                                comparison=comparison(results)))
             continue
         windows.append(dict(start=start, end=results["Pooled"][-1]["session"], pins=pins,
                             scores={k: summarize(v) for k, v in results.items()}))
         if audit:
             windows[-1]["audit"] = breadth_audit.audit(results, matched=matched)
-    if ex_tech:
-        return dict(schema="aegis.breadth-tech.v1", version=VERSION, groups=groups, costs=COSTS,
-                    feed="sip", hold_minutes=setup_study.HOLD, excluded=breadth_audit.TECH_PROXY,
-                    windows=windows, total=breadth_audit.tech_comparison(totals))
+    if comparison:
+        labels = (dict(schema="aegis.tech-audit.v1", proxy=breadth_audit.TECH_PROXY) if tech_audit else
+                  dict(schema="aegis.breadth-tech.v1", excluded=breadth_audit.TECH_PROXY))
+        return dict(**labels, version=VERSION, groups=groups, costs=COSTS, feed="sip",
+                    hold_minutes=setup_study.HOLD, windows=windows, total=comparison(totals))
     doc = dict(schema="aegis.breadth.v1", version=VERSION, reserve=reserve, groups=groups,
                costs=COSTS, feed="sip", hold_minutes=setup_study.HOLD, windows=windows,
                pooled_by_group=attribution(totals["Pooled"], groups),
@@ -227,6 +235,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Download missing inputs with Alpaca paper credentials")
     mode.add_argument("--audit", action="store_true", help="Audit ranking and opening conflicts offline on discovery dates")
+    mode.add_argument("--tech-audit", action="store_true", help="Match tech and other picks offline and audit unknowns")
     mode.add_argument("--ex-tech", action="store_true", help="Audit tech dependence offline, with and without reranking")
     mode.add_argument("--matched", action="store_true", help="Compare same-day, same-direction trades offline")
     mode.add_argument("--plan", action="store_true", help="Print dates and stocks without reading data")
@@ -243,7 +252,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         return 0
     try:
         doc = study(root, args.reserve, args.refresh, lambda: now or datetime.now(timezone.utc),
-                    audit=args.audit, matched=args.matched, ex_tech=args.ex_tech)
+                    audit=args.audit, matched=args.matched, ex_tech=args.ex_tech, tech_audit=args.tech_audit)
     except KeyboardInterrupt:
         print("Interrupted. Resume with the same --refresh command.", file=sys.stderr)
         return 130
@@ -252,6 +261,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         return 1
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+    elif args.tech_audit:
+        breadth_audit.evidence_terminal(doc)
     elif args.ex_tech:
         breadth_audit.tech_terminal(doc)
     elif args.matched:
