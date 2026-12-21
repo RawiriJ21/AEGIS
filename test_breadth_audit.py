@@ -1,0 +1,57 @@
+"""The exploratory comparison must respect the original horizon and keep ambiguous trades unknown."""
+import unittest
+
+import breadth_audit
+import intraday_study
+import setup_study
+from test_intraday import bar
+from test_intraday_study import COSTS
+from test_open_comparison import path
+
+
+def score(bars, side="long", **kwargs):
+    row = dict(symbol="SIM", status="order_unknown", side=side, trigger=53, invalidation=51,
+               target=55, high=55, low=51, open=52)
+    row.update(kwargs)
+    row = intraday_study.compare(row, bars, 390, COSTS, compare_opens=True)
+    row["setups"] = setup_study.evaluate(row, bars, COSTS)
+    day = dict(session="2024-05-01", rows=[row], coverage={"SIM": "watch"})
+    breadth_audit.attach(day, {"bars": {"SIM": bars}}, COSTS)
+    return breadth_audit.audit({"Original": [day], "Pooled": [day]})
+
+
+class Audit(unittest.TestCase):
+    def test_recheck_uses_30_minute_horizon(self):
+        bars = path()
+        bars[1], bars[2] = bar(1), bar(2)
+        bars[31], bars[32] = bar(31, 5500), bar(32, low=5100)
+        result = score(bars)
+        self.assertEqual(result["unknown"][0]["exploratory"]["exit_reason"], "hold_limit")
+        self.assertLess(result["rechecked"]["sum_r"], 0)
+        self.assertIsNone(result["pooled"]["sum_r"])
+        self.assertIsNone(result["exploratory"]["without_best_r"])
+
+    def test_short_and_ambiguous_exit(self):
+        bars = [[i, 10000-o, 10000-l, 10000-h, 10000-c, v] for i, o, h, l, c, v in path()]
+        fields = dict(side="short", trigger=47, invalidation=49, target=45, high=49, low=45, open=48)
+        result = score(bars, **fields)
+        self.assertEqual(result["rechecked"]["wins"], 1)
+        bars[1][2] = 4900
+        result = score(bars, **fields)
+        self.assertEqual(result["rechecked"]["unknown"], 1)
+        self.assertIsNone(result["exploratory"]["sum_r"])
+
+    def test_rechecked_can_skip_and_matched_open_conflicts_stay_unknown(self):
+        bars = path()
+        bars[0] = bar(0, 5400, opening=5351)
+        self.assertEqual(score(bars, open=53.50)["rechecked"]["no_entry"], 1)
+        a = score(bars, open=53.51, high=54.99)
+        self.assertEqual(a["reasons"], {"Minute range outside daily range": 1})
+        self.assertEqual(a["exploratory"]["unknown"], 1)
+        self.assertEqual(score(path(389))["rechecked"]["candidates"], 0)
+
+    def test_duplicate_or_inconsistent_candidate_stops_comparison(self):
+        d = dict(session="2024-05-01", rows=[dict(symbol="SIM")])
+        for panels in ([], [d, d], [dict(d, rows=[dict(symbol="SIM", different=True)])]):
+            with self.assertRaises(ValueError):
+                breadth_audit.audit({"Original": panels, "Pooled": [d]})

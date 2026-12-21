@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.14 preview for macOS
+Stock Trading Indicator · 0.6.15 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,50 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.15 — What did the wider ranking leave out?
+
+After downloading the discovery windows once, run this offline check.
+
+```bash
+python -B breadth.py --audit
+```
+
+The audit uses the same three discovery windows. It rejects `--refresh` and
+`--reserve`. It needs no keys, leaves the snapshots intact and keeps the strict
+Exit 30m results unchanged. Use `--audit --format json` for each unresolved
+pooled candidate, the available opening evidence and per-window diagnostics.
+
+**Ranking.** Each six-stock panel selects up to three names per direction
+with the same ranking and tie-break as the 24-stock pool. A pooled pick must
+therefore appear in its own panel. The audit checks the date, symbol and full
+replay before splitting the panel candidates into two disjoint sets. Pooled
+contains the picks retained by the wider ranking. Dropped contains the panel
+picks it left out. Neither set includes stocks that failed their panel screen.
+Skip means no modelled entry. Days counts distinct dates with trades. Compare
+means and sample counts alongside sums, since the groups can differ in size,
+trade dates and missing outcomes. The comparison is retrospective.
+
+**Coverage.** Premarket counts cover all 24 stocks on each scheduled date.
+The label watch means eligible before ranking. Unknown reasons count only
+strict pooled candidates, once each. When an opening mismatch masks another
+price conflict, the recheck reports the first check that still blocks the
+replay. One partial date can have both modelled trades and sparse observations.
+
+**Opening sensitivity.** Reapply the existing opening comparison only when a
+strict price conflict includes different opens. Both opens must fall within
+the first minute's range and agree on trigger, invalidation and target tests.
+Complete minute coverage, daily range checks and level agreement still apply.
+Recheck the same 30-minute exit using recorded prices, including next-open
+entry, spread and slippage. A recheck can produce a trade, skip or unknown.
+Ambiguous order stays unknown. There is no price tolerance or imputation.
+
+Strict remains the reference. Rechecked isolates the subset passing the
+opening checks. Exploratory shows the same pooled shortlist with those checks
+applied and includes unchanged results. Never sum the three rows. Each row
+removes its own best stock for Ex best. Empty estimates use a dash. Costs
+are in original risk units. The 2× mean doubles spread and slippage together.
+Outcomes on inspected dates cannot validate a new rule independently.
 
 ## 0.6.14 — Does the setup travel to different stocks and dates?
 

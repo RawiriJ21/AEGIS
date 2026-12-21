@@ -1,4 +1,4 @@
-"""AEGIS 0.6.14 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.15 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os

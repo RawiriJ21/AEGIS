@@ -182,3 +182,50 @@ class Breadth(unittest.TestCase):
         self.assertNotIn("New C", result["groups"])
         self.assertIsNone(result["totals"]["Pooled"]["control"]["mean_net_r"])
         self.assertIn("PARTIAL", self.command("--reserve")[0])
+
+    def test_offline_audit_splits_rank_and_retains_strict(self):
+        folder = self.short()
+
+        def different_opens(host, url, paper):
+            raw = fixture(host, url, paper)
+            if "1Min" in url:
+                bars = json.loads(raw)["bars"]
+                if len(bars["AMD"]) == 390:
+                    bars["AMD"][0]["o"] = 52.01
+                    bars["META"][0]["o"] = 53.01
+                    bars["PLTR"][1]["h"] = 53
+                    bars["PLTR"][3]["h"] = 55
+                    return response(bars)
+            return raw
+
+        self.get.side_effect = different_opens
+        before = json.loads(self.command("--refresh", "--format", "json")[0])
+        self.key.reset_mock()
+        self.get.reset_mock()
+        doc = json.loads(self.command("--audit", "--format", "json")[0])
+        a = doc.pop("audit")
+        self.assertEqual(doc["windows"][0].pop("audit"), a)
+        self.assertEqual(before, doc)
+        self.assertEqual(a["pooled"]["trades"], 4)
+        self.assertEqual(a["pooled"]["unknown"], 8)
+        self.assertEqual(a["price_conflicts"], 8)
+        self.assertEqual(a["rechecked"]["trades"], 4)
+        self.assertEqual(a["exploratory"]["unknown"], 4)
+        self.assertEqual(a["exploratory"]["trades"], 8)
+        self.assertEqual(a["reasons"]["The two opens disagree at the trigger."], 4)
+        self.assertEqual(a["dropped"]["trades"], 4)
+        self.assertLess(a["dropped"]["sum_r"], 0)
+        self.assertEqual(sum(a["coverage"].values()), 96)
+        self.assertIn("Rechecked", self.command("--audit")[0])
+        self.assertFalse((folder.parent / breadth.RESERVE[0]).exists())
+        self.key.assert_not_called()
+        self.get.assert_not_called()
+
+    def test_audit_rejects_refresh_and_reserve(self):
+        with self.assertRaises(SystemExit):
+            self.command("--audit", "--refresh")
+        self.command("--audit", "--reserve", code=1)
+        self.command("--audit", code=1)
+        self.key.assert_not_called()
+        self.get.assert_not_called()
+        self.assertFalse(list(self.root.iterdir()))
