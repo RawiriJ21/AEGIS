@@ -1,4 +1,4 @@
-"""AEGIS 0.6.5 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.6 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -17,6 +17,7 @@ import brief
 import brief_output
 import premarket
 import intraday
+import execution_costs
 import archive
 import splits
 from backtest import audit
@@ -202,6 +203,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("action", choices=["brief", "intraday-refresh", "premarket-refresh", "refresh", "history-refresh", "splits-refresh", "news-refresh", "sec-refresh", "filings", "scan", "swing",
                                        "backtest", "doctor", "verify", "compare"],
                     help="Only refresh, intraday-refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
+    ap.add_argument("--spread-bps", type=int, help="Assumed full spread in bps, pair with --slippage-bps on --intraday")
+    ap.add_argument("--slippage-bps", type=int, help="Assumed slippage per side in bps, pair with --spread-bps on --intraday")
     ap.add_argument("--intraday", metavar="ID", help="Replay a pinned regular-session minute run with --review-premarket")
     ap.add_argument("--review-premarket", metavar="ID", help="Compare pinned morning levels to an evening archive's daily range")
     ap.add_argument("--premarket", metavar="RUN", help="Morning newsletter minute snapshot ID or latest for this archive and date")
@@ -255,6 +258,14 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--interval", choices=["1d", "1w"], help="Indicator interval only (default 1d)")
     ap.add_argument("--history", type=history_limit, help="Indicator input limit in daily sessions (21-100)")
     args = ap.parse_args(argv)
+    costs = None
+    if args.spread_bps is not None or args.slippage_bps is not None:
+        if not args.intraday:
+            ap.error("--spread-bps and --slippage-bps require --intraday")
+        try:
+            costs = execution_costs.assumptions(args.spread_bps, args.slippage_bps)
+        except ValueError as exc:
+            ap.error(str(exc))
     if args.intraday is not None and (
             not args.review_premarket or not re.fullmatch(r"[1-9][0-9]{0,17}", args.intraday)):
         ap.error("--intraday requires a pinned ID and --review-premarket")
@@ -275,7 +286,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     if args.action == "brief":
         allowed = {"action", "edition", "newsletter", "holdings", "run", "source", "archive", "as_of", "symbols",
                    "format", "news", "sec", "research", "speculate", "details", "splits", "premarket", "review_premarket", "intraday",
-                   "positions", "local_editor"}
+                   "positions", "local_editor", "spread_bps", "slippage_bps"}
         if (not args.edition or not args.as_of or (args.run is None) == (args.archive is None)
                 or (args.run is not None and not 1 <= args.run < 10**18)
                 or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
@@ -523,6 +534,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                               if args.premarket else None,
                               review_open=premarket.load(root, args.review_premarket, num, record, args.as_of, clock)
                               if args.review_premarket else None,
+                              costs=costs,
                               regular=intraday.load(root, args.intraday, num, args.as_of) if args.intraday else None,
                               news=news.load(root, args.news, clock) if args.news else None,
                               sec=sec.load(root, args.sec, clock) if args.sec else None)

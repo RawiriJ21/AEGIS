@@ -8,6 +8,7 @@ import news_context
 import editorial
 import day_review
 import intraday
+import execution_costs
 import minute_review
 import holdings as portfolio
 import local_editor
@@ -98,7 +99,7 @@ def _summary(rows, benchmark):
 
 def build(number, record, now, day, edition, *, selection=None, holdings=None, events=None,
           news=None, sec=None, speculate=False, split_run=None, newsletter=False,
-          pre_open=None, positions_file=None, editor=None, review_open=None, regular=None):
+          pre_open=None, positions_file=None, editor=None, review_open=None, regular=None, costs=None):
     end, after, cutoff = _window(day, edition, now)
     source = record if isinstance(record, History) else FEEDS[record["source"]]
     if isinstance(record, History) and end > record.end:
@@ -114,6 +115,8 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
             or review_open["cutoff"] != datetime.combine(day, time(9), NY).isoformat()
             or review_open["archive"] != splits.binding(number, record)):
         raise ValueError("Review requires the same archive and US session")
+    if costs is not None and regular is None:
+        raise ValueError("Cost simulation requires regular-session minutes")
     if regular is not None:
         if review_open is None:
             raise ValueError("Minute replay requires a morning run to review")
@@ -216,6 +219,8 @@ def build(number, record, now, day, edition, *, selection=None, holdings=None, e
             if regular is not None:
                 sources["intraday"] = dict(run=regular["run"], captured=regular["captured"])
                 minute_review.attach(issue["day_review"], regular, minute_count)
+                if costs is not None:
+                    execution_costs.attach(issue["day_review"], regular, costs)
         if held:
             issue["holdings"] = portfolio.report(rows, positions)
         if editor is not None:

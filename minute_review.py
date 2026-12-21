@@ -15,7 +15,16 @@ def sequence(levels, bars, expected):
     high, low = max(b[2] for b in bars), min(b[3] for b in bars)
     daily_high, daily_low = round(levels["high"]*100), round(levels["low"]*100)
     if bars[0][0] == 0 and bars[0][1] != round(levels["open"]*100):
-        return dict(result, status="price_conflict", reason=f"First minute opened at {bars[0][1]/100:.2f}.")
+        opening = bars[0][1]/100
+        reason = f"First minute opened at {opening:.2f} vs daily {levels['open']:.2f}."
+        # A complete series entirely inside both boundaries cannot supply an
+        # entry, irrespective of the exact open. Never relax an entry check.
+        if (len(bars) == expected and all(b[0] == i for i, b in enumerate(bars))
+                and daily_low <= low <= high <= daily_high and levels["status"] == "no_break"
+                and levels.get("invalidation_reached") is False and levels.get("beyond_trigger") is False):
+            result.update(open_mismatch=True, minute_open=opening, reason=reason)
+        else:
+            return dict(result, status="price_conflict", reason=reason)
     if high > daily_high or low < daily_low:
         return dict(result, status="price_conflict", reason=f"Observed minute range {low/100:.2f}–{high/100:.2f}.")
 
@@ -116,6 +125,8 @@ def describe(meta, result):
         parts.append(message)
     if not result["events"] or result["status"] == "break_only":
         parts.append(LABELS[result["status"]])
+    if result.get("open_mismatch"):
+        parts.append("Both ranges stayed clear of a break and invalidation. Opening prices differ.")
     if "reason" in result:
         parts.append(result["reason"])
     return " · ".join(parts)

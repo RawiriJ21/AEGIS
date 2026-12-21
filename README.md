@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.5 preview for macOS
+Stock Trading Indicator · 0.6.6 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -70,6 +70,57 @@ from consolidated data. Keep results separate by source. For offline scans and b
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
 
+## 0.6.6 — Stress-test spread and slippage offline
+
+Use the same archive, watchlist and pinned runs as the original replay. If
+you already imported the session, these commands require no network or keys.
+
+```bash
+reports="$(mktemp -d)"
+python -B market.py brief --archive 1 --as-of 2025-10-06 --edition evening \
+  --review-premarket 1 --intraday 1 --splits 1 --research examples/archive-gaps.json \
+  --newsletter --speculate --spread-bps 4 --slippage-bps 3 --format html > "$reports/costs.html"
+open "$reports/costs.html"
+```
+
+The two cost flags are optional as a pair. Enter whole basis points from 0 to
+100 for each. One basis point is 0.01%. The example models half of a 4 bps
+spread plus 3 bps of slippage on each side, or 5 bps each way. These are
+illustrative assumptions. The saved bars contain no bid/ask quotes. Set both
+to zero for a frictionless comparison or omit both to see only level checks.
+The backtest command retains its separate `--cost-bps` setting.
+
+### How to read the simulation
+
+- After the first strict break, use the next regular minute's open as the
+  entry reference. No second confirmation is required. A move back across
+  the trigger before that open is flagged and remains in the simulation.
+- Skip the estimate if the break minute reached the target, no next bar exists,
+  or the next open is already at or beyond either exit. A skipped break,
+  conflicting data, missing evidence before resolution or unknown order also
+  gets no estimate. Never count an omitted case as a zero return.
+- Use the first subsequent target or invalidation, including in the entry
+  minute. A gap through invalidation uses the worse opening price. A gap
+  through the target receives no extra credit. With no exit event, use the
+  final regular minute's close. All timestamps identify bar starts.
+- Gross USD per share is the directional price difference. Costs equal the
+  sum of entry and exit references times (half spread plus slippage) / 10,000.
+  Net R divides the result after costs by the initial distance from entry to
+  invalidation. Losses can exceed 1R. Fees, taxes, available size, borrow and
+  actual execution are outside this model. These examples cannot establish
+  profitability. There is no impact on scores, selection or swing results.
+- JSON adds `execution_assumptions` to `newsletter.day_review` and an
+  `execution` object to each row. Minute offsets start at zero at 09:30 ET.
+  The model ID is `next_minute_open.v1`.
+
+### Conflicting opens
+
+AEGIS reports both opens when daily and first-minute prices differ. A full,
+continuous minute series inside the daily range can still confirm no break
+when neither range breaks the trigger or touches invalidation. The mismatch
+remains visible. Any potential entry with mismatched opens stays withheld.
+The daily summary now distinguishes a trigger break from reaching the target.
+
 ## 0.6.5 — Replay the morning levels minute by minute
 
 For a completed session, use the archive and premarket IDs from your morning
@@ -106,9 +157,9 @@ import to fetch the archive universe. Both replay IDs must be explicit. Without
   A missing minute before resolution stops the sequence at that point. A
   later gap leaves earlier resolved events intact. Coverage counts reflect
   the entire session. Gaps alone cannot identify a halt or a feed issue.
-- Daily review flags still apply. A conflicting open, a minute outside the
-  daily range, or conflicting level crossings with complete minutes withhold
-  the sequence. Daily completeness in the header applies only to daily prices.
+- Daily review flags still apply. The opening check follows the rule above.
+  A minute outside the daily range or conflicting level crossings with
+  complete minutes withhold the sequence. Daily completeness in the header applies only to daily prices.
 - Text and HTML show bar start times in ET. JSON adds `sequence` to each
   `newsletter.day_review.rows` entry, including the event offsets and observed
   bar prices in USD. This is retrospective evidence about price levels.

@@ -1,5 +1,6 @@
 """Check reconstructed morning levels against a saved daily range, without inferring fills."""
 import minute_review
+import execution_costs
 
 
 def _result(idea, side, row):
@@ -57,14 +58,19 @@ def lines(review):
     basis = (f"Daily range and retrospective {review['feed'].upper()} minute run {replay['run']}. "
              "Times mark bar starts. Replay stops at the first decisive event, missing minute or unresolved order."
              if replay else "Daily range checks only.")
+    settings = review.get("execution_assumptions")
     yield "small", (f"Reconstructed from premarket run {review['run']} with this selection and current rules. "
-                    f"{basis} No assumed fills, wins or returns.")
+                    f"{basis} Price checks alone cannot establish fills or returns.")
+    if settings:
+        yield "small", execution_costs.header(settings)
     if not review["rows"]:
         yield "p", "No qualifying morning levels to check."
     for r in review["rows"]:
         label = LABELS[r["status"]]
         if replay and r["status"] == "order_unknown":
-            label = "Daily range reached both sides."
+            label = "Daily range crossed the trigger and reached invalidation."
+            if r["target"] is not None:
+                label += " The target was also in range." if r["target_reached"] else " The target was out of range."
         yield "strong", f"{r['symbol']} · {r['side']} · {label}"
         if r["status"] == "withheld":
             continue
@@ -74,5 +80,7 @@ def lines(review):
                     f"and closed at {r['close']:.2f}.")
         if replay:
             yield "p", minute_review.describe(replay, r["sequence"])
+            if settings:
+                yield "p", execution_costs.describe(replay, r["execution"])
     if review["reviewed"]:
         yield "small", "Under review before the open · " + ", ".join(sorted(review["reviewed"]))
