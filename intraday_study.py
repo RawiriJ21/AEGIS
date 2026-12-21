@@ -1,5 +1,5 @@
 """Fixed-rule comparisons on pinned, retrospective premarket and regular-session snapshots."""
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 import json
 import re
@@ -11,6 +11,7 @@ import execution_costs
 import intraday
 import minute_review
 import premarket
+import quant_study
 import screening
 import sessions
 import setup_study
@@ -57,7 +58,8 @@ def compare(row, bars, expected, costs, *, compare_opens=False):
     return result
 
 
-def replay(number, history, day, pair, stocks, root, now, split_run, costs, *, compare_opens=False, setups=False):
+def replay(number, history, day, pair, stocks, root, now, split_run, costs, *,
+           compare_opens=False, setups=False, quant_history=None):
     pre = premarket.load(root, pair[0], number, history, day, now)
     regular = intraday.load(root, pair[1], number, day)
     expected = intraday.validate(regular, number, history, day, now)
@@ -72,7 +74,12 @@ def replay(number, history, day, pair, stocks, root, now, split_run, costs, *, c
             for r in review["rows"]]
     if setups:
         for row in rows:
-            row["setups"] = setup_study.evaluate(row, regular["bars"].get(row["symbol"]), costs)
+            bars = regular["bars"].get(row["symbol"])
+            row["setups"] = setup_study.evaluate(row, bars, costs)
+            if quant_history is not None:
+                row["quant"] = quant_study.observe(row, bars, quant_history, str(day), split_run)
+    if quant_history is not None:
+        quant_history.append((str(day), regular["bars"]))
     coverage = {o["symbol"]: o["status"] for o in morning["observations"]}
     partial = (any(s in ("outside query", "no bars", "stale or sparse", "review prices or split",
                          "large move under review", "split on file") for s in coverage.values())
@@ -222,13 +229,14 @@ def run(args, root, now, costs, credentials):
     pairs = pins(args.pairs, days)
     split_run = splits.load(root, args.splits, number, history, clock) if args.splits else None
     results = []
+    prior = deque(maxlen=quant_study.LOOKBACK) if args.quant else None
     for day, pair in zip(days, pairs, strict=True):
         try:
             results.append(replay(number, history, day, pair, stocks, root, clock, split_run, costs,
-                                  compare_opens=args.compare_opens, setups=args.setups))
+                                  compare_opens=args.compare_opens, setups=args.setups, quant_history=prior))
         except ValueError as exc:
             raise ValueError(f"{day} pair {pair[0]}:{pair[1]} · {exc}") from None
-    doc = dict(schema="aegis.intraday-study.v1", version="0.6.11", archive=number, feed=history["feed"],
+    doc = dict(schema="aegis.intraday-study.v1", version="0.6.12", archive=number, feed=history["feed"],
                symbols=stocks, excluded=excluded, splits=split_run["run"] if split_run else None, retrospective=True,
                status="PARTIAL" if any(d["partial"] for d in results) else "COMPLETE",
                costs=costs, days=results)
@@ -243,11 +251,15 @@ def run(args, root, now, costs, credentials):
         doc.update(diagnostics(results, rows, args.compare_opens))
     if args.setups:
         doc["setup_model"] = "aegis.strict-setups.v1"
+        if args.quant:
+            doc["quant_model"] = quant_study.MODEL
+        parts = [(doc, results)]
         if args.holdout:
-            for key, subset in (("in_sample", results[:cut]), ("holdout", results[cut:])):
-                doc["periods"][key]["setups"] = setup_study.summarize(subset)
-        else:
-            doc["setups"] = setup_study.summarize(results)
+            parts = [(doc["periods"]["in_sample"], results[:cut]), (doc["periods"]["holdout"], results[cut:])]
+        for part, subset in parts:
+            part["setups"] = setup_study.summarize(subset)
+            if args.quant:
+                part["quant"] = quant_study.summarize(subset)
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
     else:

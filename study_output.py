@@ -74,6 +74,8 @@ def session_table(part):
 
 
 def diagnostics(part, line, html):
+    if "quant" in part:
+        quant_panel(part, line, html)
     if "setups" in part:
         setup_panel(part, line, html)
     line("strong", "When did the rules sit out?")
@@ -194,7 +196,64 @@ def setup_details(day, row, line):
             line("small", ("Unresolved" if m["status"] == "unresolved" else "Skipped") + " · " + reason)
 
 
+def quant_notes(line):
+    line("small", "Shadow test v1 · strict first break, next open, 30-minute cap. Research only.")
+    line("small", "Skip only if same-clock RVOL < 1 and side-adjusted close vs VWAP ≤ 0.")
+    line("small", "RVOL uses five prior sessions. VWAP and turnover ($M) are minute-bar estimates.")
+    line("small", "Unrated trades stay in All only. ΔR = losses avoided less wins missed on rated trades.")
+
+
+def quant_panel(part, line, html):
+    q = part["quant"]
+    base = part["setups"]
+    line("strong", f"Exit 30m · {q['no_entry']} no entry · {q['unresolved']} unresolved · {q['unrated']} unrated")
+    line("small", f"Price conflicts {base['price_conflicts']} · Missing minutes {base['incomplete']}")
+    rows = [("Sample", "Trades", "Days", "W/L", "Sum R", "Mean R", "2× cost mean R")]
+    for key, label in (("baseline", "All"), ("rated", "Rated"), ("kept", "Kept")):
+        r = q[key]
+        rows.append((label, r["trades"], r["days"], f"{r['wins']}/{r['losses']}",
+                     _signed(r["sum_r"]), _signed(r["mean_r"]), _signed(r["mean_double_cost_r"])))
+    if html:
+        show(rows, True)
+    else:
+        aligned(rows)
+    line("small", f"Skipped {q['removed']} · avoided {q['avoided_losses']} losses ({q['avoided_r']:.3f}R) · "
+         f"missed {q['missed_wins']} wins ({q['missed_r']:.3f}R)")
+    line("small", f"ΔR {_signed(q['delta_r'])} · ΔR at double costs {_signed(q['double_cost_delta_r'])}")
+    if q["uniform_delta_r"] is not None:
+        line("small", f"Randomly skipping {q['removed']} · expected ΔR {_signed(q['uniform_delta_r'])} · "
+             f"filter advantage {_signed(q['excess_delta_r'])}R")
+
+    def span(pair):
+        return "—" if pair is None else " to ".join(map(_signed, pair))
+    line("small", f"ΔR omitting one rated date {span(q['without_date_delta_r'])} · "
+         f"one stock {span(q['without_stock_delta_r'])}")
+    if not q["rated"]["trades"]:
+        line("small", "No rated trades. No comparison available.")
+    elif not q["kept"]["trades"]:
+        line("small", "Every rated trade was skipped. No retained performance estimate.")
+    elif not q["removed"]:
+        line("small", "No rated trade was filtered out.")
+    if not q["trades"]:
+        return
+    rows = [("Date", "Stock", "Side", "ET", "RVOL", "VWAP bp", "$M", "Shadow", "Base R")]
+    for t in q["trades"]:
+        mins = 570+t["minute"]
+        rows.append((t["session"], t["symbol"], t["side"], f"{mins//60:02}:{mins%60:02}",
+                     f"{t['rvol']:.3f}" if "rvol" in t else "—",
+                     f"{t['signed_distance_bps']:+.1f}" if "signed_distance_bps" in t else "—",
+                     f"{t['turnover_proxy_usd']/1e6:.2f}" if "turnover_proxy_usd" in t else "—",
+                     t.get("reason", t["decision"]), _signed(t["net_r"])))
+    if html:
+        show(rows, True)
+    else:
+        aligned(rows)
+
+
 def compact_period(part):
+    if "quant" in part:
+        quant_panel(part, lambda tag, value: print(value), False)
+        return
     if "setups" in part:
         setup_panel(part, lambda tag, value: print(value), False)
         if "open_comparison" not in part:
@@ -225,7 +284,9 @@ def compact(doc):
     costs = doc["costs"]
     print(f"Simulated · {costs['full_spread_bps']} bps full spread · "
           f"{costs['slippage_bps_per_side']} bps slippage per side")
-    if "setup_model" in doc:
+    if "quant_model" in doc:
+        quant_notes(lambda tag, value: print(value))
+    elif "setup_model" in doc:
         setup_notes(lambda tag, value: print(value))
     else:
         print("Inside = entry on or inside trigger. Skips and unknowns have no return.")
@@ -262,6 +323,8 @@ def render(doc, details, html, *, summary_only=False):
     if summary_only:
         compact(doc)
         return
+    if "quant_model" in doc:
+        quant_notes(line)
     if "setup_model" in doc:
         setup_notes(line)
     if "periods" in doc:

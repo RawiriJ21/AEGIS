@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.11 preview for macOS
+Stock Trading Indicator · 0.6.12 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,70 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.12 — Does sitting out improve the result?
+
+Run the two saved windows together in Terminal. This preset expects archive 1,
+split run 1 and matching premarket and regular IDs 6 through 41. It excludes
+NVDA before ranking. It never downloads bars or opens a browser by default.
+
+```bash
+bash examples/validate-stocks.sh --combined --quant
+```
+
+The first window covers 10 November to 8 December 2025. The second starts
+9 December and ends 31 December. Both have already been inspected. The split
+keeps the two windows visible for diagnosis. Reserve fresh dates for evaluation.
+The 20-session limit still applies to each download. For other IDs, supply
+`--quant` and your pinned `--pairs` and `--splits` to `market.py intraday-backtest`.
+Use `--summary-only` for compact text, `--details` for the underlying replays,
+or `--format json` for the individual observations and scores.
+
+### Fixed experiment v1
+
+The control is Exit 30m from 0.6.11. The shadow rule records what it would
+have skipped. It leaves the original entries, stops, targets and estimates
+intact. It never sends orders or fits parameters.
+
+1. At the close of the first eligible break minute, sum shares since 09:30 ET.
+   Divide by the median cumulative shares through that same minute on the
+   five immediately preceding US sessions for that stock. This is RVOL.
+2. Estimate VWAP from each minute's typical price (high + low + close) / 3,
+   weighted by shares since 09:30. The signed distance in basis points is
+   10,000 × direction × (close / estimated VWAP − 1), with +1 for long and
+   −1 for short. Turnover in millions of USD uses the same prices. These
+   proxies cannot measure the bid-ask spread, available size or actual fills.
+3. Flag a skip only when RVOL is below one **and** signed distance is zero
+   or negative. The comparisons use unrounded inputs. The simulated next
+   open and every later price are excluded from these features.
+
+The first five sessions warm up the history. Past sessions carry across the
+date boundary even when they had no candidates. Missing minutes through the
+comparison time, a missing split run or a recorded split across the window
+leave the observation unrated. A shortened prior session works only through
+its last minute. Current-day completeness and price checks remain retrospective
+quality checks. Unknown outcomes and no-entry cases have no return.
+
+### Reading the audit
+
+- All includes every modelled Exit 30m trade. Rated excludes unavailable
+  measurements. Kept is the rated subset that passed. Each row reports net
+  R and mean net R under doubled spread and slippage at the same prices.
+- ΔR is the sum of losses avoided less the sum of gains forfeited. A skipped
+  flat trade affects the count. Compare totals on the same rated opportunities.
+  If all trades are skipped there is no kept mean or evidence of selectivity.
+- For k skips out of n rated trades, uniform random skipping has expected
+  ΔR of −k times the rated mean R. Filter advantage subtracts that expectation
+  from observed ΔR. It is a descriptive comparison with equal trade counts.
+  It does not control for differences in holding time or portfolio exposure.
+- The ranges repeat ΔR after omitting each rated date or stock as a group.
+  They measure sensitivity, without estimating statistical significance.
+  A dash means there is no valid comparison. Treat a change of sign as a
+  reason to investigate dependence on one session or stock.
+
+Keep the rule version, sample, exclusions and costs fixed before inspecting
+new dates. Log every trial, including losing and inactive versions. If the
+rule changes, assign a new version and reserve another untouched window.
 
 ## 0.6.11 — Test entries and exits against the same morning shortlist
 
