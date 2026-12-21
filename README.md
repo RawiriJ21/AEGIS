@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.7 preview for macOS
+Stock Trading Indicator · 0.6.8 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,71 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.8 — Validate stock entries on separate dates
+
+For the existing ten-symbol archive 1 and its split run 1, run the following
+from the project folder with the virtual environment active.
+
+```bash
+bash examples/validate-stocks.sh --refresh
+```
+
+This requests both minute windows using paper credentials once, leaves NVDA
+out of both queries and opens a private local HTML report on macOS. The
+example uses AAPL, AMD, SOFI, JPM, CLF and LMT from that archive, 4 bps full
+spread and 3 bps slippage per side. Save the printed `--pairs` command for
+offline reuse. Repeating `--refresh` creates new runs. For the previously
+inspected 6–10 October 2025 example with pairs 1:1 through 5:5, use
+`bash examples/validate-stocks.sh --october` offline. Its split is illustrative.
+
+The 20-session example fixes the dates before examining results.
+
+| Period | US dates in 2025 | Scheduled sessions |
+|---|---|---:|
+| Development | 10–21 November | 10 |
+| Holdout | 24 November–8 December | 10 |
+
+The split is chronological. Both periods evaluate the same five rules with
+the same costs. Every session starts with a new morning watchlist, and prior
+daily data can warm up indicators across the boundary. AEGIS cannot tell if
+someone has already looked at a date. Reserve new dates after changing a
+rule, costs or selection in response to results. This short check alone cannot
+establish an edge.
+
+### Custom selections and dates
+
+Use the same selection in both commands. For example, the following is the
+manual equivalent of the 20-session check in text format.
+
+```bash
+pairs="$(python -B market.py intraday-range-refresh --archive 1 --exclude NVDA \
+  --start 2025-11-10 --end 2025-12-08)" &&
+python -B market.py intraday-backtest --archive 1 --exclude NVDA \
+  --start 2025-11-10 --end 2025-12-08 --holdout 2025-11-24 \
+  --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3
+```
+
+- `--exclude` takes a comma-separated subset of the selected archived
+  stocks. It removes them before downloading, screening and ranking. Removing
+  a candidate can promote another. Existing pinned snapshots still undergo
+  integrity checks. Exclusions appear in reports and refresh JSON. They
+  leave other commands, default selections and saved files unchanged.
+- `--holdout` names the first reserved US session. At least one session must
+  fall on each side. The split JSON schema `aegis.intraday-holdout.v1` keeps
+  daily observations in `days` and reports separate `periods.in_sample` and
+  `periods.holdout` results. Omitting the flag retains the single summary.
+- Check long and short counts and the SPY trend from the previous regular
+  close. Each sensitivity check removes the entire highest net R date or
+  stock from that period's modelled outcomes, including its losses, without
+  reranking the shortlist. Ties use the earliest date or alphabetical ticker.
+  A dash means no remaining sample. Missing or reviewed prices still count
+  towards partial coverage.
+- New daily archives can also include TM, MA, AMZN, COST and VOO through
+  `history-refresh --symbols SPY,AAPL,AMD,SOFI,TM,MA,AMZN,COST,VOO` with
+  appropriate start and end dates. VOO is an ETF and stays outside the stock
+  entry study. SPY remains the benchmark. Use fresh archive-bound minute and
+  split runs for a new archive. Daily refresh, SEC and news lists are unchanged.
 
 ## 0.6.7 — Compare intraday entries across sessions
 
@@ -1245,7 +1310,12 @@ A replay uses only bars through the selected date. It reflects the vendor histor
 
 ## Development roadmap
 
-These are development priorities. A successful test run verifies software behaviour.
+The first beta focuses on US stocks. Forex and crypto are on hold until
+AEGIS can ingest live stock data reliably, detect interruptions, and evaluate
+long and short signals with documented entries, exits and costs in forward
+paper tests. Keep execution manual.
+
+A successful test run verifies software behaviour.
 Strategy research also needs evidence from dates kept separate from development.
 
 1. **Intraday strategy validation.** Compare the five entry rules on the same
@@ -1269,8 +1339,7 @@ Strategy research also needs evidence from dates kept separate from development.
 
 ### Beyond the seven priorities
 
-- **Discovery and data quality.** Expand beyond the current seven stocks and
-  three ETFs. Preserve historical membership, delistings and corporate actions.
+- **Discovery and data quality.** Expand beyond the approved stock and ETF lists. Preserve historical membership, delistings and corporate actions.
   Reconcile conflicting sources and track scheduled catalysts. Investigate
   replay discrepancies as they arise during validation.
 - **Investment research and swing trading.** Test long-term selection, allocation,
@@ -1281,8 +1350,9 @@ Strategy research also needs evidence from dates kept separate from development.
   Keep a journal of manual decisions and costs in USD and NZD.
 - **Daily use.** Build a private local dashboard, scheduled briefs, data health
   checks and tested backup and restore. Keep online delivery optional.
-- **Additional markets.** Evaluate options, FX and crypto independently, each
-  with its own data, trading hours, costs, risk controls and validation.
+- **Additional markets.** Options remain a separate research project.
+  Reassess FX and crypto after the stock beta, each with its own data,
+  trading hours, costs, risk controls and validation.
 
 ## Privacy and maintenance
 

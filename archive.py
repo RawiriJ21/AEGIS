@@ -9,11 +9,13 @@ from sessions import DAYS, FIRST, LAST, close, expected
 
 SOURCE = "alpaca-history"
 MAX_PAGES = 100
+# Explicit historical selections only. Daily refresh and news keep their original lists.
+ARCHIVE_UNIVERSE = dict(feeds.UNIVERSE, TM="stock", MA="stock", AMZN="stock", COST="stock", VOO="ETF")
 
 
 def interval(symbols, start, end, now):
     if ("SPY" not in symbols or len(set(symbols)) != len(symbols)
-            or not set(symbols) <= feeds.UNIVERSE.keys()):
+            or not set(symbols) <= ARCHIVE_UNIVERSE.keys()):
         raise ValueError("Use unique approved symbols including SPY")
     if not start or not end or not FIRST <= start <= end <= LAST:
         raise ValueError("Choose ordered start and end dates in the supported calendar")
@@ -25,7 +27,7 @@ def interval(symbols, start, end, now):
 
 class History(dict):
     """Validate once on import and again on replay. Expose only prefixes to screening."""
-    universe = feeds.UNIVERSE
+    universe = ARCHIVE_UNIVERSE
 
     def __init__(self, record):
         super().__init__(record)

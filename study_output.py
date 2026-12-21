@@ -23,6 +23,46 @@ def table(summary):
                *(f"{r[k]:+.3f}" if r[k] is not None else "—" for k in ("mean_net_r", "sum_net_r")))
 
 
+def show(rows, html):
+    if html:
+        print("<section><table><thead>")
+    for i, row in enumerate(rows):
+        if html:
+            tag = "td" if i else "th"
+            print("<tr>" + "".join(f"<{tag}>{escape(str(v))}</{tag}>" for v in row) + "</tr>")
+            if not i:
+                print("</thead><tbody>")
+        else:
+            print(" | ".join(map(str, row)))
+    if html:
+        print("</tbody></table></section>")
+
+
+def dependence(part):
+    def reduced(stats):
+        mean = stats["mean_without_best"]
+        return f"{mean:+.3f}" if mean is not None else "—"
+
+    yield ("Entry rule", "Days", "Best date", "Without date", "Stocks", "Best stock", "Without stock")
+    for r in part["summary"]:
+        dates, stocks = r["dates"], r["symbols"]
+        yield (NAMES[r["rule"]], dates["groups"], dates["best"] or "—", reduced(dates),
+               stocks["groups"], stocks["best"] or "—", reduced(stocks))
+
+
+def groups(part):
+    def cell(stats):
+        if not stats["modelled"]:
+            return "0 / —"
+        return f"{stats['modelled']} / {stats['mean_net_r']:+.3f}"
+
+    yield ("Group", *(NAMES[r["rule"]] for r in part["summary"]))
+    for side, summary in part["sides"].items():
+        yield (side.title(), *map(cell, summary))
+    for name, group in part["regimes"].items():
+        yield (f"SPY {name} · {count(group['sessions'], 'day')}", *map(cell, group["summary"]))
+
+
 def count(n, noun):
     return f"{n} {noun}" + ("" if n == 1 else "s")
 
@@ -38,21 +78,29 @@ def render(doc, details, html):
     days = doc["days"]
     line("header", f"AEGIS {doc['version']} · {days[0]['session']} to {days[-1]['session']} US · {doc['status']}")
     line("h1", "How did the entry rules compare?")
-    line("p", f"{count(len(days), 'session')} · {count(doc['summary'][0]['candidates'], 'morning candidate')} · "
+    line("p", f"{count(len(days), 'session')} · {count(sum(len(d['rows']) for d in days), 'morning candidate')} · "
          f"archive {doc['archive']} · raw {doc['feed'].upper()} · split run {doc['splits'] or 'not supplied'}")
     line("small", "Selected stocks · " + ", ".join(doc["symbols"]))
-    if html:
-        print("<section><table><thead>")
-    for i, row in enumerate(table(doc["summary"])):
-        if html:
-            tag = "td" if i else "th"
-            print("<tr>" + "".join(f"<{tag}>{escape(str(v))}</{tag}>" for v in row) + "</tr>")
-            if not i:
-                print("</thead><tbody>")
-        else:
-            print(" | ".join(map(str, row)))
-    if html:
-        print("</tbody></table></section>")
+    if doc["excluded"]:
+        line("small", "Excluded before ranking · " + ", ".join(doc["excluded"]))
+    if "periods" in doc:
+        line("div", "All five rules use the same shortlist within each period. The holdout begins on "
+             + doc["holdout"] + ". Reusing these dates to tune an entry rule makes them exploratory.")
+        for key, label in (("in_sample", "Development"), ("holdout", "Holdout")):
+            part = doc["periods"][key]
+            line("h3", f"{label} · {part['start']} to {part['end']}")
+            line("small", f"{part['sessions']} sessions · {part['candidates']} candidates · "
+                 f"{part['empty_sessions']} sessions without candidates · {part['partial_sessions']} partial")
+            show(table(part["summary"]), html)
+            line("strong", "How much depends on one day or stock?")
+            line("small", "Mean net R after removing the highest total net R date or stock separately. "
+                 "A dash means no modelled trades remain. Counts include only dates and stocks with estimates.")
+            show(dependence(part), html)
+            line("strong", "Direction and prior SPY trend")
+            line("small", "Each cell shows modelled trades and mean net R. SPY uses the previous session’s close.")
+            show(groups(part), html)
+    else:
+        show(table(doc["summary"]), html)
     line("small", "Back inside counts modelled entries on or inside the trigger. Signs and R use net results. "
          "Skipped and unresolved cases have no return. Each rule can model a different sample.")
     line("div", "First break uses the next minute’s open. Close confirms also requires the break minute to close "
@@ -65,7 +113,8 @@ def render(doc, details, html):
         line("em", "Partial coverage · check the exclusions, minute counts and unresolved cases below.")
     for day in days:
         line("h3", f"{day['session']} · {count(len(day['rows']), 'candidate')}" + (" · partial" if day["partial"] else ""))
-        line("small", f"Premarket {day['premarket']} · intraday {day['intraday']} · {day['expected']} scheduled minutes")
+        line("small", f"Premarket {day['premarket']} · intraday {day['intraday']} · {day['expected']} scheduled minutes · "
+             f"SPY {day['spy_regime']} on {day['spy_as_of']}")
         chosen = {r["symbol"] for r in day["rows"]}
         excluded = [f"{s} ({status if status != 'watch' else 'outside top three'})"
                     for s, status in day["coverage"].items() if s not in chosen]

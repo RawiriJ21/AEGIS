@@ -1,4 +1,4 @@
-"""AEGIS 0.6.7 • opt-in daily history refresh and network-free snapshot screening."""
+"""AEGIS 0.6.8 • opt-in daily history refresh and network-free snapshot screening."""
 import argparse
 import getpass
 import os
@@ -208,6 +208,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                     help="Only refresh, intraday-range-refresh, intraday-refresh, premarket-refresh, history-refresh, splits-refresh, news-refresh, sec-refresh, doctor and verify connect online")
     ap.add_argument("--spread-bps", type=int, help="Assumed full spread in bps, pair with --slippage-bps on --intraday or intraday-backtest")
     ap.add_argument("--slippage-bps", type=int, help="Assumed slippage per side in bps, pair with --spread-bps on --intraday or intraday-backtest")
+    ap.add_argument("--exclude", help="Comma-separated stocks to leave out of an intraday range refresh or backtest")
     ap.add_argument("--pairs", help="Ordered premarket:intraday run IDs per session for intraday-backtest")
     ap.add_argument("--intraday", metavar="ID", help="Replay a pinned regular-session minute run with --review-premarket")
     ap.add_argument("--review-premarket", metavar="ID", help="Compare pinned morning levels to an evening archive's daily range")
@@ -234,7 +235,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     ap.add_argument("--risk-bps", type=int, help="Planned loss per order in basis points (default 50)")
     ap.add_argument("--max-risk-bps", type=int, help="Combined planned loss in basis points (default 100)")
     ap.add_argument("--max-positions", type=int, help="Open and waiting orders combined (default 3)")
-    ap.add_argument("--holdout", type=date.fromisoformat, help="First US signal session for a separate holdout backtest")
+    ap.add_argument("--holdout", type=date.fromisoformat, help="First US session reserved for a swing or intraday holdout")
     ap.add_argument("--diagnostics", action="store_true", help="Show filter, gap and return diagnostics for backtest")
     ap.add_argument("--compare-gaps", metavar="RUN", help="Check gaps against a saved opposite feed run ID or latest")
     ap.add_argument("--size", action="store_true", help="Prompt privately for NZD sizing inputs (one swing symbol)")
@@ -265,9 +266,9 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     study = args.action == "intraday-backtest"
     batch = args.action == "intraday-range-refresh"
     if study or batch:
-        allowed = {"action", "archive", "start", "end", "symbols", "format"}
+        allowed = {"action", "archive", "start", "end", "symbols", "format", "exclude"}
         if study:
-            allowed.update(("pairs", "splits", "details", "spread_bps", "slippage_bps"))
+            allowed.update(("pairs", "holdout", "splits", "details", "spread_bps", "slippage_bps"))
             if not args.pairs or args.spread_bps is None or args.slippage_bps is None:
                 ap.error("intraday-backtest requires --pairs, --spread-bps and --slippage-bps")
             if args.splits is not None and not re.fullmatch(r"[1-9][0-9]{0,17}", args.splits):
@@ -275,6 +276,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         if (not args.archive or not args.start or not args.end
                 or any(v is not None and v is not False for k, v in vars(args).items() if k not in allowed)):
             ap.error(f"{args.action} requires --archive, --start and --end with supported options only")
+    elif args.exclude is not None:
+        ap.error("--exclude requires intraday-range-refresh or intraday-backtest")
     elif args.pairs is not None:
         ap.error("--pairs requires intraday-backtest")
     costs = None
