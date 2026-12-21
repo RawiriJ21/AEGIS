@@ -35,9 +35,9 @@ def _summary(group):
                 volume=sum(b.volume for _, b in group))
 
 
-def collect(number, history, day, now, symbols, paper):
+def collect(number, history, day, now, symbols, paper, *, batch=False):
     start, end = window(history, day, now, symbols)
-    rows, page = minute_bars.download(history, symbols, paper, start, end)
+    rows, page = minute_bars.download(history, symbols, paper, start, end, batch=batch)
     return dict(source=source(number, day), schema=1, archive=binding(number, history),
                 captured=now.isoformat(), pages=page, cutoff=end.isoformat(),
                 observations={s: _summary(group) for s, group in rows.items()})

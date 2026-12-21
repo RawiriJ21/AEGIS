@@ -64,6 +64,13 @@ def replay(number, history, day, pair, stocks, root, now, split_run, costs, *,
     pre = premarket.load(root, pair[0], number, history, day, now)
     regular = intraday.load(root, pair[1], number, day)
     expected = intraday.validate(regular, number, history, day, now)
+    return replay_loaded(number, history, day, stocks, now, split_run, costs, pre, regular, expected,
+                         compare_opens=compare_opens, setups=setups, quant_history=quant_history, risk=risk)
+
+
+def replay_loaded(number, history, day, stocks, now, split_run, costs, pre, regular, expected, *,
+                  compare_opens=False, setups=False, quant_history=None, risk=False):
+    """Rank within one selection using the same validated snapshots for every panel."""
     selection = ",".join(stocks)
     previous = sessions.DAYS[sessions.DAYS.index(day)-1]
     prior = screening.build_report(number, history, now, previous, selection + ",SPY", details=True)
@@ -241,7 +248,7 @@ def run(args, root, now, costs, credentials):
                                   compare_opens=args.compare_opens, setups=args.setups, quant_history=prior, risk=args.risk))
         except ValueError as exc:
             raise ValueError(f"{day} pair {pair[0]}:{pair[1]} · {exc}") from None
-    doc = dict(schema="aegis.intraday-study.v1", version="0.6.13", archive=number, feed=history["feed"],
+    doc = dict(schema="aegis.intraday-study.v1", version="0.6.14", archive=number, feed=history["feed"],
                symbols=stocks, excluded=excluded, splits=split_run["run"] if split_run else None, retrospective=True,
                status="PARTIAL" if any(d["partial"] for d in results) else "COMPLETE",
                costs=costs, days=results)

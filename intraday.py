@@ -24,9 +24,9 @@ def window(history, day, now, symbols):
     return datetime.combine(day, time(9, 30), NY), end
 
 
-def collect(number, history, day, now, symbols, paper):
+def collect(number, history, day, now, symbols, paper, *, batch=False):
     start, end = window(history, day, now, symbols)
-    rows, pages = minute_bars.download(history, symbols, paper, start, end)
+    rows, pages = minute_bars.download(history, symbols, paper, start, end, batch=batch)
     bars = {s: [[(stamp-start)//MINUTE, b.opening, b.high, b.low, b.close, b.volume]
                 for stamp, b in group] for s, group in rows.items()}
     return dict(source=source(number, day), schema=1, archive=binding(number, history),

@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.13 preview for macOS
+Stock Trading Indicator · 0.6.14 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -22,7 +22,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify** and **doctor** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor** and **breadth.py --refresh** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -71,6 +71,83 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.14 — Does the setup travel to different stocks and dates?
+
+Run the fixed breadth study in Terminal. The first line is an optional offline
+preview. The second downloads missing data and prints the comparison. The last
+line replays the same inputs offline.
+
+```bash
+python -B breadth.py --plan
+python -B breadth.py --refresh
+python -B breadth.py
+```
+
+**Discovery** uses 20 scheduled US sessions per window and 30 preceding
+daily sessions for warm-up. Each of the 24 stocks has 60 scheduled observations.
+Those 1,440 stock-sessions include missing observations, exclusions and days
+with no setup. These are hand-picked panels with survivorship and selection
+bias. They cannot represent the historical market or establish live returns.
+
+| Stage | First session | Last session | Panels |
+| --- | --- | --- | --- |
+| Discovery | 2023-02-01 | 2023-03-01 | Original, New A, New B, New C |
+| Discovery | 2024-05-01 | 2024-05-29 | Original, New A, New B, New C |
+| Discovery | 2025-08-01 | 2025-08-28 | Original, New A, New B, New C |
+| Reserve | 2026-04-01 | 2026-04-29 | Original, New A, New B, Reserve |
+
+| Panel | Stocks |
+| --- | --- |
+| Original | AAPL, AMD, SOFI, JPM, CLF, LMT |
+| New A | MSFT, TSLA, BAC, XOM, PFE, WMT |
+| New B | META, UBER, GS, CVX, JNJ, DIS |
+| New C | GOOGL, PLTR, C, OXY, MRK, F |
+| Reserve | ORCL, SHOP, WFC, SLB, ABBV, KO |
+
+The ordinary run leaves the fourth window alone. After fixing the rules
+and recording the decision criteria, use `python -B breadth.py --reserve --refresh`
+once to inspect that window separately. Replay it offline with
+`python -B breadth.py --reserve`. Treat any inspected dates as exploratory
+when revising a rule. The reserve panel tests six additional symbols on
+the same days as three familiar groups.
+
+**Reading the report**
+
+- Each six-stock panel independently ranks up to three longs and three shorts.
+  Pooled runs the same ranking across all 24 before the review. Never add
+  panel and pooled returns. The final table breaks the pooled shortlist down
+  by source group. Trade dates can overlap. SPY provides daily context only.
+- The control is the strict first break, next minute open, original target and
+  stop with a 30-minute time limit. Costs assume a 4 bp full spread plus 3 bp
+  slippage per side. The second mean doubles both. The ATR14 cap stays a
+  paired comparison in units of the original risk, with unchanged size.
+  No RVOL or VWAP veto applies.
+- Partial counts sessions affected by data or replay limitations. Conflicts
+  and gaps count candidates. Unknown trades and no entries carry no return.
+  Ex 09:30 and Ex best remove opening breaks and the highest total net R
+  stock separately, without reranking. Ties use the alphabetical ticker.
+  Summed R ignores overlap, capital limits and available fills.
+- Append `--format json` to a replay for input IDs and capture times, each
+  window's results, control reasons, per-stock contributions and modelled
+  trade details. The terminal summary stays compact and opens no browser.
+
+**Data and resumption**
+
+Only `--refresh` contacts Alpaca for this study. Enter paper credentials
+at the hidden local prompts. It requests raw historical SIP bars and split
+records, with up to 2,000 bars per minute-data page. Allow several minutes.
+Progress goes to stderr. After a network interruption or rate limit, wait
+and repeat the same command. Completed snapshots stay pinned, including
+partial observations. An unfinished request restarts from its first page.
+
+Each window has its own owner-only folder under
+`~/Library/Application Support/AEGIS/breadth-v1/`. The ordinary archive and
+minute run numbers stay unchanged. The reader rejects duplicate inputs,
+mismatched selections and failed integrity checks. A missing required snapshot
+stops offline replay. A completed report returns success even when marked
+PARTIAL. Historical symbol permissions expand only for archives. The daily
+watchlist stays unchanged. AEGIS places no orders.
 
 ## 0.6.13 — How sensitive are the 30-minute results to stop distance?
 

@@ -1,6 +1,7 @@
 """Bounded, paginated Alpaca minute queries shared by the two session windows."""
 from datetime import datetime, timedelta, timezone
 import re
+import time
 from urllib.parse import urlencode
 
 from aegis import NY
@@ -23,14 +24,16 @@ def _append(rows, data, start, end):
             group.append((stamp, feeds.make_bar(start.date(), [bar[k] for k in ("o", "h", "l", "c", "v")])))
 
 
-def download(history, symbols, paper, start, end):
+def download(history, symbols, paper, start, end, *, batch=False):
     if not paper:
         raise ValueError("Use paper credentials for minute data")
     query = dict(symbols=",".join(symbols), timeframe="1Min", feed=history["feed"], adjustment="raw",
                  asof="-", start=start.astimezone(timezone.utc).isoformat(),
-                 end=(end-timedelta(minutes=1)).astimezone(timezone.utc).isoformat(), sort="asc", limit=1000)
+                 end=(end-timedelta(minutes=1)).astimezone(timezone.utc).isoformat(), sort="asc", limit=2000 if batch else 1000)
     rows, seen = {s: [] for s in symbols}, set()
     for page in range(1, 11):
+        if batch:
+            time.sleep(0.4)
         raw = feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?" + urlencode(query), paper=paper)
         try:
             data = feeds.decode(raw)

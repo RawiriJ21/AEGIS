@@ -13,6 +13,17 @@ MAX_PAGES = 100
 ARCHIVE_UNIVERSE = dict(feeds.UNIVERSE, TM="stock", MA="stock", AMZN="stock", COST="stock", VOO="ETF")
 
 
+# Fixed six-stock panels for breadth v1. Only historical archives gain symbols.
+PANELS = {
+    "Original": ("AAPL", "AMD", "SOFI", "JPM", "CLF", "LMT"),
+    "New A": ("MSFT", "TSLA", "BAC", "XOM", "PFE", "WMT"),
+    "New B": ("META", "UBER", "GS", "CVX", "JNJ", "DIS"),
+    "New C": ("GOOGL", "PLTR", "C", "OXY", "MRK", "F"),
+    "Reserve": ("ORCL", "SHOP", "WFC", "SLB", "ABBV", "KO"),
+}
+ARCHIVE_UNIVERSE.update({s: "stock" for panel in PANELS.values() for s in panel})
+
+
 def interval(symbols, start, end, now):
     if ("SPY" not in symbols or len(set(symbols)) != len(symbols)
             or not set(symbols) <= ARCHIVE_UNIVERSE.keys()):

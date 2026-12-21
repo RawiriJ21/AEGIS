@@ -74,3 +74,13 @@ def load(source, run_id=None, root=ROOT):
     if obj["source"] != source or obj["schema"] != 1:
         raise ValueError("Snapshot source or schema mismatch")
     return num, obj
+
+
+def unique_id(source, root, *, initialize=False):
+    """Look up one pinned input in an isolated study directory."""
+    flags, _ = _storage(source)
+    with database(root, initialize, **flags) as db:
+        rows = db.execute("SELECT id FROM runs WHERE source=? LIMIT 2", (source,)).fetchall()
+    if len(rows) > 1:
+        raise ValueError("Multiple snapshots for a fixed study input")
+    return rows[0][0] if rows else None
