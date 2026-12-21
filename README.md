@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.7.0 preview for macOS
+Stock Trading Indicator · 0.7.1 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,73 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.7.1 — Check market coverage and reliance on a few stocks
+
+Run both diagnostics offline with your saved pairs and breadth discovery
+snapshots. Each command prints text by default and accepts `--format json`.
+Neither command downloads data, opens the April 2026 reserve, changes an
+entry or exit rule, or changes the normal scanner's stock selection.
+
+```bash
+python -B pairs.py --audit
+python -B breadth.py --ex-tech
+```
+
+### When could a pair actually signal?
+
+The pairs audit counts the annual decisions first. Each pair-year has
+one status. A nonpositive hedge takes priority over a failed statistical
+screen when both apply. Other includes missing history, degenerate fits,
+flat hedges and invalid decay. A failed fit eliminates that pair for the
+year, even if the market subsequently changes direction.
+
+Compare three measures for each SPY trend at the decision close.
+
+- **Sessions** counts all test dates with that trend.
+- **Flat pair-days** counts eligible pairs free to evaluate a new signal
+  at the close, after any opening exit. It excludes suspensions, missing
+  legs, open positions and the final two sessions of the year.
+- **Ready pair-days** also requires the previous close inside ±2.
+  **Ready dates** counts each such date once across all pairs. A ready
+  pair still needs a fresh crossing into the entry range.
+
+Signals include unresolved cases. Net means use closed trades only.
+Review convergence, stops, timeouts and year-end exits separately. Exit
+reasons are known after the signal and cannot be used as entry filters.
+The last two rows separately remove the highest total net bp signal date
+and test year, including losses on each. Empty results stay undefined.
+
+### How much depends on tech and AI names?
+
+The fixed research basket is AAPL, AMD, GOOGL, META, MSFT, PLTR and TSLA.
+This is a proxy chosen after earlier discovery results, with some
+borderline names such as SOFI and UBER left in the comparison. NVDA was
+already outside the 24-stock discovery universe. This cannot isolate the
+economic effect of AI or remove all technology exposure.
+
+- **Pooled** reproduces the strict 24-stock baseline. **Removed** and
+  **retained** divide the original shortlist without filling vacancies.
+- **Reranked** runs the same premarket ranking on the other 17 names,
+  up to three in each direction. **Added** contains only newly selected
+  candidates. Every retained stock-date must replay identically.
+- Review each discovery window separately and together. Unknowns and
+  skipped candidates have no return. Compare trade counts, distinct
+  dates, net R and doubled costs. Repeated rows overlap.
+- The final sensitivity check removes the largest one and two stock
+  contributors by total net R from each selection without reranking.
+  This includes all their wins and losses. A dash indicates no estimate.
+
+### Which indicators affect decisions?
+
+The daily liquidity screen and swing scores are separate. Swing scoring
+uses daily EMA20 for the long and short trend checks and alongside SMA20
+for SPY context. A pullback can use EMA20 as its entry anchor. The
+intraday quant study estimates regular-session VWAP through the completed
+break minute by weighting each minute's (high + low + close) / 3 by volume.
+It evaluates a shadow filter with same-clock relative volume. The strict
+breakout replay does not apply that filter. The pairs study uses its own
+spread and SPY rules. Sharing code across strategies never retrains them.
 
 ## 0.7.0 — Do related stocks converge after a divergence?
 
@@ -1744,7 +1811,7 @@ python -B market.py scan --run 3 --as-of 2026-12-18 --symbols AAPL --interval 1w
 python -B market.py scan --run 3 --as-of 2026-12-18 --symbols AAPL --format json
 ```
 
-The daily liquidity screen still uses 21 sessions. Indicators provide extra context and never change a symbol's ranking. **Manual review** shows large gaps separately from missing data. Both stay outside rankings.
+The daily liquidity screen still uses 21 sessions. Indicators leave the daily liquidity ranking unchanged. The separate swing rubric uses them for scoring. **Manual review** shows large gaps separately from missing data. Both stay outside rankings.
 
 The indicator input defaults to the last 100 daily sessions available through the requested date. Use `--history` to cap it at 21–100 sessions. A missing session or large opening gap before the screening window restarts the indicator history. A gap inside the screen still blocks the symbol. With `--interval 1w`, AEGIS uses only complete US trading weeks, including holiday-shortened weeks. Check the indicator date when viewing a week in progress.
 

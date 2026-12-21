@@ -251,3 +251,41 @@ class Breadth(unittest.TestCase):
         self.assertFalse((folder.parent / breadth.RESERVE[0]).exists())
         self.key.assert_not_called()
         self.get.assert_not_called()
+
+    def test_tech_audit_reranks_without_changing_default(self):
+        folder = self.short()
+        with patch(__name__ + ".ACTIVE", ("AAPL", "AMD", "BAC", "CLF", "CVX", "JPM")):
+            before = self.command("--refresh", "--format", "json")[0]
+        self.get.reset_mock()
+        self.key.reset_mock()
+        doc = json.loads(self.command("--ex-tech", "--format", "json")[0])
+        self.assertEqual(len(doc["groups"]["Reranked"]), 17)
+        self.assertEqual(set(doc["groups"]["Pooled"])-set(doc["groups"]["Reranked"]), set(doc["excluded"]))
+        self.assertEqual(doc["total"], doc["windows"][0]["comparison"])
+        scores = doc["total"]["scores"]
+        self.assertEqual([scores[k]["trades"] for k in ("pooled", "removed", "retained", "added", "reranked")],
+                         [12, 8, 4, 8, 12])
+        self.assertEqual({s for _, s in doc["total"]["changes"]["added"]}, {"CLF", "CVX"})
+        self.assertEqual(scores["pooled"]["sum_r"], json.loads(before)["totals"]["Pooled"]["control"]["sum_net_r"])
+        self.assertIn("Breakout concentration", self.command("--ex-tech")[0])
+        self.assertEqual(self.command("--format", "json")[0], before)
+        self.assertFalse((folder.parent / breadth.RESERVE[0]).exists())
+        self.key.assert_not_called()
+        self.get.assert_not_called()
+
+    def test_tech_comparison_no_replacements_no_trades(self):
+        self.short()
+        self.command("--refresh")
+        total = json.loads(self.command("--ex-tech", "--format", "json")[0])["total"]
+        self.assertEqual(total["scores"]["removed"]["trades"], 12)
+        self.assertEqual(total["scores"]["added"]["candidates"], 0)
+        self.assertIsNone(total["scores"]["reranked"]["mean_r"])
+        self.assertEqual(total["concentration"]["reranked"], [])
+
+    def test_tech_mode_is_offline_only(self):
+        self.command("--ex-tech", "--reserve", code=1)
+        with self.assertRaises(SystemExit):
+            self.command("--ex-tech", "--refresh")
+        self.key.assert_not_called()
+        self.get.assert_not_called()
+        self.assertFalse(list(self.root.iterdir()))

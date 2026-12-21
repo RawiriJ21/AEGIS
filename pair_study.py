@@ -71,7 +71,7 @@ def returns(beta, side, entry, exit_prices, days):
                 net_bp=gross-cost, stressed_bp=gross-2*cost)
 
 
-def replay(model, previous, days, bars, regimes):
+def replay(model, previous, days, bars, regimes, *, checks=None):
     """One pair-year. A missing leg suspends the pair, never forward-fill."""
     previous_z = score(model, previous)
     position = pending = None
@@ -99,6 +99,9 @@ def replay(model, previous, days, bars, regimes):
             position = dict(pending, entry=str(day), entry_prices=opening)
             pending = None
 
+        # Observe the decision set before inspecting the new close. Each pair contributes once.
+        if checks is not None and position is None and i < len(days)-2:
+            checks.append((day, abs(previous_z) < ENTRY))
         z = score(model, closing)
         if position:
             distance = -position["side"] * z
@@ -117,7 +120,7 @@ def replay(model, previous, days, bars, regimes):
     return result
 
 
-def study(series, pairs, years):
+def study(series, pairs, years, *, checks=None):
     """Use SPY's verified exchange calendar. Never compress time around a missing leg."""
     days = [bar.session for bar in series["SPY"]]
     spy = [bar.close for bar in series["SPY"]]
@@ -139,6 +142,6 @@ def study(series, pairs, years):
                         missing=sum(d not in bars for d in test), trades=[], signals=0,
                         halt=None, unresolved=None)
             if model["status"] == "eligible":
-                fold.update(replay(model, closes[-1], test, bars, regimes))
+                fold.update(replay(model, closes[-1], test, bars, regimes, checks=checks))
             folds.append(fold)
     return folds, regimes

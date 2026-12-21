@@ -55,3 +55,24 @@ class Audit(unittest.TestCase):
         for panels in ([], [d, d], [dict(d, rows=[dict(symbol="SIM", different=True)])]):
             with self.assertRaises(ValueError):
                 breadth_audit.audit({"Original": panels, "Pooled": [d]})
+
+    def test_tech_comparison_rejects_mutations(self):
+        day = dict(session="2025-01-01", partial=False, rows=[dict(symbol="BAC")])
+        for other in (dict(day, rows=[]), dict(day, rows=[dict(symbol="BAC", side="short")]),
+                      dict(day, session="2025-01-02"), dict(day, rows=[dict(symbol="AMD")])):
+            with self.assertRaises(ValueError):
+                breadth_audit.tech_comparison(dict(Pooled=[day], Reranked=[other]))
+
+    def test_concentration_removes_all_trades_of_each_leader(self):
+        index = {}
+        for i, (s, r) in enumerate((("A", 3), ("B", 2), ("A", -2), ("C", -1))):
+            trade = dict(status="modelled", net_r=r, risk_usd=1, net_usd=r, costs_usd=0.1, gross_usd=r+0.1)
+            index[i, s] = dict(setups=dict(exit_30=trade))
+        index[9, "C"] = dict(setups=dict(exit_30=dict(status="unresolved")))
+        one, two = breadth_audit.concentration(index)
+        self.assertEqual(one["removed"], ["B"])
+        self.assertEqual(one["remaining"]["sum_r"], 0)
+        self.assertEqual(two["removed"], ["B", "A"])
+        self.assertEqual(two["remaining"]["sum_r"], -1)
+        self.assertEqual(two["remaining"]["unknown"], 1)
+        self.assertAlmostEqual(two["remaining"]["double_mean_r"], -1.1)

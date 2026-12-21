@@ -67,7 +67,7 @@ class Mathematics(unittest.TestCase):
 
 
 class Decisions(unittest.TestCase):
-    def play(self, scores, *, missing=None, prior=0):
+    def play(self, scores, *, missing=None, prior=0, checks=None):
         model = dict(alpha=0, beta=1, sigma=0.01)
         def prices(z):
             return 100*exp(0.01*z), 100
@@ -75,7 +75,7 @@ class Decisions(unittest.TestCase):
         bars = {d: ((100+i, 100), prices(z)) for i, (d, z) in enumerate(zip(days, scores))
                 if i != missing}
         regimes = {d: "falling" if i == 0 else "rising" for i, d in enumerate(days)}
-        return ps.replay(model, prices(prior), days, bars, regimes)
+        return ps.replay(model, prices(prior), days, bars, regimes, checks=checks)
 
     def test_both_directions_converge_through_zero_next_open(self):
         for z, sign in ((2.2, -1), (-2.2, 1)):
@@ -104,6 +104,15 @@ class Decisions(unittest.TestCase):
             self.assertEqual(result["trades"], [])
             self.assertEqual(result["unresolved"]["signal"], "2021-01-07")
             self.assertEqual(result["halt"]["reason"], "missing leg")
+
+    def test_flat_checks_exclude_holding_period_halt_and_year_end(self):
+        for scores, expected in (([2.2, 3.8, 0, 0, 0], [True]),
+                                 ([4, 2.3, 0, 2.5, 0, 0], [True, False, False, True]),
+                                 ([2.5, 0, 0, 0, 0], [True, True])):
+            checks = []
+            observed = self.play(scores, checks=checks)
+            self.assertEqual(observed, self.play(scores))
+            self.assertEqual([ready for _, ready in checks], expected)
 
     def test_timeout_and_final_open(self):
         for size, reason, hold in [(25, "timeout", 20), (3, "year end", 1)]:
@@ -233,3 +242,34 @@ class Workflow(unittest.TestCase):
     def test_no_qualified_pairs_is_a_valid_result(self):
         self.assertEqual(pairs.summary([])["trades"], 0)
         self.assertEqual(pairs.fmt(pairs.summary([])["net"]), "—")
+
+    def test_audit_replays_unchanged_and_counts_shared_dates_once(self):
+        with patch("market.paper_credentials", return_value=True), patch("feeds.download", side_effect=self.pages()):
+            baseline = json.loads(self.cli("--refresh", "--format", "json")[1])
+        with patch("market.paper_credentials") as key, patch("feeds.download") as get:
+            doc = json.loads(self.cli("--audit", "--format", "json")[1])
+            audit = doc.pop("audit")
+            self.assertEqual(doc, baseline)
+            self.assertEqual(audit["annual"]["2021"]["signals"], 6)
+            self.assertEqual(audit["annual"]["2022"]["signals"], 0)
+            rising = audit["opportunity"]["rising"]
+            self.assertEqual(rising["ready_pair_days"], 6*rising["ready_dates"])
+            self.assertEqual(audit["opportunity"]["falling"]["ready_dates"], 0)
+            self.assertEqual(audit["exits"]["convergence"], doc["groups"]["All"])
+            self.assertIsNone(audit["omissions"]["signal"]["remaining"]["net"])
+            self.assertEqual(audit["omissions"]["year"]["remaining"]["trades"], 0)
+            self.assertIn("Pairs audit", self.cli("--audit")[1])
+            with self.assertRaises(SystemExit):
+                self.cli("--audit", "--refresh")
+            key.assert_not_called()
+            get.assert_not_called()
+
+    def test_unknown_signal_and_failed_fit_are_distinct(self):
+        folds = [dict(year=2022, model=dict(status="eligible"), signals=1, halt={"reason": "missing leg"},
+                      unresolved={"regime": "falling"}),
+                 dict(year=2022, model=dict(status="failed EG"), signals=0, halt=None, unresolved=None)]
+        audit = pairs.diagnostics(folds, {1: "falling", 2: "mixed"}, [(1, True)], [])
+        self.assertEqual(audit["annual"][2022]["statuses"]["failed EG"], 1)
+        self.assertEqual(audit["annual"][2022]["unresolved"], 1)
+        self.assertEqual(audit["opportunity"]["falling"]["signals"], 1)
+        self.assertIsNone(audit["omissions"]["year"]["best"])

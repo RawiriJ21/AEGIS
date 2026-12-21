@@ -129,3 +129,67 @@ def terminal(doc):
     aligned(rows)
     print("Rechecks require complete minutes, both opens inside the first bar and matching level checks.")
     print("A dash means no estimate. Inspected dates only. Sums ignore position overlap and capital limits.")
+
+
+# Deliberately broad sensitivity basket for discovery only. Keep the ordinary scanner intact.
+TECH_PROXY = ("AAPL", "AMD", "GOOGL", "META", "MSFT", "PLTR", "TSLA")
+
+
+def concentration(index):
+    """Remove all outcomes of the largest one and two net contributors after ranking."""
+    stocks = defaultdict(list)
+    for (_, symbol), row in index.items():
+        trade = row["setups"]["exit_30"]
+        if trade["status"] == "modelled":
+            stocks[symbol].append(trade["net_r"])
+    leaders = sorted(stocks, key=lambda s: (-round(fsum(stocks[s]), 6), s))[:2]
+    result = []
+    for n in range(1, len(leaders)+1):
+        removed = leaders[:n]
+        rest = {k: v for k, v in index.items() if k[1] not in removed}
+        result.append(dict(removed=removed, remaining=_score(rest)))
+    return result
+
+
+def tech_comparison(groups):
+    original, reranked = groups["Pooled"], groups["Reranked"]
+    if [d["session"] for d in original] != [d["session"] for d in reranked]:
+        raise ValueError("Discovery dates differ")
+    pooled, fresh = _index(original), _index(reranked)
+    retained = {k: r for k, r in pooled.items() if k[1] not in TECH_PROXY}
+    if any(key[1] in TECH_PROXY for key in fresh):
+        raise ValueError("Excluded symbol in reranked selection")
+    if any(fresh.get(k) != r for k, r in retained.items()):
+        raise ValueError("Retained candidate changed in reranking")
+    added = {k: r for k, r in fresh.items() if k not in retained}
+    removed = {k: r for k, r in pooled.items() if k not in retained}
+    samples = dict(pooled=pooled, removed=removed, retained=retained, added=added, reranked=fresh)
+    return dict(sessions=len(original), partial={k: sum(d["partial"] for d in days)
+                                                for k, days in groups.items()},
+                scores={k: _score(v) for k, v in samples.items()},
+                concentration=dict(pooled=concentration(pooled), reranked=concentration(fresh)),
+                changes={k: sorted(v) for k, v in (("removed", removed), ("added", added))})
+
+
+def tech_terminal(doc):
+    total = doc["total"]
+    print(f"AEGIS {doc['version']} · Breakout concentration · {total['sessions']} discovery sessions")
+    print("Strict first break · next open · 30m · 4 bp spread + 3 bp slippage per side")
+    print("Tech/AI proxy excluded only for this study · " + ", ".join(doc["excluded"]))
+    print(f"Partial sessions · original {total['partial']['Pooled']} · reranked {total['partial']['Reranked']}")
+    print("Retained = original picks outside proxy. Reranked = retained plus newly selected names.")
+    rows = [("Window", "Sample", "Cands", "Skip", "Unknown", "Trades", "Days", "Names", "Sum R", "Mean R", "2× mean")]
+    for label, block in [(w["start"], w["comparison"]) for w in doc["windows"]] + [("All", total)]:
+        for name, s in block["scores"].items():
+            rows.append((label, name, s["candidates"], s["no_entry"], s["unknown"], s["trades"],
+                         s["days"], s["names"], _signed(s["sum_r"]), _signed(s["mean_r"]),
+                         _signed(s["double_mean_r"])))
+    aligned(rows)
+    print("\nRemove highest total net R stocks after selection, including their losses")
+    for name, omissions in total["concentration"].items():
+        for item in omissions:
+            s = item["remaining"]
+            print(f"{name} without {', '.join(item['removed'])} · {s['trades']} trades · "
+                  f"sum {_signed(s['sum_r'])}R · mean {_signed(s['mean_r'])}R · 2× {_signed(s['double_mean_r'])}R")
+    print("Overlapping samples. Skips and unknowns have no return. A dash means no estimate.")
+    print("Exploratory only. Sums ignore capital limits and overlap. No change to the scanner.")

@@ -63,8 +63,9 @@ def summary(trades):
                 worst=min(net, default=None))
 
 
-def report(number, data):
-    folds, regimes = ps.study(data.series, PAIRS, YEARS)
+def report(number, data, *, audit=False):
+    checks = [] if audit else None
+    folds, regimes = ps.study(data.series, PAIRS, YEARS, checks=checks)
     trades = [dict(t, pair=f["pair"], year=f["year"]) for f in folds for t in f["trades"]]
     groups = {"All": summary(trades)}
     for field, values in (("regime", ("rising", "falling", "mixed")), ("year", YEARS),
@@ -76,7 +77,10 @@ def report(number, data):
         totals[trade["pair"]] += trade["net_bp"]
     best = max(totals, key=totals.get, default=None)
     without = summary([t for t in trades if t["pair"] != best])
-    return dict(schema="aegis.pairs.v1", version="0.7.0", archive=number, captured=data["started"],
+    extra = {}
+    if audit:
+        extra["audit"] = diagnostics(folds, regimes, checks, trades)
+    return dict(**extra, schema="aegis.pairs.v1", version="0.7.1", archive=number, captured=data["started"],
                 source=SOURCE, feed="sip", adjustment="all", start=str(START), end=str(END),
                 sessions=len(data.series["SPY"]), symbols=SYMBOLS,
                 missing={s: len(data.series["SPY"])-len(rows) for s, rows in data.series.items()},
@@ -85,6 +89,35 @@ def report(number, data):
                            per_side_bp=ps.SIDE_BP, long_funding=ps.FUNDING, short_borrow=ps.BORROW),
                 regime_sessions=Counter(regimes.values()), best_pair_by_sum=best, without_best=without,
                 units="bp of entry gross, prices in adjusted cents", folds=folds, groups=groups)
+
+
+def diagnostics(folds, regimes, checks, trades):
+    annual = {}
+    for year in YEARS:
+        sample = [f for f in folds if f["year"] == year]
+        counts = Counter(f["model"]["status"] for f in sample)
+        annual[year] = dict(fits=len(sample), statuses=counts, signals=sum(f["signals"] for f in sample),
+                            halts=sum(f["halt"] is not None for f in sample),
+                            unresolved=sum(f["unresolved"] is not None for f in sample))
+    opportunity = {}
+    for label in ("rising", "falling", "mixed"):
+        dates = {d for d, name in regimes.items() if name == label}
+        flat = [d for d, _ in checks if d in dates]
+        ready = [d for d, inside in checks if inside and d in dates]
+        opportunity[label] = dict(sessions=len(dates), flat_pair_days=len(flat),
+                                  ready_pair_days=len(ready), ready_dates=len(set(ready)),
+                                  signals=sum((f["unresolved"] or {}).get("regime") == label for f in folds)
+                                          + sum(t["regime"] == label for t in trades))
+    exits = {reason: summary([t for t in trades if t["reason"] == reason])
+             for reason in ("convergence", "stop", "timeout", "year end")}
+    omissions = {}
+    for field in ("signal", "year"):
+        totals = Counter()
+        for trade in trades:
+            totals[trade[field]] += trade["net_bp"]
+        best = max(sorted(totals), key=totals.get, default=None)
+        omissions[field] = dict(best=best, remaining=summary([t for t in trades if t[field] != best]))
+    return dict(annual=annual, opportunity=opportunity, exits=exits, omissions=omissions)
 
 
 def fmt(value):
@@ -127,10 +160,43 @@ def terminal(doc):
     print("Revised adjusted prices, assumed borrow and fills. Exploratory only. No portfolio return.")
 
 
+def audit_terminal(doc):
+    audit = doc["audit"]
+    print(f"AEGIS {doc['version']} · Pairs audit · 2021–25 · adjusted SIP · fixed annual fits")
+    print("EG = failed Engle–Granger screen. Hedge = nonpositive hedge. Each fit counts once.")
+    rows = [("Year", "Fits", "EG", "Hedge", "Other", "Eligible", "Signals", "Halts", "Unknown", "Closed")]
+    for year, block in audit["annual"].items():
+        s = block["statuses"]
+        eg, hedge, ok = (s.get(k, 0) for k in ("failed EG", "nonpositive hedge", "eligible"))
+        rows.append((year, block["fits"], eg, hedge, block["fits"]-eg-hedge-ok, ok,
+                     block["signals"], block["halts"], block["unresolved"], doc["groups"][str(year)]["trades"]))
+    aligned(rows)
+    print("\nFlat = free to consider entry. Ready = also inside ±2 at the previous close.")
+    rows = [("SPY", "Sessions", "Flat pair-days", "Ready pair-days", "Ready dates", "Signals", "Closed")]
+    for label, s in audit["opportunity"].items():
+        rows.append((label, s["sessions"], s["flat_pair_days"], s["ready_pair_days"],
+                     s["ready_dates"], s["signals"], doc["groups"][label]["trades"]))
+    aligned(rows)
+    print("\nMean bp per closed trade on initial gross exposure · 2× doubles all assumed costs")
+    rows = [("Exit", "Trades", "W/L/F", "Gross", "Net", "2× net", "Worst net")]
+    for name, s in {"All": doc["groups"]["All"], **audit["exits"]}.items():
+        rows.append((name, s["trades"], f"{s['wins']}/{s['losses']}/{s['flat']}",
+                     fmt(s["gross"]), fmt(s["net"]), fmt(s["stressed"]), fmt(s["worst"])))
+    aligned(rows)
+    for field, item in audit["omissions"].items():
+        if item["best"] is not None:
+            name = "signal date" if field == "signal" else "year"
+            rest = item["remaining"]
+            print(f"Without best {name} by total net bp ({item['best']}) · {rest['trades']} trades"
+                  f" · mean {fmt(rest['net'])} bp · 2× {fmt(rest['stressed'])} bp")
+    print("A dash means no estimate. Exit groups are known only after entry. Exploratory, no portfolio return.")
+
+
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Pin missing adjusted history with Alpaca paper keys")
+    mode.add_argument("--audit", action="store_true", help="Inspect annual selection, opportunities and exits offline")
     mode.add_argument("--plan", action="store_true", help="Show the fixed research design without reading data")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     args = parser.parse_args(argv)
@@ -140,9 +206,11 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         print(json.dumps(plan, indent=None if args.format == "json" else 2))
         return 0
     try:
-        doc = report(*history(root, args.refresh, now or datetime.now(timezone.utc)))
+        doc = report(*history(root, args.refresh, now or datetime.now(timezone.utc)), audit=args.audit)
         if args.format == "json":
             print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+        elif args.audit:
+            audit_terminal(doc)
         else:
             terminal(doc)
     except KeyboardInterrupt:
