@@ -248,7 +248,7 @@ def run(args, root, now, costs, credentials):
                                   compare_opens=args.compare_opens, setups=args.setups, quant_history=prior, risk=args.risk))
         except ValueError as exc:
             raise ValueError(f"{day} pair {pair[0]}:{pair[1]} · {exc}") from None
-    doc = dict(schema="aegis.intraday-study.v1", version="0.6.15", archive=number, feed=history["feed"],
+    doc = dict(schema="aegis.intraday-study.v1", version="0.6.16", archive=number, feed=history["feed"],
                symbols=stocks, excluded=excluded, splits=split_run["run"] if split_run else None, retrospective=True,
                status="PARTIAL" if any(d["partial"] for d in results) else "COMPLETE",
                costs=costs, days=results)

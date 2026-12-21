@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.15 preview for macOS
+Stock Trading Indicator · 0.6.16 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,42 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.6.16 — How does the ranking compare on the same dates and sides?
+
+```bash
+python -B breadth.py --matched
+```
+
+This offline diagnostic uses the same three discovery windows, candidates
+and 30-minute outcomes as the ranking audit. It rejects refresh and reserve
+options. No trading rule changes. Use `--format json` for the underlying
+date, direction, ticker and omission results in `audit.matched`.
+
+1. Separate modelled trades retained by the pooled ranking from modelled
+   trades dropped from the six-stock panels. Print the counts before matching.
+2. Keep a US session and direction only if both groups have modelled trades
+   there. Within each such group take the arithmetic mean of net R. For
+   example, three retained longs and one dropped long give one comparison.
+3. If both directions match on a date, average the two comparisons. Weight
+   each matched date equally. The All row uses the underlying dates across
+   windows. P/D shows the numbers of trades contributing to the comparison.
+4. ΔR is the pooled mean less the dropped mean. Ahead, tie and behind count
+   dates by the sign of that difference. The 2× columns stress the same
+   trades with twice the original spread and slippage.
+5. Recalculate without each matched date or traded stock in turn. Removing
+   a stock from both groups can leave a direction or date without a match.
+   Do not rerank or replace excluded names. Empty comparisons have no estimate.
+   The individual stock called out is the best by total pooled strict net R
+   before matching, held fixed for both views.
+
+Strict is primary. Exploratory applies the existing guarded opening replay
+to both groups and matches again. It can change which dates qualify. The
+two views overlap. Skips, unknowns and unmatched trades have no assigned
+return. A positive difference can coexist with negative pooled returns.
+This check only compares trades with modelled outcomes on shared dates and
+sides. Entry times, symbols and other risks can differ. Small samples and
+selective coverage limit conclusions about future performance.
 
 ## 0.6.15 — What did the wider ranking leave out?
 

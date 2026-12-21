@@ -110,7 +110,7 @@ def build_report(num, record, now, as_of=None, selection=None, details=False, *,
                          metrics=None, indicators=None, bars=[]))
     rules = aegis.Rules()
     return dict(
-        schema="aegis.scan.v1", version="0.6.15", run=num, source=provider.name,
+        schema="aegis.scan.v1", version="0.6.16", run=num, source=provider.name,
         market="us_equities", currency="USD", volume_unit="shares", adjusted=False,
         calendar=US.name, session=target.isoformat(), replay=as_of is not None,
         close_at=close(target).isoformat(), started=started.isoformat(),

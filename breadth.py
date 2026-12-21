@@ -13,6 +13,7 @@ import execution_costs
 import intraday
 import intraday_study
 import market
+import matched_study
 import premarket
 import risk_study
 import sessions
@@ -131,7 +132,8 @@ def attribution(days, groups):
     return result
 
 
-def study(root, reserve, refresh, clock, *, audit=False):
+def study(root, reserve, refresh, clock, *, audit=False, matched=False):
+    audit = audit or matched
     if audit and (reserve or refresh):
         raise ValueError("Audit requires offline discovery snapshots")
     groups = panels(reserve)
@@ -154,13 +156,13 @@ def study(root, reserve, refresh, clock, *, audit=False):
         windows.append(dict(start=start, end=results["Pooled"][-1]["session"], pins=pins,
                             scores={k: summarize(v) for k, v in results.items()}))
         if audit:
-            windows[-1]["audit"] = breadth_audit.audit(results)
-    doc = dict(schema="aegis.breadth.v1", version="0.6.15", reserve=reserve, groups=groups,
+            windows[-1]["audit"] = breadth_audit.audit(results, matched=matched)
+    doc = dict(schema="aegis.breadth.v1", version="0.6.16", reserve=reserve, groups=groups,
                costs=COSTS, feed="sip", hold_minutes=setup_study.HOLD, windows=windows,
                pooled_by_group=attribution(totals["Pooled"], groups),
                totals={k: summarize(v) for k, v in totals.items()})
     if audit:
-        doc["audit"] = breadth_audit.audit(totals)
+        doc["audit"] = breadth_audit.audit(totals, matched=matched)
     return doc
 
 
@@ -211,6 +213,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Download missing inputs with Alpaca paper credentials")
     mode.add_argument("--audit", action="store_true", help="Audit ranking and opening conflicts offline on discovery dates")
+    mode.add_argument("--matched", action="store_true", help="Compare same-day, same-direction trades offline")
     mode.add_argument("--plan", action="store_true", help="Print dates and stocks without reading data")
     parser.add_argument("--reserve", action="store_true", help="Run only the separate 2026 study")
     parser.add_argument("--format", choices=("text", "json"), default="text")
@@ -224,7 +227,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
                 print(f"{label} · {', '.join(names)}")
         return 0
     try:
-        doc = study(root, args.reserve, args.refresh, lambda: now or datetime.now(timezone.utc), audit=args.audit)
+        doc = study(root, args.reserve, args.refresh, lambda: now or datetime.now(timezone.utc),
+                    audit=args.audit, matched=args.matched)
     except KeyboardInterrupt:
         print("Interrupted. Resume with the same --refresh command.", file=sys.stderr)
         return 130
@@ -233,6 +237,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         return 1
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+    elif args.matched:
+        matched_study.terminal(doc)
     elif args.audit:
         breadth_audit.terminal(doc)
     else:

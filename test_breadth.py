@@ -229,3 +229,25 @@ class Breadth(unittest.TestCase):
         self.key.assert_not_called()
         self.get.assert_not_called()
         self.assertFalse(list(self.root.iterdir()))
+
+    def test_matched_offline_discovery_only(self):
+        folder = self.short()
+        self.command("--refresh")
+        self.key.reset_mock()
+        self.get.reset_mock()
+        self.command("--matched", "--reserve", code=1)
+        with self.assertRaises(SystemExit):
+            self.command("--matched", "--refresh")
+        before = json.loads(self.command("--audit", "--format", "json")[0])
+        doc = json.loads(self.command("--matched", "--format", "json")[0])
+        data = doc["audit"].pop("matched")
+        self.assertEqual(doc["windows"][0]["audit"].pop("matched"), data)
+        self.assertEqual(doc, before)
+        self.assertEqual(data["strict"], data["exploratory"])
+        s = data["strict"]["summary"]
+        self.assertEqual((s["pooled_n"], s["dropped_n"], s["days"]), (12, 4, 4))
+        self.assertEqual(s["delta"], 0)
+        self.assertIn("Matched ranking", self.command("--matched")[0])
+        self.assertFalse((folder.parent / breadth.RESERVE[0]).exists())
+        self.key.assert_not_called()
+        self.get.assert_not_called()

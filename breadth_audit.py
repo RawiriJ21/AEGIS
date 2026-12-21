@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from math import fsum
 
+import matched_study
 import setup_study
 from study_output import aligned, _signed
 
@@ -67,7 +68,7 @@ def _reason(row):
     return reason
 
 
-def audit(groups):
+def audit(groups, *, matched=False):
     """Prove that the pooled rows are a subset before measuring the dropped candidates."""
     pooled = _index(groups["Pooled"])
     panels = _index(day for name, days in groups.items() if name != "Pooled" for day in days)
@@ -90,7 +91,11 @@ def audit(groups):
             item["exploratory"] = row["opening_30"]
             added[day, symbol] = row
         unknown.append(item)
-    return dict(pooled=_score(pooled), dropped=_score(dropped),
+    extra = {}
+    if matched:
+        extra["matched"] = dict(strict=matched_study.evaluate(pooled, dropped),
+                                exploratory=matched_study.evaluate(pooled, dropped, alternate=True))
+    return dict(**extra, pooled=_score(pooled), dropped=_score(dropped),
                 exploratory=_score(pooled, True), rechecked=_score(added, True),
                 price_conflicts=conflicts, unknown=unknown,
                 reasons=dict(Counter(x["reason"] for x in unknown)),
