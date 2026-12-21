@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.6.8 preview for macOS
+Stock Trading Indicator · 0.6.9 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -72,6 +72,50 @@ from consolidated data. Keep results separate by source. For offline scans and b
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
 
+## 0.6.9 — Separate no-entry days from incomplete evidence
+
+The stock validation script now runs a strict study and a separate opening
+price comparison in one report. Replay the same saved pairs offline with
+the `--pairs` command printed by the original refresh. No second download
+or key prompt is needed. For a custom study add `--compare-opens` to
+`intraday-backtest`. Use `--details` to see the prices and decisions.
+
+**When did the rules sit out?** Each session counts once per rule. On a
+complete day the shortlist may be empty or every candidate may be skipped.
+A day with partial coverage and no entry has its own column. If a candidate
+is unresolved, the day goes into either *Modelled + unknown* or *Unresolved*,
+depending on whether another candidate has an estimate. A modelled day can
+still have incomplete coverage elsewhere. These counts describe the selected
+stocks. They do not measure market choppiness or assign returns to missing
+evidence.
+
+**Opening prices.** The strict results, coverage flags, exit code and
+newsletter keep their existing rules. The optional comparison looks only
+at candidates the strict replay withheld over different opens. It requires
+all scheduled minutes in order, including on shortened days. Both opens
+must lie within the first minute's range and agree on whether the trigger
+was strictly broken and whether invalidation or an available target was
+reached. The minute range must fit inside the daily range and both ranges
+must agree on every level crossing.
+
+For example, daily and minute opens of $207.16 and $207.12 disagree on a
+long trigger at $207.15. This remains unresolved. If both opens are beyond
+the trigger, the first-break rule still skips the gap. AEGIS uses the saved
+minute prices throughout, retains the next-minute entry and costs, and
+leaves ambiguous event order unresolved.
+
+The exploratory table covers the **same candidates** as the strict table.
+Unchanged rows carry over. A replay can result in a skip or an unresolved
+case. Never add these tables together. This check uses the whole day's
+range and belongs in retrospective research only. Reserve fresh dates
+before evaluating any revised rule.
+
+JSON includes `session_counts` per period or at the root for a single
+period. The optional `open_comparison` contains candidate counts and a
+second summary. Each affected row's `open_check` records the opens and
+either a withholding reason or the separate outcomes. Primary `outcomes`
+and `summary` remain strict.
+
 ## 0.6.8 — Validate stock entries on separate dates
 
 For the existing ten-symbol archive 1 and its split run 1, run the following
@@ -113,7 +157,7 @@ pairs="$(python -B market.py intraday-range-refresh --archive 1 --exclude NVDA \
   --start 2025-11-10 --end 2025-12-08)" &&
 python -B market.py intraday-backtest --archive 1 --exclude NVDA \
   --start 2025-11-10 --end 2025-12-08 --holdout 2025-11-24 \
-  --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3
+  --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3 --compare-opens --details
 ```
 
 - `--exclude` takes a comma-separated subset of the selected archived
@@ -256,7 +300,7 @@ The backtest command retains its separate `--cost-bps` setting.
 AEGIS reports both opens when daily and first-minute prices differ. A full,
 continuous minute series inside the daily range can still confirm no break
 when neither range breaks the trigger or touches invalidation. The mismatch
-remains visible. Any potential entry with mismatched opens stays withheld.
+remains visible. The strict replay withholds potential entries with mismatched opens.
 The daily summary now distinguishes a trigger break from reaching the target.
 
 ## 0.6.5 — Replay the morning levels minute by minute

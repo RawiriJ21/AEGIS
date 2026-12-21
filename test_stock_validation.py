@@ -145,7 +145,7 @@ class Validation(unittest.TestCase):
                           "Without stock", "Short", "Long", "SPY mixed"):
                 self.assertIn(label, out)
             if fmt == "html":
-                self.assertEqual(out.count("<table>"), 6)
+                self.assertEqual(out.count("<table>"), 8)
 
     def test_archive_additions_are_opt_in_and_voo_is_an_etf(self):
         names = ["SPY", "TM", "MA", "COST", "AMZN", "VOO"]

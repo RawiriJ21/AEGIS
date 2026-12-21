@@ -29,16 +29,34 @@ def pins(value, days):
     return [tuple(p.split(":")) for p in pairs]
 
 
-def compare(row, bars, expected, costs):
+def _outcomes(row, bars, expected, costs, *, compare_open=False):
     outcomes = {}
     for rule, wait in RULES.items():
-        seq = minute_review.sequence(row, bars, expected, wait=wait, confirm_close=rule == "confirm_close")
+        seq = minute_review.sequence(row, bars, expected, wait=wait,
+                                     confirm_close=rule == "confirm_close", compare_open=compare_open)
         model = execution_costs.simulate(dict(row, sequence=seq), bars, costs)
         outcomes[rule] = dict(sequence=seq, execution=model)
-    return dict(row, outcomes=outcomes)
+    return outcomes
 
 
-def replay(number, history, day, pair, stocks, root, now, split_run, costs):
+def compare(row, bars, expected, costs, *, compare_opens=False):
+    strict = _outcomes(row, bars, expected, costs)
+    result = dict(row, outcomes=strict)
+    # Opening conflicts precede any rule-specific decisions. Inspect each candidate once.
+    if (compare_opens and strict["immediate"]["sequence"]["status"] == "price_conflict"
+            and bars[0][0] == 0 and bars[0][1] != round(row["open"]*100)):
+        alternate = _outcomes(row, bars, expected, costs, compare_open=True)
+        first = alternate["immediate"]["sequence"]
+        check = dict(daily_open=row["open"], minute_open=bars[0][1]/100)
+        if first["status"] == "price_conflict":
+            check.update(status="withheld", reason=first["reason"])
+        else:
+            check.update(status="replayed", outcomes=alternate)
+        result["open_check"] = check
+    return result
+
+
+def replay(number, history, day, pair, stocks, root, now, split_run, costs, *, compare_opens=False):
     pre = premarket.load(root, pair[0], number, history, day, now)
     regular = intraday.load(root, pair[1], number, day)
     expected = intraday.validate(regular, number, history, day, now)
@@ -49,7 +67,8 @@ def replay(number, history, day, pair, stocks, root, now, split_run, costs):
     morning = watchlist.morning(str(day), True, prior, pre, split_run)
     evening = screening.build_report(number, history, now, day, selection, details=True)
     review = day_review.compare(morning, evening, pre["run"])
-    rows = [compare(r, regular["bars"].get(r["symbol"]), expected, costs) for r in review["rows"]]
+    rows = [compare(r, regular["bars"].get(r["symbol"]), expected, costs, compare_opens=compare_opens)
+            for r in review["rows"]]
     coverage = {o["symbol"]: o["status"] for o in morning["observations"]}
     partial = (any(s in ("outside query", "no bars", "stale or sparse", "review prices or split",
                          "large move under review", "split on file") for s in coverage.values())
@@ -91,7 +110,38 @@ def sensitivity(groups, rule):
                 mean_without_best=round(sum(net for _, net in others)/count, 6) if count else None)
 
 
-def period(days):
+def session_status(day, rule):
+    """One category per session and rule. A partial day never counts as a clean sit-out."""
+    states = {row["outcomes"][rule]["execution"]["status"] for row in day["rows"]}
+    if "modelled" in states:
+        return "modelled_with_unknown" if "unresolved" in states else "modelled"
+    if "unresolved" in states:
+        return "unresolved"
+    if day["partial"]:
+        return "partial_no_entry"
+    return "skipped" if states else "empty"
+
+
+def diagnostics(days, rows, compare_opens):
+    counts = {}
+    for rule in RULES:
+        totals = dict(modelled=0, modelled_with_unknown=0, empty=0, skipped=0, partial_no_entry=0, unresolved=0)
+        for day in days:
+            totals[session_status(day, rule)] += 1
+        counts[rule] = totals
+    result = dict(session_counts=counts)
+    if compare_opens:
+        reviewed = [r["open_check"] for r in rows if "open_check" in r]
+        replayed = sum(check["status"] == "replayed" for check in reviewed)
+        alternate = [dict(r, outcomes=r["open_check"]["outcomes"])
+                     if r.get("open_check", {}).get("status") == "replayed" else r for r in rows]
+        result["open_comparison"] = dict(exploratory=True, conflicts=len(reviewed), replayed=replayed,
+                                         withheld=len(reviewed)-replayed,
+                                         summary=[summarize(alternate, rule) for rule in RULES])
+    return result
+
+
+def period(days, *, compare_opens=False):
     rows = [r for d in days for r in d["rows"]]
     by_date = {d["session"]: d["rows"] for d in days}
     by_symbol = defaultdict(list)
@@ -115,7 +165,8 @@ def period(days):
                 partial_sessions=sum(d["partial"] for d in days), candidates=len(rows), summary=summary,
                 sides={k: summaries(v) for k, v in by_side.items()},
                 regimes={k: dict(sessions=len(group), summary=summaries([r for d in group for r in d["rows"]]))
-                         for k, group in sorted(by_regime.items())})
+                         for k, group in sorted(by_regime.items())},
+                **diagnostics(days, rows, compare_opens))
 
 
 def refresh(root, number, history, days, stocks, excluded, now, paper, fmt):
@@ -167,19 +218,23 @@ def run(args, root, now, costs, credentials):
     results = []
     for day, pair in zip(days, pairs, strict=True):
         try:
-            results.append(replay(number, history, day, pair, stocks, root, clock, split_run, costs))
+            results.append(replay(number, history, day, pair, stocks, root, clock, split_run, costs,
+                                  compare_opens=args.compare_opens))
         except ValueError as exc:
             raise ValueError(f"{day} pair {pair[0]}:{pair[1]} · {exc}") from None
-    doc = dict(schema="aegis.intraday-study.v1", version="0.6.8", archive=number, feed=history["feed"],
+    doc = dict(schema="aegis.intraday-study.v1", version="0.6.9", archive=number, feed=history["feed"],
                symbols=stocks, excluded=excluded, splits=split_run["run"] if split_run else None, retrospective=True,
                status="PARTIAL" if any(d["partial"] for d in results) else "COMPLETE",
                costs=costs, days=results)
     if args.holdout:
         cut = days.index(args.holdout)
         doc.update(schema="aegis.intraday-holdout.v1", holdout=str(args.holdout),
-                   periods=dict(in_sample=period(results[:cut]), holdout=period(results[cut:])))
+                   periods=dict(in_sample=period(results[:cut], compare_opens=args.compare_opens),
+                                holdout=period(results[cut:], compare_opens=args.compare_opens)))
     else:
-        doc["summary"] = [summarize([r for d in results for r in d["rows"]], rule) for rule in RULES]
+        rows = [r for day in results for r in day["rows"]]
+        doc["summary"] = [summarize(rows, rule) for rule in RULES]
+        doc.update(diagnostics(results, rows, args.compare_opens))
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
     else:

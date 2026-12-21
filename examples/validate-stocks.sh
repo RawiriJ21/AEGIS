@@ -29,7 +29,7 @@ folder="$(mktemp -d)"
 report="$folder/AEGIS-entries.html"
 status=0
 python -B market.py intraday-backtest "${selection[@]}" "${dates[@]}" "${validation[@]}" \
-    --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3 \
+    --compare-opens --pairs "$pairs" --splits 1 --spread-bps 4 --slippage-bps 3 \
     --details --format html > "$report" || status=$?
 if [[ ! -s "$report" || ( $status != 0 && $status != 2 ) ]]; then
     echo 'No study report produced.' >&2

@@ -4,7 +4,25 @@ from datetime import datetime
 from intraday import MINUTE
 
 
-def sequence(levels, bars, expected, *, wait=0, confirm_close=False):
+def _opening_conflict(levels, bars, expected):
+    """Extra constraints for the study's secondary replay. Use the same boundaries as sequence."""
+    if len(bars) != expected or any(bar[0] != i for i, bar in enumerate(bars)):
+        return "The regular session has missing minutes."
+    _, minute, high, low, _, _ = bars[0]
+    daily = round(levels["open"]*100)
+    sign = 1 if levels["side"] == "long" else -1
+    for name, test in (("trigger", lambda d: d > 0), ("invalidation", lambda d: d <= 0),
+                       ("target", lambda d: d >= 0)):
+        if levels[name] is not None:
+            boundary = round(levels[name]*100)
+            if test(sign*(minute-boundary)) != test(sign*(daily-boundary)):
+                return f"The two opens disagree at the {name}."
+    if not (low <= daily <= high and low <= minute <= high):
+        return "The first minute’s range does not contain both opens."
+    return None
+
+
+def sequence(levels, bars, expected, *, wait=0, confirm_close=False, compare_open=False):
     result = dict(bars=len(bars or []), expected=expected, events=[])
     if levels["status"] == "withheld":
         return dict(result, status="withheld")
@@ -23,6 +41,12 @@ def sequence(levels, bars, expected, *, wait=0, confirm_close=False):
                 and daily_low <= low <= high <= daily_high and levels["status"] == "no_break"
                 and levels.get("invalidation_reached") is False and levels.get("beyond_trigger") is False):
             result.update(open_mismatch=True, minute_open=opening, reason=reason)
+        elif compare_open:
+            conflict = _opening_conflict(levels, bars, expected)
+            if conflict:
+                return dict(result, status="price_conflict", reason=conflict)
+            # Keep the recorded bars. The open only affects the initial level checks.
+            result.update(secondary_open=True, minute_open=opening)
         else:
             return dict(result, status="price_conflict", reason=reason)
     if high > daily_high or low < daily_low:

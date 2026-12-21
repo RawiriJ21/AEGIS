@@ -63,6 +63,33 @@ def groups(part):
         yield (f"SPY {name} · {count(group['sessions'], 'day')}", *map(cell, group["summary"]))
 
 
+def session_table(part):
+    yield ("Entry rule", "Modelled", "Modelled + unknown", "No candidates", "All skipped",
+           "Partial, no entry", "Unresolved")
+    for rule, stats in part["session_counts"].items():
+        yield (NAMES[rule], *(stats[key] for key in ("modelled", "modelled_with_unknown", "empty",
+                                                     "skipped", "partial_no_entry", "unresolved")))
+
+
+def diagnostics(part, line, html):
+    line("strong", "When did the rules sit out?")
+    line("small", "Strict replay · each session counts once per rule. With complete coverage, a rule can have "
+         "no candidates or skip every candidate. Partial days with no entry count separately. "
+         "Unresolved means at least one unknown outcome and no modelled entry. "
+         "Modelled + unknown means the day had both.")
+    show(session_table(part), html)
+    if "open_comparison" in part:
+        check = part["open_comparison"]
+        line("strong", "Opening prices · exploratory comparison")
+        line("small", f"{count(check['conflicts'], 'candidate')} withheld over different opens · "
+             f"{check['replayed']} replayed separately · {check['withheld']} still withheld at the price checks.")
+        if check["replayed"]:
+            line("small", "Same shortlist, including unchanged results. A different open must fit the first minute "
+                 "and agree at every available level. Full minute coverage and range checks still apply. "
+                 "The strict scores above stand. Do not add the two tables together.")
+            show(table(check["summary"]), html)
+
+
 def count(n, noun):
     return f"{n} {noun}" + ("" if n == 1 else "s")
 
@@ -99,8 +126,10 @@ def render(doc, details, html):
             line("strong", "Direction and prior SPY trend")
             line("small", "Each cell shows modelled trades and mean net R. SPY uses the previous session’s close.")
             show(groups(part), html)
+            diagnostics(part, line, html)
     else:
         show(table(doc["summary"]), html)
+        diagnostics(doc, line, html)
     line("small", "Back inside counts modelled entries on or inside the trigger. Signs and R use net results. "
          "Skipped and unresolved cases have no return. Each rule can model a different sample.")
     line("div", "First break uses the next minute’s open. Close confirms also requires the break minute to close "
@@ -120,6 +149,9 @@ def render(doc, details, html):
                     for s, status in day["coverage"].items() if s not in chosen]
         if excluded:
             line("small", "Outside watch · " + ", ".join(excluded))
+        if not day["rows"]:
+            line("small", "No candidates with the available data. Coverage was partial." if day["partial"]
+                 else "No qualifying setup across the selected stocks. Coverage was complete.")
         for row in day["rows"]:
             seq = row["outcomes"]["immediate"]["sequence"]
             target = f"{row['target']:.2f}" if row["target"] is not None else "unavailable"
@@ -131,7 +163,19 @@ def render(doc, details, html):
                 if unknown:
                     line("small", "Unresolved · " + ", ".join(unknown) + ". Use --details for reasons.")
                 continue
-            for rule, out in row["outcomes"].items():
+            outcomes = row["outcomes"]
+            if seq["status"] == "price_conflict":
+                line("strong", "Strict replay · all five rules unresolved")
+                line("small", minute_review.describe(day, seq))
+                check = row.get("open_check")
+                if not check:
+                    continue
+                if check["status"] == "withheld":
+                    line("small", "Opening comparison withheld · " + check["reason"])
+                    continue
+                line("em", "Exploratory replay only · both opens give the same level checks.")
+                outcomes = check["outcomes"]
+            for rule, out in outcomes.items():
                 sequence = out["sequence"]
                 if sequence["status"] == "withheld":
                     line("small", "Daily prices withheld for all rules.")
