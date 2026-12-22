@@ -310,6 +310,22 @@ are not independent. The audit locates the mismatch. It cannot say which open
 is right. That needs the individual opening trades. Use `--format json` for
 each stock-date.
 
+## What does a trade really cost in New Zealand dollars?
+
+AEGIS research assumes 10 basis points of spread and slippage per round trip. An account held in NZD can
+also pay for commission and currency conversion, and the exchange rate moves the result.
+
+```bash
+.venv/bin/python -B account_costs.py --demo
+.venv/bin/python -B account_costs.py --template
+.venv/bin/python -B account_costs.py --fees my-fees.json --rate YOUR-RATE
+```
+
+The demo uses invented fees. For your own account, save the template outside this repository, fill it in from
+your broker's fee page and record the date you read it. You supply the exchange rate, as USD for one NZD.
+Small positions suffer most from minimum commissions. The model covers long trades only and leaves out
+tax, margin and dividends.
+
 ## 0.7.1 — Check market coverage and reliance on a few stocks
 
 Run both diagnostics offline with your saved pairs and breadth discovery
