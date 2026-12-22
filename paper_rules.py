@@ -1,0 +1,365 @@
+"""Monthly momentum paper trading, rules version 2. Made-up prices only. No feeds, orders or saved files."""
+import argparse
+from datetime import date
+from fractions import Fraction
+from hashlib import sha256
+import json
+from math import fsum
+from statistics import median
+import sys
+
+from aegis import NZ
+import forward_paper as v1
+from sessions import BUFFER, DAYS, close
+
+RULE = "monthly-252-21.draft2"
+FIRST = date(2027, 1, 29)
+POOL, PICKS = v1.POOL, v1.PICKS
+BOOKS = v1.BOOKS
+# Trading cost in bp per dollar traded, then yearly funding. The stress case assumes the whole book is borrowed.
+CASES = {"main": (5, 0.0), "stress": (10, 0.05)}
+# Above five unexplained names the feed is a likelier cause than five separate events.
+GAPS = 5
+BLOCK_MONTHS, BLOCKS = 8, 8  # A 95% range needs eight blocks of eight one-month holds.
+REVIEW = -0.30
+FIELDS = {"id", "symbol", "sector", "listed", "raw", "adjusted"}
+MISSES = ("deadline passed", "inputs incomplete", "opening prices withheld")
+
+
+def _months():
+    return [d for i, d in enumerate(DAYS[:-1]) if d >= FIRST and d.month != DAYS[i+1].month]
+
+
+def rank(window, rows):
+    """Score = adjusted close 21 sessions ago / adjusted close 252 sessions ago - 1. Highest first.
+
+    Every listing that is left out gets a reason. Prices are USD millionths.
+    """
+    if v1.protected(window):
+        raise ValueError("Protected April input required. No ranking")
+    ids, symbols, full, gaps, out = set(), set(), [], [], {}
+    days, ends = set(map(str, window["liquid"])), {str(window["start"]), str(window["end"])}
+    for row in rows:
+        if set(row) != FIELDS or not all(isinstance(row[k], str) and row[k].strip() for k in ("id", "symbol", "sector")):
+            raise ValueError("Unexpected listing fields")
+        key, listed = row["id"], date.fromisoformat(row["listed"])
+        if key in ids or row["symbol"] in symbols:
+            raise ValueError("Duplicate identity")
+        ids.add(key)
+        symbols.add(row["symbol"])
+        if listed > window["decision"] or not set(row["raw"]) <= days or not set(row["adjusted"]) <= ends:
+            raise ValueError("Data outside the permitted dates")
+        good = {d: v for d, v in row["raw"].items() if len(v) == 2 and all(map(v1.positive, v))}
+        last = good.get(str(window["decision"]))
+        liquidity = median(Fraction(p*q) for p, q in good.values()) if good else None
+        if last and last[0] < 5_000_000:
+            out[key] = "close below $5"
+        elif listed > window["start"]:
+            out[key] = "short history"
+        elif set(good) != days or set(row["adjusted"]) != ends or not all(map(v1.positive, row["adjusted"].values())):
+            out[key] = "incomplete data"
+            gaps.append(liquidity)
+        else:
+            full.append((key, liquidity, Fraction(row["adjusted"][str(window["end"])], row["adjusted"][str(window["start"])])))
+    if len(full) < POOL:
+        raise ValueError("Fewer than 500 eligible stocks")
+    full.sort(key=lambda c: (-c[1], c[0]))
+    # A gap in a thinly traded stock is harmless. One that could belong in the 500 is not.
+    if sum(g is None or g >= full[POOL-1][1] for g in gaps) > GAPS:
+        raise ValueError("Too many large stocks have incomplete data")
+    out.update({key: "outside liquid 500" for key, _, _ in full[POOL:]})
+    ordered = sorted(full[:POOL], key=lambda c: (-c[2], c[0]))
+    return [(key, float(score-1)) for key, _, score in ordered], out
+
+
+def _state(history):
+    """Check the order of events. Return the next month due, any open decision and the last rebalance."""
+    months, plan, last = _months(), None, None
+    due = 0
+    for event in history:
+        if due == len(months):
+            raise ValueError("Past the supported US calendar")
+        if event["rule"] != RULE or event["day"] != str(months[due]):
+            raise ValueError("Wrong rule version or month out of order")
+        if event["kind"] == "decision" and plan is None:
+            plan = event
+            continue
+        if event["kind"] == "rebalance" and plan is not None:
+            last = event
+        elif event["kind"] != "missed":
+            raise ValueError("Events out of order")
+        plan, due = None, due+1
+    return months[due] if due < len(months) else None, plan, last
+
+
+def _due(history, day):
+    due, plan, last = _state(history)
+    if day != due:
+        raise ValueError(f"The next month to record is {due}")
+    return v1.schedule(day), plan, last
+
+
+def decide(history, day, rows, *, source, captured, now):
+    """Freeze the ranking after the close and before the next open. Durable storage is a separate job."""
+    w, plan, _ = _due(history, day)
+    if plan:
+        raise ValueError("Already decided. A decision is never replaced")
+    if not w["ready"] <= v1.check_time(captured) <= v1.check_time(now) < w["opening"]:
+        raise ValueError("Decision outside the buffered pre-open window")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("Missing source")
+    ordered, out = rank(w, rows)
+    picked = {key for key, _ in ordered}
+    return dict(rule=RULE, kind="decision", day=str(day), source=source, captured=captured.isoformat(), frozen=now.isoformat(),
+                opening=w["opening"].isoformat(), inputs=sha256(v1.encode(rows).encode()).hexdigest(), ranking=ordered,
+                excluded=out, sectors={r["id"]: r["sector"] for r in rows if r["id"] in picked},
+                symbols={r["id"]: r["symbol"] for r in rows if r["id"] in picked})
+
+
+def miss(history, day, reason, now):
+    """Log a month without a rebalance. Holdings carry on unchanged. It cannot be used to dodge a decision."""
+    w, plan, _ = _due(history, day)
+    planned = v1.protected(w)
+    after = w["ready"] if planned else close(w["opening"].date())+BUFFER if plan else w["opening"]
+    if v1.check_time(now) < after:
+        raise ValueError("The month can still be completed")
+    if not planned and reason not in MISSES:
+        raise ValueError("Expected one of: " + ", ".join(MISSES))
+    return dict(rule=RULE, kind="missed", day=str(day), planned=planned, logged=now.isoformat(),
+                reason="protected April input" if planned else reason)
+
+
+def _action(item):
+    """What one old share became: `ratio` shares of `into`, plus cash in USD millionths."""
+    if set(item) != {"into", "ratio", "cash", "evidence"} or not isinstance(item["evidence"], str) or not item["evidence"].strip():
+        raise ValueError("A corporate action needs into, ratio, cash and evidence")
+    top, bottom = item["ratio"]
+    if type(top) is not int or type(bottom) is not int or bottom <= 0 or top < 0 or (top > 0) != (item["into"] is not None):
+        raise ValueError("Invalid share ratio")
+    if type(item["cash"]) is not int or item["cash"] < 0:
+        raise ValueError("Invalid cash amount")
+    return item["into"], top/bottom, item["cash"]
+
+
+def _rebalance(held, stuck, cash, targets, count, opens, bp):
+    """Equal weights after fees. Unpriced holdings stay put, and an unpriced new pick leaves its share in cash."""
+    total, idle = fsum((*held.values(), cash)), fsum(stuck.values())
+    slots = count-sum(k in stuck for k in targets)
+    buyable = [k for k in targets if k in opens and k not in stuck]
+    wanted = set(buyable)
+    sold = fsum(v for k, v in held.items() if k not in wanted)
+    fee = bp/10_000
+
+    def traded(free):
+        return sold+fsum(abs(free/slots-held.get(k, 0.0)) for k in buyable)
+
+    if total <= 0 or fee*traded(0) >= total:
+        raise ValueError("Not enough capital left to trade")
+    low, high = 0.0, total
+    for _ in range(80):
+        mid = (low+high)/2
+        low, high = (low, mid) if mid+fee*traded(mid) > total else (mid, high)
+    unit, amount = low/slots, traded(low)
+    return dict(value=low+idle, traded=amount, fees=fee*amount, cash=low-unit*len(buyable), before=total+idle,
+                holdings={**dict.fromkeys(buyable, unit), **stuck}, stuck=sorted(stuck))
+
+
+def execute(history, day, opens, actions, *, observed, source):
+    """Mark every holding at the next open, apply documented corporate actions, then rebalance both books."""
+    w, plan, last = _due(history, day)
+    if plan is None:
+        raise ValueError("No frozen decision")
+    if not w["opening"] <= v1.check_time(observed) <= close(w["opening"].date())+BUFFER:
+        raise ValueError("Outside the opening window")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("Missing source")
+    ranked = [key for key, _ in plan["ranking"]]
+    old = {k for b in last["books"].values() for k in b["holdings"]} if last else set()
+    changes = {key: _action(item) for key, item in actions.items()}
+    if not set(changes) <= old:
+        raise ValueError("A corporate action must be for a holding")
+    needed = set(ranked) | {changes[k][0] if k in changes else k for k in old}
+    needed.discard(None)
+    if not set(opens) <= needed or not all(map(v1.positive, opens.values())):
+        raise ValueError("Unexpected or invalid opening price")
+    unpriced = sorted(needed-set(opens))
+    if len(unpriced) > GAPS:
+        raise ValueError("Too many opening prices are missing. Withhold both books")
+    books, marks = {}, dict(opens)
+    elapsed = (w["opening"].date()-date.fromisoformat(last["session"])).days if last else 0
+    for name, count in BOOKS.items():
+        for case, (bp, yearly) in CASES.items():
+            held, stuck, cash = {}, {}, 1.0
+            if last:
+                book = last["books"][f"{name}.{case}"]
+                cash = book["cash"]-(book["value"]*yearly*elapsed/365)
+                for key, value in book["holdings"].items():
+                    into, ratio, paid = changes.get(key, (key, 1.0, 0))
+                    if into is not None and into not in opens:  # Wait, even for any cash part.
+                        stuck[key] = value
+                        marks[key] = last["marks"][key]
+                        continue
+                    cash += value*paid/last["marks"][key]
+                    if into is not None:
+                        held[into] = held.get(into, 0.0)+value*ratio*opens[into]/last["marks"][key]
+            books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
+    return dict(rule=RULE, kind="rebalance", day=str(day), session=str(w["opening"].date()), observed=observed.isoformat(),
+                source=source, actions=actions, unpriced=unpriced, marks=marks, books=books)
+
+
+def _labels(history, field):
+    """Latest known symbol or sector for every name ever ranked."""
+    return {k: v for e in history if e["kind"] == "decision" for k, v in e[field].items()}
+
+
+def orders(history):
+    """The latest buy, sell and hold list. Weights are fixed before the open, so nothing depends on a later price."""
+    _, plan, last = _state(history)
+    events = [e for e in history if e["kind"] == "decision"]
+    if plan is None:
+        if not events:
+            raise ValueError("No decision yet")
+        plan = events[-1]
+        earlier = [e for e in history if e["kind"] == "rebalance" and e["day"] < plan["day"]]
+        last = earlier[-1] if earlier else None
+    held = set(last["books"]["momentum.main"]["holdings"]) if last else set()
+    picks = [key for key, _ in plan["ranking"][:PICKS]]
+    scores = dict(plan["ranking"])
+    return dict(day=plan["day"], buy=[k for k in picks if k not in held], hold=[k for k in picks if k in held],
+                sell=sorted(held-set(picks)), scores={k: scores[k] for k in picks}, symbols=_labels(history, "symbols"))
+
+
+def report(history):
+    """Results so far. Never a forecast, and never a rule change."""
+    due, plan, last = _state(history)
+    done = [e for e in history if e["kind"] == "rebalance"]
+    missed = [e for e in history if e["kind"] == "missed"]
+    doc = dict(schema="aegis.paper-report.v2", rule=RULE, next=str(due), awaiting_open=plan is not None, rebalances=len(done),
+               missed=[dict(day=e["day"], reason=e["reason"], planned=e["planned"]) for e in missed], warnings=[], books={})
+    if not done:
+        return doc
+    for name in done[-1]["books"]:
+        path = [1.0]+[e["books"][name]["value"] for e in done]
+        peak, fall = 1.0, 0.0
+        for value in path:
+            peak = max(peak, value)
+            fall = min(fall, value/peak-1)
+        b = done[-1]["books"][name]
+        doc["books"][name] = dict(value=b["value"], worst_fall=fall, traded=b["traded"]/b["before"], fees=fsum(e["books"][name]["fees"] for e in done),
+                                  cash=b["cash"]/b["value"], if_unpriced_worthless=b["value"]-fsum(b["holdings"][k] for k in b["stuck"]))
+    doc["difference"] = {c: doc["books"][f"momentum.{c}"]["value"]-doc["books"][f"benchmark.{c}"]["value"] for c in CASES}
+    intervals = len(done)-1
+    doc["range"] = dict(low=None, high=None, withheld=f"{intervals} of {BLOCK_MONTHS*BLOCKS} monthly results")
+    sectors, share = _labels(history, "sectors"), {}
+    for key, value in done[-1]["books"]["momentum.main"]["holdings"].items():
+        label = sectors.get(key, "Unpriced or converted")
+        share[label] = share.get(label, 0.0)+value/done[-1]["books"]["momentum.main"]["value"]
+    doc["largest_sector"] = max(((v, k) for k, v in share.items()), default=(0, ""))[::-1]
+    # Operating gates count process only. No return can pass or fail them.
+    closed = [e for e in history if e["kind"] != "decision" and not e.get("planned")]
+    good = [e["kind"] == "rebalance" for e in closed]
+    twice = sorted({k for a, b in zip(done, done[1:]) for k in set(a["unpriced"]) & set(b["unpriced"])})
+    doc["gates"] = dict(first_3="pending" if len(good) < 3 else "met" if all(good[:3]) else "not met",
+                        first_12="pending" if len(good) < 12 else "met" if sum(good[:12]) >= 11 and not twice else "not met")
+    if twice:
+        doc["warnings"].append("Unpriced two rebalances running: "+", ".join(twice))
+    if done[-1]["unpriced"]:
+        doc["warnings"].append(f"{len(done[-1]['unpriced'])} names had no opening price")
+    if doc["largest_sector"][1] > 0.4:
+        doc["warnings"].append(f"{doc['largest_sector'][0]} is {doc['largest_sector'][1]:.0%} of the momentum book")
+    months = [str(m) for m in _months()]
+    at = months.index(done[-1]["day"])
+    year = [e for e in done if months.index(e["day"]) == at-12]
+    if year:
+        now, then = ({n: e["books"][f"{n}.main"]["value"] for n in BOOKS} for e in (done[-1], year[0]))
+        doc["last_12_months"] = now["momentum"]/then["momentum"]/(now["benchmark"]/then["benchmark"])-1
+        if doc["last_12_months"] <= REVIEW:
+            doc["warnings"].append("REVIEW · 30% or more behind over 12 months. Check data and code before the next decision")
+    return doc
+
+
+def terminal(history, symbols=8):
+    doc, latest = report(history), orders(history)
+    print(f"AEGIS · Monthly momentum paper test · {RULE}")
+    print(f"Decision {latest['day']} US · buy {len(latest['buy'])} · hold {len(latest['hold'])} · sell {len(latest['sell'])} · 1% each")
+    for title, keys in (("Buy", latest["buy"]), ("Sell", latest["sell"])):
+        if keys:
+            names = [latest["symbols"].get(k, k)+(f" {latest['scores'][k]:+.0%}" if k in latest["scores"] else "") for k in keys[:symbols]]
+            print(f"  {title} · "+", ".join(names)+(f" and {len(keys)-symbols} more" if len(keys) > symbols else ""))
+    if doc["books"]:
+        print("\nBook                 Value  Worst fall  Traded  Fees so far  In cash  If unpriced = 0")
+        for name, b in doc["books"].items():
+            print(f"{name:<18} {b['value']:7.4f} {b['worst_fall']:10.1%} {b['traded']:7.0%} {b['fees']:12.5f} {b['cash']:8.1%} {b['if_unpriced_worthless']:16.4f}")
+        print(f"\nMomentum less benchmark · {10000*doc['difference']['main']:+.0f} bp · stress {10000*doc['difference']['stress']:+.0f} bp")
+        print(f"95% range withheld · {doc['range']['withheld']}")
+        print(f"Largest sector · {doc['largest_sector'][0]} {doc['largest_sector'][1]:.0%}")
+        print(f"Process check after 3 months: {doc['gates']['first_3']} · after 12: {doc['gates']['first_12']}")
+    for m in doc["missed"]:
+        print(f"Missed {m['day']} · {m['reason']}{' · planned' if m['planned'] else ''} · holdings carried")
+    for warning in doc["warnings"]:
+        print("Warning · "+warning)
+
+
+def fixtures(day):
+    """505 invented listings. Two have gaps that the rules must handle."""
+    w = v1.schedule(day)
+    rows = [dict(row, sector=f"Sector {i % 11}", listed="2015-01-02") for i, row in enumerate(v1.fixtures(day))]
+    rows[0]["listed"] = str(w["end"])
+    rows[0]["adjusted"] = {}
+    rows[1]["raw"].pop(str(w["liquid"][5]))
+    return rows
+
+
+def demo():
+    """Five invented months: a takeover, a split, a trading halt and the blocked April decision."""
+    history = []
+    for n, day in enumerate(_months()[:5]):
+        w = v1.schedule(day)
+        if v1.protected(w):
+            history.append(miss(history, day, "", w["ready"]))
+            continue
+        history.append(decide(history, day, fixtures(day), source="invented", captured=w["ready"], now=w["ready"]))
+        last = _state(history)[2]
+        names = {k for k, _ in history[-1]["ranking"]} | ({k for b in last["books"].values() for k in b["holdings"]} if last else set())
+        opens = {k: 10_000_000+(0 if n == 0 else (int(k[2:])*(n+1) % 13-6)*50_000) for k in names}
+        actions = {}
+        if n == 1:
+            actions = {"ID0100": dict(into=None, ratio=[0, 1], cash=12_000_000, evidence="invented cash takeover"),
+                       "ID0200": dict(into="ID0200", ratio=[2, 1], cash=0, evidence="invented 2 for 1 split")}
+            opens["ID0200"] //= 2
+            opens.pop("ID0100")
+        if n == 2:
+            opens.pop("ID0300")
+        history.append(execute(history, day, opens, actions, observed=w["opening"], source="invented"))
+    return history
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--demo", action="store_true", help="Five invented months")
+    mode.add_argument("--schedule", action="store_true", help="Decision deadlines in New Zealand time")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if args.schedule:
+        rows = [(d, v1.schedule(d)) for d in _months()[:12]]
+        if args.json:
+            print(v1.encode(dict(rule=RULE, months=[dict(day=str(d), ready=w["ready"].astimezone(NZ).isoformat(), deadline=w["opening"].astimezone(NZ).isoformat(),
+                                                         blocked=v1.protected(w)) for d, w in rows])))
+            return 0
+        print("US month-end  Decide from (NZ)      Before (NZ)")
+        for d, w in rows:
+            print(f"{d}    {w['ready'].astimezone(NZ):%d %b %Y %H:%M}    {w['opening'].astimezone(NZ):%d %b %Y %H:%M}{'  skipped, holdings carried' if v1.protected(w) else ''}")
+        return 0
+    history = demo()
+    if args.json:
+        print(json.dumps(report(history), allow_nan=False, separators=(",", ":")))
+        return 0
+    print("MADE-UP PRICES · nothing here is a market result\n")
+    terminal(history)
+    print("\nNo orders. Nothing saved.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

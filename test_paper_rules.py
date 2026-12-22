@@ -1,0 +1,353 @@
+from contextlib import redirect_stdout
+from datetime import date, timedelta
+from fractions import Fraction as F
+from io import StringIO
+import json
+import random
+import unittest
+from unittest.mock import patch
+
+import forward_paper as v1
+import paper_rules as p
+
+MONTHS = p._months()
+JAN, FEB, MAR, APR, MAY = MONTHS[:5]
+
+
+def rows(day):
+    """505 clean invented listings with distinct scores that change each month."""
+    w = v1.schedule(day)
+    return [dict(r, sector="Tech" if i % 2 else "Energy", listed="2010-01-04",
+                 adjusted={str(w["start"]): 10_000_000, str(w["end"]): 10_000_000+((i*(day.month*2+1)) % 505)*1000})
+            for i, r in enumerate(v1.fixtures(day))]
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.h = []
+
+    def decide(self, day, data=None, now=None):
+        w = v1.schedule(day)
+        self.h.append(p.decide(self.h, day, rows(day) if data is None else data, source="invented", captured=w["ready"], now=now or w["ready"]))
+
+    def needed(self):
+        last = p._state(self.h)[2]
+        return {k for k, _ in self.h[-1]["ranking"]} | ({k for b in last["books"].values() for k in b["holdings"]} if last else set())
+
+    def execute(self, day, opens=None, actions=None):
+        opens = {k: 10_000_000 for k in self.needed()} if opens is None else opens
+        self.h.append(p.execute(self.h, day, opens, actions or {}, observed=v1.schedule(day)["opening"], source="invented"))
+        return self.h[-1]
+
+    def run_month(self, day):
+        self.decide(day)
+        return self.execute(day)
+
+
+class Ranking(unittest.TestCase):
+    def setUp(self):
+        self.w, self.rows = v1.schedule(JAN), rows(JAN)
+
+    def test_formula_matches_a_plain_calculation(self):
+        got, out = p.rank(self.w, self.rows)
+        by = {r["id"]: r["adjusted"] for r in self.rows}
+        plain = {k: v[str(self.w["end"])]/v[str(self.w["start"])]-1 for k, v in by.items() if k not in out}
+        self.assertEqual([k for k, _ in got], sorted(plain, key=lambda k: (-plain[k], k)))
+        self.assertTrue(all(abs(score-plain[k]) < 1e-12 for k, score in got))
+        self.assertEqual((len(got), set(out.values())), (500, {"outside liquid 500"}))
+
+    def test_same_order_as_version_1_on_clean_data(self):
+        old = [{k: r[k] for k in ("id", "symbol", "raw", "adjusted")} for r in self.rows]
+        self.assertEqual([k for k, _ in p.rank(self.w, self.rows)[0]], v1.rank(self.w, old)[0])
+
+    def test_every_exclusion_has_a_reason(self):
+        self.rows[0].update(listed=str(self.w["end"]), adjusted={})
+        self.rows[1]["raw"].pop(str(self.w["liquid"][0]))
+        self.rows[2]["raw"][str(JAN)] = [4_999_999, 5]
+        self.rows[3]["adjusted"].pop(str(self.w["start"]))
+        self.rows[4]["raw"][str(self.w["liquid"][9])] = [10_000_000, 0]
+        _, out = p.rank(self.w, self.rows)
+        self.assertEqual([out[f"ID{i:04}"] for i in range(5)],
+                         ["short history", "incomplete data", "close below $5", "incomplete data", "incomplete data"])
+
+    def test_gaps_in_large_stocks_stop_the_month_but_small_ones_do_not(self):
+        more = [dict(r, id="X"+r["id"], symbol="X"+r["symbol"]) for r in self.rows[:12]]
+        for r in more:
+            r["raw"] = {d: [10_000_000, 5] for d in list(r["raw"])[1:]}
+        p.rank(self.w, self.rows+more)
+        for r in more:
+            r["raw"] = {d: [10_000_000, 9_000_000] for d in r["raw"]}
+        p.rank(self.w, self.rows+more[:5])
+        with self.assertRaisesRegex(ValueError, "Too many large"):
+            p.rank(self.w, self.rows+more[:6])
+        for r in more:
+            r["raw"] = {}
+        with self.assertRaisesRegex(ValueError, "Too many large"):
+            p.rank(self.w, self.rows+more[:6])
+
+    def test_dates_outside_the_window_are_refused(self):
+        for change in (lambda r: r["raw"].update({"2027-02-01": [1, 1]}), lambda r: r["adjusted"].update({"2026-04-29": 1}),
+                       lambda r: r.update(listed="2027-02-01"), lambda r: r.update(symbol="SIM0009"), lambda r: r.update(id="ID0009"),
+                       lambda r: r.pop("sector"), lambda r: r.update(sector=" ")):
+            data = rows(JAN)
+            change(data[0])
+            with self.assertRaises(ValueError):
+                p.rank(self.w, data)
+        with self.assertRaisesRegex(ValueError, "Protected"):
+            p.rank(v1.schedule(APR), [])
+        with self.assertRaisesRegex(ValueError, "Fewer"):
+            p.rank(self.w, self.rows[:499])
+
+
+class Order(Case):
+    def test_decisions_are_frozen_before_the_open_and_never_replaced(self):
+        w = v1.schedule(JAN)
+        for now in (w["ready"]-timedelta(seconds=1), w["opening"]):
+            with self.assertRaisesRegex(ValueError, "window"):
+                self.decide(JAN, now=now)
+        with self.assertRaisesRegex(ValueError, "next month"):
+            self.decide(FEB)
+        self.decide(JAN)
+        with self.assertRaisesRegex(ValueError, "never replaced"):
+            self.decide(JAN)
+
+    def test_a_month_cannot_be_dodged(self):
+        w = v1.schedule(JAN)
+        with self.assertRaisesRegex(ValueError, "still be completed"):
+            p.miss(self.h, JAN, "deadline passed", w["opening"]-timedelta(seconds=1))
+        self.decide(JAN)
+        with self.assertRaisesRegex(ValueError, "still be completed"):
+            p.miss(self.h, JAN, "opening prices withheld", w["opening"])
+        with self.assertRaisesRegex(ValueError, "Expected one of"):
+            p.miss(self.h, JAN, "I disliked the list", w["opening"]+timedelta(days=1))
+        self.execute(JAN)
+        with self.assertRaisesRegex(ValueError, "next month"):
+            p.miss(self.h, JAN, "deadline passed", w["opening"]+timedelta(days=1))
+
+    def test_a_missed_month_carries_holdings_and_the_next_one_works(self):
+        self.run_month(JAN)
+        w = v1.schedule(FEB)
+        self.h.append(p.miss(self.h, FEB, "deadline passed", w["opening"]))
+        self.decide(MAR)
+        b = self.execute(MAR, {k: 11_000_000 for k in self.needed()})["books"]["momentum.main"]
+        self.assertAlmostEqual(b["before"], 1.1/1.0005)
+        doc = p.report(self.h)
+        self.assertEqual((doc["rebalances"], doc["missed"][0]["planned"], doc["gates"]["first_3"]), (2, False, "not met"))
+
+    def test_april_is_skipped_by_design_and_does_not_count_against_the_process(self):
+        for day in (JAN, FEB, MAR):
+            self.run_month(day)
+        w = v1.schedule(APR)
+        with self.assertRaisesRegex(ValueError, "Protected"):
+            self.decide(APR, data=[])
+        with self.assertRaisesRegex(ValueError, "still be completed"):
+            p.miss(self.h, APR, "", w["ready"]-timedelta(seconds=1))
+        self.h.append(p.miss(self.h, APR, "", w["ready"]))
+        self.run_month(MAY)
+        self.assertEqual(p.report(self.h)["gates"], dict(first_3="met", first_12="pending"))
+
+    def test_history_with_a_gap_or_another_rule_is_refused(self):
+        self.run_month(JAN)
+        self.run_month(FEB)
+        for bad in (self.h[2:], [self.h[1]], [self.h[0], self.h[0]], [dict(self.h[0], rule="other")], [dict(self.h[0], kind="other")]):
+            with self.assertRaises(ValueError):
+                p._state(bad)
+
+    def test_opening_window(self):
+        self.decide(JAN)
+        w = v1.schedule(JAN)
+        for when in (w["opening"]-timedelta(seconds=1), w["opening"]+timedelta(days=1)):
+            with self.assertRaisesRegex(ValueError, "window"):
+                p.execute(self.h, JAN, {}, {}, observed=when, source="invented")
+
+
+class Accounts(Case):
+    def test_first_purchase(self):
+        books = self.run_month(JAN)["books"]
+        for name, n in p.BOOKS.items():
+            for case, (bp, _) in p.CASES.items():
+                b = books[f"{name}.{case}"]
+                self.assertAlmostEqual(b["value"], 1/(1+bp/10000))
+                self.assertEqual(len(b["holdings"]), n)
+                self.assertAlmostEqual(b["cash"], 0)
+
+    def test_corporate_actions_by_hand(self):
+        first = self.run_month(JAN)
+        a, b, c, d = list(first["books"]["momentum.main"]["holdings"])[:4]
+        unit = first["books"]["momentum.main"]["holdings"][a]
+        self.decide(FEB)
+        opens = {k: 10_000_000 for k in self.needed()}
+        opens[b] = 5_000_000
+        opens["NEWCO"] = 40_000_000
+        opens.pop(a)
+        opens.pop(c)
+        actions = {a: dict(into=None, ratio=[0, 1], cash=15_000_000, evidence="takeover"),      # 10 becomes 15 in cash
+                   b: dict(into=b, ratio=[2, 1], cash=1_000_000, evidence="split and dividend"),  # 2 x 5 plus 1
+                   c: dict(into="NEWCO", ratio=[1, 4], cash=2_000_000, evidence="merger"),        # 40 / 4 plus 2
+                   d: dict(into=None, ratio=[0, 1], cash=0, evidence="cancelled")}
+        got = self.execute(FEB, opens, actions)["books"]["momentum.main"]
+        self.assertAlmostEqual(got["before"], unit*(96+1.5+1.1+1.2+0))
+        self.assertNotIn("NEWCO", got["holdings"])
+
+    def test_bad_actions_are_refused(self):
+        first = self.run_month(JAN)
+        key = next(iter(first["books"]["momentum.main"]["holdings"]))
+        self.decide(FEB)
+        good = dict(into=None, ratio=[0, 1], cash=5, evidence="x")
+        for item in (dict(good, evidence=""), dict(good, ratio=[1, 1]), dict(good, into=key), dict(good, cash=-1), dict(good, cash=1.5),
+                     dict(good, ratio=[0, 0]), {"cash": 5}):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.execute(FEB, actions={key: item})
+        with self.assertRaisesRegex(ValueError, "for a holding"):
+            self.execute(FEB, actions={"OTHER": good})
+
+    def test_unpriced_names(self):
+        self.decide(JAN)
+        picks = [k for k, _ in self.h[-1]["ranking"]]
+        opens = {k: 10_000_000 for k in self.needed() if k != picks[0]}
+        b = self.execute(JAN, opens)["books"]["momentum.main"]
+        self.assertNotIn(picks[0], b["holdings"])
+        self.assertAlmostEqual(b["cash"], next(iter(b["holdings"].values())))  # Its share waits in cash.
+        halted = picks[1]
+        before = b["holdings"][halted]
+        self.decide(FEB)
+        opens = {k: 12_000_000 for k in self.needed() if k != halted}
+        b = self.execute(FEB, opens)["books"]["momentum.main"]
+        self.assertEqual((b["holdings"][halted], b["stuck"], self.h[-1]["marks"][halted]), (before, [halted], 10_000_000))
+        doc = p.report(self.h)
+        self.assertAlmostEqual(doc["books"]["momentum.main"]["if_unpriced_worthless"], b["value"]-before)
+        self.assertTrue(any("no opening price" in w for w in doc["warnings"]))
+        self.decide(MAR)
+        opens = {k: 12_000_000 for k in self.needed()} | {halted: 20_000_000}
+        after = self.execute(MAR, opens)["books"]["momentum.main"]
+        self.assertAlmostEqual(after["before"], b["value"]+before)  # It doubled from the last price it had.
+
+    def test_a_halted_stock_that_is_still_picked_leaves_no_idle_cash(self):
+        def same(day):
+            ends = sorted(v1.schedule(day)[k] for k in ("start", "end"))
+            return [dict(r, adjusted={str(ends[0]): 10_000_000, str(ends[1]): 10_000_000+i*1000}) for i, r in enumerate(rows(day))]
+        self.decide(JAN, same(JAN))
+        first = self.execute(JAN)["books"]["momentum.main"]
+        halted = next(iter(first["holdings"]))
+        self.decide(FEB, same(FEB))
+        b = self.execute(FEB, {k: 12_000_000 for k in self.needed() if k != halted})["books"]["momentum.main"]
+        self.assertAlmostEqual(b["cash"], 0)
+        self.assertAlmostEqual(sum(b["holdings"].values()), b["value"])
+        self.assertEqual(len({round(v, 12) for k, v in b["holdings"].items() if k != halted}), 1)
+
+    def test_a_holding_merging_into_another_holding_keeps_both_values(self):
+        first = self.run_month(JAN)["books"]["momentum.main"]["holdings"]
+        a, b = list(first)[:2]
+        self.decide(FEB)
+        opens = {k: 10_000_000 for k in self.needed() if k != a}
+        got = self.execute(FEB, opens, {a: dict(into=b, ratio=[1, 1], cash=0, evidence="merger")})
+        self.assertAlmostEqual(got["books"]["momentum.main"]["before"], sum(first.values()))
+
+    def test_many_missing_prices_mean_a_feed_problem(self):
+        self.decide(JAN)
+        keys = sorted(self.needed())
+        with self.assertRaisesRegex(ValueError, "Withhold both"):
+            self.execute(JAN, {k: 10_000_000 for k in keys[6:]})
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.execute(JAN, {k: 10_000_000 for k in keys} | {"EXTRA": 1})
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            self.execute(JAN, {k: 0 for k in keys})
+        self.execute(JAN, {k: 10_000_000 for k in keys[5:]})
+
+    def test_second_calculation_counts_shares(self):
+        """Follow exact share counts and cash with fractions, sharing no accounting code with the rules."""
+        rng, fee = random.Random(4), F(5, 10000)
+        shares, cash = {}, F(1)
+        for day in (JAN, FEB, MAR):
+            self.decide(day)
+            needed = sorted(self.needed())
+            opens = {k: rng.randrange(5_000_000, 90_000_000) for k in needed}
+            halted = rng.sample(needed, 3)
+            for k in halted:
+                opens.pop(k)
+            book = self.execute(day, opens)["books"]["momentum.main"]
+            targets = [k for k, _ in self.h[-2]["ranking"]][:100]
+            frozen = {k: s for k, s in shares.items() if k in halted}
+            wealth = cash+sum(s*opens[k] for k, s in shares.items() if k in opens)
+            live = [k for k in targets if k in opens]
+            slots = 100-sum(k in frozen for k in targets)
+            # The unit solves: wealth = slots*unit + fee*(sales + changes). Repeat until settled.
+            unit = wealth/slots
+            for _ in range(12):
+                moved = sum(s*opens[k] for k, s in shares.items() if k in opens and k not in live)
+                moved += sum(abs(unit-shares.get(k, 0)*opens[k]) for k in live)
+                unit = F(round((wealth-fee*moved)/slots*10**30), 10**30)
+            shares = {k: unit/opens[k] for k in live} | frozen
+            cash = wealth-fee*moved-unit*len(live)
+            marks = self.h[-1]["marks"]
+            self.assertAlmostEqual(book["value"], float(cash+sum(s*marks[k] for k, s in shares.items())), places=11)
+            self.assertAlmostEqual(book["cash"], float(cash), places=11)
+            self.assertAlmostEqual(book["before"], book["value"]+book["fees"], places=12)
+
+    def test_same_fees_as_version_1(self):
+        old = {f"S{i}": 0.01+i/50000 for i in range(100)}
+        targets = [f"S{i}" for i in range(20, 120)]
+        a = p._rebalance(old, {}, 0.0, targets, 100, dict.fromkeys(targets, 1), 5)
+        b = v1.rebalance(old, targets, 5, 0)
+        self.assertAlmostEqual(a["value"], b["nav"], places=12)
+        self.assertAlmostEqual(a["traded"], b["traded"], places=12)
+
+    def test_only_the_stress_case_is_charged_for_borrowing(self):
+        self.run_month(JAN)
+        books = self.run_month(FEB)["books"]
+        self.assertAlmostEqual(books["benchmark.main"]["before"], 1/1.0005)
+        self.assertAlmostEqual(books["benchmark.stress"]["before"], (1-.05*28/365)/1.001)
+
+
+class Reports(Case):
+    def test_order_list(self):
+        self.run_month(JAN)
+        self.decide(FEB)
+        o = p.orders(self.h)
+        old, new = ({k for k, _ in e["ranking"][:100]} for e in (self.h[0], self.h[2]))
+        self.assertEqual((set(o["buy"]), set(o["hold"]), set(o["sell"])), (new-old, new & old, old-new))
+        self.execute(FEB)
+        self.assertEqual(p.orders(self.h), o)
+        with self.assertRaisesRegex(ValueError, "No decision"):
+            p.orders([])
+
+    def test_returns_never_move_a_process_gate(self):
+        for day in (JAN, FEB, MAR):
+            self.decide(day)
+            self.execute(day, {k: 10_000_000 if day == JAN else 1_000_000 for k in self.needed()})
+        doc = p.report(self.h)
+        self.assertLess(doc["books"]["momentum.main"]["worst_fall"], -0.89)
+        self.assertEqual(doc["gates"]["first_3"], "met")
+        self.assertIsNone(doc["range"]["low"])
+        self.assertIn("2 of 64", doc["range"]["withheld"])
+
+    def test_review_warning_needs_a_full_year_and_a_large_gap(self):
+        history = []
+        for n, day in enumerate(MONTHS[:14]):
+            value = 1.0 if n < 11 else 0.7
+            history.append(dict(rule=p.RULE, kind="decision", day=str(day), ranking=[], sectors={}, symbols={}))
+            book = lambda v: dict(value=v, before=v, traded=0, fees=0, cash=0, holdings={}, stuck=[])
+            history.append(dict(rule=p.RULE, kind="rebalance", day=str(day), unpriced=[],
+                                books={f"{b}.{c}": book(value if b == "momentum" else 1.0) for b in p.BOOKS for c in p.CASES}))
+        self.assertTrue(any("REVIEW" in w for w in p.report(history)["warnings"]))
+        self.assertFalse(any("REVIEW" in w for w in p.report(history[:-4])["warnings"]))  # Eleven months only.
+        self.assertEqual(p.report(history)["gates"]["first_12"], "met")
+        april = history[:6]+[dict(rule=p.RULE, kind="missed", day=str(APR), planned=True, reason="x")]+history[8:24]
+        self.assertEqual(p.report(april)["gates"]["first_12"], "pending")  # Eleven counted months and the planned skip.
+        history[-2-1]["unpriced"] = history[-1]["unpriced"] = ["HALTED"]
+        self.assertEqual(p.report(history)["gates"]["first_12"], "not met")
+
+    def test_commands_are_offline_and_labelled(self):
+        for args in (["--demo"], ["--demo", "--json"], ["--schedule"], ["--schedule", "--json"]):
+            with patch("socket.socket", side_effect=AssertionError("network")), redirect_stdout(StringIO()) as out:
+                self.assertEqual(p.main(args), 0)
+            if "--json" in args:
+                json.loads(out.getvalue())
+            elif args == ["--demo"]:
+                self.assertIn("MADE-UP PRICES", out.getvalue())
+            else:
+                self.assertIn("02 Feb 2027 03:30", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
