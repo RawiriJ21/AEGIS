@@ -16,21 +16,21 @@ DEC, JAN, FEB = rules._months()[:3]
 
 class Case(unittest.TestCase):
     def setUp(self):
-        self.market, self.now = Market(DEC), v1.schedule(DEC)["ready"]
+        self.market, self.now, self.halts = Market(DEC), v1.schedule(DEC)["ready"], None
 
     def reader(self, day=DEC):
         return pi.Reader(pi.ranking_plan(day), self.market, v1.schedule(day)["ready"], lambda: self.now)
 
-    def month(self, history, day, manual=None, **more):
+    def month(self, history, day, events=None, **more):
         w = v1.schedule(day)
         self.market.today, self.now = day, w["ready"]
-        rows = pi.ranking_rows(day, self.market.listings(), self.reader(day))
+        rows = pi.ranking_rows(day, self.market.listings(), self.reader(day), halts=self.halts)
         history.append(rules.decide(history, day, rows, source="invented", captured=self.now, now=self.now))
         self.market.today, self.now = w["opening"].date(), rules.marks_window(w)[0]
         reader = pi.Reader(pi.opening_plan(day, pi.mark_days(history).values()), self.market, self.now, lambda: self.now)
-        opens, actions, revised = pi.opening_rows(day, history, reader, manual, **more)
+        opens, actions, audit = pi.opening_rows(day, history, reader, events, **more)
         history.append(rules.execute(history, day, opens, actions, observed=self.now, source="invented"))
-        return actions, revised
+        return actions, audit
 
 
 class Dates(Case):
@@ -176,11 +176,16 @@ class Openings(Case):
         split, paid = list(holdings)[:2]
         event = DAYS[DAYS.index(date.fromisoformat(first["session"]))+4]
         self.market.splits[names[split]], self.market.dividends[names[paid]] = (event, 3), (event, v1.Fraction(1, 50))
-        actions, revised = self.month(history, JAN)
-        self.assertEqual((set(actions), revised), ({split, paid}, []))
+        with self.assertRaisesRegex(ValueError, "2 holdings need dated evidence"):
+            self.month(history[:], JAN)
+        events = {k: self.market.events(names[k]) for k in (split, paid)}
+        actions, audit = self.month(history, JAN, events)
+        self.assertEqual((set(actions), audit["revised"]), ({split, paid}, {}))
         old, new = (date.fromisoformat(e["session"]) for e in (first, history[-1]))
-        # `value` includes reinvested payouts, so it is the independent answer.
-        grown = sum(v*float(self.market.value(names[k], new)/self.market.value(names[k], old)) for k, v in holdings.items())
+        # `value` counts reinvested payouts, so the paid stock is worked out separately: its price move plus the cash.
+        grown = sum(v*float(self.market.value(names[k], new)/self.market.value(names[k], old)) for k, v in holdings.items() if k != paid)
+        was, now = (float(self.market.price(names[paid], d)) for d in (old, new))
+        grown += holdings[paid]*(now+events[paid][0]["cash"]/1e6)/was
         self.assertAlmostEqual(history[-1]["books"]["benchmark.unborrowed"]["before"], grown, places=7)
 
     def test_a_takeover_needs_evidence_and_a_halt_is_carried(self):
@@ -191,28 +196,104 @@ class Openings(Case):
         session = v1.schedule(JAN)["opening"].date()
         self.market.gone[names[held[0]]] = session
         self.market.halted[names[held[1]]] = {session}
-        deal = dict(into=None, ratio=[0, 1], cash=50_000_000, evidence="invented takeover")
-        self.month(history, JAN, {held[0]: deal})
+        deal = dict(kind="takeover", ex=str(session), into=None, ratio=[0, 1], cash=50_000_000, evidence="invented takeover")
+        self.month(history, JAN, {held[0]: [deal]})
         self.assertEqual(history[-1]["unpriced"], sorted(held[:2]))
         self.assertEqual(history[-1]["books"]["momentum.unborrowed"]["stuck"], [held[1]])
         self.assertEqual(pi.mark_days(history)[held[1]], date.fromisoformat(history[1]["session"]))
         # Two months later the halted stock trades again and grows from its last real price.
+        halts = {names[held[1]]: {str(session): "invented halt notice"}}
+        with self.assertRaisesRegex(ValueError, "1 of 60 sessions missing"):
+            self.month(history[:], FEB)
+        self.halts = halts
         actions, _ = self.month(history, FEB)
         self.assertEqual(history[-1]["unpriced"], [])
         self.assertEqual(history[-1]["marks"][held[1]], int(round(self.market.price(names[held[1]], v1.schedule(FEB)["opening"].date())*1_000_000)))
         self.assertNotIn(held[1], actions)
+
+    def test_thenas_dividend_is_held_in_cash(self):
+        """USD 10 pays USD 1 and opens at 13.50. Cash convention: 14.50. Reinvesting at the old price would give 15."""
+        prices = {"X": dict(raw=[10_000_000, 13_500_000], split=[10_000_000, 13_500_000], all=[9_000_000, 13_500_000])}
+        day, days = v1.schedule(JAN)["opening"].date(), {"X": v1.schedule(DEC)["opening"].date()}
+        paid = lambda cash: {"X": [dict(kind="dividend", ex="2027-01-20", ratio=[1, 1], cash=cash, into=None, evidence="invented")]}
+        got = pi.actions_from(prices, paid(1_000_000), days, day)["X"]
+        self.assertEqual((got["ratio"], got["cash"], 13.5+got["cash"]/1e6), ([1, 1], 1_000_000, 14.5))
+        # These prices fit USD 1 paid at 10 and USD 1.30 paid at 13 equally well, so the size cannot be worked out from them.
+        self.assertEqual(pi.actions_from(prices, paid(1_300_000), days, day)["X"]["cash"], 1_300_000)
+        for events, message in (({}, "payout of about 10.00%"), (paid(10_000), "Check its size"), (paid(9_000_000), "Check its size")):
+            with self.subTest(events=events), self.assertRaisesRegex(ValueError, message):
+                pi.actions_from(prices, events, days, day)
+        flat = {"X": dict(prices["X"], all=[10_000_000, 13_500_000])}
+        with self.assertRaisesRegex(ValueError, "not in the provider's"):
+            pi.actions_from(flat, paid(1_000_000), days, day)
+        self.assertEqual(pi.actions_from(flat, {}, days, day), {})
+        # A cent rounded to four decimals is not a payout.
+        self.assertEqual(pi.actions_from({"X": dict(prices["X"], all=[9_999_900, 13_500_000])}, {}, days, day), {})
+
+    def test_events_combine_in_date_order(self):
+        e = lambda kind, ex, ratio=(1, 1), cash=0, into=None: dict(kind=kind, ex=ex, ratio=list(ratio), cash=cash, into=into, evidence="invented")
+        old, new = date(2027, 1, 4), date(2027, 2, 1)
+        def outcome(*events):
+            a = pi.compose("X", events, old, new)
+            return a["into"], pi.Fraction(*a["ratio"]), a["cash"]
+        pay = e("dividend", "2027-01-20", cash=2_000_000)
+        self.assertEqual(outcome(e("split", "2027-01-12", (4, 1)), pay), ("X", 4, 8_000_000))    # Four new shares each paid 2.
+        self.assertEqual(outcome(pay, e("split", "2027-01-26", (4, 1))), ("X", 4, 2_000_000))    # One old share was paid 2.
+        self.assertEqual(outcome(e("split", "2027-01-26", (4, 1)), pay), ("X", 4, 2_000_000))    # Dates decide, not list order.
+        self.assertEqual(outcome(pay, e("split", "2027-01-26", (1, 10))), ("X", pi.Fraction(1, 10), 2_000_000))
+        self.assertEqual(outcome(e("split", "2027-01-12", (2, 1)), pay, e("merger", "2027-01-27", (1, 4), 3_000_000, "NEW")),
+                         ("NEW", pi.Fraction(1, 2), 4_000_000+6_000_000))
+        self.assertEqual(outcome(e("spin", "2027-01-12", cash=5_000_000), e("takeover", "2027-02-01", (0, 1), 30_000_000)), (None, 0, 35_000_000))
+        self.assertEqual(outcome(pay, pay), ("X", 1, 4_000_000))                                  # A regular and a special dividend.
+        for bad in ([e("dividend", "2027-01-04", cash=5)], [e("dividend", "2027-02-02", cash=5)], [e("dividend", "2027-01-18", cash=5)],
+                    [pay, e("split", "2027-01-20", (2, 1))], [e("takeover", "2027-01-12", (0, 1), 5), pay], [e("split", "2027-01-20", (2, 1), 5)],
+                    [e("dividend", "2027-01-20")], [e("merger", "2027-01-20", (1, 1), 0, "X")], [e("other", "2027-01-20")],
+                    [dict(pay, evidence=" ")], [dict(pay, cash=1.5)], [dict(pay, extra=1)]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                outcome(*bad)
+
+    def test_a_split_must_match_the_provider(self):
+        day, days = date(2027, 2, 1), {"X": date(2027, 1, 4)}
+        prices = {"X": dict(raw=[40_000_000, 11_000_000], split=[10_000_000, 11_000_000], all=[10_000_000, 11_000_000])}
+        split = lambda n: {"X": [dict(kind="split", ex="2027-01-20", ratio=[n, 1], cash=0, into=None, evidence="invented")]}
+        self.assertEqual(pi.actions_from(prices, split(4), days, day)["X"]["ratio"], [4, 1])
+        for events in ({}, split(3), split(5)):
+            with self.assertRaisesRegex(ValueError, "split of about 4"):
+                pi.actions_from(prices, events, days, day)
+        with self.assertRaisesRegex(ValueError, "not held"):
+            pi.actions_from(prices, {"Y": split(4)["X"]}, days, day)
+
+    def test_halt_evidence_is_checked(self):
+        first = str(pi.ranking_plan(DEC)[0].first)
+        for halts in ({"AAB": {first: "invented"}}, {"AAB": {"2026-01-05": "invented"}}):   # It traded, or outside the window.
+            with self.assertRaisesRegex(ValueError, "halt recorded for AAB"):
+                pi.ranking_rows(DEC, self.market.listings(), self.reader(), halts=halts)
+        self.market.halted["AAB"] = {date.fromisoformat(first)}
+        with self.assertRaisesRegex(ValueError, "halt recorded for AAB"):
+            pi.ranking_rows(DEC, self.market.listings(), self.reader(), halts={"AAB": {first: " "}})
+
+    def test_a_reported_day_without_volume_is_a_known_zero(self):
+        def edit(doc):
+            for bar in doc["bars"].get("AAB", [])[:1]:
+                bar.update(v=0)
+        self.market.edit = edit
+        reader = self.reader()
+        rows = {r["symbol"]: r for r in pi.ranking_rows(DEC, self.market.listings(), reader)}
+        first = str(pi.ranking_plan(DEC)[0].first)
+        self.assertEqual((rows["AAB"]["raw"][first], len(rows["AAB"]["raw"]), reader.why["no volume"]), ([0, 0], 60, 1))
 
     def test_a_changed_past_price_is_reported(self):
         history = []
         self.month(history, DEC)
         key = next(iter(history[-1]["books"]["momentum.unborrowed"]["holdings"]))
         history[-1]["marks"][key] += 10_000
-        self.assertEqual(self.month(history, JAN)[1], [key])
+        revised = self.month(history, JAN)[1]["revised"]
+        self.assertEqual((set(revised), revised[key]["frozen"]-revised[key]["now"], revised[key]["session"]), ({key}, 10_000, "2027-01-04"))
 
     def test_opening_plan_is_limited_to_marked_days(self):
         plan = pi.opening_plan(JAN, [date(2027, 1, 4)])
         self.assertEqual({(r.adjustment, str(r.first), str(r.last)) for r in plan},
-                         {(a, d, d) for a in ("raw", "all") for d in ("2027-01-04", "2027-02-01")})
+                         {(a, d, d) for a in ("raw", "split", "all") for d in ("2027-01-04", "2027-02-01")})
         for bad in (date(2027, 2, 1), date(2026, 4, 30)):
             with self.assertRaises(ValueError):
                 pi.opening_plan(JAN, [bad])

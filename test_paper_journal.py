@@ -183,7 +183,7 @@ class Rehearsal(unittest.TestCase):
         with patch("socket.socket", side_effect=AssertionError("network")):
             checks, history = pj.rehearse()
         self.assertEqual([text for text, ok in checks if not ok], [])
-        self.assertEqual(len(checks), 11)
+        self.assertEqual(len(checks), 13)
         self.assertEqual([e["kind"] for e in history],
                          ["decision", "rebalance"]*2+["missed"]+["decision", "rebalance", "missed", "decision", "rebalance"])
 

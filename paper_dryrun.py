@@ -1,6 +1,8 @@
 """Practise one paper trading decision with real prices, as if today were 31 December 2025.
 
 It cannot ask for a 2026 price. It shows no returns or picks, saves nothing and places no orders.
+
+Exit codes: 0 the strict ranking is complete, 1 a technical error, 2 finished but blocked by unresolved listings.
 """
 import argparse
 from collections import Counter
@@ -22,7 +24,6 @@ from study_output import aligned
 import universe_check
 
 DAY, LAST = date(2025, 12, 31), date(2025, 12, 31)
-SHOWN = 15
 
 
 def window():
@@ -72,62 +73,46 @@ def listings():
     return stock_list.build(*(feeds.download(feeds.LISTING_HOST, path) for path in feeds.LISTING_PATHS))
 
 
-def check(rows, listed, rejected):
-    """Would the rules have been able to rank? Counts only. Scores are used to sort and are never shown."""
-    w, days = window(), {str(d) for d in window()["liquid"]}
-    kinds = {r["symbol"]: r["kind"] for r in listed}
-    size, answered = {}, 0
-    for r in rows:
-        if r["kind"] not in ("common", "unknown"):
-            continue
-        answered += bool(r["raw"])
-        last = r["raw"].get(str(DAY))
-        if r["raw"] and (last is None or last[0] >= 5_000_000):
-            size[r["symbol"]] = rules.median(rules.Fraction(p*q) for p, q in r["raw"].values())
-    short = {r["symbol"] for r in rows if r["listed"] and date.fromisoformat(r["listed"]) > w["start"]}
-    full = [r for r in rows if r["symbol"] in size and r["symbol"] not in short and set(r["raw"]) == days and len(r["adjusted"]) == 2]
-    ranked = sorted((size[r["symbol"]] for r in full if r["kind"] == "common"), reverse=True)
-    cutoff = ranked[rules.POOL-1] if len(ranked) >= rules.POOL else 0
-    large = {s for s, v in size.items() if v >= cutoff}
-    complete = {r["symbol"] for r in full}
-    doc = dict(answered=answered, asked=sum(k in ("common", "unknown") for k in kinds.values()), complete=len(full),
-               large=len(large), untyped=sorted(s for s in large if kinds[s] == "unknown"),
-               gaps=sorted(large-complete-short-{s for s in large if kinds[s] == "unknown"}), short=sorted(large & short), provisional=sum(kinds[s] == "common" for s in large), rejected=len(rejected),
-               no_prices=sorted(r["symbol"] for r in rows if r["kind"] in ("common", "unknown") and not r["raw"]), blocked=None)
-    try:
-        order, _ = rules.rank(w, rows)
-        doc["ranked"] = len(order)
-    except ValueError as exc:
-        doc["ranked"], doc["blocked"] = 0, str(exc)
-    # Leave out what still needs settling by hand, to see whether everything else works.
-    settled = [r for r in rows if r["kind"] != "unknown" and r["symbol"] not in doc["gaps"] and (r["kind"] != "common" or r["raw"])]
-    try:
-        doc["ranked_without"] = len(rules.rank(w, settled)[0])
-    except ValueError as exc:
-        doc["ranked_without"], doc["blocked_without"] = 0, str(exc)
+def check(rows, rejected):
+    """The strict result, and a separate diagnostic with unresolved names set aside. Scores are never shown."""
+    w = window()
+    full, unresolved, out = rules.screen(w, rows)
+    stop = rules.blocking(full, unresolved)
+    asked = {r["symbol"]: bool(r["raw"]) for r in rows if r["kind"] in ("common", "unknown")}
+    symbols = {r["id"]: r["symbol"] for r in rows}
+    doc = dict(asked=len(asked), answered=sum(asked.values()), complete=len(full), rejected=len(rejected), blocking=len(stop),
+               untyped=sorted(s for _, s, why, _ in stop if why == "type unknown" and asked[s]),
+               gaps=sorted(s for _, s, why, _ in stop if why != "type unknown" and asked[s]),
+               silent=sorted(s for _, s, _, _ in stop if not asked[s]),
+               short=sorted(symbols[k] for k, why in out.items() if why == "short history"),
+               ranked=0, blocked=None, diagnostic=0, diagnostic_blocked=None)
+    aside = {key for key, _, _, _ in stop}
+    for name, reason, some in (("ranked", "blocked", rows), ("diagnostic", "diagnostic_blocked", [r for r in rows if r["id"] not in aside])):
+        try:
+            doc[name] = len(rules.rank(w, some)[0])
+        except ValueError as exc:
+            doc[reason] = str(exc)
     return doc
-
-
-def _some(names):
-    return ", ".join(names[:SHOWN])+(f" and {len(names)-SHOWN} more" if len(names) > SHOWN else "") if names else "none"
 
 
 def terminal(doc, listed, info):
     kinds = Counter(r["kind"] for r in listed)
+    names = lambda key: f"{len(doc[key])} · {', '.join(doc[key]) or 'none'}"
     print(f"\nStock list · made {info['created'].astimezone(NZ):%d %b %Y %H:%M} NZ · {len(listed):,} listings · {info['tests']} test entries left out")
     aligned([("Type", "Listings")]+[(k, f"{kinds[k]:,}") for k in rules.KINDS])
-    print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['complete']:,} complete · {doc['rejected']} bad bars left out")
+    print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['complete']:,} complete · {doc['rejected']:,} bars left out")
     if doc["why"]:
         print("  Why · "+" · ".join(f"{k} {v:,}" for k, v in doc["why"].items()))
-    print(f"No prices at all · {len(doc['no_prices'])} · expected for companies listed during 2026 · {', '.join(doc['no_prices']) or 'none'}")
-    print(f"Symbols Alpaca does not know · {len(doc['refused'])} · {_some(doc['refused'])}")
-    print(f"Busy enough for the top 500 · {doc['large']}")
-    print(f"  Type unknown · {len(doc['untyped'])} · {', '.join(doc['untyped']) or 'none'}")
-    print(f"  Missing history · {len(doc['gaps'])} · {', '.join(doc['gaps']) or 'none'}")
-    print(f"  Listed too recently, left out by the rules · {len(doc['short'])} · {', '.join(doc['short']) or 'none'}")
-    print(f"  Common stock {'by name only, still to check' if not info.get('sec') else 'confirmed by the SEC file or a note'} · {doc['provisional']}")
-    print(f"\nRanking with everything · {'worked' if doc['ranked'] else 'would stop · '+doc['blocked']}")
-    print(f"Ranking once those names are settled · {'worked, '+str(doc['ranked_without'])+' stocks' if doc['ranked_without'] else 'still stops · '+doc['blocked_without']}")
+    print(f"Symbols Alpaca does not know · {names('refused')}")
+    print(f"Listed too recently, left out by the rules · {names('short')}")
+    print("\nUnresolved and possibly large enough for the top 500")
+    print(f"  Type unknown · {names('untyped')}")
+    print(f"  Sessions missing · {names('gaps')}")
+    print(f"  No prices at all · {names('silent')}")
+    print(f"\nSTRICT RESULT · {'complete, '+str(doc['ranked'])+' stocks ranked' if doc['ranked'] else 'BLOCKED · '+doc['blocked']}")
+    if not doc["ranked"]:
+        rest = f"the other listings rank {doc['diagnostic']} stocks" if doc["diagnostic"] else "the other listings still cannot rank · "+doc["diagnostic_blocked"]
+        print(f"Diagnostic only, not a usable ranking · with those {doc['blocking']} set aside, {rest}")
     print("\nToday's stock list was used with past prices, so this tests the plumbing and nothing else.")
     print("No returns or picks shown. Nothing saved. No orders.")
 
@@ -151,7 +136,7 @@ def run(send, listed, clock=lambda: datetime.now(timezone.utc)):
     reader = inputs.Reader(requests, send, window()["ready"], clock)
     listed = [{k: v for k, v in r.items() if k != "name"} for r in listed]
     rows = inputs.ranking_rows(DAY, listed, reader, requests)
-    return dict(check(rows, listed, reader.rejected), refused=reader.refused, why=dict(reader.why.most_common()))
+    return dict(check(rows, reader.rejected), refused=reader.refused, why=dict(reader.why.most_common()))
 
 
 def fake():
@@ -196,7 +181,7 @@ def main(argv=None):
             doc = run(send, listed)
             print(f"AEGIS · Dry run as if on {DAY} · {send.calls} price requests, {send.retries} repeated · {time.monotonic()-started:.0f} seconds")
         terminal(doc, listed, info)
-        return 0 if doc["ranked_without"] else 2
+        return 0 if doc["ranked"] else 2
     except KeyboardInterrupt:
         print("Interrupted. Nothing was saved.", file=sys.stderr)
     except (ValueError, OSError) as exc:

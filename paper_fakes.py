@@ -47,6 +47,25 @@ class Market:
         """The opening price. The close is always 1% higher."""
         return self.value(symbol, day)*self._share(symbol, self.today if adjusted else day)
 
+    def split_price(self, symbol, day):
+        """Past prices restated for splits only."""
+        p = self.price(symbol, day)
+        if symbol in self.splits and day < self.splits[symbol][0] <= self.today:
+            p /= self.splits[symbol][1]
+        return p
+
+    def events(self, symbol):
+        """The dated records a careful person would find for this stock."""
+        found = []
+        if symbol in self.splits:
+            day, new = self.splits[symbol]
+            found.append(dict(kind="split", ex=str(day), ratio=[new, 1], cash=0, into=None, evidence="invented split notice"))
+        if symbol in self.dividends:
+            day, part = self.dividends[symbol]
+            cash = round(self.price(symbol, day)/(1-part)*part*1_000_000)
+            found.append(dict(kind="dividend", ex=str(day), ratio=[1, 1], cash=cash, into=None, evidence="invented dividend notice"))
+        return found
+
     def __call__(self, request, symbols, token):
         self.log.append((request, tuple(symbols), token))
         days, bars = [d for d in DAYS if request.first <= d <= request.last], {}
@@ -55,7 +74,7 @@ class Market:
             for day in days:
                 if day in self.halted.get(s, ()) or (s in self.gone and day >= self.gone[s]):
                     continue
-                p = round(float(self.price(s, day, request.adjustment == "all")), 6)
+                p = round(float(self.split_price(s, day) if request.adjustment == "split" else self.price(s, day, request.adjustment == "all")), 6)
                 stamp = datetime.combine(day, time(), NY).isoformat()
                 bars.setdefault(s, []).append(dict(t=stamp, o=p, h=round(1.01*p, 6), l=p, c=round(1.01*p, 6), v=1_000_000+7*sum(map(ord, s))*ord(s[-1])))
         doc = dict(bars=bars, next_page_token=None if token or len(symbols) == 1 else "more")
@@ -68,4 +87,4 @@ class Market:
                      listed="2015-01-02", evidence="invented") for i in range(COUNT)]
         for i, kind in ((3, "fund"), (4, "reit"), (5, "depositary")):
             rows[i]["kind"] = kind
-        return rows
+        return [r for r in rows if r["symbol"] not in self.gone or self.today < self.gone[r["symbol"]]]

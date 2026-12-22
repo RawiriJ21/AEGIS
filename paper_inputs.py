@@ -21,14 +21,17 @@ from study_output import aligned
 # Changed only after Rawiri approves 2026 daily prices as ranking inputs. The approval goes in HANDOFF.md.
 ACTIVE = False
 RESERVE = (2026, 4)
-BATCH = {"raw": 50, "all": 200}
+BATCH = {"raw": 50, "split": 200, "all": 200}
+EVENT = {"kind", "ex", "ratio", "cash", "into", "evidence"}
+EVENTS = ("split", "dividend", "spin", "merger", "takeover")
+TICK = Fraction(100)  # Allow for prices rounded to USD 0.0001.
 PAGES, PAUSE = 60, 0.35
 REFUSALS = 25  # More than this suggests a fault in the request, not odd symbols.
 ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence"}
 
 
 class Request(NamedTuple):
-    adjustment: str  # "raw" or "all", which includes splits and dividends
+    adjustment: str  # "raw", "split", or "all", which includes splits and dividends
     first: date
     last: date
 
@@ -52,7 +55,7 @@ def ranking_plan(day):
 
 
 def opening_plan(day, marked):
-    """Raw and adjusted opens on the rebalance day, and on the days existing holdings were last priced."""
+    """Raw, split-adjusted and fully adjusted opens on the rebalance day, and on the days existing holdings were last priced."""
     opening = v1.schedule(day)["opening"].date()
     if any(d >= opening for d in marked):
         raise ValueError("A holding cannot have been priced after this rebalance")
@@ -64,6 +67,7 @@ class Reader:
     def __init__(self, allowed, send, ready, clock):
         self.allowed, self.send, self.ready, self.clock = frozenset(map(_safe, allowed)), send, ready, clock
         self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
+        self.idle = set()  # (symbol, session) the provider reports with no trading at all.
 
     def fetch(self, request, symbols):
         """{symbol: {session: (open, close, volume)}} in USD millionths. Missing stays missing."""
@@ -130,8 +134,10 @@ class Reader:
         try:
             opening, high, low, last, volume = (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
             # Adjusted volume is never used, and a split can leave it with a fraction.
-            sound = request.adjustment == "all" or (volume > 0 and volume == int(volume))
+            sound = request.adjustment != "raw" or (volume > 0 and volume == int(volume))
             if not sound:
+                if volume == 0:
+                    self.idle.add((symbol, day))
                 raise feeds.FeedError("no volume" if volume == 0 else "fractional volume")
             if not (0 < low <= opening <= high and low <= last <= high):
                 raise feeds.FeedError("open or close outside the day's range")
@@ -183,75 +189,150 @@ def roster(doc, day, now):
     return doc["rows"]
 
 
-def ranking_rows(day, listings, reader, plan=None):
-    """Join the stock list and prices into the exact rows `paper_rules.decide` freezes."""
+def ranking_rows(day, listings, reader, plan=None, halts=None):
+    """Join the stock list and prices into the exact rows `paper_rules.decide` freezes.
+
+    `halts` is {symbol: {session: evidence}} for full-day halts the provider leaves out.
+    """
     raw_plan, start, end = plan or ranking_plan(day)
     wanted = {r["symbol"] for r in listings if r["kind"] in ("common", "unknown")}
     raw = reader.fetch(raw_plan, wanted)
     # Nothing more is needed for a stock with no prices, or one already excluded for closing below $5.
     keep = {s for s in wanted if raw.get(s) and raw[s].get(day, (0, 5_000_000))[1] >= 5_000_000}
     ends = {r.first: reader.fetch(r, keep) for r in (start, end)}
-    rows = []
+    rows, idle = [], {}
+    for name, d in reader.idle:
+        idle.setdefault(name, []).append((name, d))
+    for s, found in (halts or {}).items():
+        for d, evidence in found.items():
+            if date.fromisoformat(d) in raw.get(s, {}) or not raw_plan.first <= date.fromisoformat(d) <= raw_plan.last or not str(evidence).strip():
+                raise ValueError(f"The halt recorded for {s} on {d} has no evidence, is outside the window, or the provider shows trading")
+            idle.setdefault(s, []).append((s, date.fromisoformat(d)))
     for item in listings:
         s = item["symbol"]
         rows.append(dict({k: item[k] for k in ("id", "symbol", "issuer", "sector", "kind", "listed")},
-                         raw={str(d): [v[1], v[2]] for d, v in raw.get(s, {}).items()},
+                         raw={**{str(d): [0, 0] for name, d in idle.get(s, ())}, **{str(d): [v[1], v[2]] for d, v in raw.get(s, {}).items()}},
                          adjusted={str(d): got[s][d][1] for d, got in ends.items() if d in got.get(s, {})}))
     return rows
 
 
 def mark_days(history):
-    """The session each current holding was last priced on."""
+    """The session each current holding last had a real price. Waiting on a merger partner does not renew it."""
     done = [e for e in history if e["kind"] == "rebalance"]
     if not done:
         return {}
     held = {k for b in done[-1]["books"].values() for k in b["holdings"]}
-    result = {}
-    for event in done:
-        result.update({k: date.fromisoformat(event["session"]) for k in event["marks"] if k in held and k not in event["unpriced"]})
-    return {k: result[k] for k in sorted(held)}
+    return {k: date.fromisoformat(done[-1]["marked"][k]) for k in sorted(held)}
 
 
-def opening_rows(day, history, reader, manual=None, renamed=None):
-    """Opening prices, plus splits and dividends worked out from the provider's adjusted prices.
+def compose(key, events, after, until):
+    """What one old share became, from dated events in order. Payouts stay in cash until the rebalance.
 
-    Takeovers, mergers and anything else that ends a listing need a `manual` action with evidence.
+    `cash` is USD millionths per share held just before that event. A spin-off is recorded as the cash value of what
+    was received at its first regular price.
     """
-    plan, days, manual = rules._state(history)[1], mark_days(history), dict(manual or {})
+    shares, cash, into, seen = Fraction(1), Fraction(0), key, {}
+    for e in sorted(events, key=lambda e: e["ex"]):
+        if set(e) != EVENT or e["kind"] not in EVENTS or not isinstance(e["evidence"], str) or not e["evidence"].strip():
+            raise ValueError(f"An event for {key} needs {', '.join(sorted(EVENT))}")
+        day, kind = date.fromisoformat(e["ex"]), e["kind"]
+        if not after < day <= until or day not in DAY_SET:
+            raise ValueError(f"The {kind} for {key} is not dated between its last price and this open")
+        if into != key:
+            raise ValueError(f"{key} has an event after its shares were replaced")
+        if seen.setdefault(day, kind) != kind:
+            raise ValueError(f"{key} has two kinds of event on {day}. Record one combined event")
+        top, bottom = e["ratio"]
+        if type(top) is not int or type(bottom) is not int or bottom < 1 or type(e["cash"]) is not int or e["cash"] < 0:
+            raise ValueError(f"Invalid ratio or cash for {key}")
+        fine = {"split": top > 0 and e["cash"] == 0 and e["into"] is None,
+                "dividend": top == bottom == 1 and e["cash"] > 0 and e["into"] is None,
+                "spin": top == bottom == 1 and e["cash"] > 0 and e["into"] is None,
+                "merger": top > 0 and isinstance(e["into"], str) and e["into"] not in ("", key),
+                "takeover": top == 0 and e["into"] is None}[kind]
+        if not fine:
+            raise ValueError(f"Those details do not fit a {kind} for {key}")
+        cash += shares*e["cash"]
+        shares *= Fraction(top, bottom)
+        if kind in ("merger", "takeover"):
+            into = e["into"]
+    return dict(into=into, ratio=[shares.numerator, shares.denominator], cash=round(cash),
+                evidence=" · ".join(f"{e['ex']} {e['kind']}: {e['evidence']}" for e in sorted(events, key=lambda e: e["ex"])))
+
+
+def _explained(key, action, p):
+    """The dated events must agree with the provider's own adjusted prices. Any difference stops the run.
+
+    Adjusted prices show that a payout happened, but not its size in dollars. Its size also depends on the
+    close before it, so a missing record is never guessed.
+    """
+    (raw0, raw1), (split0, split1), (all0, all1) = (tuple(map(Fraction, p[k])) for k in BATCH)
+    slack = sum(TICK/x for x in (raw0, raw1, split0, split1, all0, all1))
+    ratio, cash = Fraction(*action["ratio"]), Fraction(action["cash"])
+    split = (split1/split0)/(raw1/raw0)
+    if abs(split/ratio-1) > slack:
+        raise ValueError(f"The provider shows a split of about {float(split):.4g} for {key}, but the dated events give {float(ratio):.4g}")
+    growth = (all1/all0)/(split1/split0)
+    paid = 1-1/growth  # Share of the price paid out.
+    if paid < -slack or (cash == 0 and paid > slack):
+        raise ValueError(f"The provider shows a payout of about {float(paid):.2%} for {key} with no dated event")
+    if cash and paid <= slack:
+        if cash/raw0 > 2*slack:
+            raise ValueError(f"The dated payout for {key} is not in the provider's adjusted prices")
+    elif cash and not min(raw0, raw1*ratio)/2 <= cash/paid <= 2*max(raw0, raw1*ratio):
+        raise ValueError(f"The dated payout for {key} does not fit the provider's adjusted prices. Check its size")
+
+
+def actions_from(prices, events, days, opening):
+    """Corporate actions from saved prices and dated events. Repeating it later gives the same answer."""
+    if odd := sorted(set(events)-set(days)):
+        raise ValueError("Events for names that are not held · "+", ".join(odd[:5]))
+    actions = {k: compose(k, items, days[k], opening) for k, items in events.items() if items}
+    problems = []
+    for k, p in prices.items():
+        same = dict(into=k, ratio=[1, 1], cash=0)
+        try:
+            _explained(k, actions.get(k, same), p)
+        except ValueError as exc:
+            problems.append(str(exc))
+    if problems:
+        raise ValueError(f"{len(problems)} holdings need dated evidence · "+" · ".join(problems[:5]))
+    return actions
+
+
+def opening_rows(day, history, reader, events=None, renamed=None):
+    """Opening prices, corporate actions from dated events, and the facts needed to repeat the calculation.
+
+    `events` maps a holding to its dated events since it last had a real price.
+    """
+    plan, days, events = rules._state(history)[1], mark_days(history), dict(events or {})
     if plan is None:
         raise ValueError("No frozen decision")
     symbols = {**rules._labels(history, "symbols"), **(renamed or {})}
     opening = v1.schedule(day)["opening"].date()
-    targets = {a["into"] for a in manual.values() if a["into"]}
-    ids = ({k for k, _ in plan["ranking"]} | set(days) | targets) - {k for k, a in manual.items() if a["into"] != k}
+    actions = {k: compose(k, items, days[k], opening) for k, items in events.items() if items and k in days}
+    replaced = {k for k, a in actions.items() if a["into"] != k}
+    ids = ({k for k, _ in plan["ranking"]} | set(days) | {a["into"] for a in actions.values() if a["into"]}) - replaced
     # A name can be ranked before the open and gone by it. It then has no price, and the rules handle that.
     if missing := sorted(ids-set(symbols)):
         raise ValueError("No symbol for "+", ".join(missing[:5]))
     names = {symbols[k] for k in ids}
     now = {kind: reader.fetch(Request(kind, opening, opening), names) for kind in BATCH}
     opens = {k: now["raw"][symbols[k]][opening][0] for k in sorted(ids) if opening in now["raw"].get(symbols[k], {})}
-    marks = {}
-    for event in history:
-        if event["kind"] == "rebalance":
-            marks.update(event["marks"])
-    actions, revised = {}, []
+    prices, revised, last = {}, {}, [e for e in history if e["kind"] == "rebalance"][-1:]
     for past in sorted(set(days.values())):
-        group = {k for k, d in days.items() if d == past and k in opens and k not in manual}
+        group = {k for k, d in days.items() if d == past and k in opens and k not in replaced}
         old = {kind: reader.fetch(Request(kind, past, past), {symbols[k] for k in group}) for kind in BATCH} if group else {}
         for k in sorted(group):
             s = symbols[k]
             try:
-                raw_old, adjusted_old = old["raw"][s][past][0], old["all"][s][past][0]
-                adjusted_new = now["all"][s][opening][0]
+                prices[k] = {kind: [old[kind][s][past][0], now[kind][s][opening][0]] for kind in BATCH}
             except KeyError:
-                raise ValueError(f"No adjusted price for {s}. Add its action by hand") from None
-            if raw_old != marks[k]:
-                revised.append(k)
-            if (adjusted_old, adjusted_new) != (raw_old, opens[k]):
-                # Total growth since the last mark, written as shares of itself with payouts reinvested.
-                ratio = Fraction(adjusted_new, adjusted_old)/Fraction(opens[k], raw_old)
-                actions[k] = dict(into=k, ratio=[ratio.numerator, ratio.denominator], cash=0, evidence="provider split and dividend adjustment")
-    return opens, {**actions, **manual}, revised
+                raise ValueError(f"No adjusted price for {s}. The month cannot be checked") from None
+            if prices[k]["raw"][0] != last[0]["marks"][k]:
+                revised[k] = dict(session=str(past), frozen=last[0]["marks"][k], now=prices[k]["raw"][0])
+    actions = actions_from(prices, events, days, opening)
+    return opens, actions, dict(prices=prices, events=events, renamed=dict(renamed or {}), revised=revised)
 
 
 def main(argv=None):
