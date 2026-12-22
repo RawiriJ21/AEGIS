@@ -413,6 +413,76 @@ class Records(Case):
         self.close(1, AAA=100)
         self.same(self.book(1), cash=0, liabilities=50, incoming=100, settled=-50, unsettled=100, equity=850)
 
+    def hold(self, *closes):
+        self.start()
+        self.order(0, "buy", "AAA", 50, 100)
+        for day, price in enumerate(closes):
+            self.close(day, AAA=price)
+
+    def test_a_split_nobody_recorded_is_questioned_not_reported_as_a_loss(self):
+        """From the check of 23 December: the book balanced and showed a 90% loss with no warning."""
+        for after in (10, 1000):
+            with self.subTest(after=after):
+                self.setUp()
+                self.hold(100, after, after)
+                for day in (1, 2):
+                    b = self.book(day)
+                    self.assertFalse(b["complete"])
+                    self.assertEqual([(d["security"], d["day"], d["before"], d["after"]) for d in b["doubts"]], [("AAA", DAYS[1], 100, after)])
+                    self.same(b, market=0, provisional=50*after)
+                self.put("split", 1, 3, security="AAA", ratio=[100, after] if after < 100 else [1, 10])       # Found and added later.
+                self.same(self.book(2), doubts=(), complete=True, equity=10_000)
+                self.assertFalse(self.book(2, known_by=DAYS[2])["complete"])                                   # What was known then stays as it was.
+
+    def test_a_real_crash_counts_once_a_person_confirms_it(self):
+        self.hold(100, 10, 11)
+        event, = (e["id"] for e in self.log if e["kind"] == "price" and e["day"] == DAYS[1])
+        self.put("confirm", 1, 2, security="AAA", of=event)
+        self.same(self.book(1), complete=True, doubts=(), equity=5500, unrealised=-4500)
+        self.close(3, AAA=1)                                                                                   # One check does not cover the next fall.
+        self.assertFalse(self.book(3)["complete"])
+        self.put("price", 1, 4, security="AAA", price=20*M, replaces=event)                                    # Nor a corrected price.
+        self.assertEqual(self.book(1)["doubts"][0]["after"], 20)
+        for bad in (dict(security="AAA", of="E999"), dict(security="BBB", of=event)):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "not in the record"):
+                self.put("confirm", 4, **bad)
+
+    def test_only_moves_at_the_limits_need_an_explanation(self):
+        for after, asked in ((F(6001, 100), False), (60, True), (F(16999, 100), False), (170, True)):
+            with self.subTest(after=after):
+                self.setUp()
+                self.hold(100, after)
+                self.assertEqual(bool(self.book(1)["doubts"]), asked)
+
+    def test_recorded_events_explain_their_own_move_and_no_more(self):
+        for kind, more, after, asked in (("split", dict(ratio=[10, 1]), 10, False), ("split", dict(ratio=[1, 10]), 1000, False), ("split", dict(ratio=[1, 10]), 10, True),
+                                         ("dividend", dict(each=50*M), 50, False), ("dividend", dict(each=M), 50, True), ("split", dict(ratio=[2, 1]), 5, True)):
+            with self.subTest(kind=kind, more=more, after=after):
+                self.setUp()
+                self.hold(100)
+                self.put(kind, 1, security="AAA", **more)
+                self.close(1, AAA=after)
+                self.assertEqual(bool(self.book(1)["doubts"]), asked)
+        self.setUp()
+        self.hold(100)
+        self.put("spin", 1, security="AAA", ratio=[1, 1], into="NEW")
+        self.close(1, AAA=20, NEW=80)
+        self.same(self.book(1), doubts=(), complete=True, equity=10_000)
+
+    def test_selling_at_the_odd_price_does_not_clear_the_doubt(self):
+        self.start("other")
+        self.start()
+        self.order(0, "buy", "AAA", 50, 100)
+        self.close(0, AAA=100)
+        self.order(1, "sell", "AAA", 50, 10)
+        self.close(1, AAA=10)
+        self.assertEqual(self.book(1)["holdings"], {})
+        self.assertFalse(self.book(1)["complete"])                                                             # The realised loss is still in doubt.
+        self.assertTrue(self.book(1, "other")["complete"])                                                     # A strategy that never held it is not.
+        event = self.log[-2]["id"]
+        self.put("confirm", 1, security="AAA", of=event)
+        self.same(self.book(1), complete=True, realised=-4500)
+
     def test_a_book_that_does_not_balance_is_never_shown(self):
         real = bl.Book.add
         with mock.patch.object(bl.Book, "add", lambda b, s, n, cost: real(b, s, n, cost+F(1, 100))), self.assertRaisesRegex(ArithmeticError, "does not balance"):
@@ -482,8 +552,10 @@ def invented(seed):
                 if kind == "dividend":
                     each = r.randint(1, 2*M)
                     key = put(kind, day, security=s, each=each)
+                    prices[s] = max(1, prices[s]-each)
                 elif kind == "split":
                     put(kind, day, security=s, ratio=ratio)
+                    prices[s] = max(1, prices[s]*ratio[1]//ratio[0])                  # The market price moves with the split.
                     continue
                 elif kind == "spin":
                     fresh += 1

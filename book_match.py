@@ -58,8 +58,9 @@ class Match:
         for n, (new, r) in enumerate(spun):
             day = DAYS[at-3-len(spun)+n]
             self.put("spin", day, security=old, ratio=list(r), into=new)
-            for s in (old, new):
-                self.put("price", day, security=s, price=opens[s] if s in opens else opens[into])
+            before = each+(opens[into]*Fraction(*ratio) if into else 0)   # What one old share was still worth before its later events.
+            for s, price in ((old, before), (new, opens[new])):
+                self.put("price", day, security=s, price=round(price))
         if into is None:
             self.put("payment", max(final, DAYS[at-1]), of=self.put("takeover", final, security=old, each=each), each=each)
         elif into != old:

@@ -68,6 +68,11 @@ class Reconcile(Case):
         self.assertEqual((state, found), ("provisional", [f"s · AAA · last real price {DAYS[2]}"]))
         self.assertEqual(self.check(3, cash=900_901, owed=0)[0], "blocked")
 
+    def test_an_unexplained_move_is_never_a_clean_result(self):
+        self.close(3, AAA=9)
+        state, found = self.check(3)
+        self.assertEqual((state, found[-1]), ("provisional", f"s · AAA · unexplained price move on {DAYS[3]}"))
+
     def test_books_must_be_on_both_sides(self):
         books = bl.Calculation(self.log).days[DAYS[2]]
         self.assertEqual(bs.reconcile(books, {}), ("blocked", ["s · no outside statement"]))

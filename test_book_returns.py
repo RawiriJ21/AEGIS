@@ -205,6 +205,16 @@ class Trading(Case):
         self.close(2, AAA=40)
         self.assertGreater(self.result()[0], 0)
 
+    def test_an_unexplained_move_is_left_out_and_named(self):
+        self.start()
+        self.order(0, "buy", "AAA", 100, 100)
+        self.close(0, AAA=100)
+        self.close(1, AAA=10)
+        text = dict(br.terminal(bl.Calculation(self.log), "s"))
+        self.assertIn("AAA went from 100.00 to 10.00", text["Check this price"])
+        self.assertEqual((text["Return"], text["Days left out"]), (f"+0.00% · through {DAYS[0]}", "1"))
+        self.assertIn("provisional", text["Money result"])
+
     def test_volatility_needs_sixty_real_days(self):
         rows = [(str(n), F(1 if n % 2 else -1, 100)) for n in range(60)]
         self.assertEqual(br.volatility(rows[:59]), (None, "Withheld · 59 of 60"))
