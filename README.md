@@ -104,6 +104,17 @@ nothing, so no archive changes. Prices stop at 31 December 2025.
 A pass covers six well-known names. It cannot prove that every delisted stock is
 available.
 
+### Check SEC files for a historical stock list
+
+```bash
+python -B universe_check.py --midas individual_security_2023_q1.zip --fails cnsfails202303a.zip
+```
+
+This offline check reads two public SEC files you have downloaded and saves nothing. It
+measures which stocks were listed and traded, how many can be tied to one company, and which
+unresolved names could still change a top-500 list. `--cutoff YYYY-MM-DD` ignores later facts.
+Results and rules are in [UNIVERSE_FEASIBILITY.md](UNIVERSE_FEASIBILITY.md).
+
 ## 0.7.3 — What happens when SPY falls?
 
 ```bash
