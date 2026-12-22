@@ -1,5 +1,5 @@
 # AEGIS
-Stock Trading Indicator · 0.7.2 preview for macOS
+Stock Trading Indicator · 0.7.3 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
@@ -71,6 +71,69 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## 0.7.3 — What happens when SPY falls?
+
+```bash
+python -B regimes.py
+```
+
+This offline research command uses the adjusted SIP archive already pinned by
+`python -B pairs.py --refresh`. The terminal summary and optional `--format json`
+use the same calculations. No credentials, new requests, trading or changes to
+the scanner, swing or intraday rules. The April 2026 reserve stays closed.
+
+Use 2020 for warmup and test the six existing pairs and their 12 stocks over
+2021–25. SPY provides the calendar. Each signal keeps the market label known
+at that close, even if the market reverses before entry or exit.
+
+- **Falling** means SPY closed below its 200-session simple moving average and
+  that average fell over the last 20 sessions. **Rising** reverses both tests.
+  All other closes are **mixed**.
+- **DD20** separately flags a close at least 20% below the highest adjusted
+  SPY close seen since 2 January 2020. It can miss earlier peaks and can
+  include rebounds. It overlaps the trend rows. Never add those rows together.
+
+### Does a quarterly check give pairs more chances?
+
+Compare the original annual screen with one alternative. Both use the same
+previous 252 scheduled closes, Engle–Granger threshold, entry, exit and costs.
+The quarterly version fits again before the first session of April, July and
+October. The new fit scores both the previous and current closes for a fresh
+crossing. Pending entries and open trades keep the signal's original hedge
+and exit model. A stop or missing active leg still suspends the pair through
+year end. Scheduled fits include checks during suspensions. Repeated fits
+overlap and the statistical screen has no multiple-testing adjustment.
+
+Ready counts distinct dates when at least one eligible, flat pair could
+consider a crossing from inside ±2. Unknown counts unresolved signals.
+Return columns average closed trades in basis points on initial gross exposure.
+The two runs share January fits and dates. Compare them separately.
+
+### Do stock breakdowns beat shorting SPY?
+
+This separate daily benchmark takes a short signal on a close strictly below
+the lowest low of the preceding 20 sessions, or a long above the highest high.
+Enter at the next open and exit five open-to-open intervals later (signal
+index +6). No stops or targets. One event per stock at a time across years
+and regimes. A new signal is possible at the exit day's close. Missing history
+blocks a check. Missing holding bars or an incomplete horizon leave that event
+unknown, with its scheduled interval still reserved. Unknowns have no return.
+
+SPY takes the same side on the same entry and exit dates. Both pay 5 bp on
+each actual transaction value and annual carry on initial exposure for calendar
+days held divided by 365 (5% long funding, 3% short borrow). The 2× columns
+double all costs on both sides of the comparison. Average within each signal
+date, then weight dates equally. Δ subtracts SPY's mean net bp from the stock
+mean. Inspect absolute net as well as Δ. Worst is the lowest individual net bp.
+The falling short table splits by signal year. The omission ranges recompute
+date weights after dropping each stock, signal date or year in turn.
+
+The JSON includes scheduled fits, trades, underlying event prices in adjusted
+cents, exact bucket dates and individual omissions. A dash means no estimate.
+These hand-picked survivors and revised historical prices are exploratory.
+SPY does not control for differences in beta. Overlapping dates, assumed fills,
+borrow availability, margin and capital constraints preclude portfolio claims.
 
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 

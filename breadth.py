@@ -22,7 +22,7 @@ import snapshots
 import splits
 from study_output import aligned, _signed
 
-VERSION = "0.7.2"
+VERSION = "0.7.3"
 DISCOVERY = ("2023-02-01", "2024-05-01", "2025-08-01")
 RESERVE = ("2026-04-01",)
 COSTS = execution_costs.assumptions(4, 3)

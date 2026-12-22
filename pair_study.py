@@ -1,4 +1,4 @@
-"""Daily pairs research. Fixed annual fits, close decisions, following open execution."""
+"""Daily pairs research. Annual by default, close decisions, following open execution."""
 from math import fsum, log, sqrt
 from statistics import fmean
 
@@ -71,14 +71,19 @@ def returns(beta, side, entry, exit_prices, days):
                 net_bp=gross-cost, stressed_bp=gross-2*cost)
 
 
-def replay(model, previous, days, bars, regimes, *, checks=None):
+def replay(model, previous, days, bars, regimes, *, checks=None, refits=None):
     """One pair-year. A missing leg suspends the pair, never forward-fill."""
-    previous_z = score(model, previous)
     position = pending = None
     trades = []
     result = dict(trades=trades, halt=None, unresolved=None, signals=0)
     for i, day in enumerate(days):
+        if refits and day in refits:
+            model = refits[day]
+        eligible = model.get("status", "eligible") == "eligible"
         row = bars.get(day)
+        if not eligible and not (position or pending):
+            previous = row[1] if row else None
+            continue
         if row is None:
             result.update(halt=dict(date=str(day), reason="missing leg"),
                           unresolved=position or pending)
@@ -87,7 +92,7 @@ def replay(model, previous, days, bars, regimes, *, checks=None):
         if pending and position:
             trade = dict(position, exit=str(day), exit_prices=opening, reason=pending,
                          held=i-entered, exit_signal=str(days[i-1]))
-            trade.update(returns(model["beta"], position["side"], position["entry_prices"],
+            trade.update(returns(locked["beta"], position["side"], position["entry_prices"],
                                  opening, (day-days[entered]).days))
             trades.append(trade)
             position = pending = None
@@ -99,11 +104,8 @@ def replay(model, previous, days, bars, regimes, *, checks=None):
             position = dict(pending, entry=str(day), entry_prices=opening)
             pending = None
 
-        # Observe the decision set before inspecting the new close. Each pair contributes once.
-        if checks is not None and position is None and i < len(days)-2:
-            checks.append((day, abs(previous_z) < ENTRY))
-        z = score(model, closing)
         if position:
+            z = score(locked, closing)
             distance = -position["side"] * z
             if distance >= BREAK:
                 pending = "stop"
@@ -113,14 +115,21 @@ def replay(model, previous, days, bars, regimes, *, checks=None):
                 pending = "timeout"
             elif i == len(days)-2:
                 pending = "year end"
-        elif i < len(days)-2 and abs(previous_z) < ENTRY <= abs(z) < BREAK:
-            result["signals"] += 1
-            pending = dict(signal=str(day), z=z, side=-1 if z > 0 else 1, regime=regimes[day])
-        previous_z = z
+        elif eligible and i < len(days)-2:
+            # Score both sides of a crossing with the same fit, even at a quarter boundary.
+            ready = previous is not None and abs(score(model, previous)) < ENTRY
+            if checks is not None:
+                checks.append((day, ready))
+            z = score(model, closing)
+            if ready and ENTRY <= abs(z) < BREAK:
+                result["signals"] += 1
+                locked = model  # Hedge and exit rules belong to the signal, through the exit fill.
+                pending = dict(signal=str(day), z=z, side=-1 if z > 0 else 1, regime=regimes[day])
+        previous = closing
     return result
 
 
-def study(series, pairs, years, *, checks=None):
+def study(series, pairs, years, *, checks=None, quarterly=False):
     """Use SPY's verified exchange calendar. Never compress time around a missing leg."""
     days = [bar.session for bar in series["SPY"]]
     spy = [bar.close for bar in series["SPY"]]
@@ -134,14 +143,26 @@ def study(series, pairs, years, *, checks=None):
         for year in years:
             test = [d for d in days if d.year == year]
             start = days.index(test[0])
-            train = days[start-LOOKBACK:start]
-            closes = [bars[d][1] if d in bars else None for d in train]
-            model = fit(closes)
-            fold = dict(pair=f"{a}/{b}", year=year, train_start=str(train[0]), train_end=str(train[-1]),
-                        test_start=str(test[0]), test_end=str(test[-1]), model=model,
-                        missing=sum(d not in bars for d in test), trades=[], signals=0,
-                        halt=None, unresolved=None)
-            if model["status"] == "eligible":
-                fold.update(replay(model, closes[-1], test, bars, regimes, checks=checks))
+            refits, fits = {}, []
+            for i, day in enumerate(test, start):
+                if i != start and not (quarterly and day.month in (4, 7, 10)
+                                       and days[i-1].month != day.month):
+                    continue
+                train = days[max(0, i-LOOKBACK):i]
+                model = fit([bars[d][1] if d in bars else None for d in train])
+                refits[day] = model
+                fits.append(dict(start=str(day), train_start=str(train[0]),
+                                 train_end=str(train[-1]), model=model))
+            first = fits[0]
+            fold = dict(pair=f"{a}/{b}", year=year, train_start=first["train_start"],
+                        train_end=first["train_end"], test_start=str(test[0]), test_end=str(test[-1]),
+                        model=first["model"], missing=sum(d not in bars for d in test),
+                        trades=[], signals=0, halt=None, unresolved=None)
+            if quarterly:
+                fold["fits"] = fits
+            if any(m["status"] == "eligible" for m in refits.values()):
+                prior = bars.get(days[start-1])
+                fold.update(replay(first["model"], prior[1] if prior else None, test, bars,
+                                   regimes, checks=checks, refits=refits))
             folds.append(fold)
     return folds, regimes
