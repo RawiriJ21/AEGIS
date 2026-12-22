@@ -125,7 +125,7 @@ def terminal(doc, listed, info):
 
 def settle(listed, info, midas=None, notes=None):
     """Use the SEC's quarterly file, then any notes made by a person."""
-    as_of, info = info["created"].date() if info else None, dict(info, remarks=[])
+    as_of, info = info["created"] if info else None, dict(info, remarks=[])
     if midas:
         text, _ = universe_check.read_member(midas)
         found, _ = universe_check.read_midas(text)
@@ -134,7 +134,7 @@ def settle(listed, info, midas=None, notes=None):
             raise ValueError(f"Expected the SEC file for October to December 2025. This one ends {last}")
         listed = stock_list.settle(listed, found, as_of)
         if as_of and not stock_list.fresh(last, as_of):
-            info["remarks"].append(f"The SEC file ends {(as_of-last).days} days before the stock list, so it proves nothing about today's tickers")
+            info["remarks"].append(f"The SEC file ends {(as_of.date()-last).days} days before the stock list, so it proves nothing about today's tickers")
     if notes:
         listed, problems = stock_list.apply_notes(listed, json.loads(Path(notes).read_text()), as_of)
         info["remarks"] += ["Note not used · "+p for p in problems]

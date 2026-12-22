@@ -16,6 +16,7 @@ import feeds
 import forward_paper as v1
 import paper_rules as rules
 from sessions import DAYS, DAY_SET, close
+import stock_list
 from study_output import aligned
 
 # Changed only after Rawiri approves 2026 daily prices as ranking inputs. The approval goes in HANDOFF.md.
@@ -28,7 +29,7 @@ TICK = Fraction(100)  # Allow for prices rounded to USD 0.0001.
 PAGES, PAUSE = 60, 0.35
 REFUSALS = 25  # More than this suggests a fault in the request, not odd symbols.
 ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence", "checked"}
-MAX_AGE = 100  # Days between the evidence for a type and the stock list.
+REPEAT = 10  # Sessions. Two equal payouts closer than this are one payout recorded twice.
 
 
 class Request(NamedTuple):
@@ -183,10 +184,10 @@ class Alpaca:
 
 
 def proven(row, captured):
-    """The type, or unknown if its evidence is old or missing, or if a common stock is known only by its symbol."""
-    age = (captured-date.fromisoformat(row["checked"])).days if row["checked"] else None
+    """The type, or unknown if its evidence is old, missing or from after the list was made, or if a common stock is known only by its symbol."""
+    recent = bool(row["checked"]) and stock_list.fresh(date.fromisoformat(row["checked"]), captured)
     nameless = row["kind"] == "common" and row["id"] in (row["symbol"], "SYMBOL-"+row["symbol"])
-    return "unknown" if age is None or not -2 <= age <= MAX_AGE or nameless else row["kind"]
+    return "unknown" if not recent or nameless else row["kind"]
 
 
 def roster(doc, day, now):
@@ -208,7 +209,7 @@ def roster(doc, day, now):
             raise ValueError(f"No evidence for the type of {row['symbol']}")
     if len({r["symbol"] for r in doc["rows"]}) != len(doc["rows"]) or len({r["id"] for r in doc["rows"]}) != len(doc["rows"]):
         raise ValueError("Duplicate listing")
-    captured = v1.datetime.fromisoformat(doc["captured"]).astimezone(NY).date()
+    captured = v1.datetime.fromisoformat(doc["captured"])
     return [dict(row, kind=proven(row, captured)) for row in doc["rows"]]
 
 
@@ -226,9 +227,11 @@ def ranking_rows(day, listings, reader, plan=None, halts=None):
     rows, idle = [], {}
     for name, d in reader.idle:
         idle.setdefault(name, []).append((name, d))
+    if odd := sorted(set(halts or {})-{r["symbol"] for r in listings}):
+        raise ValueError("Halts for symbols that are not listed · "+", ".join(odd[:5]))
     for s, found in (halts or {}).items():
         for d, evidence in found.items():
-            if date.fromisoformat(d) in raw.get(s, {}) or not raw_plan.first <= date.fromisoformat(d) <= raw_plan.last or not str(evidence).strip():
+            if not isinstance(evidence, str) or date.fromisoformat(d) in raw.get(s, {}) or not raw_plan.first <= date.fromisoformat(d) <= raw_plan.last or not evidence.strip():
                 raise ValueError(f"The halt recorded for {s} on {d} has no evidence, is outside the window, or the provider shows trading")
             idle.setdefault(s, []).append((s, date.fromisoformat(d)))
     for item in listings:
@@ -263,8 +266,11 @@ def compose(key, events, after, until):
             raise ValueError(f"The {kind} for {key} is not dated between its last price and this open")
         if into != key:
             raise ValueError(f"{key} has an event after its shares were replaced")
-        if seen.setdefault(day, kind) != kind:
-            raise ValueError(f"{key} has two kinds of event on {day}. Record one combined event")
+        if day in seen:
+            raise ValueError(f"{key} has two events on {day}. Record one combined event, so nothing is counted twice")
+        if kind in ("dividend", "spin") and any(e["cash"] == paid and DAYS.index(day)-DAYS.index(d) < REPEAT for d, paid in seen.items() if paid):
+            raise ValueError(f"{key} has the same payout twice within {REPEAT} sessions. Check whether it was recorded twice")
+        seen[day] = e["cash"]
         top, bottom = e["ratio"]
         if type(top) is not int or type(bottom) is not int or bottom < 1 or type(e["cash"]) is not int or e["cash"] < 0:
             raise ValueError(f"Invalid ratio or cash for {key}")
@@ -323,6 +329,14 @@ def actions_from(prices, events, days, opening):
     return actions
 
 
+def one_each(ids, symbols):
+    """Two securities can never use one ticker's price. A reused ticker needs a dated rename or event for the old holder."""
+    used = {}
+    for k in sorted(ids):
+        if used.setdefault(symbols[k], k) != k:
+            raise ValueError(f"{used[symbols[k]]} and {k} both point to {symbols[k]}. Settle which security it is")
+
+
 def opening_rows(day, history, reader, events=None, renamed=None):
     """Opening prices, corporate actions from dated events, and the facts needed to repeat the calculation.
 
@@ -340,6 +354,7 @@ def opening_rows(day, history, reader, events=None, renamed=None):
     if missing := sorted(ids-set(symbols)):
         raise ValueError("No symbol for "+", ".join(missing[:5]))
     names = {symbols[k] for k in ids}
+    one_each(ids, symbols)
     now = {kind: reader.fetch(Request(kind, opening, opening), names) for kind in BATCH}
     opens = {k: now["raw"][symbols[k]][opening][0] for k in sorted(ids) if opening in now["raw"].get(symbols[k], {})}
     prices, revised, last = {}, {}, [e for e in history if e["kind"] == "rebalance"][-1:]

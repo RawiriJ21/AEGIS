@@ -124,6 +124,8 @@ def _state(history):
     months, plan, last = _months(), None, None
     due = 0
     for event in history:
+        if event["kind"] == "review":
+            continue
         if due == len(months):
             raise ValueError("Past the supported US calendar")
         if event["rule"] != RULE or event["day"] != str(months[due]):
@@ -146,6 +148,35 @@ def _due(history, day):
     return v1.schedule(day), plan, last
 
 
+def overdue(history, day):
+    """{holding: last real price date} for carried holdings that need a written review before this decision.
+
+    Age is counted to the latest scheduled rebalance, even if that month was missed. A missed month cannot hide it.
+    """
+    last, months = _state(history)[2], _months()
+    if last is None or day == months[0]:
+        return {}
+    latest = v1.schedule(months[months.index(day)-1])["opening"].date()
+    done = {e["about"] for e in history if e["kind"] == "review" and e["day"] == str(day)}
+    return {k: last["marked"][k] for k in last.get("carried", ()) if (latest-date.fromisoformat(last["marked"][k])).days > AGE and k not in done}
+
+
+def review(history, key, finding, evidence, now):
+    """What a person found out about a holding with no recent price. It counts for the next decision only.
+
+    It never changes a value. If the holding is worthless or was replaced, record that as a dated corporate action.
+    """
+    due, plan, last = _state(history)
+    if plan is not None:
+        raise ValueError("This month is already decided")
+    if last is None or key not in last.get("carried", ()):
+        raise ValueError("Only a holding carried without a price needs a review")
+    if not all(isinstance(x, str) and 10 <= len(x.strip()) <= 2000 for x in (finding, evidence)):
+        raise ValueError("A review needs a finding and its evidence, each 10 to 2,000 characters")
+    return dict(rule=RULE, kind="review", day=str(due), about=key, last_price=last["marked"][key], finding=finding, evidence=evidence,
+                logged=v1.check_time(now).isoformat())
+
+
 def decide(history, day, rows, *, source, captured, now):
     """Freeze the ranking after the close and before the next open. Durable storage is a separate job."""
     w, plan, _ = _due(history, day)
@@ -155,6 +186,8 @@ def decide(history, day, rows, *, source, captured, now):
         raise ValueError("Decision outside the buffered pre-open window")
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Missing source")
+    if old := overdue(history, day):
+        raise ValueError(f"No real price for more than {AGE} days. Write a review first · "+", ".join(f"{k} ({d})" for k, d in sorted(old.items())[:5]))
     ordered, out = rank(w, rows)
     picked = {key for key, _ in ordered}
     return dict(rule=RULE, kind="decision", day=str(day), source=source, captured=captured.isoformat(), frozen=now.isoformat(),
@@ -347,7 +380,7 @@ def report(history):
             share[label] = share.get(label, 0.0)+value/book["value"]
         doc["largest_"+name] = max(((v, k) for k, v in share.items()), default=(0, ""))[::-1]
     # Operating gates count process only. No return can pass or fail them.
-    closed = [e for e in history if e["kind"] != "decision" and not e.get("planned")]
+    closed = [e for e in history if e["kind"] in ("rebalance", "missed") and not e.get("planned")]
     good = [e["kind"] == "rebalance" for e in closed]
     twice = sorted({k for a, b in zip(done, done[1:]) for k in _waiting(a) & _waiting(b)})
     doc["gates"] = dict(first_3="pending" if len(good) < 3 else "met" if all(good[:3]) else "not met",
@@ -355,8 +388,8 @@ def report(history):
     if twice:
         doc["warnings"].append("Unpriced two rebalances running: "+", ".join(twice))
     for c in doc["carried"]:
-        if c["days"] > AGE:
-            doc["warnings"].append(f"{c['symbol']} has had no real price for {c['days']} days. Write a review note before the next decision")
+        if plan is None and c["id"] in overdue(history, due):
+            doc["warnings"].append(f"{c['symbol']} has had no real price since {c['last_price']}. The {due} decision is blocked until a review is written")
     if done[-1]["unpriced"]:
         doc["warnings"].append(f"{len(done[-1]['unpriced'])} names had no opening price")
     if doc["largest_sector"][1] > 0.4:

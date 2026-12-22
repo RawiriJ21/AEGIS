@@ -251,7 +251,14 @@ class Openings(Case):
         self.assertEqual(outcome(e("split", "2027-01-12", (2, 1)), pay, e("merger", "2027-01-27", (1, 4), 3_000_000, "NEW")),
                          ("NEW", pi.Fraction(1, 2), 4_000_000+6_000_000))
         self.assertEqual(outcome(e("spin", "2027-01-12", cash=5_000_000), e("takeover", "2027-02-01", (0, 1), 30_000_000)), (None, 0, 35_000_000))
-        self.assertEqual(outcome(pay, pay), ("X", 1, 4_000_000))                                  # A regular and a special dividend.
+        special = e("dividend", "2027-01-21", cash=500_000)
+        self.assertEqual(outcome(pay, special), ("X", 1, 2_500_000))                              # A different payout is allowed.
+        later = dict(pay, ex="2027-01-29")
+        for twice in ([pay, pay], [pay, dict(pay, evidence="another source")], [pay, dict(special, ex="2027-01-20")],
+                      [pay, dict(pay, ex="2027-01-21")], [e("split", "2027-01-20", (2, 1))]*2, [pay, special, later]):
+            with self.subTest(twice=twice), self.assertRaisesRegex(ValueError, "twice"):
+                outcome(*twice)
+        self.assertEqual(outcome(dict(pay, ex="2027-01-14"), later), ("X", 1, 4_000_000))         # Ten sessions apart.
         for bad in ([e("dividend", "2027-01-04", cash=5)], [e("dividend", "2027-02-02", cash=5)], [e("dividend", "2027-01-18", cash=5)],
                     [pay, e("split", "2027-01-20", (2, 1))], [e("takeover", "2027-01-12", (0, 1), 5), pay], [e("split", "2027-01-20", (2, 1), 5)],
                     [e("dividend", "2027-01-20")], [e("merger", "2027-01-20", (1, 1), 0, "X")], [e("other", "2027-01-20")],

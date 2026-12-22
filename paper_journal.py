@@ -81,7 +81,10 @@ class Journal:
                 now = v1.check_time(self.clock())
                 if records and now < datetime.fromisoformat(records[-1]["saved"]):
                     raise ValueError("The computer's clock has moved back. Fix it before saving")
-                event = make(self._history(records), now)
+                history = self._history(records)
+                event = make(history, now)
+                if audit is not None:  # An incomplete trail is never saved.
+                    check_audit(history, event, *(json.loads(v1.encode(x)) for x in (saved_inputs, audit)))
                 content = {"inputs": None, "audit": None}
                 for name, value in (("inputs", saved_inputs), ("audit", audit)):
                     if value is not None:
@@ -114,6 +117,10 @@ class Journal:
 
     def miss(self, day, reason):
         return self._append(lambda h, now: rules.miss(h, day, reason, now))
+
+    def review(self, holding, finding, evidence):
+        """Required before a decision when a holding has had no real price for more than 60 days."""
+        return self._append(lambda h, now: rules.review(h, holding, finding, evidence, now))
 
     def note(self, about, text):
         """A correction or comment. It never changes the record it refers to."""
@@ -159,20 +166,22 @@ class Journal:
             if e["kind"] == "note":
                 continue
             day, now = datetime.fromisoformat(e["day"]).date(), datetime.fromisoformat(r["saved"])
-            if e["kind"] != "missed" and r["inputs"] not in stored or r["audit"] and r["audit"] not in stored:
+            if e["kind"] in ("decision", "rebalance") and r["inputs"] not in stored or r["audit"] and r["audit"] not in stored:
                 raise ValueError("Saved inputs are missing")
             data = json.loads(stored[r["inputs"]]) if r["inputs"] else None
             if e["kind"] == "decision":
                 again = rules.decide(past, day, data, source=e["source"], captured=datetime.fromisoformat(e["captured"]), now=now)
             elif e["kind"] == "rebalance":
                 again = rules.execute(past, day, data["opens"], data["actions"], observed=now, source=e["source"])
+            elif e["kind"] == "review":
+                again = rules.review(past, e["about"], e["finding"], e["evidence"], now)
             else:
                 again = rules.miss(past, day, e["reason"], now)
             if v1.encode(again) != v1.encode(e):
                 raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
             if r["audit"]:
                 check_audit(past, e, data, json.loads(stored[r["audit"]]))
-            elif e["kind"] != "missed":
+            elif e["kind"] in ("decision", "rebalance"):
                 unaudited += 1
             past.append(e)
         return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
@@ -186,15 +195,24 @@ def check_audit(past, event, data, audit):
         same = len(listed) == len(data) and all(
             r["id"] in listed and all(r[k] == listed[r["id"]][k] for k in ("symbol", "issuer", "sector", "kind", "listed")) for r in data)
         bars = {r["symbol"]: r["raw"] for r in data}
-        same = same and all(bars[s].get(d) == [0, 0] for s, found in audit["halts"].items() for d in found)
+        same = same and all(bars[s].get(d) == [0, 0] and isinstance(why, str) and why.strip() for s, found in audit["halts"].items() for d, why in found.items())
+        # The other way round too: a day without trading needs a halt notice or the provider's own zero-volume bar.
+        shown = {(s, d) for s, found in audit["halts"].items() for d in found} | {
+            (b["symbol"], b["session"]) for b in audit["rejected"] if b["adjustment"] == "raw" and b["reason"] == "no volume"}
+        same = same and all((s, d) in shown for s, found in bars.items() for d, bar in found.items() if bar == [0, 0])
+        same = same and not any(bars[s] for s in audit["refused"])
         same = same and all(bars[b["symbol"]].get(b["session"], [0, 0]) == [0, 0] for b in audit["rejected"] if b["adjustment"] == "raw")
     else:
         opening = v1.schedule(day)["opening"].date()
-        again = inputs.actions_from(audit["prices"], audit["events"], inputs.mark_days(past), opening)
+        days, opens = inputs.mark_days(past), data["opens"]
+        again = inputs.actions_from(audit["prices"], audit["events"], days, opening)
+        # Every holding that kept its identity and has an opening price must have been compared with its last price.
+        compared = {k for k in days if k in opens and again.get(k, {}).get("into", k) == k}
+        inputs.one_each(opens, {**rules._labels(past, "symbols"), **audit["renamed"]})
         marks = next((e["marks"] for e in reversed(past) if e["kind"] == "rebalance"), {})
         revised = {k for k, p in audit["prices"].items() if p["raw"][0] != marks[k]}
-        same = (v1.encode(again) == v1.encode(data["actions"]) and set(audit["revised"]) == revised
-                and all(p["raw"][1] == data["opens"][k] for k, p in audit["prices"].items()))
+        same = (v1.encode(again) == v1.encode(data["actions"]) and set(audit["revised"]) == revised and set(audit["prices"]) == compared
+                and all(p["raw"][1] == opens[k] for k, p in audit["prices"].items()))
     if not same:
         raise ValueError(f"The audit trail for the {event['kind']} of {day} does not lead to its saved inputs")
 
