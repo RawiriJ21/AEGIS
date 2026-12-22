@@ -22,6 +22,7 @@ import test_breadth
 from test_regime_reconciliation import calendar
 from aegis import Bar
 import regimes
+from scripts import breakout_math
 from swing import levels
 from swing.scoring import regime
 
@@ -346,6 +347,45 @@ class Findings(unittest.TestCase):
         recent = [100]*29+[102]
         self.assertEqual(label(recent), "bullish")
         self.assertEqual(label([200]*70+recent), "mixed")
+
+
+class Interpretation(unittest.TestCase):
+    """Fixtures from the review of c8683f8, long and short."""
+    def replay(self, bars):
+        for side, series, t in (("long", bars, (10003, 9953, 10053)),
+                                ("short", mirrored(bars), (9997, 10047, 9947))):
+            r = engine(idea(side, *t, series), series)["exit_30"]
+            yield r, series, 1 if side == "long" else -1, t
+
+    def test_entry_already_inside_is_not_a_retest_and_reward_exceeds_risk(self):
+        bars = [[0, 10000, 10006, 9990, 9992, 100], [1, 9992, 9994, 9940, 9945, 100]]
+        for r, series, sign, (trigger, stop, target) in self.replay(bars+[quiet(i, 9945) for i in range(2, 40)]):
+            entry = round(r["entry_reference"]*100)
+            self.assertFalse(r["beyond_trigger_at_entry"])
+            self.assertTrue(all(sign*(p-trigger) < 0 for b in series[1:] for p in b[1:5]))
+            self.assertTrue(breakout_math.seen_inside(series, 1, sign, trigger))
+            self.assertIsNone(breakout_math.retested(series, r, sign, trigger))
+            self.assertEqual((sign*(target-entry), sign*(entry-stop)), (61, 39))
+
+    def test_retest_counts_only_entries_beyond_and_only_while_open(self):
+        def result(*rest):
+            found = {breakout_math.retested(s, r, sign, t[0]) for r, s, sign, t in self.replay(after_break(*rest))}
+            self.assertEqual(len(found), 1)
+            return found.pop()
+        away = [1, 10005, 10008, 10004, 10006, 100]
+        def path(*rest):
+            bars = [[0, 10000, 10006, 9999, 10005, 100], away, *rest]
+            bars += [quiet(i, 10010) for i in range(len(bars), 60)]
+            found = {breakout_math.retested(s, r, sign, t[0]) for r, s, sign, t in self.replay(bars)}
+            self.assertEqual(len(found), 1)
+            return found.pop()
+        self.assertTrue(result())                                       # 100.02 trades in the entry minute
+        self.assertFalse(path())
+        self.assertTrue(path([2, 10006, 10007, 10003, 10006, 100]))     # exactly at the level counts
+        self.assertFalse(path([2, 10040, 10055, 10030, 10050, 100], [3, 10050, 10050, 9990, 10000, 100]))
+        self.assertIsNone(path([2, 10040, 10055, 9999, 10050, 100]))    # target and level in one minute
+        self.assertFalse(path([2, 10060, 10065, 9999, 10050, 100]))     # target gap leaves at the open
+        self.assertTrue(path([2, 9950, 9960, 9940, 9950, 100]))         # gap stop went through the level
 
 
 class Totals(unittest.TestCase):

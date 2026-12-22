@@ -45,6 +45,30 @@ def session(rng, push, near):
     return bars, upper, lower
 
 
+def seen_inside(bars, entry, sign, trigger):
+    """Was price at or inside the level at any point in the window? Counts entries already inside.
+
+    The window runs from the entry bar for up to 30 bars, ends with the data and ignores exits."""
+    return any(sign*(b[3 if sign == 1 else 2]-trigger) <= 0 for b in bars[entry:entry+HOLD])
+
+
+def retested(bars, trade, sign, trigger):
+    """Did price come back to the level while the trade was open? Only for entries beyond the level.
+
+    None means the question does not apply, or a target exit in the same minute hides the order."""
+    entry, end = trade["entry_minute"], trade["exit_minute"]
+    if not trade["beyond_trigger_at_entry"]:
+        return None
+    def touched(b):
+        return sign*(b[3 if sign == 1 else 2]-trigger) <= 0
+    if any(touched(b) for b in bars[entry:end]):
+        return True
+    # A target gap exits at the open. Otherwise the last minute's order is unknown for a target.
+    if trade["exit_reason"] == "target" and touched(bars[end]):
+        return False if sign*(bars[end][1]-round(100*trade["exit_reference"])) >= 0 else None
+    return touched(bars[end])
+
+
 def part(job):
     seed, count, push, near = job
     rng, rows = random.Random(seed), []
@@ -61,12 +85,12 @@ def part(job):
                 if m["status"] != "modelled":
                     continue
                 sign, i = (1 if side == "long" else -1), m["signal_minute"]
-                later = bars[i+1:i+1+HOLD]
                 rows.append((rule, side, dict(
                     gross=10000*m["gross_usd"]/m["entry_reference"], net=10000*m["net_usd"]/m["entry_reference"],
                     r=m["net_r"], cost_r=m["costs_usd"]/m["risk_usd"], reason=m["exit_reason"],
                     inside=sign*(bars[i][4]-trigger) <= 0,
-                    back=any(sign*(b[3 if sign == 1 else 2]-trigger) <= 0 for b in later),
+                    beyond=m["beyond_trigger_at_entry"], seen=seen_inside(bars, i+1, sign, trigger),
+                    retest=retested(bars, m, sign, trigger),
                     vwap=quant_study.measure("SIM", side, bars[:i+1], [], "", None)["signed_distance_bps"])))
     return rows
 
@@ -108,7 +132,12 @@ def simulated(paths, seed):
 
     print("\n2. False breakouts happen by chance · same fair market")
     print(f"Break minute closes back on or inside the level · {share([x['inside'] for x in control])}")
-    print(f"Price returns to the level within 30 minutes of entry · {share([x['back'] for x in control])}")
+    print(f"Price at or inside the level at some point in the next 30 minutes, entries inside included · "
+          f"{share([x['seen'] for x in control])}")
+    beyond = [x["retest"] for x in control if x["beyond"]]
+    known = [x for x in beyond if x is not None]
+    print(f"Entered beyond the level · {share([x['beyond'] for x in control])} · {len(beyond)} trades")
+    print(f"Of those, price came back to the level while the trade was open · {share(known)} · {len(beyond)-len(known)} unclear")
     print("\n3. Session VWAP mostly repeats 'close beyond the level'")
     for where, trades in (("mid-range", control), ("10c from the level", pick(close, "exit_30", "long"))):
         for name, inside in (("beyond", False), ("inside", True)):
@@ -153,10 +182,11 @@ def costs_and_holding():
         real = max(4, 100/price)+6
         table.append((f"USD {price}", "10.0", f"{real:.1f}", f"{real-10:.1f}"))
     aligned(table)
-    print("\n8. Target and stop · range w, entry d past the level · no edge, no time cap")
+    print("\n8. Target and stop · range w, entry d past the level, negative is inside")
+    print("Hit rates assume no edge, no time limit and exits filled exactly at the levels")
     table = [("Entry past level", "Reward / risk", "Fair hit rate", "Needed after costs", "Extra")]
     w = 150
-    for d in (0, 5, 15, 30):
+    for d in (-15, 0, 5, 15, 30):
         fair = (w+d)/(2*w)
         table.append((f"{d} bp of {w}", f"{(w-d)/(w+d):.2f}", f"{fair:.1%}", f"{fair+10/(2*w):.1%}", f"{10/(2*w):.1%}"))
     aligned(table)
