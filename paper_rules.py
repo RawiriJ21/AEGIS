@@ -33,6 +33,15 @@ def _months():
     return [d for i, d in enumerate(DAYS[:-1]) if d >= FIRST and d.month != DAYS[i+1].month]
 
 
+def marks_window(window):
+    """When opening prices may be recorded: once that day's data is final, and for five sessions after it.
+
+    The decision is already frozen, so waiting for the finished daily bar adds no hindsight.
+    """
+    i = DAYS.index(window["opening"].date())
+    return close(DAYS[i])+BUFFER, close(DAYS[i+5])+BUFFER
+
+
 def rank(window, rows):
     """Score = adjusted close 21 sessions ago / adjusted close 252 sessions ago - 1. Highest first.
 
@@ -45,12 +54,12 @@ def rank(window, rows):
     for row in rows:
         if set(row) != FIELDS or not all(isinstance(row[k], str) and row[k].strip() for k in ("id", "symbol", "issuer", "sector")) or row["kind"] not in KINDS:
             raise ValueError("Unexpected listing fields")
-        key, listed = row["id"], date.fromisoformat(row["listed"])
+        key, listed = row["id"], date.fromisoformat(row["listed"]) if row["listed"] else None
         if key in ids or row["symbol"] in symbols:
             raise ValueError("Duplicate identity")
         ids.add(key)
         symbols.add(row["symbol"])
-        if listed > window["decision"] or not set(row["raw"]) <= days or not set(row["adjusted"]) <= ends:
+        if (listed and listed > window["decision"]) or not set(row["raw"]) <= days or not set(row["adjusted"]) <= ends:
             raise ValueError("Data outside the permitted dates")
         good = {d: v for d, v in row["raw"].items() if len(v) == 2 and all(map(v1.positive, v))}
         last = good.get(str(window["decision"]))
@@ -62,7 +71,7 @@ def rank(window, rows):
         elif row["kind"] == "unknown":
             out[key] = "type unknown"
             untyped.append(liquidity)
-        elif listed > window["start"]:
+        elif listed and listed > window["start"]:
             out[key] = "short history"
         elif set(good) != days or set(row["adjusted"]) != ends or not all(map(v1.positive, row["adjusted"].values())):
             out[key] = "incomplete data"
@@ -130,8 +139,11 @@ def miss(history, day, reason, now):
     """Log a month without a rebalance. Holdings carry on unchanged. It cannot be used to dodge a decision."""
     w, plan, _ = _due(history, day)
     planned = v1.protected(w)
-    after = w["ready"] if planned else close(w["opening"].date())+BUFFER if plan else w["opening"]
-    if v1.check_time(now) < after:
+    if planned:
+        early = v1.check_time(now) < w["ready"]
+    else:
+        early = v1.check_time(now) <= marks_window(w)[1] if plan else v1.check_time(now) < w["opening"]
+    if early:
         raise ValueError("The month can still be completed")
     if not planned and reason not in MISSES:
         raise ValueError("Expected one of: " + ", ".join(MISSES))
@@ -179,8 +191,9 @@ def execute(history, day, opens, actions, *, observed, source):
     w, plan, last = _due(history, day)
     if plan is None:
         raise ValueError("No frozen decision")
-    if not w["opening"] <= v1.check_time(observed) <= close(w["opening"].date())+BUFFER:
-        raise ValueError("Outside the opening window")
+    first, final = marks_window(w)
+    if not first <= v1.check_time(observed) <= final:
+        raise ValueError("Outside the window for recording opening prices")
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Missing source")
     ranked = [key for key, _ in plan["ranking"]]
@@ -345,7 +358,7 @@ def demo():
             opens.pop("ID0100")
         if n == 2:
             opens.pop("ID0300")
-        history.append(execute(history, day, opens, actions, observed=w["opening"], source="invented"))
+        history.append(execute(history, day, opens, actions, observed=marks_window(w)[0], source="invented"))
     return history
 
 

@@ -65,6 +65,7 @@ experiment ID, a pass mark set first and unseen dates.
 | One missing price stops both books | One or two of 500 large stocks probably leave each month, mostly through takeovers. This is an estimate | Explicit rules for takeovers, mergers, splits, dividends and halts |
 | A missed month stops the test for good | The April 2027 decision is blocked, so it would end there | Log the miss, carry the holdings, continue |
 | One listing with a short history stops the ranking | New listings happen every month | Leave it out with a stated reason |
+| Opening prices had to be recorded within an hour of that day's close | Our own data rule says prices are only final after that hour | Record them from that point, for up to five sessions. The decision is already frozen |
 | 5% yearly funding on a book that borrows nothing | It makes both books look about 5% a year worse | Kept as the original result, with a no-funding case beside it |
 
 ## When something goes wrong
@@ -112,7 +113,7 @@ that is acceptable, broker fees and currency costs. In a small account, 100 posi
 ## Before it can start
 
 **First decision: from 1 January 2027 at 11:00 until 5 January at 03:30**, New Zealand time, if every box below is ticked.
-Opening prices are then recorded on 5 January between 03:30 and 11:00. If any box is open, the first decision moves to
+Opening prices are then recorded any time from 5 January at 11:00 to 12 January at 11:00, once that day's data is final. If any box is open, the first decision moves to
 30 January at 11:00. Nothing is rushed or backfilled to save the date.
 
 - [ ] Rawiri approves these rules.

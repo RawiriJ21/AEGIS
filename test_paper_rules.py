@@ -36,7 +36,7 @@ class Case(unittest.TestCase):
 
     def execute(self, day, opens=None, actions=None):
         opens = {k: 10_000_000 for k in self.needed()} if opens is None else opens
-        self.h.append(p.execute(self.h, day, opens, actions or {}, observed=v1.schedule(day)["opening"], source="invented"))
+        self.h.append(p.execute(self.h, day, opens, actions or {}, observed=p.marks_window(v1.schedule(day))[0], source="invented"))
         return self.h[-1]
 
     def run_month(self, day):
@@ -63,6 +63,7 @@ class Ranking(unittest.TestCase):
     def test_every_exclusion_has_a_reason(self):
         self.rows[0].update(listed=str(self.w["end"]), adjusted={})
         self.rows[1]["raw"].pop(str(self.w["liquid"][0]))
+        self.rows[1]["listed"] = None
         self.rows[2]["raw"][str(DEC)] = [4_999_999, 5]
         self.rows[3]["adjusted"].pop(str(self.w["start"]))
         self.rows[4]["raw"][str(self.w["liquid"][9])] = [10_000_000, 0]
@@ -131,9 +132,9 @@ class Order(Case):
             p.miss(self.h, DEC, "deadline passed", w["opening"]-timedelta(seconds=1))
         self.decide(DEC)
         with self.assertRaisesRegex(ValueError, "still be completed"):
-            p.miss(self.h, DEC, "opening prices withheld", w["opening"])
+            p.miss(self.h, DEC, "opening prices withheld", p.marks_window(w)[1])
         with self.assertRaisesRegex(ValueError, "Expected one of"):
-            p.miss(self.h, DEC, "I disliked the list", w["opening"]+timedelta(days=1))
+            p.miss(self.h, DEC, "I disliked the list", w["opening"]+timedelta(days=30))
         self.execute(DEC)
         with self.assertRaisesRegex(ValueError, "next month"):
             p.miss(self.h, DEC, "deadline passed", w["opening"]+timedelta(days=1))
@@ -169,8 +170,9 @@ class Order(Case):
 
     def test_opening_window(self):
         self.decide(DEC)
-        w = v1.schedule(DEC)
-        for when in (w["opening"]-timedelta(seconds=1), w["opening"]+timedelta(days=1)):
+        first, final = p.marks_window(v1.schedule(DEC))
+        self.assertEqual([x.astimezone(v1.NZ).strftime("%d %b %H:%M") for x in (first, final)], ["05 Jan 11:00", "12 Jan 11:00"])
+        for when in (first-timedelta(seconds=1), final+timedelta(seconds=1)):
             with self.assertRaisesRegex(ValueError, "window"):
                 p.execute(self.h, DEC, {}, {}, observed=when, source="invented")
 
