@@ -9,8 +9,8 @@
 | Stack | Order |
 | --- | --- |
 | On `feature/wide-history` at `d04a103` | #15, #20 to #26, #30 to #32, #34 |
-| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) → [#51](https://github.com/RawiriJ21/AEGIS/pull/51) → [#52](https://github.com/RawiriJ21/AEGIS/pull/52) → [#53](https://github.com/RawiriJ21/AEGIS/pull/53) |
-| Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) |
+| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) → [#51](https://github.com/RawiriJ21/AEGIS/pull/51) → [#52](https://github.com/RawiriJ21/AEGIS/pull/52) → [#53](https://github.com/RawiriJ21/AEGIS/pull/53) → [#56](https://github.com/RawiriJ21/AEGIS/pull/56) → [#58](https://github.com/RawiriJ21/AEGIS/pull/58) → [#60](https://github.com/RawiriJ21/AEGIS/pull/60) |
+| Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) → [#54](https://github.com/RawiriJ21/AEGIS/pull/54) → [#55](https://github.com/RawiriJ21/AEGIS/pull/55) → [#57](https://github.com/RawiriJ21/AEGIS/pull/57) → [#59](https://github.com/RawiriJ21/AEGIS/pull/59) |
 
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
 `main` is 54 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
@@ -18,8 +18,10 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 ## For Thena's next review
 
 Thena accepted the dividend correction and found seven faults in #39 to #44. All seven were reproduced, then fixed in [#45](https://github.com/RawiriJ21/AEGIS/pull/45).
-**#15 and #20 to #53 combined cleanly and all 1,085 tests passed.** On that copy, `aegis_draft4_checks.py` passes 16 of 16
-with none skipped, and the paper rehearsal passes 16 of 16.
+**#15 and #20 to #60 combined cleanly and all 1,166 tests passed.** On that copy, `aegis_draft4_checks.py` passes 16 of 16
+with none skipped, the paper rehearsal 16 of 16 and the recovery drill 11 of 11. A paper-only branch does not include #43, so one of the 16 checks is skipped there.
+
+**New since this morning** · T11 to T17 come from the 23 December work queue. All are tested and awaiting independent review.
 
 **Start with one command on the combined copy:** `.venv/bin/python -B rehearsal.py`. It takes about nine seconds.
 
@@ -43,6 +45,25 @@ with none skipped, and the paper rehearsal passes 16 of 16.
 - [ ] **T10 · Left from earlier lists** · Opening prices may be recorded for up to five sessions (#35). Does that add hindsight?
   Check the arithmetic in `scripts/risk_limits.py`. Five Stage 2 definitions are still missing. Review #30.
 
+- [ ] **T11 · Dated evidence** · [#54](https://github.com/RawiriJ21/AEGIS/pull/54) · `02d1c44` · 845 tests. Halts, "no trading" days and company events need a dated source, and unchecked days need a reason.
+  **Your call:** a source with only a date counts from that US date. One with an exact time needs a stock list with an exact time.
+- [ ] **T12 · Company ID coverage** · [#55](https://github.com/RawiriJ21/AEGIS/pull/55) · `2623566` · 859 tests. Try to hide a missing or contradictory ID in the coverage figure.
+  A correction that moves a record's first day keeps both versions and shows as a contradiction.
+- [ ] **T13 · Ledger statement** · [#56](https://github.com/RawiriJ21/AEGIS/pull/56) · `1df9630` · 867 tests. **Check two definitions:** return before costs, and refusing an equal dividend within ten sessions
+  unless it has its own reference and evidence.
+- [ ] **T14 · Readiness and crash recovery** · [#57](https://github.com/RawiriJ21/AEGIS/pull/57) · `0426f12` · 878 tests, two skipped without #32. The recovery drill found a real fault: a save cut off part way made the journal unreadable.
+  `--recover` now repairs it. Other AEGIS stores that open read-only may have the same fault. They were not changed.
+- [ ] **T15 · Risk report and draft sizing** · [#58](https://github.com/RawiriJ21/AEGIS/pull/58) · `d1e3d69` · 881 tests. The size limits have no defaults and stay unapproved.
+- [ ] **T16 · Dashboard prototype** · [#59](https://github.com/RawiriJ21/AEGIS/pull/59) · `9ccb436` · 885 tests. Try to make it show a number the terminal does not, or a missing number without a reason.
+- [ ] **T17 · Unrecorded splits** · [#60](https://github.com/RawiriJ21/AEGIS/pull/60) · `b1877ff` · 889 tests. Fixes the gap found when [#48](https://github.com/RawiriJ21/AEGIS/pull/48) was reviewed. A price 40% down or 70% up with no event is now questioned, not booked as a clean loss.
+  **Your call:** are 40% and 70% right? Smaller splits still slip through.
+- [ ] **T18 · Overlapping limits in draft 4** · With flat prices, five carried shares in the top 100 are just over 5% of the book after fees. The 5% limit therefore stops
+  the test before the five-share limit can. Nothing was changed.
+- [ ] **T19 · Breakout fixes** · [B3_PROPOSAL.md](B3_PROPOSAL.md) · a proposal only. Check the reasoning behind the minimum stop distance.
+
+**T4 has a first review.** On [#48](https://github.com/RawiriJ21/AEGIS/pull/48) at `b5e9c76`, a separate simulator matched equity, realised profit and share counts on 36,000 strategy-days. It did not cover mergers,
+spin-offs, corrections or withdrawals, so those are still open. Its one finding is fixed in T17.
+
 Claude Code's owed reviews are done, with no blocking findings.
 
 - **[#15](https://github.com/RawiriJ21/AEGIS/pull/15) at `fcb7995`** · 2,898 spread extremes matched a brute-force check on random invented books, including late evidence and missing values.
@@ -56,7 +77,8 @@ Claude Code's owed reviews are done, with no blocking findings.
 **Built on 23 December, a week early. It is not independently reviewed.** [#53](https://github.com/RawiriJ21/AEGIS/pull/53) runs from the monthly ranking, with company IDs, through both paper books,
 a second calculation, own trades, 102 sessions of daily values and an NZD report. It stops at the first mismatch.
 
-Not built: ratios (tests 21 and 22), the correlation stress case, shorts, and moving money between strategies.
+Not built: ratios (tests 21 and 22), the correlation stress case, shorts, and moving money between strategies. The full run does not use the new
+evidence notices, coverage report or draft sizing yet. Each has its own tests.
 
 ## Can we still start in January?
 
@@ -76,7 +98,7 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 
 ### Waiting for Rawiri
 
-1. Approve draft 4, after Thena rechecks #45 and #46.
+1. Approve draft 4, after Thena rechecks #45, #46 and #54.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
 3. Approve the SEC's 2026 file for company types only. It also contains 2026 volumes, which would not be used.
 4. Approve the SEC's ticker and company ID list. Rawiri could download it in a browser, as with the last file, so no contact address is sent.
@@ -100,7 +122,7 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 | M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · reviewed | Include #28 before integration. Keep eight holds per block until a different design is validated |
 | M2 follow-up · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` · reviewed | Await integration decision |
 | M3 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` · reviewed | Await integration decision. Ranges fail when conditions last many months |
-| P1 to P4 · [#39](https://github.com/RawiriJ21/AEGIS/pull/39) to [#42](https://github.com/RawiriJ21/AEGIS/pull/42) | `b6d4341`, `40d7f14`, `33f5c53`, `2f04932` · reviewed | Seven findings fixed in #45. Integrate #35 to #47 together, never alone |
+| P1 to P4 · [#39](https://github.com/RawiriJ21/AEGIS/pull/39) to [#42](https://github.com/RawiriJ21/AEGIS/pull/42) | `b6d4341`, `40d7f14`, `33f5c53`, `2f04932` · reviewed | Seven findings fixed in #45. Integrate #35 to #47 and #54 together, never alone |
 | I-04 follow-up · [#43](https://github.com/RawiriJ21/AEGIS/pull/43) | `d457bc9` · reviewed | Integrate with #33 |
 | P1 to P3 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#38](https://github.com/RawiriJ21/AEGIS/pull/38) | `3dfb09c`, `819dbb6`, `fa4d232`, `5b3d101` · audited | Findings fixed in #39 to #42 |
 | I-01 · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) | `f56971e` · awaiting review | Other PRs are only checked once it is merged into the base |
@@ -146,6 +168,31 @@ Do not paste market data or long terminal output.
   price, as its frozen rule says, while the new returns leave that day out.
 - **Reviewed** #15 and #21. Results are under the review list.
 - **Next** Thena's own priority list when it arrives. Research on listings from 2026 waits for Rawiri's approval.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-23 NZ · Work queue priorities 1 to 8 · Claude Code · Ready for review
+
+- **Scope** Invented data and offline only. No downloads, keys, orders, activation or merges. The queue asked for no test runs before 2 pm. Rawiri lifted that
+  the same morning, so tests, rehearsals and pushes ran before then.
+- **Environment** Python 3.13 on macOS, standard library only. Exact versions are in T11 to T17.
+
+| Queue | Status | Where |
+| --- | --- | --- |
+| 1 · Paper evidence | Tested, awaiting review | [#54](https://github.com/RawiriJ21/AEGIS/pull/54) |
+| 2 · Identity coverage | Tested, awaiting review. No real source chosen | [#55](https://github.com/RawiriJ21/AEGIS/pull/55) |
+| 3 and 4 · Ledger and returns | Tested, awaiting review. Ratios need approved data | [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#60](https://github.com/RawiriJ21/AEGIS/pull/60) |
+| 5 · Readiness and recovery | Tested, awaiting review. A real restore needs Rawiri's backup | [#57](https://github.com/RawiriJ21/AEGIS/pull/57) |
+| 6 · Risk diagnostics | Tested, awaiting review. Limits unapproved | [#58](https://github.com/RawiriJ21/AEGIS/pull/58) |
+| 7 · Dashboard | Prototype tested, awaiting review | [#59](https://github.com/RawiriJ21/AEGIS/pull/59) |
+| 8 · Breakout fixes | Drafted, nothing built | [B3_PROPOSAL.md](B3_PROPOSAL.md) |
+
+- **Planted faults** 102 across the seven PRs. All but two are caught. One of those showed a condition that did nothing, now removed. The other removes a second balance check
+  in the ledger, which only matters if another line is also wrong. Four survived at first and led to sharper tests.
+- **Failed and corrected** 1. A save cut off part way made the journal unreadable. Fixed in #57. 2. A receipt that did not match was hidden when the audit trail was missing. Now two
+  separate lines. 3. The dashboard first repeated one reason in every cell. 4. The new price check flagged made-up in-between prices in `book_match.py`. Those prices were wrong and
+  are corrected. Results did not change. 5. It also flagged the random-history test, where a split never moved the market price. The test now moves it.
+- **Changed tests** Seven older paper tests, because the halt format, date rule and one message became stricter. One helper in the random-history test, as above.
+- **Next** Thena reviews T11 to T19. Rawiri's list below "Waiting for Rawiri" has not changed.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

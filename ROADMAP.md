@@ -21,8 +21,8 @@ finish it. Record a checkpoint before switching tasks or going offline.
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
 | First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
-| Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
-| Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52) | Her own checks agree with the second calculation |
+| Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
+| Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
 | Parallel | Integration | Rawiri decides the merge order for reviewed work | Combined tests pass after each step |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -108,7 +108,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   risk-adjusted returns. Review a dated one-month Treasury bill cash series
   and its conversion first. Do not infer daily drawdown from monthly marks.
   Design in [#44](https://github.com/RawiriJ21/AEGIS/pull/44). Returns, falls, turnover and paired gaps are built with invented data in [#49](https://github.com/RawiriJ21/AEGIS/pull/49),
-  NZD and stress cases in [#51](https://github.com/RawiriJ21/AEGIS/pull/51). **Still needed:** ratios, and approval of any real daily prices.
+  NZD and stress cases in [#51](https://github.com/RawiriJ21/AEGIS/pull/51). A statement that explains every change in value is in [#56](https://github.com/RawiriJ21/AEGIS/pull/56). **Still needed:** ratios, and approval of any real daily prices.
   Monthly momentum would need about 13 years before a Sharpe ratio can be shown.
 - [ ] **M5 · Calibration.** Wait for frozen forward forecasts with an event,
   horizon and earlier training cutoff. Check reliability and Brier skill
@@ -133,12 +133,12 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   IDs, exclusions, timestamps and corporate actions. Test incomplete feeds,
   renamed symbols and duplicates. Restrict reads to required sessions and
   reject forbidden dates before any network or file access. Built in [#36](https://github.com/RawiriJ21/AEGIS/pull/36) with
-  the provider locked. Types now need dated proof ([#40](https://github.com/RawiriJ21/AEGIS/pull/40)). An offline company ID reader is in [#47](https://github.com/RawiriJ21/AEGIS/pull/47). **Still needed:** the SEC's real ID and type lists, and a source for corporate actions.
+  the provider locked. Types now need dated proof ([#40](https://github.com/RawiriJ21/AEGIS/pull/40)). An offline company ID reader is in [#47](https://github.com/RawiriJ21/AEGIS/pull/47). Dated evidence rules are in [#54](https://github.com/RawiriJ21/AEGIS/pull/54) and a coverage report in [#55](https://github.com/RawiriJ21/AEGIS/pull/55). **Still needed:** the SEC's real ID and type lists, and a source for corporate actions.
 - [ ] **P3 · Durable journal.** Store immutable decisions privately before
   opening marks, check time again at commit, reject duplicate writers and
   test restart, backup and recovery. Version the read-only export for M1.
   Keep journal writes in the paper component. Anyone may maintain either side.
-  Built in [#37](https://github.com/RawiriJ21/AEGIS/pull/37). Audit trail and deadlines strengthened in [#41](https://github.com/RawiriJ21/AEGIS/pull/41).
+  Built in [#37](https://github.com/RawiriJ21/AEGIS/pull/37). Audit trail and deadlines strengthened in [#41](https://github.com/RawiriJ21/AEGIS/pull/41). A readiness report, recovery drill and repair for a cut-off save are in [#57](https://github.com/RawiriJ21/AEGIS/pull/57).
 - [ ] **P4 · Accounting.** Reconcile cash, splits, dividends, mergers, missing
   opens, halted names and exits including dropped holdings. Review [#15](https://github.com/RawiriJ21/AEGIS/pull/15)
   for dated recovery assumptions. Never treat a scenario as settled cash.
@@ -146,6 +146,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   Check sector and issuer concentration before reporting.
   Paper cash, mergers and halts are fixed in [#39](https://github.com/RawiriJ21/AEGIS/pull/39). Spin-offs no longer create cash ([#46](https://github.com/RawiriJ21/AEGIS/pull/46)).
   The account ledger is in [#48](https://github.com/RawiriJ21/AEGIS/pull/48), and [#50](https://github.com/RawiriJ21/AEGIS/pull/50) uses it to work out the paper test a second time.
+  Price moves that no event explains are questioned in [#60](https://github.com/RawiriJ21/AEGIS/pull/60).
 - [ ] **P5 · Activate only after approval.** Complete an end-to-end offline
   rehearsal. Record the frozen version and Rawiri's permitted inputs. The
   draft's first possible decision window is 1 January 2027 at 11 am through
@@ -176,6 +177,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **B3** · Before reopening, resolve F1 sub-cent precision, F4 tiny
   reversal risk and F5 EMA warm-up. Document the missing pre-open interval,
   time-aligned SPY, quotes, size, costs, halts and short availability.
+  Rules are proposed in [B3_PROPOSAL.md](B3_PROPOSAL.md). Nothing is built.
 - [ ] **B4** · Require a reason to expect an edge beyond costs, adequate
   independent dates, a predeclared rule, coverage checks and feasibility
   under the [audit criteria](https://github.com/RawiriJ21/AEGIS/pull/22/files).
@@ -186,6 +188,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **R1** · Started with invented data in [#52](https://github.com/RawiriJ21/AEGIS/pull/52) and [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Combine holdings and cash into one simulated account. Specify
   simultaneous signals, position limits, daily loss limits, correlated exposure,
   USD/NZD reporting and how idle days are handled. Reconcile to daily marks.
+  Exposure, concentration, stress and a draft position size are in [#58](https://github.com/RawiriJ21/AEGIS/pull/58). The limits need Rawiri's decision.
 - [ ] **R2** · Revisit swing, pairs and spread research when independent
   samples can answer the question. Model both legs, borrow and funding.
   Investigate carry separately with its own instruments and costs.
@@ -194,6 +197,7 @@ reserve closed independently. Do not share credentials or vendor archives.
   Track feed interruptions and stale data before live observation.
 - [ ] **R4** · Once engine outputs are stable, build a private local dashboard,
   alerts and daily briefs that reconcile to the terminal. Keep execution manual.
+  A read-only prototype with invented data is in [#59](https://github.com/RawiriJ21/AEGIS/pull/59).
 - [ ] **R5** · Consider options, FX and crypto only after US equities have a
   reliable paper workflow. Each market needs separate data, costs and controls.
 
