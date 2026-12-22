@@ -1,7 +1,7 @@
 """Permanent private journal for paper trading, and a full rehearsal in an invented market. Places no orders."""
 import argparse
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -64,8 +64,8 @@ class Journal:
     def history(self):
         return self._history(self.records())
 
-    def _append(self, make, saved_inputs=None, before=None):
-        """Work out the record while holding the only write lock. Check the clock again just before saving."""
+    def _append(self, make, saved_inputs=None, late=None, audit=None):
+        """Work out the record while holding the only write lock. `late(time)` is checked again just before saving."""
         with snapshots.database(self.folder, True) as db:
             db.isolation_level = None
             db.execute("PRAGMA synchronous=FULL")
@@ -82,32 +82,35 @@ class Journal:
                 if records and now < datetime.fromisoformat(records[-1]["saved"]):
                     raise ValueError("The computer's clock has moved back. Fix it before saving")
                 event = make(self._history(records), now)
-                content = None
-                if saved_inputs is not None:
-                    raw = v1.encode(saved_inputs).encode()
-                    content, packed = sha256(raw).hexdigest(), zlib.compress(raw, 9)
-                    db.execute("INSERT OR IGNORE INTO inputs VALUES (?,?,?)", (content, packed, sha256(packed).hexdigest()))
-                body = dict(event=event, inputs=content, previous=previous, saved=now.isoformat())
+                content = {"inputs": None, "audit": None}
+                for name, value in (("inputs", saved_inputs), ("audit", audit)):
+                    if value is not None:
+                        raw = v1.encode(value).encode()
+                        content[name], packed = sha256(raw).hexdigest(), zlib.compress(raw, 9)
+                        db.execute("INSERT OR IGNORE INTO inputs VALUES (?,?,?)", (content[name], packed, sha256(packed).hexdigest()))
+                body = dict(event=event, **content, previous=previous, saved=now.isoformat())
                 if event["kind"] == "decision":
                     body["regime"] = regime_note(datetime.fromisoformat(event["day"]).date())
                 payload = v1.encode(body)
                 digest = sha256(payload.encode()).hexdigest()
                 db.execute("INSERT INTO events VALUES (?,?,?)", (len(records)+1, payload, digest))
-                if before is not None and v1.check_time(self.clock()) >= before:
-                    raise ValueError("The US market opened before the decision was saved. Nothing was saved")
+                if late is not None and late(v1.check_time(self.clock())):
+                    raise ValueError("The deadline passed before the record was saved. Nothing was saved")
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
         return digest
 
-    def decide(self, day, rows, *, source, captured):
-        w = v1.schedule(day)
-        return self._append(lambda h, now: rules.decide(h, day, rows, source=source, captured=captured, now=now), rows, w["opening"])
+    def decide(self, day, rows, *, source, captured, audit=None):
+        opening = v1.schedule(day)["opening"]
+        return self._append(lambda h, now: rules.decide(h, day, rows, source=source, captured=captured, now=now), rows,
+                            lambda t: t >= opening, audit)
 
-    def execute(self, day, opens, actions, *, source):
+    def execute(self, day, opens, actions, *, source, audit=None):
+        final = rules.marks_window(v1.schedule(day))[1]
         return self._append(lambda h, now: rules.execute(h, day, opens, actions, observed=now, source=source),
-                            dict(opens=opens, actions=actions))
+                            dict(opens=opens, actions=actions), lambda t: t > final, audit)
 
     def miss(self, day, reason):
         return self._append(lambda h, now: rules.miss(h, day, reason, now))
@@ -120,27 +123,43 @@ class Journal:
             raise ValueError("No such record")
         return self._append(lambda h, now: dict(rule=rules.RULE, kind="note", about=about, text=text))
 
+    def audit(self, digest):
+        """The saved facts behind one record: stock list, evidence, requests, refused symbols and rejected bars."""
+        found = [r for r in self.records() if r["digest"] == digest]
+        if not found or not found[0]["audit"]:
+            raise ValueError("No audit trail for that record")
+        with snapshots.database(self.folder, False) as db:
+            return json.loads(self._stored(db)[found[0]["audit"]])
+
+    @staticmethod
+    def _stored(db):
+        stored = {}
+        for content, packed, digest in db.execute("SELECT content, payload, digest FROM inputs"):
+            raw = zlib.decompress(packed) if sha256(packed).hexdigest() == digest else b""
+            if sha256(raw).hexdigest() != content:
+                raise ValueError("Saved inputs are damaged or edited")
+            stored[content] = raw
+        return stored
+
     def verify(self, receipt=None):
-        """Recalculate every record from its saved inputs. A receipt noted earlier must still be in the chain."""
+        """Recalculate every record from its saved inputs, and check those inputs against the audit trail.
+
+        A receipt noted earlier must still be in the chain.
+        """
         records = self.records()
         if receipt is not None and receipt not in {r["digest"] for r in records}:
             raise ValueError("That receipt is not in this journal. Records were removed or replaced")
         if not records:
             return dict(records=0, receipt=None)
         with snapshots.database(self.folder, False) as db:
-            stored = {}
-            for content, packed, digest in db.execute("SELECT content, payload, digest FROM inputs"):
-                raw = zlib.decompress(packed) if sha256(packed).hexdigest() == digest else b""
-                if sha256(raw).hexdigest() != content:
-                    raise ValueError("Saved inputs are damaged or edited")
-                stored[content] = raw
-        past = []
+            stored = self._stored(db)
+        past, unaudited = [], 0
         for r in records:
             e, day = r["event"], None
             if e["kind"] == "note":
                 continue
             day, now = datetime.fromisoformat(e["day"]).date(), datetime.fromisoformat(r["saved"])
-            if e["kind"] != "missed" and r["inputs"] not in stored:
+            if e["kind"] != "missed" and r["inputs"] not in stored or r["audit"] and r["audit"] not in stored:
                 raise ValueError("Saved inputs are missing")
             data = json.loads(stored[r["inputs"]]) if r["inputs"] else None
             if e["kind"] == "decision":
@@ -151,26 +170,57 @@ class Journal:
                 again = rules.miss(past, day, e["reason"], now)
             if v1.encode(again) != v1.encode(e):
                 raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
+            if r["audit"]:
+                check_audit(past, e, data, json.loads(stored[r["audit"]]))
+            elif e["kind"] != "missed":
+                unaudited += 1
             past.append(e)
-        return dict(records=len(records), receipt=records[-1]["digest"])
+        return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
+
+
+def check_audit(past, event, data, audit):
+    """The saved evidence must lead to the saved inputs. `past` is the history before this event."""
+    day = datetime.fromisoformat(event["day"]).date()
+    if event["kind"] == "decision":
+        listed = {r["id"]: r for r in inputs.roster(audit["roster"], day, datetime.fromisoformat(event["captured"]))}
+        same = len(listed) == len(data) and all(
+            r["id"] in listed and all(r[k] == listed[r["id"]][k] for k in ("symbol", "issuer", "sector", "kind", "listed")) for r in data)
+        bars = {r["symbol"]: r["raw"] for r in data}
+        same = same and all(bars[s].get(d) == [0, 0] for s, found in audit["halts"].items() for d in found)
+        same = same and all(bars[b["symbol"]].get(b["session"], [0, 0]) == [0, 0] for b in audit["rejected"] if b["adjustment"] == "raw")
+    else:
+        opening = v1.schedule(day)["opening"].date()
+        again = inputs.actions_from(audit["prices"], audit["events"], inputs.mark_days(past), opening)
+        marks = next((e["marks"] for e in reversed(past) if e["kind"] == "rebalance"), {})
+        revised = {k for k, p in audit["prices"].items() if p["raw"][0] != marks[k]}
+        same = (v1.encode(again) == v1.encode(data["actions"]) and set(audit["revised"]) == revised
+                and all(p["raw"][1] == data["opens"][k] for k, p in audit["prices"].items()))
+    if not same:
+        raise ValueError(f"The audit trail for the {event['kind']} of {day} does not lead to its saved inputs")
 
 
 def take_decision(journal, day, stock_list, send, halts=None):
     """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider."""
-    w = v1.schedule(day)
-    listings = inputs.roster(stock_list, day, journal.clock())
-    reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock)
-    rows = inputs.ranking_rows(day, listings, reader, halts=halts)
-    return journal.decide(day, rows, source=stock_list["source"], captured=journal.clock()), reader.rejected
+    w, started = v1.schedule(day), journal.clock()
+    listings = inputs.roster(stock_list, day, started)
+    reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock, w["opening"])
+    rows, finished = inputs.ranking_rows(day, listings, reader, halts=halts), journal.clock()
+    audit = dict(reader.facts(), roster=stock_list, halts=halts or {}, started=started.isoformat(), finished=finished.isoformat())
+    return journal.decide(day, rows, source=stock_list["source"], captured=finished, audit=audit), reader.rejected
 
 
 def take_opening(journal, day, send, *, source, events=None, renamed=None):
-    """Fetch the opening prices for the frozen decision and rebalance both books."""
-    history = journal.history()
-    ready = rules.marks_window(v1.schedule(day))[0]
-    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, ready, journal.clock)
-    opens, actions, audit = inputs.opening_rows(day, history, reader, events, renamed)
-    return journal.execute(day, opens, actions, source=source), audit["revised"]
+    """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window."""
+    history, started = journal.history(), v1.check_time(journal.clock())
+    first, final = rules.marks_window(v1.schedule(day))
+    if rules._due(history, day)[1] is None:
+        raise ValueError("No frozen decision")
+    if not first <= started <= final:
+        raise ValueError("Outside the window for recording opening prices. No request was made")
+    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, first, journal.clock, final)
+    opens, actions, found = inputs.opening_rows(day, history, reader, events, renamed)
+    audit = dict(reader.facts(), **found, started=started.isoformat(), finished=journal.clock().isoformat())
+    return journal.execute(day, opens, actions, source=source, audit=audit), found["revised"]
 
 
 def rehearse():
@@ -210,16 +260,21 @@ def rehearse():
 
         def slow():
             """The bell rings between writing the record and committing it."""
-            times.append(w["ready"] if len(times) < 6 else w["opening"])
+            times.append(w["opening"] if times else w["ready"])
             return times[-1]
 
         clock["now"] = w["ready"]
+        rows = inputs.ranking_rows(dec, market.listings(), inputs.Reader(inputs.ranking_plan(dec), market, w["ready"], lambda: clock["now"]))
         late = Journal(root, slow)
-        refused("A save that runs past the opening bell is undone", lambda: take_decision(late, dec, stock_list(), market))
-        checks[-1] = (checks[-1][0], times[-1] == w["opening"] and checks[-1][1] and journal.records() == [])
+        refused("A save that runs past the opening bell is undone", lambda: late.decide(dec, rows, source="invented", captured=w["ready"]))
+        checks[-1] = (checks[-1][0], len(times) == 2 and checks[-1][1] and journal.records() == [])
         first = decide(dec)[0]
         refused("A second decision for the same month is refused", lambda: decide(dec))
-        size = len(journal.records())
+        size, asked = len(journal.records()), len(market.log)
+        clock["now"] = rules.marks_window(w)[1]+timedelta(hours=1)
+        refused("Late opening prices are refused before any request", lambda: take_opening(journal, dec, market, source="invented"))
+        checks[-1] = (checks[-1][0], checks[-1][1] and len(market.log) == asked)
+        clock["now"] = w["ready"]
         journal = Journal(root, lambda: clock["now"])
         opening(dec)
         checks.append(("Work continues after a restart", len(journal.records()) == size+1))
@@ -254,6 +309,7 @@ def rehearse():
         checks.append(("No request ever covered April 2026", not any(
             (d.year, d.month) == inputs.RESERVE for r, _, _ in market.log for d in DAYS if r.first <= d <= r.last)))
         checks.append(("Every result can be recalculated from saved inputs", journal.verify(first)["records"] == len(journal.records())))
+        checks.append(("Every decision and rebalance has an audit trail that leads to its inputs", journal.verify()["unaudited"] == 0))
 
         restored = Journal(root/"restored", lambda: clock["now"])
         with snapshots.database(restored.folder, True) as target, closing(sqlite3.connect(journal.path)) as source:
@@ -287,6 +343,8 @@ def main(argv=None):
         if args.verify is not None:
             result = journal.verify(args.verify or None)
             print(f"{result['records']} records recalculated and correct" if result["records"] else "The paper journal is empty")
+            if result.get("unaudited"):
+                print(f"{result['unaudited']} records have no audit trail")
             if result["receipt"]:
                 print(f"Latest receipt · {result['receipt']}")
         elif args.status:

@@ -1,0 +1,44 @@
+# Paper trading journal
+
+Private, on Rawiri's Mac, append only. **Not switched on.** It stores decisions and simulated prices. It cannot place orders.
+
+```bash
+.venv/bin/python -B paper_journal.py --rehearse
+.venv/bin/python -B paper_journal.py --status
+.venv/bin/python -B paper_journal.py --verify
+```
+
+## What each record keeps
+
+| Record | Inputs | Audit trail |
+| --- | --- | --- |
+| Decision | Every row the ranking used | The full stock list with its source, capture time and evidence, halts, requests made, refused symbols and rejected bars |
+| Opening prices | Opening prices and corporate actions | Raw, split and fully adjusted prices, dated events with evidence, changed past prices, requests, refusals and rejected bars |
+| Missed month | None | The reason |
+
+`--verify` recalculates every record from its inputs, then checks that the audit trail leads to those same inputs. Records without a
+trail are counted and shown. The provider's own files are not kept, so a wrong price that looked valid cannot be traced further back.
+
+## Deadlines
+
+The clock is checked before the first request, before every later request and again just before saving. If time runs out, nothing is
+saved and the month is logged as missed.
+
+## Why a receipt must leave this Mac
+
+The journal can show that a record was changed. On its own it cannot show **when** it was made, because it trusts the Mac's clock. It
+also cannot show that newer records were removed. Someone with full access could rebuild the whole file. A receipt held elsewhere
+closes both gaps.
+
+**After every record**
+
+1. Copy the 64-character receipt from `--verify`. It contains no holdings, prices or personal details.
+2. Post it with the decision date to the agreed pull request on GitHub. GitHub adds its own time.
+3. For a decision, do this **before the US market opens**. A later receipt does not prove the ranking was frozen in time.
+4. Before the next record, and after any restore, run `--verify RECEIPT` with the last posted receipt.
+
+**If the receipt is late or missing**, keep the record and say so in a journal note. Treat the month as "time not proven" and count it
+as a process failure. Never delete it, back-date it or repeat the decision.
+
+**Still to agree:** which pull request to use, and who may post. Posting needs Rawiri's approval. GitHub comments can be edited, so
+Thena or Rawiri should also keep the receipt somewhere else.
