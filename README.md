@@ -241,6 +241,32 @@ Use `--format json` for matched dates, counts, results after each omission
 in each window, and reasons for unresolved outcomes. In the matched JSON,
 `left` denotes the indicated tech subset and `right` denotes the other group.
 
+### Does the listing exchange explain the unknowns?
+
+```bash
+python -B listing_audit.py
+```
+
+This separate offline command reads the same three discovery windows. It has no
+refresh or reserve option and changes no rule, tolerance or strict result.
+
+- **Sessions** compares the daily open with the first regular minute's open
+  for all 24 stocks on every date, in whole cents. Stock-dates without a
+  09:30 bar are left out. **Candidates** counts strict unknown outcomes in the
+  original shortlist.
+- Listings are entered by hand and dated, since the snapshots do not record
+  them. PLTR counts as NYSE before 26 November 2024 and Nasdaq from then on.
+- **Variation explained** compares one rate per sector with one rate per
+  exchange. **Both** gives each exchange and sector pair its own rate.
+- SOFI is the only Nasdaq stock outside the tech proxy. The last check applies
+  the percentage gaps seen in Nasdaq tech to SOFI's lower price, where many
+  round to the same cent.
+
+One stock cannot separate sector from its own habits, and dates within a stock
+are not independent. The audit locates the mismatch. It cannot say which open
+is right. That needs the individual opening trades. Use `--format json` for
+each stock-date.
+
 ## 0.7.1 — Check market coverage and reliance on a few stocks
 
 Run both diagnostics offline with your saved pairs and breadth discovery
