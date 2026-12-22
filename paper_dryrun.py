@@ -13,6 +13,7 @@ import sys
 import time
 
 from aegis import NZ
+import company_ids
 import feeds
 import forward_paper as v1
 import market
@@ -123,8 +124,8 @@ def terminal(doc, listed, info):
     print("No returns or picks shown. Nothing saved. No orders.")
 
 
-def settle(listed, info, midas=None, notes=None):
-    """Use the SEC's quarterly file, then any notes made by a person."""
+def settle(listed, info, midas=None, notes=None, companies=None):
+    """Use the SEC's quarterly file, then its company list for IDs, then any notes made by a person."""
     as_of, info = info["created"] if info else None, dict(info, remarks=[])
     if midas:
         text, _ = universe_check.read_member(midas)
@@ -135,6 +136,9 @@ def settle(listed, info, midas=None, notes=None):
         listed = stock_list.settle(listed, found, as_of)
         if as_of and not stock_list.fresh(last, as_of):
             info["remarks"].append(f"The SEC file ends {(as_of.date()-last).days} days before the stock list, so it proves nothing about today's tickers")
+    if companies:
+        listed, problems = company_ids.identify(listed, companies, as_of)
+        info["remarks"].append(f"{len(problems):,} common stocks could not be matched to a company")
     if notes:
         listed, problems = stock_list.apply_notes(listed, json.loads(Path(notes).read_text()), as_of)
         info["remarks"] += ["Note not used · "+p for p in problems]

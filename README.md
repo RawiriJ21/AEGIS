@@ -82,6 +82,13 @@ with any 2026 data are refused.
 .venv/bin/python -B paper_dryrun.py --run --midas ~/Downloads/individual_security_2025_q4.zip --notes paper_notes.json
 ```
 
+Give each share a stable ID from its company number and share class, so a new or reused ticker cannot confuse two holdings.
+This uses invented companies only. The layout of the SEC's file is from memory and has not been checked against a real one.
+
+```bash
+.venv/bin/python -B company_ids.py --demo
+```
+
 Rehearse the whole process in an invented market. [PAPER_JOURNAL.md](PAPER_JOURNAL.md) explains what is kept and why receipts are posted elsewhere. It uses a temporary folder and places no orders.
 
 ```bash
