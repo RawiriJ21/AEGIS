@@ -22,7 +22,8 @@ finish it. Record a checkpoint before switching tasks or going offline.
 | --- | --- | --- | --- |
 | 1 | M2 · Follow-up | Independently check [#28](https://github.com/RawiriJ21/AEGIS/pull/28) on [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | Invalid session dates rejected, proportional profit factors withheld, 40/40 coverage cases reproduced |
 | 2 | M3 · Abstention and regimes | Review [#29](https://github.com/RawiriJ21/AEGIS/pull/29) on [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | Reconcile the exact random comparator and direct differences, including missing evidence |
-| Parallel | P1–P3 · Paper preparation | Review the [Step C draft](https://github.com/RawiriJ21/AEGIS/pull/21) and build the missing parts with fakes | Repeatable pre-open records, replay after restart and no protected data access |
+| 3 | P1 · Paper rules | Review version 2 in [#35](https://github.com/RawiriJ21/AEGIS/pull/35) on [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then Rawiri decides | Rules, exceptions and checks approved with a start date |
+| Parallel | P2–P3 · Paper preparation | Build the dated input reader and durable journal with fakes | Repeatable pre-open records, replay after restart and no protected data access |
 
 An open box is unfinished. Tick a build item only after its acceptance check
 passes and link the evidence in the handoff. A checked review or rehearsal
@@ -121,6 +122,9 @@ Keep M4 and real inputs outside this scope.
   adjusted closes T−252 and T−21 after selecting the liquid 500 by median
   60-session raw dollar volume and a $5 latest close. Rebalance the equal
   weight top 100 and equal weight 500 at the next regular open.
+  Version 2 is drafted in [#35](https://github.com/RawiriJ21/AEGIS/pull/35). It covers takeovers, halts, new listings and
+  missed months. **Awaiting Thena's review and Rawiri's decision.** Suggested
+  first decision is 30 January 2027 at 11 am to 2 February at 3.30 am NZDT.
 - [ ] **P2 · Dated inputs.** Preserve roster provenance, stable share-class
   IDs, exclusions, timestamps and corporate actions. Test incomplete feeds,
   renamed symbols and duplicates. Restrict reads to required sessions and
@@ -197,9 +201,9 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 **Proposed by Claude Code, 22 December 2026.** Rawiri approved all six the same day.
 
-- [ ] I-20261222-01 · Run the offline tests on GitHub for every PR · A failing commit was pushed to #26 and nothing stopped it · A PR with a failing test shows a red check · No keys or data needed · Approved 22 December 2026 · All PRs
-- [ ] I-20261222-02 · One status command for data age, last backup and the next paper deadline · Every refresh is manual, so stale data is easy to miss · Reports each source's age offline and flags anything overdue · None · Approved 22 December 2026 · R3, P5
-- [ ] I-20261222-03 · Backup and tested restore of the private data folder · Only the journal has a backup task today · A restored copy matches every checksum · Rawiri picks an encrypted location · Approved 22 December 2026 · P3
-- [ ] I-20261222-04 · Journal of Rawiri's own trading decisions, with reasons, costs and skips · It measures the decisions actually made · Entries feed the M1 ledger and are never edited after the outcome · M1 · Approved 22 December 2026 · R1
-- [ ] I-20261222-05 · Currency conversion and account fees in the cost model · A NZD account may pay more to convert than the 5 bp a side assumed now · Results shown in USD and NZD with dated fees · Rawiri's broker fee schedule · Approved 22 December 2026 · P4, R1
-- [ ] I-20261222-06 · One register of every study, its rule, verdict and number of versions tried · Parked ideas should not be retested by accident · Each past study has one row linked to its PR · None · Approved 22 December 2026 · M, B
+- [ ] I-20261222-01 · Run the offline tests on GitHub for every PR · A failing commit was pushed to #26 and nothing stopped it · A PR with a failing test shows a red check · No keys or data needed · Approved 22 December 2026 · All PRs · Built in [#30](https://github.com/RawiriJ21/AEGIS/pull/30). A passing run is shown. Tick after it is merged and a failing test has shown red
+- [x] I-20261222-02 · One status command for data age, last backup and the next paper deadline · Every refresh is manual, so stale data is easy to miss · Reports each source's age offline and flags anything overdue · None · Approved 22 December 2026 · R3, P5 · Built in [#32](https://github.com/RawiriJ21/AEGIS/pull/32)
+- [ ] I-20261222-03 · Backup and tested restore of the private data folder · Only the journal has a backup task today · A restored copy matches every checksum · Rawiri picks an encrypted location · Approved 22 December 2026 · P3 · Built in [#32](https://github.com/RawiriJ21/AEGIS/pull/32). Tick after Rawiri's first real backup to an encrypted drive
+- [x] I-20261222-04 · Journal of Rawiri's own trading decisions, with reasons, costs and skips · It measures the decisions actually made · Entries feed the M1 ledger and are never edited after the outcome · M1 · Approved 22 December 2026 · R1 · Built in [#33](https://github.com/RawiriJ21/AEGIS/pull/33)
+- [ ] I-20261222-05 · Currency conversion and account fees in the cost model · A NZD account may pay more to convert than the 5 bp a side assumed now · Results shown in USD and NZD with dated fees · Rawiri's broker fee schedule · Approved 22 December 2026 · P4, R1 · Built in [#31](https://github.com/RawiriJ21/AEGIS/pull/31). Tick after Rawiri supplies the broker's dated fees
+- [x] I-20261222-06 · One register of every study, its rule, verdict and number of versions tried · Parked ideas should not be retested by accident · Each past study has one row linked to its PR · None · Approved 22 December 2026 · M, B · Built in [#34](https://github.com/RawiriJ21/AEGIS/pull/34)
