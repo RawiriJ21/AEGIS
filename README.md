@@ -75,7 +75,7 @@ To settle which companies are US common stocks, download "2025 Q4" from the SEC'
 with any 2026 data are refused.
 
 ```bash
-.venv/bin/python -B paper_dryrun.py --run --midas ~/Downloads/individual_security_2025_q4.zip
+.venv/bin/python -B paper_dryrun.py --run --midas ~/Downloads/individual_security_2025_q4.zip --notes paper_notes.json
 ```
 
 Rehearse the whole process in an invented market. It uses a temporary folder and places no orders.

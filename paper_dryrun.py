@@ -84,14 +84,15 @@ def check(rows, listed, rejected):
         last = r["raw"].get(str(DAY))
         if r["raw"] and (last is None or last[0] >= 5_000_000):
             size[r["symbol"]] = rules.median(rules.Fraction(p*q) for p, q in r["raw"].values())
-    full = [r for r in rows if r["symbol"] in size and set(r["raw"]) == days and len(r["adjusted"]) == 2]
+    short = {r["symbol"] for r in rows if r["listed"] and date.fromisoformat(r["listed"]) > w["start"]}
+    full = [r for r in rows if r["symbol"] in size and r["symbol"] not in short and set(r["raw"]) == days and len(r["adjusted"]) == 2]
     ranked = sorted((size[r["symbol"]] for r in full if r["kind"] == "common"), reverse=True)
     cutoff = ranked[rules.POOL-1] if len(ranked) >= rules.POOL else 0
     large = {s for s, v in size.items() if v >= cutoff}
     complete = {r["symbol"] for r in full}
     doc = dict(answered=answered, asked=sum(k in ("common", "unknown") for k in kinds.values()), complete=len(full),
                large=len(large), untyped=sorted(s for s in large if kinds[s] == "unknown"),
-               gaps=sorted(large-complete), provisional=sum(kinds[s] == "common" for s in large), rejected=len(rejected),
+               gaps=sorted(large-complete-short-{s for s in large if kinds[s] == "unknown"}), short=sorted(large & short), provisional=sum(kinds[s] == "common" for s in large), rejected=len(rejected),
                no_prices=sorted(r["symbol"] for r in rows if r["kind"] in ("common", "unknown") and not r["raw"]), blocked=None)
     try:
         order, _ = rules.rank(w, rows)
@@ -118,11 +119,12 @@ def terminal(doc, listed, info):
     print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['complete']:,} complete · {doc['rejected']} bad bars left out")
     if doc["why"]:
         print("  Why · "+" · ".join(f"{k} {v:,}" for k, v in doc["why"].items()))
-    print(f"No prices at all · {len(doc['no_prices'])} · expected for companies listed during 2026")
+    print(f"No prices at all · {len(doc['no_prices'])} · expected for companies listed during 2026 · {', '.join(doc['no_prices']) or 'none'}")
     print(f"Symbols Alpaca does not know · {len(doc['refused'])} · {_some(doc['refused'])}")
     print(f"Busy enough for the top 500 · {doc['large']}")
     print(f"  Type unknown · {len(doc['untyped'])} · {', '.join(doc['untyped']) or 'none'}")
     print(f"  Missing history · {len(doc['gaps'])} · {', '.join(doc['gaps']) or 'none'}")
+    print(f"  Listed too recently, left out by the rules · {len(doc['short'])} · {', '.join(doc['short']) or 'none'}")
     print(f"  Common stock {'by name only, still to check' if not info.get('sec') else 'confirmed by the SEC file or a note'} · {doc['provisional']}")
     print(f"\nRanking with everything · {'worked' if doc['ranked'] else 'would stop · '+doc['blocked']}")
     print(f"Ranking once those names are settled · {'worked, '+str(doc['ranked_without'])+' stocks' if doc['ranked_without'] else 'still stops · '+doc['blocked_without']}")

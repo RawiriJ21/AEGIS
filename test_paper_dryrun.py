@@ -109,11 +109,23 @@ class Settling(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = sec_file(folder, [(world.symbol(i), "Stock") for i in range(520) if i not in (3, 4, 5, 6)])
             notes = Path(folder)/"notes.json"
-            notes.write_text(json.dumps({world.symbol(5): dict(kind="foreign", listed=None, evidence="invented")}))
+            notes.write_text(json.dumps({world.symbol(5): dict(kind="foreign", listed=None, evidence="invented"),
+                                         world.symbol(7): dict(kind="common", listed="2025-06-05", evidence="invented")}))
             with redirect_stdout(StringIO()) as out:
                 self.assertEqual(dry.main(["--demo", "--midas", str(path), "--notes", str(notes)]), 0)
         self.assertIn("Ranking with everything · worked", out.getvalue())
         self.assertIn("confirmed by the SEC file", out.getvalue())
+        self.assertIn(f"left out by the rules · 1 · {world.symbol(7)}", out.getvalue())
+
+    def test_the_real_notes_are_complete(self):
+        notes = json.loads(Path(dry.__file__).with_name("paper_notes.json").read_text())
+        rows = stock_list.apply_notes([self.listing(s, "unknown", s) for s in notes], notes)
+        self.assertEqual(len(rows), 29)
+        for row in rows:
+            with self.subTest(symbol=row["symbol"]):
+                self.assertIn(row["kind"], ("common", "reit", "depositary", "foreign"))
+                self.assertRegex(row["evidence"], r"https://\S+.* Checked 2026-12-22\.$")
+                self.assertTrue(row["listed"] is None or "2025-01-01" < row["listed"] <= "2025-12-31")
 
 
 class Limits(unittest.TestCase):
