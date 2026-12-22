@@ -13,7 +13,9 @@ from study_output import aligned
 
 NORMAL = NormalDist()
 # Fixed before the recorded run. Changing any of these makes a new check.
-SEED, REPEATS, DRAWN_REPEATS = 20261223, 8000, 3000
+# Check 1 used seed 20261223 and the usual block error. It failed one of 40 cells: uneven dates with 8
+# blocks covered 92.6%. Check 2 uses the leave-one-block-out error and a new seed. Cases are the same.
+CHECK, SEED, REPEATS, DRAWN_REPEATS = 2, 20261224, 8000, 3000
 SIZES, DRAWN_SIZES = (8, 24, 60), (24, 60)
 LOW, HIGH = 0.93, 0.97
 EDGE, SPREAD = 5.0, 100.0
@@ -107,7 +109,7 @@ def passed(rows):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.parse_args(argv)
-    print(f"AEGIS · Coverage of 95% ranges · seed {SEED} · {REPEATS} repeats · {DRAWN_REPEATS} for profit factor")
+    print(f"AEGIS · Coverage of 95% ranges · check {CHECK} · seed {SEED} · {REPEATS} repeats · {DRAWN_REPEATS} for profit factor")
     print(f"Blocks are the longer of {confidence.BLOCK} sessions and {confidence.PER_HOLD} holds. Pass mark {LOW:.0%} to {HIGH:.0%}")
     rows = run()
     table = [("Generated case", "Measure", "Blocks", "Shown", "Covered", "Too high", "Too low", "Result")]

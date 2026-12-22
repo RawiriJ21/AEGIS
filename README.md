@@ -397,6 +397,27 @@ case appears only when every unknown has limits with a stated reason.
 
 No strategy or archive is connected yet, and nothing is saved. Existing reports are unchanged.
 
+### How sure are we about a result?
+
+`confidence.py` adds 95% ranges to expectancy and profit factor. Results close together in time are not
+independent, so a block of sessions counts as one observation. A plan fixes the start date, longest
+hold, block length and random seed first. Each block is at least 20 sessions and at least eight times
+the longest hold.
+
+```sh
+.venv/bin/python confidence.py --demo
+.venv/bin/python confidence_check.py
+```
+
+- Expectancy needs eight blocks with trades. Profit factor needs 20. Below that the range is withheld.
+- The estimate itself still gives every scored date equal weight.
+- Unknown results are counted but are not inside the range.
+
+The second command takes about a minute. It generates results with a known answer and checks that the
+ranges contain it 93% to 97% of the time. **They do not work when market conditions persist for many
+months.** With year-long shocks the ranges hold the truth only about 30% of the time. A narrow range from
+one kind of market is not proof about another.
+
 ## 0.7.0 — Do related stocks converge after a divergence?
 
 Run this independent daily study from the project folder. The existing

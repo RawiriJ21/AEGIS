@@ -58,7 +58,11 @@ def grouped(days, size, count):
 
 
 def expectancy(blocks):
-    """The date-weighted mean, however unevenly the dates fall, with a Student t range over occupied blocks."""
+    """The date-weighted mean with a Student t range over occupied blocks.
+
+    The error comes from leaving out one block at a time. With equal blocks it is the usual block error.
+    With uneven ones the usual error runs small, which failed the first recorded check.
+    """
     n, dates = sum(b[0] > 0 for b in blocks), sum(b[0] for b in blocks)
     result = dict(value=None, low=None, high=None, occupied=n, empty=len(blocks)-n, withheld=None)
     if not dates:
@@ -66,7 +70,8 @@ def expectancy(blocks):
     mean = result["value"] = fsum(b[1]-b[2] for b in blocks)/dates
     if n < MIN_BLOCKS:
         return dict(result, withheld=f"Fewer than {MIN_BLOCKS} occupied blocks")
-    width = quantile(n-1)*sqrt(n/(n-1)*fsum((b[1]-b[2]-mean*b[0])**2 for b in blocks))/dates
+    shifts = (((b[1]-b[2]-mean*b[0])/(dates-b[0]))**2 for b in blocks if b[0])
+    width = quantile(n-1)*sqrt((n-1)/n*fsum(shifts))
     return dict(result, low=mean-width, high=mean+width)
 
 
