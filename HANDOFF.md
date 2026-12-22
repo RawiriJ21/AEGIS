@@ -36,6 +36,13 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
+### 2026-12-22 · M1, M2 · Claude Code · In progress
+
+- Rawiri approved building M1 and M2 on 22 December 2026, offline and on generated data, in separate PRs.
+  Stop for review before M3.
+- Branches `feature/trade-ledger` from `d04a103`, then `feature/confidence-ranges` on top of it.
+- Next: M1 schema, payoff measures and tests.
+
 ### 2026-12-22 · DOC1 · Thena · Ready for independent check
 
 - **Branch** `feature/project-roadmap` from `feature/wide-history` at `d04a103`.
