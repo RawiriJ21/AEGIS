@@ -411,10 +411,12 @@ capacity. Repeated or conflicting candidates are refused.
 
 `book_ledger.py` keeps cash, holdings and results for several strategies, recalculated from one list of events. Money owed cannot be
 spent, old prices are marked provisional, and nothing is shown unless the books balance exactly. Invented data only.
+`book_returns.py` adds returns, falls and turnover. Days without real prices are left out, never counted as 0%.
 [BOOK_DESIGN.md](BOOK_DESIGN.md) has the rules.
 
 ```bash
 .venv/bin/python -B book_ledger.py --demo
+.venv/bin/python -B book_returns.py --demo
 ```
 
 `payoffs.py` turns a ledger into expectancy, average win and loss, win rate beside its break-even rate,

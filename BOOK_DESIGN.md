@@ -77,7 +77,7 @@ books independently from the journal's saved prices and events. Any difference a
 
 | Measure | Definition |
 | --- | --- |
-| Time-weighted return | Chain each day's return, with each deposit or withdrawal valued just before it lands |
+| Time-weighted return | Chain each day's return, with each deposit or withdrawal counted from the start of its day. Withheld from any point where money moves while a price is missing |
 | Money result | Final equity less net deposits. Always shown beside the return, because the two can disagree |
 | Gap to benchmark | Main figure: average paired gap for each period. Also the ratio of the two final values |
 | Drawdown | Close-to-close fall from the highest earlier close, starting value included |
@@ -159,7 +159,7 @@ Write these first. Each has an answer that can be checked by hand, and each need
 
 1. P4 ledger and checks, tests 1-6, 14-15 and 19-20. **Built with invented data** in `book_ledger.py`.
 2. Independent match with the paper rehearsal, tests 17-18.
-3. Returns, drawdown and turnover, tests 7-11 and 16.
+3. Returns, drawdown and turnover, tests 7-11 and 16. **Built with invented data** in `book_returns.py`.
 4. Currency, joining #31, test 12.
 5. Stress cases, test 13.
 6. Ratios and ranges last, tests 21-22. They are the least useful for the first years.
