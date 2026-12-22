@@ -13,7 +13,7 @@ import regimes
 import sessions
 from study_output import aligned
 
-DAYS = tuple(d for d in sessions.DAYS if d <= date(2025, 12, 31))
+DAYS = tuple(d for d in sessions.DAYS if date(2020, 1, 1) <= d <= date(2025, 12, 31))
 # Daily volatilities. Market, two styles, ten sectors, one stock. All log drifts cancel, so
 # every price is a fair game and every stock has a market beta of one.
 MARKET, STYLE, SECTOR, OWN = 0.011, 0.005, 0.006, 0.013
