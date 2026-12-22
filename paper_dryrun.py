@@ -73,70 +73,79 @@ def listings():
     return stock_list.build(*(feeds.download(feeds.LISTING_HOST, path) for path in feeds.LISTING_PATHS))
 
 
-def check(rows, rejected):
-    """The strict result, and a separate diagnostic with unresolved names set aside. Scores are never shown."""
-    w = window()
-    full, unresolved, out = rules.screen(w, rows)
-    stop = rules.blocking(full, unresolved)
-    asked = {r["symbol"]: bool(r["raw"]) for r in rows if r["kind"] in ("common", "unknown")}
-    symbols = {r["id"]: r["symbol"] for r in rows}
-    doc = dict(asked=len(asked), answered=sum(asked.values()), complete=len(full), rejected=len(rejected), blocking=len(stop),
-               untyped=sorted(s for _, s, why, _ in stop if why == "type unknown" and asked[s]),
-               gaps=sorted(s for _, s, why, _ in stop if why != "type unknown" and asked[s]),
-               silent=sorted(s for _, s, _, _ in stop if not asked[s]),
-               short=sorted(symbols[k] for k, why in out.items() if why == "short history"),
-               ranked=0, blocked=None, diagnostic=0, diagnostic_blocked=None)
-    aside = {key for key, _, _, _ in stop}
-    for name, reason, some in (("ranked", "blocked", rows), ("diagnostic", "diagnostic_blocked", [r for r in rows if r["id"] not in aside])):
-        try:
-            doc[name] = len(rules.rank(w, some)[0])
-        except ValueError as exc:
-            doc[reason] = str(exc)
+def view(rows):
+    """What stops this ranking, if anything. Scores are never shown."""
+    full, unresolved, out = rules.screen(window(), rows)
+    stop, silent = rules.blocking(full, unresolved), {r["id"] for r in rows if not r["raw"]}
+    doc = dict(complete=len(full), stop={u[0] for u in stop}, ranked=0, blocked=None,
+               silent=sorted(s for k, s, _, _ in stop if k in silent),
+               untyped=sorted(s for k, s, why, _ in stop if k not in silent and why == "type unknown"),
+               gaps=sorted(s for k, s, why, _ in stop if k not in silent and why != "type unknown"),
+               short=sorted(r["symbol"] for r in rows if out.get(r["id"]) == "short history"))
+    try:
+        doc["ranked"] = len(rules.rank(window(), rows)[0])
+    except ValueError as exc:
+        doc["blocked"] = str(exc)
     return doc
 
 
+def check(rows, likely):
+    """The strict result, then a separate diagnostic that trusts names and old lists and sets the rest aside."""
+    asked = [bool(r["raw"]) for r in rows if r["kind"] in ("common", "unknown")]
+    guessed = [dict(r, kind=likely[r["symbol"]]) for r in rows]
+    strict, guess = view(rows), view(guessed)
+    rest = view([r for r in guessed if r["id"] not in guess["stop"]])
+    return dict(asked=len(asked), answered=sum(asked), strict=strict, guess=guess, rest=rest)
+
+
 def terminal(doc, listed, info):
-    kinds = Counter(r["kind"] for r in listed)
-    names = lambda key: f"{len(doc[key])} · {', '.join(doc[key]) or 'none'}"
+    kinds, likely = (Counter(r[k] for r in listed) for k in ("kind", "likely"))
+    names = lambda found: f"{len(found)} · {', '.join(found) or 'none'}"
+    strict, guess, rest = doc["strict"], doc["guess"], doc["rest"]
     print(f"\nStock list · made {info['created'].astimezone(NZ):%d %b %Y %H:%M} NZ · {len(listed):,} listings · {info['tests']} test entries left out")
-    aligned([("Type", "Listings")]+[(k, f"{kinds[k]:,}") for k in rules.KINDS])
-    print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['complete']:,} complete · {doc['rejected']:,} bars left out")
+    aligned([("Type", "Proven", "Likely")]+[(k, f"{kinds[k]:,}", f"{likely[k]:,}") for k in rules.KINDS])
+    for line in info.get("remarks", ()):
+        print(line)
+    print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['rejected']:,} bars left out")
     if doc["why"]:
         print("  Why · "+" · ".join(f"{k} {v:,}" for k, v in doc["why"].items()))
-    print(f"Symbols Alpaca does not know · {names('refused')}")
-    print(f"Listed too recently, left out by the rules · {names('short')}")
-    print("\nUnresolved and possibly large enough for the top 500")
-    print(f"  Type unknown · {names('untyped')}")
-    print(f"  Sessions missing · {names('gaps')}")
-    print(f"  No prices at all · {names('silent')}")
-    print(f"\nSTRICT RESULT · {'complete, '+str(doc['ranked'])+' stocks ranked' if doc['ranked'] else 'BLOCKED · '+doc['blocked']}")
-    if not doc["ranked"]:
-        rest = f"the other listings rank {doc['diagnostic']} stocks" if doc["diagnostic"] else "the other listings still cannot rank · "+doc["diagnostic_blocked"]
-        print(f"Diagnostic only, not a usable ranking · with those {doc['blocking']} set aside, {rest}")
+    print(f"Symbols Alpaca does not know · {names(doc['refused'])}")
+    if strict["ranked"]:
+        print(f"\nSTRICT RESULT · complete, {strict['ranked']} stocks ranked")
+    else:
+        print(f"\nSTRICT RESULT · BLOCKED · {len(strict['stop']):,} unresolved listings could change the 500"+("" if strict["stop"] else " · "+strict["blocked"]))
+        print(f"  Type not proven {len(strict['untyped']):,} · sessions missing {len(strict['gaps']):,} · no prices at all {len(strict['silent']):,}")
+        print("\nDIAGNOSTIC ONLY · not a usable ranking · trusts names and old lists, then sets aside what is still unclear")
+        for title, key in (("Type unclear", "untyped"), ("Sessions missing", "gaps"), ("No prices at all", "silent"), ("Listed too recently", "short")):
+            print(f"  {title} · {names(guess[key])}")
+        print(f"  The other listings {'rank '+str(rest['ranked'])+' stocks, so the steps work' if rest['ranked'] else 'still cannot rank · '+rest['blocked']}")
     print("\nToday's stock list was used with past prices, so this tests the plumbing and nothing else.")
     print("No returns or picks shown. Nothing saved. No orders.")
 
 
 def settle(listed, info, midas=None, notes=None):
     """Use the SEC's quarterly file, then any notes made by a person."""
+    as_of, info = info["created"].date() if info else None, dict(info, remarks=[])
     if midas:
         text, _ = universe_check.read_member(midas)
         found, _ = universe_check.read_midas(text)
         last = max(d for days in found.values() for d in days)
         if last != LAST:
             raise ValueError(f"Expected the SEC file for October to December 2025. This one ends {last}")
-        listed, info = stock_list.settle(listed, found), dict(info, sec=True)
+        listed = stock_list.settle(listed, found, as_of)
+        if as_of and not stock_list.fresh(last, as_of):
+            info["remarks"].append(f"The SEC file ends {(as_of-last).days} days before the stock list, so it proves nothing about today's tickers")
     if notes:
-        listed = stock_list.apply_notes(listed, json.loads(Path(notes).read_text()))
+        listed, problems = stock_list.apply_notes(listed, json.loads(Path(notes).read_text()), as_of)
+        info["remarks"] += ["Note not used · "+p for p in problems]
     return listed, info
 
 
 def run(send, listed, clock=lambda: datetime.now(timezone.utc)):
     requests = plan()
     reader = inputs.Reader(requests, send, window()["ready"], clock)
-    listed = [{k: v for k, v in r.items() if k != "name"} for r in listed]
     rows = inputs.ranking_rows(DAY, listed, reader, requests)
-    return dict(check(rows, reader.rejected), refused=reader.refused, why=dict(reader.why.most_common()))
+    return dict(check(rows, {r["symbol"]: r["likely"] for r in listed}), rejected=len(reader.rejected), refused=reader.refused, why=dict(reader.why.most_common()))
 
 
 def fake():
@@ -147,7 +156,7 @@ def fake():
     names[3], names[4], names[5], names[6] = "Invented Fund", "Invented REIT Common Stock", "Invented Ltd Common Shares", "Invented Ordinary Shares"
     head = "Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares\n"
     other = "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol\n"
-    end = "File Creation Time: 1222202603:01|||||||\n"
+    end = "File Creation Time: 1231202522:01|||||||\n"
     one = head+"".join(f"{world.symbol(i)}|{names[i]}|Q|N|N|100|{'Y' if i == 3 else 'N'}|N\n" for i in range(300))+"ZTEST|Invented test|Q|Y|N|100|N|N\n"+end
     two = other+"".join(f"{world.symbol(i)}|{names[i]}|N|{world.symbol(i)}|N|100|N|{world.symbol(i)}\n" for i in range(300, 520))+end
     return world, one.encode(), two.encode()
@@ -181,7 +190,7 @@ def main(argv=None):
             doc = run(send, listed)
             print(f"AEGIS · Dry run as if on {DAY} · {send.calls} price requests, {send.retries} repeated · {time.monotonic()-started:.0f} seconds")
         terminal(doc, listed, info)
-        return 0 if doc["ranked"] else 2
+        return 0 if doc["strict"]["ranked"] else 2
     except KeyboardInterrupt:
         print("Interrupted. Nothing was saved.", file=sys.stderr)
     except (ValueError, OSError) as exc:

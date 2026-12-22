@@ -27,7 +27,8 @@ EVENTS = ("split", "dividend", "spin", "merger", "takeover")
 TICK = Fraction(100)  # Allow for prices rounded to USD 0.0001.
 PAGES, PAUSE = 60, 0.35
 REFUSALS = 25  # More than this suggests a fault in the request, not odd symbols.
-ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence"}
+ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence", "checked"}
+MAX_AGE = 100  # Days between the evidence for a type and the stock list.
 
 
 class Request(NamedTuple):
@@ -171,7 +172,10 @@ class Alpaca:
 
 
 def roster(doc, day, now):
-    """A dated stock list with a reason for every classification."""
+    """A dated stock list with a reason for every classification.
+
+    Old evidence, or a common stock known only by its symbol, is treated as an unknown type. Symbols get reused.
+    """
     w = v1.schedule(day)
     if not isinstance(doc, dict) or set(doc) != {"schema", "source", "captured", "rows"} or doc["schema"] != 1:
         raise ValueError("Unexpected stock list format")
@@ -186,7 +190,14 @@ def roster(doc, day, now):
             raise ValueError(f"No evidence for the type of {row['symbol']}")
     if len({r["symbol"] for r in doc["rows"]}) != len(doc["rows"]) or len({r["id"] for r in doc["rows"]}) != len(doc["rows"]):
         raise ValueError("Duplicate listing")
-    return doc["rows"]
+    captured = v1.datetime.fromisoformat(doc["captured"]).astimezone(NY).date()
+    rows = []
+    for row in doc["rows"]:
+        age = (captured-date.fromisoformat(row["checked"])).days if row["checked"] else None
+        if row["kind"] != "unknown" and (age is None or not -2 <= age <= MAX_AGE or (row["kind"] == "common" and row["id"] in (row["symbol"], "SYMBOL-"+row["symbol"]))):
+            row = dict(row, kind="unknown")
+        rows.append(row)
+    return rows
 
 
 def ranking_rows(day, listings, reader, plan=None, halts=None):
