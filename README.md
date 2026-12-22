@@ -135,6 +135,31 @@ These hand-picked survivors and revised historical prices are exploratory.
 SPY does not control for differences in beta. Overlapping dates, assumed fills,
 borrow availability, margin and capital constraints preclude portfolio claims.
 
+### Is it the market, the stock list or the pick?
+
+The fairer controls table reuses the same events and date weights. Every
+earlier figure is unchanged.
+
+- **Basket** takes the same side in all stocks with complete holding bars on
+  the same entry and exit dates, equally weighted and including the stock that
+  signalled. **Pick** is the stock result less the basket. It asks whether the
+  breakout chose well from this list, which SPY cannot answer because the list
+  itself was chosen with hindsight.
+- **Hedged** adds an equal-dollar SPY position on the opposite side and charges
+  both legs. Read it before Δ. Δ compares two positions on the same side, so
+  their costs nearly cancel and doubling them hardly changes it. Returns are in
+  basis points of the stock leg. Halve them for the gross exposure of both legs.
+- **95%** treats each 20-session calendar block as one observation, with a
+  Student t range on the number of blocks holding a closed signal. Below eight
+  blocks no range is shown. In 600 simulated markets with no edge, shared
+  factors and persistent volatility, these ranges held the true gross value
+  92% to 96% of the time in every trend and side. They do not adjust for
+  reading many rows or for having inspected this archive already.
+- **Unknown** separates signals too close to the archive end from missing bars.
+
+The equal-dollar hedge does not match beta. The JSON holds each event's basket
+and hedged result under `channel.events` and the table under `channel.controls`.
+
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 
 ```bash
