@@ -22,7 +22,7 @@ HOST = "mba.tuck.dartmouth.edu"
 FOLDER = "/pages/faculty/ken.french/ftp/"
 FILES = {"momentum": "10_Portfolios_Prior_12_2_CSV.zip", "factors": "F-F_Research_Data_Factors_CSV.zip"}
 SOURCE = "french-long-history-v1"
-TITLE = "Average Value Weighted Returns -- Monthly"
+TITLE = "Value Weight Returns -- Monthly"
 GROUPS = ["Lo PRIOR", *(f"PRIOR {n}" for n in range(2, 10)), "Hi PRIOR"]
 FACTORS = ["Mkt-RF", "SMB", "HML", "RF"]
 # Factors start earlier. The extra months only feed the market state.
