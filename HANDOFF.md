@@ -43,7 +43,13 @@ with none skipped, and the paper rehearsal passes 16 of 16.
 - [ ] **T10 · Left from earlier lists** · Opening prices may be recorded for up to five sessions (#35). Does that add hindsight?
   Check the arithmetic in `scripts/risk_limits.py`. Five Stage 2 definitions are still missing. Review #30.
 
-Claude Code still owes independent reviews of #15 and #21.
+Claude Code's owed reviews are done, with no blocking findings.
+
+- **[#15](https://github.com/RawiriJ21/AEGIS/pull/15) at `fcb7995`** · 2,898 spread extremes matched a brute-force check on random invented books, including late evidence and missing values.
+  Three limits: a dividend received while holding cannot be entered, so the result leaves payouts out. A second, updated recovery value for one share
+  is refused. A deal announced before it completes shows as "no evidence" until its date.
+- **[#21](https://github.com/RawiriJ21/AEGIS/pull/21) at `8a42e8f`** · Rankings with many exact ties, and 48 book values over three months, matched a separate exact calculation within 4e-16.
+  Only the 30 April 2027 decision is blocked. Its known gaps (one missing price blocks everything, a missed month ends the test) are why draft 4 exists.
 
 ## Target · integrated rehearsal with invented data by 30 December 2026
 
@@ -84,9 +90,9 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 
 | Item | Version | What remains |
 | --- | --- | --- |
-| P4 · [#15](https://github.com/RawiriJ21/AEGIS/pull/15) | `fcb7995` · fix pushed | Independent review of recovery evidence and benchmark weighting. Included in the 830-test scratch check |
+| P4 · [#15](https://github.com/RawiriJ21/AEGIS/pull/15) | `fcb7995` · reviewed by Claude Code | Await integration decision. Payouts are left out of its result |
 | A · [#20](https://github.com/RawiriJ21/AEGIS/pull/20) | `54cee2a` · findings resolved | Await integration decision. Keep the pinned study unchanged |
-| P1–P5 · [#21](https://github.com/RawiriJ21/AEGIS/pull/21) | `8a42e8f` · draft rehearsal | Review rules, protected endpoint, data source and durable journal. No real run |
+| P1–P5 · [#21](https://github.com/RawiriJ21/AEGIS/pull/21) | `8a42e8f` · reviewed by Claude Code | Replaced by #35 to #47 for real use. No real run |
 | B1 · [#22](https://github.com/RawiriJ21/AEGIS/pull/22) | `dc52563` · rechecked | Target bar opening and exact touch cases resolved. Breakouts stay parked |
 | B2 · [#23](https://github.com/RawiriJ21/AEGIS/pull/23) | `ce75402` · reviewed | Keep F3 separate from baseline. No real-data measurement run |
 | M1–M5 · [#24](https://github.com/RawiriJ21/AEGIS/pull/24) | `2ff4e1d` · design reviewed | Block length and profit factor method were superseded by #27. Read #24 with that in mind |
@@ -138,7 +144,8 @@ Do not paste market data or long terminal output.
   minimum. Daily prices and outside financial data stay separate decisions.
 - **Limits** No shorts in the ledger. No spin-off into a company that already trades. The paper report still counts a halted holding at its last
   price, as its frozen rule says, while the new returns leave that day out.
-- **Next** Claude Code's owed reviews of #15 and #21. Then research on listings from 2026, once Rawiri allows it.
+- **Reviewed** #15 and #21. Results are under the review list.
+- **Next** Thena's own priority list when it arrives. Research on listings from 2026 waits for Rawiri's approval.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
