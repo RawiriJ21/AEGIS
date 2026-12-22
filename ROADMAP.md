@@ -20,9 +20,10 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| 1 | B1 · Breakout audit | Address the target-bar opening case on [#22](https://github.com/RawiriJ21/AEGIS/pull/22#pullrequestreview-6455601297) | Mirrored tests distinguish an opening retest, a gap exit and unknown wick order |
-| 2 | M1 · Common ledger | After Rawiri agrees, build the first part of [#24](https://github.com/RawiriJ21/AEGIS/pull/24#pullrequestreview-6455603687) offline | Six-date example reconciles, all cost cases share trades, original reports unchanged |
-| 3 | M2 · Confidence ranges | Use the reviewed M1 schema in a separate PR | Generated coverage passes and insufficient evidence suppresses the range |
+| 1 | M1 · Common ledger | Independent review of [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | Built. Six-date example reconciles, all cost cases share trades, original reports unchanged |
+| 2 | M2 · Confidence ranges | Then review [#27](https://github.com/RawiriJ21/AEGIS/pull/27), stacked on #26 | Built. Second declared coverage check passed 40 of 40. The first failed one |
+| 3 | B1 · Breakout audit | Recheck the target-bar opening fix on [#22](https://github.com/RawiriJ21/AEGIS/pull/22) at `dc52563` | Mirrored tests distinguish an opening retest, a gap exit and unknown wick order |
+| 4 | M3 · Abstention and regimes | **Do not start.** Rawiri asked for a review of M1 and M2 first | M1 and M2 reviewed, then Rawiri's go-ahead |
 | Parallel | P1–P3 · Paper preparation | Review the [Step C draft](https://github.com/RawiriJ21/AEGIS/pull/21) and build the missing parts with fakes | Repeatable pre-open records, replay after restart and no protected data access |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -60,33 +61,38 @@ Mark paused or blocked work explicitly. Move the next action up as work lands.
 [Performance proposal](https://github.com/RawiriJ21/AEGIS/pull/24/files) ·
 [Engineering review](https://github.com/RawiriJ21/AEGIS/pull/24#pullrequestreview-6455603687)
 
-**Recommended first scope** · M1 and M2 in separate PRs, generated inputs only.
-Review before M3. Keep the measurement engine independent of signal selection.
+**Approved by Rawiri, 22 December 2026** · M1 and M2 in separate PRs, generated
+inputs only. Stop for review before M3. A tick below means built and tested, not merged. Keep the measurement engine independent of signal selection.
 
-- [ ] **M1 · Decisions and payoffs.** Freeze decision facts with a stable
+- [x] **M1 · Decisions and payoffs.** Built in [#26](https://github.com/RawiriJ21/AEGIS/pull/26). Independent review pending. Freeze decision facts with a stable
   candidate ID, rule, evidence stage, US decision time, instrument, side and
   regime definition. Append later outcomes without rewriting a decision.
   Reconcile one row per candidate. Separate traded, abstained, no entry,
   unknown and capacity. Reject duplicate or conflicting IDs. Keep inspected,
   reserve and forward evidence separate. Report longs and shorts first.
-  - [ ] Use net basis points of entry value, equal weight per scored US date
+  - [x] Use net basis points of entry value, equal weight per scored US date
     and equal weights within date. Show per-trade results too. Account for
     empty dates, flats and unknowns. State when a bound cannot be justified.
-  - [ ] Report expectancy, average gain and loss, profit factor, non-flat
+  - [x] Report expectancy, average gain and loss, profit factor, non-flat
     win rate beside break-even, cost sensitivity and counts. Preserve the
     same trades under baseline, doubled baseline, one-cent spread stress
     and doubled stress. Never use a win-rate target to select a rule.
-  - [ ] Validate the #24 example. Date means are +11.67 and +1.67 bp at
+  - [x] Validate the #24 example. Date means are +11.67 and +1.67 bp at
     normal and doubled costs. Trade means are +6.50 and −3.50 bp. Test
     empty, all-flat, all-win, all-loss, mirrored and unknown cases. Verify
     output against a second calculation and leave existing reports intact.
-- [ ] **M2 · Uncertainty.** Fix the calendar anchor and block length in
+- [x] **M2 · Uncertainty.** Built in [#27](https://github.com/RawiriJ21/AEGIS/pull/27). Independent review pending. Fix the calendar anchor and block length in
   advance. Start with 20 scheduled sessions and specify longer blocks for
   longer holds. Preserve the date-weighted estimate when block occupancy
   differs. Withhold expectancy intervals below eight occupied blocks. Keep
   empty blocks in resampling and require at least 20 blocks for bootstrap
   intervals. Predeclare synthetic seeds, repetitions and dependence cases.
   Verify 93–97% empirical coverage for nominal 95% intervals before use.
+  - Settled by the checks · Blocks are the longer of 20 sessions and eight times
+    the longest hold. The error leaves out one block at a time. Profit factor uses
+    a studentised bootstrap, since plain percentiles were too narrow.
+  - Known limit · Conditions that persist for many months break the ranges.
+    With generated year-long shocks they held the truth about 30% of the time.
 - [ ] **M3 · Abstention and regimes.** Count losses avoided and wins missed
   together. Compare with random skips matched by date and side. Track capacity
   separately. Proposed daily and monthly label is `spy.sma200_slope.v1`.
@@ -144,7 +150,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 
 **Parked for performance testing.** Offline measurement repairs can proceed.
 
-- [ ] **B1** · Finish the opening-print retest correction in #22. Preserve
+- [x] **B1** · Opening-print retest corrected in #22 at `dc52563`. Independent recheck pending. Preserve
   the distinction between already inside, a retest while open and an
   ambiguous exit bar. Keep generated frequencies labelled synthetic.
 - [x] **B2** · Reviewed [#23](https://github.com/RawiriJ21/AEGIS/pull/23).
