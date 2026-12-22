@@ -20,9 +20,9 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| First | Integrated synthetic rehearsal, by 30 December | Join own trades, NZD reports and stress cases to the ledger. Then one command for all of it | It runs from ranking to NZD report and stops at the first mismatch |
+| First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
-| Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#50](https://github.com/RawiriJ21/AEGIS/pull/50) | Her own checks agree with the second calculation |
+| Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52) | Her own checks agree with the second calculation |
 | Parallel | Integration | Rawiri decides the merge order for reviewed work | Combined tests pass after each step |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -107,7 +107,8 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   overlapping positions. Report peak-to-trough drawdown, losing runs and
   risk-adjusted returns. Review a dated one-month Treasury bill cash series
   and its conversion first. Do not infer daily drawdown from monthly marks.
-  Design in [#44](https://github.com/RawiriJ21/AEGIS/pull/44). Returns, falls, turnover and paired gaps are built with invented data in [#49](https://github.com/RawiriJ21/AEGIS/pull/49). **Still needed:** NZD, stress cases, ratios.
+  Design in [#44](https://github.com/RawiriJ21/AEGIS/pull/44). Returns, falls, turnover and paired gaps are built with invented data in [#49](https://github.com/RawiriJ21/AEGIS/pull/49),
+  NZD and stress cases in [#51](https://github.com/RawiriJ21/AEGIS/pull/51). **Still needed:** ratios, and approval of any real daily prices.
   Monthly momentum would need about 13 years before a Sharpe ratio can be shown.
 - [ ] **M5 · Calibration.** Wait for frozen forward forecasts with an event,
   horizon and earlier training cutoff. Check reliability and Brier skill
@@ -182,7 +183,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 
 ## Later milestones and new ideas
 
-- [ ] **R1** · Combine holdings and cash into one simulated account. Specify
+- [ ] **R1** · Started with invented data in [#52](https://github.com/RawiriJ21/AEGIS/pull/52) and [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Combine holdings and cash into one simulated account. Specify
   simultaneous signals, position limits, daily loss limits, correlated exposure,
   USD/NZD reporting and how idle days are handled. Reconcile to daily marks.
 - [ ] **R2** · Revisit swing, pairs and spread research when independent
