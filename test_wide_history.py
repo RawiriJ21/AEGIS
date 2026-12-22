@@ -101,6 +101,29 @@ class Probe(unittest.TestCase):
         self.assertIn("unscheduled date (1) · 2018-12-05", text)
         self.assertIn("STOP · SPY matches", text)
 
+    def test_asof_compares_unrounded_prices_and_optional_fields_independently(self):
+        days = wide.CALENDAR[:5]
+        base = history("CELG", {days[1]: dict(n=11), days[2]: dict(vw=10.012),
+                                days[4]: dict(n=1)})
+        other = history("CELG", {days[0]: dict(c=10.001), days[1]: dict(n=12),
+                                 days[2]: dict(vw=10.013), days[3]: dict(vw=None),
+                                 days[4]: dict(n=True)})
+        equivalent = [bar | dict(c=10.0) for bar in base]
+        text, _ = self.probe(Provider({"CELG": base, ("CELG", "2016-12-30"): other,
+                                      ("CELG", "2025-12-31"): equivalent}))
+        self.assertIn("Dates differing from - (5) · " + wide.spans(days), text)
+        self.assertNotIn("differs with asof 2025-12-31", text)
+        self.assertEqual(text.count("PASS ·"), 4)
+
+    def test_asof_reports_rejected_rows_and_missing_dates_without_echoing_text(self):
+        first, second = wide.CALENDAR[:2]
+        base = history("WFM", {first: dict(o="unsafe-one")})
+        other = history("WFM", {first: dict(o="unsafe-two")})
+        del other[1]
+        text, _ = self.probe(Provider({"WFM": base, ("WFM", "2016-12-30"): other}), code=2)
+        self.assertIn(f"Dates differing from - (2) · {first}, {second}", text)
+        self.assertNotIn("unsafe", text)
+
     def test_asof_choice_can_be_the_only_working_setting(self):
         changes = {("TWTR", a): [] for a in ("-", "2025-12-31")}
         text, _ = self.probe(Provider(changes))
@@ -210,7 +233,9 @@ class Probe(unittest.TestCase):
         self.assertIn("Exit code 1", text)
         # One failed setting is still unfinished, even when a criterion already failed or another setting works.
         for changes in ({("FRC", "-"): feeds.FeedError("HTTP 400")}, {("FRC", "-"): feeds.FeedError("HTTP 400"), "SPY": []}):
-            self.probe(Provider(changes), code=1)
+            text, _ = self.probe(Provider(changes), code=1)
+            self.assertIn("asof 2016-12-30 · baseline unavailable", text)
+            self.assertNotIn("differs with asof", text)
         for error in (feeds.RateLimit("rate limited; try later"), feeds.ProviderUnavailable("Alpaca denied access.")):
             out, err = self.probe(Provider({"FRC": error}), code=1)
             self.assertEqual(out, "")

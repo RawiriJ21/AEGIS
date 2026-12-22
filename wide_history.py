@@ -50,6 +50,7 @@ NAMES = {
 # No mapping, a date when all six traded, and the end of the sample.
 ASOF = ("-", "2016-12-30", "2025-12-31")
 FIELDS = dict(o="open", h="high", l="low", c="close", v="volume")
+COMPARE = (*FIELDS, "n", "vw")
 PAGES = 10
 PAUSE = 0.4
 SHOWN = 20
@@ -103,12 +104,12 @@ def shown(item, key):
     return text if len(text) <= 24 else "too long to show"
 
 
-def bars(symbol, asof, paper):
-    """Return every dated raw row: a bar, or an Invalid record when it fails the ordinary checks."""
+def _read_series(symbol, asof, paper):
+    """Keep the original comparison fields in memory alongside the usual checked bars."""
     query = dict(symbols=symbol, timeframe="1Day", feed="sip", adjustment="raw", asof=asof,
                  start=f"{START}T00:00:00Z", end=sessions.close(END).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  sort="asc", limit=1000)
-    rows, seen = {}, set()
+    rows, original, seen = {}, {}, set()
     for _ in range(PAGES):
         time.sleep(PAUSE)
         raw = feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?" + urlencode(query), paper=paper)
@@ -126,13 +127,17 @@ def bars(symbol, asof, paper):
                 if (any((local.hour, local.minute, local.second, local.microsecond))
                         or not START <= day <= END or (rows and day <= next(reversed(rows)))):
                     raise ValueError
+                # make_bar rounds prices to cents and drops trade count and VWAP.
+                # Compare even rejected rows before display sanitisation. Keep missing
+                # fields distinct from nulls and booleans distinct from 0 and 1.
+                original[day] = {k: (type(item[k]) is bool, item[k]) for k in COMPARE if k in item}
                 try:
                     rows[day] = feeds.make_bar(day, [item[k] for k in FIELDS])
                 except (KeyError, feeds.FeedError):
                     rows[day] = Invalid(tuple(shown(item, k) for k in (*FIELDS, "n")), faults(item))
             token = data.get("next_page_token")
             if token is None:
-                return rows
+                return rows, original
             if not isinstance(token, str) or not 1 <= len(token) <= 2048 or not token.isprintable() or token in seen:
                 raise ValueError
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
@@ -140,6 +145,11 @@ def bars(symbol, asof, paper):
         seen.add(token)
         query["page_token"] = token
     raise feeds.FeedError("page limit reached")
+
+
+def bars(symbol, asof, paper):
+    """Return every dated bar or its Invalid record."""
+    return _read_series(symbol, asof, paper)[0]
 
 
 def examine(rows, final=END):
@@ -177,16 +187,18 @@ def names(paper):
         result[symbol] = {}
         for asof in ASOF:
             try:
-                series[asof] = bars(symbol, asof, paper)
+                rows, series[asof] = _read_series(symbol, asof, paper)
             except (feeds.RateLimit, feeds.ProviderUnavailable):
                 raise
             except feeds.FeedError as exc:
                 result[symbol][asof] = dict(error=str(exc))
                 continue
-            result[symbol][asof] = examine(series[asof], name.final)
-        for asof, rows in series.items():
-            if "-" in series:
-                result[symbol][asof]["same"] = rows == series["-"]
+            result[symbol][asof] = examine(rows, name.final)
+        if "-" in series:
+            base = series["-"]
+            for asof, observed in series.items():
+                differences = sorted(d for d in base.keys() | observed.keys() if base.get(d) != observed.get(d))
+                result[symbol][asof].update(same=not differences, differences=differences)
     return result
 
 
@@ -247,7 +259,12 @@ def show_after(name, r):
 
 def show_name(symbol, asof, r):
     name = NAMES[symbol]
-    print(f"\n{symbol} · {name.company} · {name.event}" + ("" if asof == "-" else f" · differs with asof {asof}"))
+    label = "" if asof == "-" else f" · asof {asof} · baseline unavailable"
+    if r.get("differences"):
+        label = f" · differs with asof {asof}"
+    print(f"\n{symbol} · {name.company} · {name.event}" + label)
+    if r.get("differences"):
+        print(f"  Dates differing from - ({len(r['differences'])}) · {spans(r['differences'])}")
     print(f"  Expected final {name.final} · {name.basis}")
     print(f"  Actual last bar {r['actual'] or 'none'}")
     if name.successor:
@@ -275,6 +292,7 @@ def report(spy, checked, assets):
     show_invalid("Invalid bars", s["invalid"])
 
     print("\n2. Delisted names · raw daily SIP")
+    print("Same as - compares dates, unrounded OHLC, volume, trade count and VWAP.")
     table = [("Name", "asof", "Result", "Bars", "Expected end", "Last bar", "Missing", "End gap", "Invalid", "After", "Inv after", "Same as -")]
     for symbol, settings in checked.items():
         for asof, r in settings.items():
