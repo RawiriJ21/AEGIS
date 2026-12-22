@@ -254,10 +254,10 @@ def mark_days(history):
 def compose(key, events, after, until):
     """What one old share became, from dated events in order. Payouts stay in cash until the rebalance.
 
-    `cash` is USD millionths per share held just before that event. A spin-off is recorded as the cash value of what
-    was received at its first regular price.
+    `cash` is USD millionths per share held just before that event. A spin-off gives `ratio` shares of the new company
+    `into` for each share held, plus any cash actually paid for fractions. Its shares are never treated as cash.
     """
-    shares, cash, into, seen = Fraction(1), Fraction(0), key, {}
+    shares, cash, into, seen, spun = Fraction(1), Fraction(0), key, {}, {}
     for e in sorted(events, key=lambda e: e["ex"]):
         if set(e) != EVENT or e["kind"] not in EVENTS or not isinstance(e["evidence"], str) or not e["evidence"].strip():
             raise ValueError(f"An event for {key} needs {', '.join(sorted(EVENT))}")
@@ -268,7 +268,7 @@ def compose(key, events, after, until):
             raise ValueError(f"{key} has an event after its shares were replaced")
         if day in seen:
             raise ValueError(f"{key} has two events on {day}. Record one combined event, so nothing is counted twice")
-        if kind in ("dividend", "spin") and any(e["cash"] == paid and DAYS.index(day)-DAYS.index(d) < REPEAT for d, paid in seen.items() if paid):
+        if kind == "dividend" and any(e["cash"] == paid and DAYS.index(day)-DAYS.index(d) < REPEAT for d, paid in seen.items() if paid):
             raise ValueError(f"{key} has the same payout twice within {REPEAT} sessions. Check whether it was recorded twice")
         seen[day] = e["cash"]
         top, bottom = e["ratio"]
@@ -276,20 +276,26 @@ def compose(key, events, after, until):
             raise ValueError(f"Invalid ratio or cash for {key}")
         fine = {"split": top > 0 and e["cash"] == 0 and e["into"] is None,
                 "dividend": top == bottom == 1 and e["cash"] > 0 and e["into"] is None,
-                "spin": top == bottom == 1 and e["cash"] > 0 and e["into"] is None,
+                "spin": top > 0 and isinstance(e["into"], str) and e["into"] not in ("", key, *spun),
                 "merger": top > 0 and isinstance(e["into"], str) and e["into"] not in ("", key),
                 "takeover": top == 0 and e["into"] is None}[kind]
         if not fine:
             raise ValueError(f"Those details do not fit a {kind} for {key}")
         cash += shares*e["cash"]
+        if kind == "spin":
+            spun[e["into"]] = shares*Fraction(top, bottom)
+            continue
         shares *= Fraction(top, bottom)
         if kind in ("merger", "takeover"):
             into = e["into"]
-    return dict(into=into, ratio=[shares.numerator, shares.denominator], cash=round(cash),
+    if into in spun:
+        raise ValueError(f"{key} was replaced by a company it also spun off. Record one combined event")
+    return dict({"spun": {k: [r.numerator, r.denominator] for k, r in spun.items()}} if spun else {},
+                into=into, ratio=[shares.numerator, shares.denominator], cash=round(cash),
                 evidence=" · ".join(f"{e['ex']} {e['kind']}: {e['evidence']}" for e in sorted(events, key=lambda e: e["ex"])))
 
 
-def _explained(key, action, p):
+def _explained(key, action, p, opens):
     """The dated events must agree with the provider's own adjusted prices. Any difference stops the run.
 
     Adjusted prices show that a payout happened, but not its size in dollars. Its size also depends on the
@@ -303,16 +309,22 @@ def _explained(key, action, p):
         raise ValueError(f"The provider shows a split of about {float(split):.4g} for {key}, but the dated events give {float(ratio):.4g}")
     growth = (all1/all0)/(split1/split0)
     paid = 1-1/growth  # Share of the price paid out.
+    if action.get("spun"):
+        if paid <= slack:
+            raise ValueError(f"The dated spin-off from {key} is not in the provider's adjusted prices")
+        if not set(action["spun"]) <= set(opens):
+            return  # The whole holding waits for the new shares to trade. Its size is checked then.
+        cash += sum(Fraction(*r)*opens[k] for k, r in action["spun"].items())
     if paid < -slack or (cash == 0 and paid > slack):
         raise ValueError(f"The provider shows a payout of about {float(paid):.2%} for {key} with no dated event")
     if cash and paid <= slack:
         if cash/raw0 > 2*slack:
             raise ValueError(f"The dated payout for {key} is not in the provider's adjusted prices")
     elif cash and not min(raw0, raw1*ratio)/2 <= cash/paid <= 2*max(raw0, raw1*ratio):
-        raise ValueError(f"The dated payout for {key} does not fit the provider's adjusted prices. Check its size")
+        raise ValueError(f"The dated {'spin-off' if action.get('spun') else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size")
 
 
-def actions_from(prices, events, days, opening):
+def actions_from(prices, events, days, opening, opens=None):
     """Corporate actions from saved prices and dated events. Repeating it later gives the same answer."""
     if odd := sorted(set(events)-set(days)):
         raise ValueError("Events for names that are not held · "+", ".join(odd[:5]))
@@ -321,7 +333,7 @@ def actions_from(prices, events, days, opening):
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
         try:
-            _explained(k, actions.get(k, same), p)
+            _explained(k, actions.get(k, same), p, opens or {})
         except ValueError as exc:
             problems.append(str(exc))
     if problems:
@@ -349,7 +361,8 @@ def opening_rows(day, history, reader, events=None, renamed=None):
     opening = v1.schedule(day)["opening"].date()
     actions = {k: compose(k, items, days[k], opening) for k, items in events.items() if items and k in days}
     replaced = {k for k, a in actions.items() if a["into"] != k}
-    ids = ({k for k, _ in plan["ranking"]} | set(days) | {a["into"] for a in actions.values() if a["into"]}) - replaced
+    ids = ({k for k, _ in plan["ranking"]} | set(days) | {a["into"] for a in actions.values() if a["into"]}
+           | {s for a in actions.values() for s in a.get("spun", ())}) - replaced
     # A name can be ranked before the open and gone by it. It then has no price, and the rules handle that.
     if missing := sorted(ids-set(symbols)):
         raise ValueError("No symbol for "+", ".join(missing[:5]))
@@ -369,7 +382,7 @@ def opening_rows(day, history, reader, events=None, renamed=None):
                 raise ValueError(f"No adjusted price for {s}. The month cannot be checked") from None
             if prices[k]["raw"][0] != last[0]["marks"][k]:
                 revised[k] = dict(session=str(past), frozen=last[0]["marks"][k], now=prices[k]["raw"][0])
-    actions = actions_from(prices, events, days, opening)
+    actions = actions_from(prices, events, days, opening, opens)
     return opens, actions, dict(prices=prices, events=events, renamed=dict(renamed or {}), revised=revised)
 
 
