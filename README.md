@@ -22,7 +22,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh** and **pairs.py --refresh** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh**, **pairs.py --refresh** and **wide_history.py --probe** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -71,6 +71,49 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## Wide sample, step 1 — Can Alpaca supply stocks that no longer trade?
+
+```bash
+python -B wide_history.py --probe
+```
+
+This is the probe in [WIDE_SAMPLE.md](WIDE_SAMPLE.md). It asks for paper keys at the
+hidden prompts, makes about 35 read-only requests and prints a summary. It saves
+nothing, so no archive changes. Prices stop at 31 December 2025.
+
+- **Calendar** compares SPY daily SIP bars from 4 January 2016 with the session list.
+- **Names** requests raw daily bars for TWTR, ATVI, SIVB, FRC, CELG and WFM and compares
+  them with each final trading date. There is no tolerance. It lists missing sessions,
+  missing sessions at the end, bars after trading ceased, and invalid bars before and
+  after that date. Sources for the dates are in [WIDE_PROBE.md](WIDE_PROBE.md).
+- **Invalid bars** are printed with their date, open, high, low, close, volume, trade count
+  and the check they failed. They are never removed, corrected or filled in.
+- **asof** decides which company a ticker refers to. The probe compares no mapping
+  (`-`), the end of 2016 when all six traded, and the end of 2025.
+- **Inactive list** asks Alpaca for US stocks marked inactive and looks for the six.
+  This uses `paper-api.alpaca.markets`. The key guard allows only that exact path
+  there, so account and order requests stay blocked.
+
+| Exit code | Meaning |
+| ---: | --- |
+| 0 | Every criterion passed |
+| 1 | The probe could not finish: a failed request, missing keys, a bad command or an interruption |
+| 2 | The probe finished, but a criterion failed |
+
+A pass covers six well-known names. It cannot prove that every delisted stock is
+available.
+
+### Check SEC files for a historical stock list
+
+```bash
+python -B universe_check.py --midas individual_security_2023_q1.zip --fails cnsfails202303a.zip
+```
+
+This offline check reads two public SEC files you have downloaded and saves nothing. It
+measures which stocks were listed and traded, how many can be tied to one company, and which
+unresolved names could still change a top-500 list. `--cutoff YYYY-MM-DD` ignores later facts.
+Results and rules are in [UNIVERSE_FEASIBILITY.md](UNIVERSE_FEASIBILITY.md).
 
 ## 0.7.3 — What happens when SPY falls?
 
@@ -2068,7 +2111,7 @@ Run `python -B market.py doctor` for one HTTPS request to Market History for AAP
 
 ## Session dates and offline replay
 
-The [NYSE schedule](https://www.nyse.com/trade/hours-calendars) covers scheduled US holidays and short sessions in 2020–2028. The historical calendar includes the 9 January 2025 closure. The calendar needs 21 supported sessions and cannot anticipate emergency closures. The expected date advances one hour after the scheduled New York close. This is a conservative buffer and providers may still be late. Auckland time is shown alongside the US session. Refresh again after the buffer if you ran too early.
+The [NYSE schedule](https://www.nyse.com/trade/hours-calendars) covers scheduled US holidays and short sessions in 2016–2028. The historical calendar includes the 5 December 2018 and 9 January 2025 closures. The calendar needs 21 supported sessions and cannot anticipate emergency closures. The expected date advances one hour after the scheduled New York close. This is a conservative buffer and providers may still be late. Auckland time is shown alongside the US session. Refresh again after the buffer if you ran too early.
 
 `scan` evaluates the latest stored run for the selected source against the expected session. A stale run will not pass as current. To replay a prior date explicitly, substitute a saved run number and a trading date with at least 20 preceding bars in that snapshot.
 

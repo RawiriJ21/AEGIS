@@ -38,6 +38,10 @@ class Feed(Protocol):
 
 
 ALPACA_HOST = "data.alpaca.markets"
+# This host also serves accounts and orders. Allow one exact read-only path, never a prefix.
+ASSETS_HOST = "paper-api.alpaca.markets"
+ASSETS_PATH = "/v2/assets?status=inactive&asset_class=us_equity"
+ASSETS_BYTES = 32 * 1024 * 1024
 
 
 SEC_HOST = "data.sec.gov"
@@ -56,9 +60,13 @@ def download(host, path, *, paper=None, sec_contact=None):
         headers["User-Agent"] += " " + sec_contact
         limit = (48 if "/companyfacts/" in path else 4) * 1024 * 1024
     if paper is not None:
-        if (host != ALPACA_HOST or not path.startswith(("/v2/stocks/bars?", "/v1beta1/news?", "/v1/corporate-actions?"))
-                or os.environ.get("SSLKEYLOGFILE")):
+        assets = (host, path) == (ASSETS_HOST, ASSETS_PATH)
+        market_data = host == ALPACA_HOST and path.startswith(
+            ("/v2/stocks/bars?", "/v1beta1/news?", "/v1/corporate-actions?"))
+        if not (assets or market_data) or os.environ.get("SSLKEYLOGFILE"):
             raise ProviderUnavailable("Blocked unsafe credential destination or TLS logging")
+        if assets:
+            limit = ASSETS_BYTES
         headers.update({"APCA-API-KEY-ID": paper[0], "APCA-API-SECRET-KEY": paper[1]})
     try:
         context = ssl.create_default_context()
@@ -75,6 +83,8 @@ def download(host, path, *, paper=None, sec_contact=None):
                     raise ProviderUnavailable("Alpaca denied access. Check paper credentials and news access.")
                 if path.startswith("/v1/corporate-actions?"):
                     raise ProviderUnavailable("Alpaca denied access. Check paper credentials and corporate actions access.")
+                if host == ASSETS_HOST:
+                    raise ProviderUnavailable("Alpaca denied access. Check paper credentials and asset list access.")
                 if "feed=sip" in path:
                     raise ProviderUnavailable("Alpaca denied access. Check paper credentials and historical SIP access.")
                 raise ProviderUnavailable("Alpaca denied access. Check paper credentials and IEX access.")
