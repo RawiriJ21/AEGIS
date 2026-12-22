@@ -55,6 +55,7 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Merger or takeover | The cash part is owed until its payment is recorded. Its share of the cost is the cash divided by the old holding's last real value. The rest of the cost moves to the new shares |
 | Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value |
 | No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
+| Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two payouts are entered as one |
 | Missed rebalance | Holdings carry on. The holding period gets longer. It is one result, not two |
 | Shorts | Out of scope until borrow costs have a dated source |
 
@@ -156,7 +157,7 @@ Write these first. Each has an answer that can be checked by hand, and each need
 
 ## Build order
 
-1. P4 ledger and checks, tests 1-6, 14-15 and 19-20.
+1. P4 ledger and checks, tests 1-6, 14-15 and 19-20. **Built with invented data** in `book_ledger.py`.
 2. Independent match with the paper rehearsal, tests 17-18.
 3. Returns, drawdown and turnover, tests 7-11 and 16.
 4. Currency, joining #31, test 12.

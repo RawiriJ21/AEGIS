@@ -409,6 +409,14 @@ spread and SPY rules. Sharing code across strategies never retrains them.
 made, and the outcome is added later. Each row ends as traded, abstained, no entry, unknown or
 capacity. Repeated or conflicting candidates are refused.
 
+`book_ledger.py` keeps cash, holdings and results for several strategies, recalculated from one list of events. Money owed cannot be
+spent, old prices are marked provisional, and nothing is shown unless the books balance exactly. Invented data only.
+[BOOK_DESIGN.md](BOOK_DESIGN.md) has the rules.
+
+```bash
+.venv/bin/python -B book_ledger.py --demo
+```
+
 `payoffs.py` turns a ledger into expectancy, average win and loss, win rate beside its break-even rate,
 and profit factor. Each date with a scored trade counts once, and trades on that date share its weight.
 The plain per-trade average is shown next to it.
