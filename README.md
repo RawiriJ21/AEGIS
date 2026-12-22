@@ -151,10 +151,11 @@ earlier figure is unchanged.
   basis points of the stock leg. Halve them for the gross exposure of both legs.
 - **95%** treats each 20-session calendar block as one observation, with a
   Student t range on the number of blocks holding a closed signal. Below eight
-  blocks no range is shown. In 600 simulated markets with no edge, shared
-  factors and persistent volatility, these ranges held the true gross value
-  92% to 96% of the time in every trend and side. They do not adjust for
-  reading many rows or for having inspected this archive already.
+  blocks no range is shown. They are approximate. Returns can overlap a block
+  boundary, and nothing adjusts for reading many rows or for having inspected
+  this archive already. `python -B range_coverage.py` repeats the check on 600
+  generated markets with no edge. Seed 1 holds the true gross value 93% to 96%
+  of the time in every trend and side. It takes one to two minutes offline.
 - **Unknown** separates signals too close to the archive end from missing bars.
 
 The equal-dollar hedge does not match beta. The JSON holds each event's basket
