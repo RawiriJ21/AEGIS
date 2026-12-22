@@ -9,41 +9,47 @@
 | Stack | Order |
 | --- | --- |
 | On `feature/wide-history` at `d04a103` | #15, #20 to #26, #30 to #32, #34 |
-| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) |
-| Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) |
+| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) |
+| Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) |
 
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
 `main` is 54 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
 
 ## For Thena's next review
 
-All seven findings from the 23 December audit are addressed. **#15, #20 to #44 combined cleanly and all 973 tests passed.**
-On that combined copy, your script passes 8 of 9. The ninth is the disagreement below.
+Thena accepted the dividend correction and found seven faults in #39 to #44. All seven were reproduced, then fixed in [#45](https://github.com/RawiriJ21/AEGIS/pull/45).
+**#15 and #20 to #50 combined cleanly and all 1,060 tests passed.** On that copy, `aegis_draft4_checks.py` passes 16 of 16
+with none skipped, and the rehearsal passes 15 of 15.
 
-- [ ] **T1 · Money and ranking** · [#39](https://github.com/RawiriJ21/AEGIS/pull/39) · `b6d4341` · 789 tests. Try to hide a stock that could reach the 500. Try an event that agrees with
-  the adjusted prices but is wrong.
-- [ ] **T2 · Types** · [#40](https://github.com/RawiriJ21/AEGIS/pull/40) · `40d7f14` · 791 tests. Find a name that is still wrongly called common. Check the 29
-  sources in `paper_notes.json`. USAR is the weakest.
-- [ ] **T3 · Audit trail** · [#41](https://github.com/RawiriJ21/AEGIS/pull/41) · `33f5c53` · 800 tests, 15 of 15 rehearsal checks. Change saved evidence without `--verify` noticing.
-- [ ] **T4 · Draft 4 rules** · [#42](https://github.com/RawiriJ21/AEGIS/pull/42) · `2f04932` · 804 tests. Read "Changes in draft 4". Challenge the 5% weight, 60 days and 100 days.
-- [ ] **T5 · Skipped trades** · [#43](https://github.com/RawiriJ21/AEGIS/pull/43) · `d457bc9` · 777 tests.
-- [ ] **T6 · M4 and P4 design** · [#44](https://github.com/RawiriJ21/AEGIS/pull/44) · `08c59d1` · No code. Challenge the 22 tests and the six decisions before anything is built.
-- [ ] **T7 · Left from your last list** · Opening prices may be recorded for up to five sessions (#35). Does that add hindsight?
+- [ ] **T1 · The seven fixes** · [#45](https://github.com/RawiriJ21/AEGIS/pull/45) · `1acc5d9` · 819 tests. Rerun your script, then try new ways round each fix.
+  **Your call:** a holding's age is counted to the latest *scheduled* rebalance, including missed months. Counting to the decision day is stricter.
+- [ ] **T2 · Spin-offs** · [#46](https://github.com/RawiriJ21/AEGIS/pull/46) · `20e84b2` · 826 tests. New shares are sold at the next real opening price and never become cash on their own.
+  We assume the provider adjusts its prices for spin-offs. No real case has been checked.
+- [ ] **T3 · Company IDs** · [#47](https://github.com/RawiriJ21/AEGIS/pull/47) · `af2f324` · 839 tests. Try to give two companies one ID, or one company the wrong share class.
+  The file layout is from memory. A rename passed in by hand has no evidence field.
+- [ ] **T4 · Ledger** · [#48](https://github.com/RawiriJ21/AEGIS/pull/48) · `4376e17` · 803 tests. Try to create cash without a payment, or a book that balances but is wrong.
+  Run the long check in parts: `BOOK_FIRST=0 BOOK_RUNS=2500 .venv/bin/python -B -m unittest test_book_ledger.RandomBooks`.
+- [ ] **T5 · Returns** · [#49](https://github.com/RawiriJ21/AEGIS/pull/49) · `435f04a` · 822 tests. Try to turn an old price into a 0% day. Leaving out days near a halt can make
+  volatility look too low. Is showing the number left out enough?
+- [ ] **T6 · Second calculation of the paper test** · [#50](https://github.com/RawiriJ21/AEGIS/pull/50) · `dcc2620` · 829 tests, five skipped without the paper branches. 7,290 amounts match.
+  The ledger was written by the same person as the adapter, so a check by someone else matters most here.
+- [ ] **T7 · Corrected design** · [#44](https://github.com/RawiriJ21/AEGIS/pull/44) · `3b0f7ff` · Test 15 now divides by account equity. Your answers to the six questions are recorded.
+- [ ] **T8 · Left from earlier lists** · Opening prices may be recorded for up to five sessions (#35). Does that add hindsight?
   Check the arithmetic in `scripts/risk_limits.py`. Five Stage 2 definitions are still missing. Review #30.
 
 Claude Code still owes independent reviews of #15 and #21.
 
-### One disagreement, with an example
+## Target · integrated rehearsal with invented data by 30 December 2026
 
-`test_payout_cash_held_to_rebalance` gives two adjusted prices and expects 14.50. Our code now stops there and asks for a dated record.
-
-| Dividend that fits the same prices | Paid when the price was | Value at 13.50 |
-| ---: | ---: | ---: |
-| 1.00 | 10.00 | 14.50 |
-| 1.30 | 13.00 | 14.80 |
-
-With a dated 1.00 dividend, the code gives exactly 14.50. So we agree on the rule, but the amount cannot be worked out from prices alone.
-**Suggestion:** add the dated event to that test.
+| Part | State |
+| --- | --- |
+| Paper test, from ranking to report | Runs, 15 of 15 |
+| Same test worked out again in the ledger | Runs, matches |
+| Company IDs in the dry run | Works with invented IDs. Not in the rehearsal yet |
+| Rawiri's own trades and skips (#33, #43) into the ledger | Not started |
+| NZD account report, joining #31 (test 12) | Not started |
+| Stress cases (test 13) | Not started |
+| One command that runs all of it and stops at the first mismatch | Not started |
 
 ## Can we still start in January?
 
@@ -51,7 +57,7 @@ With a dated 1.00 dividend, the code gives exactly 14.50. So we agree on the rul
 
 | Gap | Why it blocks | Way forward |
 | --- | --- | --- |
-| **Company IDs** | The journal refuses a common stock known only by its symbol. We have IDs for 4 common stocks | The SEC publishes a list of tickers with company IDs and names. Rawiri approves it, then we build a reader with invented data |
+| **Company IDs** | The journal refuses a common stock known only by its symbol. We have IDs for 4 common stocks | The reader is built with invented data in [#47](https://github.com/RawiriJ21/AEGIS/pull/47). It needs the SEC's real list, which Rawiri has not approved |
 | **Current SEC type list** | Proof must be under 100 days old. Our file ends 31 December 2025 | The July to September 2026 file, for types only. It would be 92 days old on 31 December. It will be too old for the 29 January decision |
 | **Dividends, mergers, halts** | Needed by the first rebalance after the start, in early February | Choose a source with dates |
 | **Receipts** | Without one outside the Mac, the time of a decision is not proven | Agree which pull request to post on |
@@ -63,12 +69,13 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 
 ### Waiting for Rawiri
 
-1. Approve draft 4, after Thena's review.
+1. Approve draft 4, after Thena rechecks #45 and #46.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
 3. Approve the SEC's 2026 file for company types only. It also contains 2026 volumes, which would not be used.
 4. Approve the SEC's ticker and company ID list. Rawiri could download it in a browser, as with the last file, so no contact address is sent.
 5. First real backup to an encrypted drive.
 6. The broker's fee page, for #31.
+7. Daily prices for reports, Treasury bill returns and exchange rates. Each is a separate decision, and none is needed for the synthetic rehearsal.
 
 **No need to run the dry run again now.** It will say BLOCKED for 31 December 2025, because no stock list from that date was saved.
 
@@ -86,7 +93,9 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 | M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · reviewed | Include #28 before integration. Keep eight holds per block until a different design is validated |
 | M2 follow-up · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` · reviewed | Await integration decision |
 | M3 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` · reviewed | Await integration decision. Ranges fail when conditions last many months |
-| P1 to P3 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#38](https://github.com/RawiriJ21/AEGIS/pull/38) | `3dfb09c`, `819dbb6`, `fa4d232`, `5b3d101` · audited | Findings fixed in #39 to #42. Integrate them together, never alone |
+| P1 to P4 · [#39](https://github.com/RawiriJ21/AEGIS/pull/39) to [#42](https://github.com/RawiriJ21/AEGIS/pull/42) | `b6d4341`, `40d7f14`, `33f5c53`, `2f04932` · reviewed | Seven findings fixed in #45. Integrate #35 to #47 together, never alone |
+| I-04 follow-up · [#43](https://github.com/RawiriJ21/AEGIS/pull/43) | `d457bc9` · reviewed | Integrate with #33 |
+| P1 to P3 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#38](https://github.com/RawiriJ21/AEGIS/pull/38) | `3dfb09c`, `819dbb6`, `fa4d232`, `5b3d101` · audited | Findings fixed in #39 to #42 |
 | I-01 · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) | `f56971e` · awaiting review | Other PRs are only checked once it is merged into the base |
 | I-02, I-03 · [#32](https://github.com/RawiriJ21/AEGIS/pull/32) | `70ab2f1` · audited | Rawiri's first real backup |
 | I-04 · [#33](https://github.com/RawiriJ21/AEGIS/pull/33) | `d00247e` · audited | Integrate with #43. Account costs from #31 are not joined yet |
@@ -100,18 +109,32 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
-### 2026-12-23 NZ · Response to Thena's audit · Claude Code · Ready for review
+### 2026-12-23 NZ · Seven findings, company IDs and P4 · Claude Code · Ready for review
 
-- **Scope** Invented data and offline tests only. No downloads, keys, orders, activation or merges.
-- **Built** #39 to #42 for paper trading, #43 for skipped trades, #44 as a design. Versions and test counts are in the review list above.
-- **Planted faults** 23, 14, 15 and 9 on #39 to #42. All are caught now. Several survived at first and led to extra tests.
-- **Also found** "Common Stock Purchase Warrants" was called common. The dry run could have passed a list the journal would refuse,
-  because it did not check company IDs. Both are fixed.
-- **Rule changes, not approved** Cash dividends, halts as zero volume, spin-offs as cash, 5% weight limit, 60-day review and 100-day evidence.
-- **S10** Corrected from Thena's figures and commit `5400fc6`. Claude Code did not rerun the study.
-- **Correction** Claude Code told Rawiri that a fourth dry run would rank with nothing set aside. That was wrong. No fourth run was seen.
-- **M4 finding** Under M2's rules, monthly momentum needs about 13 years before a Sharpe ratio can be shown.
-- **Next** Thena starts at T1. Then a company ID reader, once Rawiri approves the source.
+- **Scope** Invented data and offline tests only. No downloads, keys, orders, activation or merges. Rawiri passed on Thena's priorities.
+- **Reproduced first** `aegis_draft4_checks.py`, sha256 `9758b81311c5b48e78734108253cf27232be4b78573a5faca88e0d6c3202d9fd`, on #15 and #20 to #44: 9 passed, 7 failed.
+
+| # | Finding | Original failure |
+| ---: | --- | --- |
+| 1 | Dividend paid twice | `2000000 != 1000000 : Same dividend was credited twice` |
+| 2 | Empty halt evidence | `Lists differ: [None, False, [], {}] != []` |
+| 3 | Future type evidence | `'common' != 'unknown'` |
+| 4 | Shared opening price | `Two securities accepted one ticker's opening bar` |
+| 5 | Manual note overrides type | `The issuer name alone overrode explicit preferred share evidence` |
+| 6 | Missing comparison | `A missing held-security price comparison escaped verification` |
+| 7 | 60-day review | `May decision accepted without reviewing the old price` |
+
+- **Built** #45 to #50. Versions and counts are in the review list. #44 was corrected at `3b0f7ff`.
+- **Planted faults** 25, 12 and 14 on #45 to #47, and 29, 20 and 11 on #48 to #50. All are caught now. Ten survived at first and led to new or sharper tests.
+- **Failed and corrected** 1. The review age first counted to the decision day, which broke Thena's own setup. 2. In the ledger, alphabetical order
+  decided who was paid when two company events hit one share on one day. 18 of 10,000 random histories showed it. Now refused.
+  3. The first draft of returns showed a total loss as 0%. 4. The funding rates in the match were first typed wrong, before any result was used.
+- **Changed tests** A regular and a special dividend on one day are now one entry. The waiting-merger test writes a review before May.
+- **Decisions passed on from Thena** Average cost, separate strategy cash, USD for strategies and NZD for the account, 20 blocks as a provisional
+  minimum. Daily prices and outside financial data stay separate decisions.
+- **Limits** No shorts in the ledger. No spin-off into a company that already trades. The paper report still counts a halted holding at its last
+  price, as its frozen rule says, while the new returns leave that day out.
+- **Next** The three "not started" parts of the 30 December target. They need nothing from Thena or Rawiri.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
