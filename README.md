@@ -614,6 +614,24 @@ stops offline replay. A completed report returns success even when marked
 PARTIAL. Historical symbol permissions expand only for archives. The daily
 watchlist stays unchanged. AEGIS places no orders.
 
+### Check entry status and a one-cent spread
+
+```bash
+python -B breadth.py --measure
+```
+
+This offline option reads the same discovery windows and leaves every other report
+unchanged. It prints two corrections beside the baseline:
+
+- **Corrected status.** The model enters one minute after the break. If the break minute also
+  reaches the stop, no order of events allows an entry, so it counts as no entry. The baseline
+  still calls it unknown. Double touches after an entry, missing minutes and conflicting prices
+  stay unknown.
+- **One-cent spread stress.** Each leg pays half of the larger of 4 bp and one cent, on its own
+  price. Slippage stays at 3 bp a side. This is a stress case. It does not measure real spreads.
+
+No trade is added or removed. Mean results are shown in R and in basis points of the entry price.
+
 ## 0.6.13 — How sensitive are the 30-minute results to stop distance?
 
 ```bash

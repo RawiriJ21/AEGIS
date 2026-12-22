@@ -9,6 +9,7 @@ import sys
 
 import archive
 import breadth_audit
+import breakout_measure
 import execution_costs
 import intraday
 import intraday_study
@@ -133,7 +134,9 @@ def attribution(days, groups):
     return result
 
 
-def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=False, tech_audit=False):
+def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=False, tech_audit=False, measure=False):
+    if measure and (audit or matched or ex_tech or tech_audit or reserve or refresh):
+        raise ValueError("Measurement requires offline discovery snapshots and no other comparison")
     if tech_audit and (audit or matched or ex_tech):
         raise ValueError("Choose a single comparison")
     audit = audit or matched or tech_audit
@@ -174,6 +177,8 @@ def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=
                             scores={k: summarize(v) for k, v in results.items()}))
         if audit:
             windows[-1]["audit"] = breadth_audit.audit(results, matched=matched)
+        if measure:
+            windows[-1]["measure"] = breakout_measure.measure(results["Pooled"], COSTS)
     if comparison:
         labels = (dict(schema="aegis.tech-audit.v1", proxy=breadth_audit.TECH_PROXY) if tech_audit else
                   dict(schema="aegis.breadth-tech.v1", excluded=breadth_audit.TECH_PROXY))
@@ -185,6 +190,8 @@ def study(root, reserve, refresh, clock, *, audit=False, matched=False, ex_tech=
                totals={k: summarize(v) for k, v in totals.items()})
     if audit:
         doc["audit"] = breadth_audit.audit(totals, matched=matched)
+    if measure:
+        doc["measure"] = breakout_measure.measure(totals["Pooled"], COSTS)
     return doc
 
 
@@ -238,6 +245,7 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
     mode.add_argument("--tech-audit", action="store_true", help="Match tech and other picks offline and audit unknowns")
     mode.add_argument("--ex-tech", action="store_true", help="Audit tech dependence offline, with and without reranking")
     mode.add_argument("--matched", action="store_true", help="Compare same-day, same-direction trades offline")
+    mode.add_argument("--measure", action="store_true", help="Show corrected entry status and a one-cent spread stress offline")
     mode.add_argument("--plan", action="store_true", help="Print dates and stocks without reading data")
     parser.add_argument("--reserve", action="store_true", help="Run only the separate 2026 study")
     parser.add_argument("--format", choices=("text", "json"), default="text")
@@ -252,7 +260,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         return 0
     try:
         doc = study(root, args.reserve, args.refresh, lambda: now or datetime.now(timezone.utc),
-                    audit=args.audit, matched=args.matched, ex_tech=args.ex_tech, tech_audit=args.tech_audit)
+                    audit=args.audit, matched=args.matched, ex_tech=args.ex_tech, tech_audit=args.tech_audit,
+                    measure=args.measure)
     except KeyboardInterrupt:
         print("Interrupted. Resume with the same --refresh command.", file=sys.stderr)
         return 130
@@ -261,6 +270,8 @@ def main(argv=None, *, root=snapshots.ROOT, now=None):
         return 1
     if args.format == "json":
         print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+    elif args.measure:
+        breakout_measure.terminal(doc)
     elif args.tech_audit:
         breadth_audit.evidence_terminal(doc)
     elif args.ex_tech:
