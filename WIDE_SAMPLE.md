@@ -1,11 +1,32 @@
 # Wide sample test plan
 
 **Status:** draft for Rawiri's approval. Written 22 December 2026, before any wide data exists.
-Changes after the first result need a new experiment ID.
+Revised the same day, still before any wide data exists. Changes after the first result need a
+new experiment ID.
 
 ## Question
-Do daily 20-session breakouts and breakdowns pick stocks better than a point-in-time list of
-liquid US stocks, after paying to trade them? The 12-stock study cannot tell.
+Does ranking liquid US stocks by prior 12-month strength, skipping the latest month, beat holding
+the same point-in-time list equally weighted, after costs?
+
+## Why the question changed
+The first draft re-tested the 20-session breakout. That repeats the design that keeps stalling:
+five-day holds cost about 20 bp each (36 bp hedged) and use only the few stocks that signal.
+`scripts/design_power.py` plants the same slow edge in generated markets and tries both designs:
+
+| True edge of the ranking | Monthly ranking, 500 stocks | Breakout, 500 stocks | Breakout, 12 stocks |
+| --- | --- | --- | --- |
+| None | falsely found 2% | falsely found 0% | falsely found 0% |
+| +1.0% a year | found 16% | found 0% | found 0% |
+| +2.3% a year | found 45% | found 0% | found 0% |
+| +8.8% a year | found 100% | found 0% | found 0% |
+
+Edges are net of assumed costs, over nine years of 100 generated markets each. "Found" means t above 2.
+This assumes a slow edge. It does not show that breakouts fail on a fast one.
+
+## Rule for every study from now on
+Run `feasibility.py` first with the expected range and blocks. If the smallest edge the test can
+find is larger than the edge anyone honestly expects, do not run it. A parked result is not
+sliced further.
 
 ## Why wider
 Generated markets with shared style and sector factors, same rules, same years
@@ -36,25 +57,32 @@ stocks and more years, expect something near ±50 bp. Treat falling-market rows 
   and flag it. Report results with those events at −100% for longs as a stress case. Do not drop them.
 - One symbol can belong to different companies over time. Record the `asof` choice and check it.
 
-## Rules, unchanged from 0.7.3
-20-session channel, next open, five sessions, one position per name, same costs, 20-session blocks.
+## Rules
+- At each month's last close, rank by return from 252 to 21 sessions earlier. Hold the top 100,
+  equally weighted, from the next open to the next month's change.
+- Benchmark: all eligible stocks, equally weighted, same dates.
+- Costs from 0.7.3 on actual turnover. Long only. 20-session blocks.
+- 100 names measure the signal. A manual portfolio would hold fewer and be noisier.
 
 ## Tests
-Two primary tests, all market states pooled, 2017–25, excluding the 12 stocks already studied.
+**Step A, free long history.** Kenneth French's data library publishes returns for portfolios sorted
+on momentum over many decades, with far more falling markets than our own data. Label each month
+with our SPY-style trend rule on the market series and measure the top group less the market. This
+is published evidence with no trading costs, so it can support the idea but cannot pass it.
 
-1. Long breakouts
-2. Short breakdowns
+**Step B, our data, one primary test,** 2017-25, all market states pooled:
 
-Each passes only if **all** hold:
-- Hedged and Pick ranges are both above zero, at 97.5% each because there are two tests
-- Hedged is above zero at doubled costs
-- Hedged is positive in at least six of nine years, and still positive without its best year
-- The result does not depend on how delisted stocks are treated
+| Outcome | Condition | Action |
+| --- | --- | --- |
+| Pass | 95% range above zero, positive at doubled costs, positive in six of nine years and without the best year | Forward paper test |
+| Reject | Upper end of the range below +1% a year | Retire it |
+| Undecided | Anything else | Paper test at most, only if Step A supports it |
 
-Trend, year, sector and size rows are descriptive.
+The result must also survive both treatments of delisted stocks. Breakouts, breakdowns, trend,
+sector and size rows are descriptive.
 
-**Expectation:** neither passes. Hedged breakout longs in rising markets were −7 bp on 12 stocks.
-If both fail, retire this breakout family as a standalone signal rather than tuning it.
+**Expectation:** undecided. Published momentum effects shrink after publication, and an edge near
+1-2% a year is hard to separate from luck in nine years.
 
 ## Held back
 Daily bars from 1 January 2026 stay closed until one final rule is chosen. The April 2026
@@ -66,6 +94,8 @@ intraday reserve keeps its own protection and must be excluded when 2026 is open
 3. **Universe.** Membership by year, with tests for look-ahead.
 4. **Study.** Run once.
 
+Step A needs no Alpaca data and can run alongside the probe.
+
 ## Known limits
-Revised prices, assumed fills and borrow, equal-dollar hedge rather than beta matched. Hard-to-borrow
-stocks may cost far more than 3% to short.
+Revised prices, assumed fills and borrow, long-only results still carry
+market and sector exposure beyond the benchmark. Momentum can reverse sharply after a crash.
