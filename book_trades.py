@@ -5,7 +5,7 @@ Only what the journal proves is entered. Everything else is counted and named, n
 from datetime import datetime
 
 from aegis import NY
-from book_ledger import FILLED, Calculation
+from book_ledger import FILLED, Calculation, question
 from sessions import DAYS
 from trade_journal import LIVE, Journal
 from trade_ledger import price
@@ -83,5 +83,5 @@ def result(calc):
 def questions(calc):
     """What to check before a withheld result can be shown. A split during a trade looks the same as a crash."""
     last = calc.days[max(calc.days)] if calc.days else {}
-    return [f"{n} · {d['security']} went from {float(d['before']):,.2f} to {float(d['after']):,.2f} by {d['day']}. Was there a split? Confirm {d['id']} if the price is right"
+    return [f"{n} · {question(d)}. Was there a split? Confirm {d['id']} if the price is right"
             for n in NAMES.values() if n in last for d in last[n]["doubts"]]

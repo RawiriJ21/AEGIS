@@ -28,6 +28,9 @@ FIELDS = {
 FILLED, CAPACITY = "filled", "CAPACITY"
 REPEAT = 10  # Sessions. Two equal dividends closer than this may be one recorded twice.
 DOWN, UP = Fraction(6, 10), Fraction(17, 10)  # A price at or past these, against the last one, needs an explanation. A judgement call.
+SMALL, LARGE = Fraction(2, 100), Fraction(5, 100)  # How close to a split ratio a smaller move and a large one must be to be named.
+SPLITS = [(3, 2), (4, 3), (5, 4), (5, 3), (5, 2), *((n, 1) for n in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 100))]
+RATIOS = [(Fraction(b, a), f"{a}-for-{b} split") for a, b in SPLITS]+[(Fraction(a, b), f"{b}-for-{a} reverse split") for a, b in SPLITS]
 
 
 def _whole(value, zero=False):
@@ -86,6 +89,14 @@ def check(e):
     return e
 
 
+def like_split(change, within):
+    """The nearest common split, either way, if `change` (new price over old) is close to it. Only ever words for a person."""
+    if Fraction(85, 100) < change < Fraction(120, 100):      # No common split is this small.
+        return None
+    off, name = min((abs(change/ratio-1), name) for ratio, name in RATIOS)
+    return name if off <= within else None
+
+
 def _place(e):
     """Where an event belongs in the calculation. Orders go by decision time, then by security ID."""
     return e["day"], PHASE[e["kind"]], _moment(e["decided"]) if "decided" in e else "", e.get("security", ""), e["id"]
@@ -139,6 +150,7 @@ class Calculation:
         self.days, self.each = {}, {}                        # `each` is what one share is owed, to check payments.
         self.acted, self.paid = set(), {}                    # (share, day) pairs that already had a company event, and dividends by share.
         self.base, self.doubts = {}, {}                      # The price each share should be near, and moves nobody has explained.
+        self.checks = {}                                     # Smaller moves that look like a split. Their prices count.
         self.confirmed = self._confirmations(log)
         self.gone = {}                                       # Shares that were replaced or bought out, and when.
         today = None
@@ -166,12 +178,17 @@ class Calculation:
     def _near(self, e, price):
         """A split nobody recorded looks like a huge loss. Such a move stays in doubt until it is confirmed or the event is added.
 
-        Everyone who held the share is affected, even after selling. Small splits and dividends can still slip through.
+        Everyone who held the share is affected, even after selling. A smaller move close to a split ratio, such as -33% for
+        3-for-2, is only pointed out. Real moves of that size are far more common than those splits. Dividends can still slip through.
         """
         s, base = e["security"], self.base.get(e["security"])
         holders = [n for n, b in self.books.items() if b.shares.get(s)]
-        if base and holders and e["id"] not in self.confirmed and not base*DOWN < price < base*UP:
-            self.doubts[e["id"]] = dict(security=s, day=e["day"], before=base, after=price, books=holders)
+        if base and holders and e["id"] not in self.confirmed:
+            found = dict(security=s, day=e["day"], before=base, after=price, books=holders, move=price/base-1)
+            if not base*DOWN < price < base*UP:
+                self.doubts[e["id"]] = dict(found, hint=like_split(price/base, LARGE))
+            elif hint := like_split(price/base, SMALL):
+                self.checks[e["id"]] = dict(found, hint=hint)
         self.base[s] = price
 
     def price(self, security):
@@ -310,6 +327,8 @@ class Calculation:
     def _action(self, first, e):
         """Applied to every strategy that held the share overnight."""
         kind, old, each = e["kind"], e["security"], Fraction(e.get("each", 0), 1_000_000)
+        if kind == "merger" and self.base.get(old) and not self.base.get(e["into"]):   # The new share should be worth what the old one was.
+            self.base[e["into"]] = max(self.base[old]-each, Fraction(0))/_ratio(e["ratio"])
         if self.base.get(old):                               # What the event itself does to the price is expected.
             self.base[old] = self.base[old]/_ratio(e["ratio"]) if kind == "split" else max(self.base[old]-each, Fraction(0)) if kind == "dividend" else None
         ratio, holders = _ratio(e["ratio"]) if "ratio" in e else None, self._holders(old)
@@ -369,8 +388,9 @@ class Calculation:
         holdings, paired = {}, {s for new, (parent, *_) in self.waiting.items() for s in (new, parent)}
         for s, shares in sorted(b.shares.items()):
             price, dated = self.price(s)
-            real = self.closed.get(s) == day and s not in paired and s not in {d["security"] for d in self.doubts.values() if name in d["books"]}
-            holdings[s] = dict(shares=shares, cost=b.cost[s], price=price, dated=dated, value=shares*price, provisional=not real)
+            fresh = self.closed.get(s) == day and s not in paired
+            real = fresh and s not in {d["security"] for d in self.doubts.values() if name in d["books"]}
+            holdings[s] = dict(shares=shares, cost=b.cost[s], price=price, dated=dated, value=shares*price, provisional=not real, fresh=fresh)
         value = sum((h["value"] for h in holdings.values()), Fraction(0))
         stale = sum((h["value"] for h in holdings.values() if h["provisional"]), Fraction(0))
         due, incoming = (sum((pair[n] for pair in b.pending.values()), Fraction(0)) for n in (0, 1))
@@ -381,6 +401,7 @@ class Calculation:
                    unrealised=value-sum(b.cost.values(), Fraction(0)), dividends=b.dividends, fees=b.fees, funding=b.funding,
                    holdings=holdings, complete=not any(h["provisional"] for h in holdings.values()), capacity=tuple(b.capacity), missed=tuple(b.missed))
         doc["doubts"] = tuple(dict(d, id=k) for k, d in self.doubts.items() if name in d["books"])
+        doc["checks"] = tuple(dict(c, id=k) for k, c in self.checks.items() if name in c["books"] and c["day"] == day)
         doc["complete"] = doc["complete"] and not doc["doubts"]
         doc["if_worthless"] = doc["equity"]-stale
         earned = doc["realised"]+doc["unrealised"]+doc["dividends"]-doc["fees"]-doc["funding"]
@@ -390,6 +411,11 @@ class Calculation:
 
 
 MONEY = ("cash", "incoming", "liabilities", "settled", "unsettled", "owed", "market", "provisional", "equity", "if_worthless", "deposits", "realised", "unrealised", "dividends", "fees", "funding")
+
+
+def question(d):
+    """One unexplained move in plain words."""
+    return f"{d['security']} went from {float(d['before']):,.2f} to {float(d['after']):,.2f} on {d['day']} ({float(d['move']):+.1%})"+(f". That is close to a {d['hint']}" if d["hint"] else "")
 
 
 def account(books):
