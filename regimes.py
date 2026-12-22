@@ -218,15 +218,16 @@ def report(number, data):
 def fairer(controls):
     def span(e):
         return "—" if e["low"] is None else f"{e['low']:+.0f} to {e['high']:+.0f}"
-    print("\nFairer controls · same events and date weights · mean net bp with 95% range")
-    print("Basket = all stocks, same side and dates · Pick = stock less basket · Hedged = stock plus opposite SPY, both pay costs")
-    rows = [("SPY", "Side", "Blocks", "Basket", "Pick", "95%", "Δ SPY", "95%", "Hedged", "95%", "2× hedged")]
+    print("\nFairer controls · same events and date weights · mean net bp with approximate 95% range")
+    print("Basket uses stocks with complete holding bars · Min N = smallest basket in the row")
+    print("Pick = stock less basket · Hedged = stock plus opposite SPY, both pay costs · bp per stock leg")
+    rows = [("SPY", "Side", "Blocks", "Min N", "Basket", "Pick", "95%", "Δ SPY", "95%", "Hedged", "95%", "2× hedged")]
     unknown = Counter()
     for label, sides in controls.items():
         for side, c in sides.items():
             if label != DEEP:
                 unknown.update(c["unknown"])
-            rows.append((label, side, c["hedged"]["blocks"], fmt(c["basket"]),
+            rows.append((label, side, c["hedged"]["blocks"], c["members"] or "—", fmt(c["basket"]),
                          fmt(c["selection"]["mean"]), span(c["selection"]), fmt(c["delta"]["mean"]), span(c["delta"]),
                          fmt(c["hedged"]["mean"]), span(c["hedged"]), fmt(c["hedged_stressed"]["mean"])))
     aligned(rows)

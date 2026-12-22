@@ -32,6 +32,31 @@ class Evidence:
     cash_per_share: int | None = None
 
 
+@dataclass(frozen=True)
+class RecoveryScenario:
+    """One conditional high value per security, separate from evidence of proceeds."""
+    security_id: str
+    as_of: date
+    known: date
+    source: str
+    upper_cents: int
+
+
+def _scenarios(scenarios, history, entered, through):
+    result = {}
+    for s in scenarios:
+        if type(s.as_of) is not date or type(s.known) is not date:
+            raise ValueError("Expected dated recovery assumptions")
+        if s.known > through or s.as_of > through:
+            continue
+        if (s.security_id not in history or s.security_id in result or not _text(s.source)
+                or not entered <= s.as_of <= s.known
+                or type(s.upper_cents) is not int or s.upper_cents < 0):
+            raise ValueError("Use one sourced, in-window upper value per security in whole cents")
+        result[s.security_id] = s
+    return result
+
+
 def _text(s):
     return isinstance(s, str) and bool(s) and s == s.strip() and s.isprintable()
 
@@ -70,10 +95,11 @@ def _bp(value):
     return round(float(value * 10000), 6)
 
 
-def audit(holdings, events, *, entered, through):
+def audit(holdings, events, *, entered, through, scenarios=()):
     """Apply the same outcome to both baskets. Keep all initial capital in each denominator."""
     holdings = tuple(holdings)
     history = _index(holdings, events, entered, through)
+    assumptions = _scenarios(scenarios, history, entered, through)
     totals = {}
     for side in ("strategy", "benchmark"):
         cost = sum(h.entry_cents * getattr(h, side) for h in holdings)
@@ -83,6 +109,7 @@ def audit(holdings, events, *, entered, through):
 
     rows = []
     low_move = high_move = Fraction(0)
+    missing_low, missing_high = [], []
     for h in holdings:
         items = history[h.security_id]
         final = [e for e in items if e.kind in FINAL]
@@ -97,14 +124,23 @@ def audit(holdings, events, *, entered, through):
                 book["pending_cost_cents"] += h.entry_cents * shares
             else:
                 book["proceeds_cents"] += cash * shares
-        # Moving one pending security from zero recovery to cost moves the spread
-        # by its original weight difference. A shared security cannot pay two prices.
+        # Both baskets receive the same recovery per share. Its sign in the
+        # spread determines which endpoint needs an upper value.
+        scenario = assumptions.get(h.security_id) if cash is None else None
         if cash is None:
-            move = (Fraction(h.entry_cents * h.strategy, totals["strategy"]["cost_cents"])
-                    - Fraction(h.entry_cents * h.benchmark, totals["benchmark"]["cost_cents"]))
-            low_move += min(0, move)
-            high_move += max(0, move)
+            slope = (Fraction(h.strategy, totals["strategy"]["cost_cents"])
+                     - Fraction(h.benchmark, totals["benchmark"]["cost_cents"]))
+            if scenario is not None:
+                move = slope * scenario.upper_cents
+                low_move += min(0, move)
+                high_move += max(0, move)
+            elif slope < 0:
+                missing_low.append(h.security_id)
+            elif slope > 0:
+                missing_high.append(h.security_id)
         rows.append(dict(security_id=h.security_id, status=event.kind if event else "no_evidence",
+                         scenario=None if scenario is None else dict(upper_cents=scenario.upper_cents,
+                             as_of=str(scenario.as_of), known=str(scenario.known), source=scenario.source),
                          cash_per_share_cents=cash, source=event.source if event else None,
                          occurred=str(event.occurred) if event else None, known=str(event.known) if event else None,
                          entry_cents=h.entry_cents, strategy_shares=h.strategy, benchmark_shares=h.benchmark))
@@ -120,9 +156,10 @@ def audit(holdings, events, *, entered, through):
     zero, at_cost = (a-b for a, b in zip(returns["strategy"], returns["benchmark"], strict=True))
     complete = all(b["pending_cost_cents"] == 0 for b in totals.values())
     delta = dict(confirmed_bp=_bp(zero) if complete else None, zero_recovery_bp=_bp(zero),
-                 cost_recovery_bp=_bp(at_cost), scenario_min_bp=_bp(zero+low_move),
-                 scenario_max_bp=_bp(zero+high_move))
-    return dict(schema="aegis.exit_evidence.v1", entered=str(entered), through=str(through),
+                 cost_recovery_bp=_bp(at_cost), scenario_min_bp=None if missing_low else _bp(zero+low_move),
+                 scenario_max_bp=None if missing_high else _bp(zero+high_move),
+                 missing_min_ids=missing_low, missing_max_ids=missing_high)
+    return dict(schema="aegis.exit_evidence.v2", entered=str(entered), through=str(through),
                 holdings=rows, **totals, delta=delta)
 
 
@@ -135,7 +172,9 @@ def demo():
               Evidence("B", "cash_paid", end, end, "sample cash merger", 11000),
               Evidence("C", "halt", end, end, "sample halt"),
               Evidence("C", "cash_paid", later, later, "sample final recovery", 4000)]
-    return [audit(lots, events, entered=date(2024, 6, 3), through=d) for d in (end, later)]
+    assumptions = [RecoveryScenario("C", end, end, "sample announced terms", 18000)]
+    return [audit(lots, events, entered=date(2024, 6, 3), through=d, scenarios=assumptions)
+            for d in (end, later)]
 
 
 def main():
@@ -150,13 +189,15 @@ def main():
     print("AEGIS · Exit evidence · fictional holdings · gross bp before costs")
     print("Each basket starts at $300. Strategy holds 3 A. Benchmark holds 1 each of A, B and C.")
     print("A sold for $98. B paid $110. C halted, then paid $40 in July.")
-    rows = [("Through", "C", "Strategy", "Benchmark", "Δ", "Δ if zero", "Δ if cost")]
+    print("June scenarios allow $0 to $180 for C based on fictional announced terms.")
+    rows = [("Through", "C", "Strategy", "Benchmark", "Δ", "Δ zero", "Δ cost", "Δ min", "Δ max")]
     def fmt(x):
         return "—" if x is None else f"{x:+.2f}"
     for doc in docs:
         rows.append((doc["through"], doc["holdings"][2]["status"],
                      *(fmt(doc[k]["confirmed_bp"]) for k in ("strategy", "benchmark", "delta")),
-                     fmt(doc["delta"]["zero_recovery_bp"]), fmt(doc["delta"]["cost_recovery_bp"])))
+                     *(fmt(doc["delta"][k]) for k in ("zero_recovery_bp", "cost_recovery_bp",
+                                                       "scenario_min_bp", "scenario_max_bp"))))
     aligned(rows)
     print("Δ = strategy less benchmark. — means unresolved. Scenarios apply only to pending proceeds.")
 

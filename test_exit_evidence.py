@@ -6,7 +6,7 @@ import json
 from random import Random
 import unittest
 
-from exit_evidence import Evidence, Holding, audit, demo
+from exit_evidence import Evidence, Holding, RecoveryScenario, audit, demo
 
 
 START = date(2024, 1, 2)
@@ -16,8 +16,8 @@ LOT = Holding("security-1", 1000, 2, 1)
 PAID = Evidence(LOT.security_id, "cash_paid", END, END, "fixture", 1400)
 
 
-def check(*events, holdings=(LOT,), through=END):
-    return audit(holdings, events, entered=START, through=through)
+def check(*events, holdings=(LOT,), through=END, scenarios=()):
+    return audit(holdings, events, entered=START, through=through, scenarios=scenarios)
 
 
 class ExitEvidence(unittest.TestCase):
@@ -91,10 +91,58 @@ class ExitEvidence(unittest.TestCase):
         self.assertEqual(doc["delta"]["scenario_min_bp"], 0)
         self.assertEqual(doc["delta"]["scenario_max_bp"], 0)
 
+    def test_halted_winner_in_strategy_does_not_settle_from_announcement(self):
+        lots = [Holding("A", 10000, 1, 0), Holding("B", 10000, 0, 1)]
+        events = [Evidence("A", "halt", END, END, "halt"),
+                  Evidence("A", "cash_announced", END, END, "terms"),
+                  Evidence("B", "sale", END, END, "sale", 10000)]
+        missing = check(*events, holdings=lots)["delta"]
+        self.assertEqual(missing["scenario_min_bp"], -10000)
+        self.assertIsNone(missing["scenario_max_bp"])
+        self.assertEqual(missing["missing_max_ids"], ["A"])
+        cap = RecoveryScenario("A", END, END, "terms", 18000)
+        doc = check(*events, holdings=lots, scenarios=[cap])
+        self.assertEqual(doc["delta"]["scenario_max_bp"], 8000)
+        self.assertEqual(doc["delta"]["cost_recovery_bp"], 0)
+        self.assertEqual(doc["holdings"][0]["scenario"]["upper_cents"], 18000)
+        self.assertIsNone(doc["holdings"][0]["cash_per_share_cents"])
+        self.assertIsNone(doc["delta"]["confirmed_bp"])
+
+    def test_halted_winner_mainly_in_benchmark_needs_a_lower_spread_endpoint(self):
+        lots = [Holding("A", 10000, 1, 3), Holding("B", 10000, 3, 1)]
+        events = [Evidence("A", "halt", END, END, "halt"), Evidence("B", "sale", END, END, "sale", 10000)]
+        missing = check(*events, holdings=lots)["delta"]
+        self.assertIsNone(missing["scenario_min_bp"])
+        self.assertEqual(missing["missing_min_ids"], ["A"])
+        self.assertEqual(missing["scenario_max_bp"], 5000)
+        cap = RecoveryScenario("A", START, END, "last valid price", 18000)
+        delta = check(*events, holdings=lots, scenarios=[cap])["delta"]
+        self.assertEqual((delta["scenario_min_bp"], delta["scenario_max_bp"]), (-4000, 5000))
+
+    def test_upper_values_obey_cutoff_and_final_cash_takes_precedence(self):
+        cap = RecoveryScenario(LOT.security_id, END, LATER, "delayed terms", 1800)
+        self.assertEqual(check(scenarios=[cap]), check())
+        self.assertEqual(check(scenarios=[replace(cap, as_of=LATER, known=END)]), check())
+        self.assertEqual(check(PAID, through=LATER, scenarios=[cap]), check(PAID, through=LATER))
+        self.assertEqual(check(through=LATER, scenarios=[cap])["holdings"][0]["scenario"]["known"], str(LATER))
+
+    def test_upper_values_require_one_dated_source_and_whole_cents(self):
+        cap = RecoveryScenario(LOT.security_id, END, END, "terms", 1800)
+        for change in (dict(source=" "), dict(security_id="other"), dict(known=START),
+                       dict(as_of=None), dict(upper_cents=True), dict(upper_cents=1.5), dict(upper_cents=-1)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(scenarios=[replace(cap, **change)])
+        with self.assertRaises(ValueError):
+            check(scenarios=[cap, cap])
+
     def test_both_uniform_assumptions_can_hide_opposing_exposures(self):
         a = Holding("A", 100, 3, 1)
         b = Holding("B", 100, 1, 3)
-        spread = check(holdings=(a, b))["delta"]
+        missing = check(holdings=(a, b))["delta"]
+        self.assertIsNone(missing["scenario_min_bp"])
+        self.assertIsNone(missing["scenario_max_bp"])
+        caps = [RecoveryScenario(k, END, END, "terms", 100) for k in ("A", "B")]
+        spread = check(holdings=(a, b), scenarios=caps)["delta"]
         self.assertEqual(spread["zero_recovery_bp"], spread["cost_recovery_bp"])
         self.assertEqual((spread["scenario_min_bp"], spread["scenario_max_bp"]), (-5000, 5000))
 
@@ -104,10 +152,12 @@ class ExitEvidence(unittest.TestCase):
         for _ in range(100):
             lots = [LOT] + [Holding(str(i), rng.randint(1, 20000), rng.randint(0, 9),
                                     rng.randint(1, 9)) for i in range(5)]
-            result = check(PAID, holdings=lots)["delta"]
+            caps = [RecoveryScenario(h.security_id, START, END, "fixture", rng.randint(0, 40000))
+                    for h in lots[1:]]
+            result = check(PAID, holdings=lots, scenarios=caps)["delta"]
             estimates = []
             for recover in product((0, 1), repeat=5):
-                payouts = [1400] + [h.entry_cents * flag for h, flag in zip(lots[1:], recover)]
+                payouts = [1400] + [s.upper_cents * flag for s, flag in zip(caps, recover)]
                 ratios = []
                 for side in ("strategy", "benchmark"):
                     invested = sum(getattr(h, side)*h.entry_cents for h in lots)
