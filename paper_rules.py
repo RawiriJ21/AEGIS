@@ -261,7 +261,7 @@ def report(history):
                missed=[dict(day=e["day"], reason=e["reason"], planned=e["planned"]) for e in missed], warnings=[], books={})
     if not done:
         return doc
-    for name in done[-1]["books"]:
+    for name in (f"{b}.{c}" for b in BOOKS for c in CASES):
         path = [1.0]+[e["books"][name]["value"] for e in done]
         peak, fall = 1.0, 0.0
         for value in path:
