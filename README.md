@@ -1997,7 +1997,7 @@ Run `python -B market.py doctor` for one HTTPS request to Market History for AAP
 
 ## Session dates and offline replay
 
-The [NYSE schedule](https://www.nyse.com/trade/hours-calendars) covers scheduled US holidays and short sessions in 2020–2028. The historical calendar includes the 9 January 2025 closure. The calendar needs 21 supported sessions and cannot anticipate emergency closures. The expected date advances one hour after the scheduled New York close. This is a conservative buffer and providers may still be late. Auckland time is shown alongside the US session. Refresh again after the buffer if you ran too early.
+The [NYSE schedule](https://www.nyse.com/trade/hours-calendars) covers scheduled US holidays and short sessions in 2016–2028. The historical calendar includes the 5 December 2018 and 9 January 2025 closures. The calendar needs 21 supported sessions and cannot anticipate emergency closures. The expected date advances one hour after the scheduled New York close. This is a conservative buffer and providers may still be late. Auckland time is shown alongside the US session. Refresh again after the buffer if you ran too early.
 
 `scan` evaluates the latest stored run for the selected source against the expected session. A stale run will not pass as current. To replay a prior date explicitly, substitute a saved run number and a trading date with at least 20 preceding bars in that snapshot.
 

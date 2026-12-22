@@ -46,10 +46,13 @@ def api_rows(raw):
 class Calendar(unittest.TestCase):
     def test_historical_counts(self):
         self.assertEqual(Counter(d.year for d in sessions.DAYS if d.year < 2026),
-                         {2020: 253, 2021: 252, 2022: 251, 2023: 250, 2024: 252, 2025: 250})
+                         {2016: 252, 2017: 251, 2018: 251, 2019: 252,
+                          2020: 253, 2021: 252, 2022: 251, 2023: 250, 2024: 252, 2025: 250})
         self.assertIn(date(2021, 12, 31), sessions.DAYS)
         self.assertNotIn(date(2022, 6, 20), sessions.DAYS)
         self.assertNotIn(date(2025, 1, 9), sessions.DAYS)
+        self.assertNotIn(date(2018, 12, 5), sessions.DAYS)
+        self.assertIn(date(2016, 12, 23), sessions.DAYS)
 
     def test_early_closes_and_cross_year_warmup(self):
         self.assertEqual(sessions.close(date(2020, 12, 24)).hour, 18)
