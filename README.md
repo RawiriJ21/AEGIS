@@ -62,6 +62,16 @@ See the only dates a decision could ever ask for. This command requests nothing,
 .venv/bin/python -B paper_inputs.py --plan 2026-12-31
 ```
 
+Rehearse the whole process in an invented market. It uses a temporary folder and places no orders.
+
+```bash
+.venv/bin/python -B paper_journal.py --rehearse
+.venv/bin/python -B paper_journal.py --status
+```
+
+After each real decision, note the receipt from `--verify` somewhere else, such as on the GitHub pull request. It
+contains no market data. Later, `--verify RECEIPT` shows whether any earlier record was removed or changed.
+
 ## Optional Alpaca paper account check
 
 Use [Alpaca paper trading](https://docs.alpaca.markets/us/docs/paper-trading) for a separate IEX daily snapshot.

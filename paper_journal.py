@@ -1,0 +1,308 @@
+"""Permanent private journal for paper trading, and a full rehearsal in an invented market. Places no orders."""
+import argparse
+from contextlib import closing
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+import zlib
+
+from aegis import NZ
+import forward_paper as v1
+import paper_inputs as inputs
+import paper_rules as rules
+from sessions import DAYS
+import snapshots
+
+FOLDER = "paper-journal-v1"
+REGIME = 220  # The daily closes our regime definition needs.
+
+
+def regime_note(day):
+    """Descriptive only. It never changes a decision."""
+    i = DAYS.index(day)
+    if any((d.year, d.month) == inputs.RESERVE for d in DAYS[i-REGIME+1:i+1]):
+        return "unknown, needs protected April 2026 prices"
+    return "unknown, not supplied"
+
+
+class Journal:
+    """Append only. Every record names the one before it and can be recalculated from its saved inputs."""
+    def __init__(self, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc)):
+        self.folder, self.clock = Path(root)/FOLDER, clock
+
+    @property
+    def path(self):
+        return self.folder/"daily.sqlite3"
+
+    @staticmethod
+    def _load(db):
+        records, previous = [], ""
+        for number, (seq, payload, digest) in enumerate(db.execute("SELECT seq, payload, digest FROM events ORDER BY seq"), 1):
+            if seq != number or sha256(payload.encode()).hexdigest() != digest:
+                raise ValueError("The paper journal is damaged or edited. Stop and restore a backup")
+            body = json.loads(payload)
+            if body["previous"] != previous:
+                raise ValueError("The paper journal is damaged or edited. Stop and restore a backup")
+            records.append(dict(body, digest=digest))
+            previous = digest
+        return records, previous
+
+    def records(self):
+        if not self.path.exists():
+            return []
+        with snapshots.database(self.folder, False) as db:
+            return self._load(db)[0]
+
+    @staticmethod
+    def _history(records):
+        return [r["event"] for r in records if r["event"]["kind"] != "note"]
+
+    def history(self):
+        return self._history(self.records())
+
+    def _append(self, make, saved_inputs=None, before=None):
+        """Work out the record while holding the only write lock. Check the clock again just before saving."""
+        with snapshots.database(self.folder, True) as db:
+            db.isolation_level = None
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL, digest TEXT NOT NULL UNIQUE)")
+            db.execute("CREATE TABLE IF NOT EXISTS inputs(content TEXT PRIMARY KEY, payload BLOB NOT NULL, digest TEXT NOT NULL)")
+            for table in ("events", "inputs"):
+                for action in ("UPDATE", "DELETE"):
+                    db.execute(f"""CREATE TRIGGER IF NOT EXISTS {table}_{action.lower()} BEFORE {action} ON {table}
+                                   BEGIN SELECT RAISE(ABORT, 'The paper journal is append only'); END""")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                records, previous = self._load(db)
+                now = v1.check_time(self.clock())
+                if records and now < datetime.fromisoformat(records[-1]["saved"]):
+                    raise ValueError("The computer's clock has moved back. Fix it before saving")
+                event = make(self._history(records), now)
+                content = None
+                if saved_inputs is not None:
+                    raw = v1.encode(saved_inputs).encode()
+                    content, packed = sha256(raw).hexdigest(), zlib.compress(raw, 9)
+                    db.execute("INSERT OR IGNORE INTO inputs VALUES (?,?,?)", (content, packed, sha256(packed).hexdigest()))
+                body = dict(event=event, inputs=content, previous=previous, saved=now.isoformat())
+                if event["kind"] == "decision":
+                    body["regime"] = regime_note(datetime.fromisoformat(event["day"]).date())
+                payload = v1.encode(body)
+                digest = sha256(payload.encode()).hexdigest()
+                db.execute("INSERT INTO events VALUES (?,?,?)", (len(records)+1, payload, digest))
+                if before is not None and v1.check_time(self.clock()) >= before:
+                    raise ValueError("The US market opened before the decision was saved. Nothing was saved")
+                db.execute("COMMIT")
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
+        return digest
+
+    def decide(self, day, rows, *, source, captured):
+        w = v1.schedule(day)
+        return self._append(lambda h, now: rules.decide(h, day, rows, source=source, captured=captured, now=now), rows, w["opening"])
+
+    def execute(self, day, opens, actions, *, source):
+        return self._append(lambda h, now: rules.execute(h, day, opens, actions, observed=now, source=source),
+                            dict(opens=opens, actions=actions))
+
+    def miss(self, day, reason):
+        return self._append(lambda h, now: rules.miss(h, day, reason, now))
+
+    def note(self, about, text):
+        """A correction or comment. It never changes the record it refers to."""
+        if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+            raise ValueError("A note needs 1 to 2,000 characters")
+        if about not in {r["digest"] for r in self.records()}:
+            raise ValueError("No such record")
+        return self._append(lambda h, now: dict(rule=rules.RULE, kind="note", about=about, text=text))
+
+    def verify(self, receipt=None):
+        """Recalculate every record from its saved inputs. A receipt noted earlier must still be in the chain."""
+        records = self.records()
+        if receipt is not None and receipt not in {r["digest"] for r in records}:
+            raise ValueError("That receipt is not in this journal. Records were removed or replaced")
+        if not records:
+            return dict(records=0, receipt=None)
+        with snapshots.database(self.folder, False) as db:
+            stored = {}
+            for content, packed, digest in db.execute("SELECT content, payload, digest FROM inputs"):
+                raw = zlib.decompress(packed) if sha256(packed).hexdigest() == digest else b""
+                if sha256(raw).hexdigest() != content:
+                    raise ValueError("Saved inputs are damaged or edited")
+                stored[content] = raw
+        past = []
+        for r in records:
+            e, day = r["event"], None
+            if e["kind"] == "note":
+                continue
+            day, now = datetime.fromisoformat(e["day"]).date(), datetime.fromisoformat(r["saved"])
+            if e["kind"] != "missed" and r["inputs"] not in stored:
+                raise ValueError("Saved inputs are missing")
+            data = json.loads(stored[r["inputs"]]) if r["inputs"] else None
+            if e["kind"] == "decision":
+                again = rules.decide(past, day, data, source=e["source"], captured=datetime.fromisoformat(e["captured"]), now=now)
+            elif e["kind"] == "rebalance":
+                again = rules.execute(past, day, data["opens"], data["actions"], observed=now, source=e["source"])
+            else:
+                again = rules.miss(past, day, e["reason"], now)
+            if v1.encode(again) != v1.encode(e):
+                raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
+            past.append(e)
+        return dict(records=len(records), receipt=records[-1]["digest"])
+
+
+def take_decision(journal, day, stock_list, send):
+    """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider."""
+    w = v1.schedule(day)
+    listings = inputs.roster(stock_list, day, journal.clock())
+    reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock)
+    rows = inputs.ranking_rows(day, listings, reader)
+    return journal.decide(day, rows, source=stock_list["source"], captured=journal.clock()), reader.rejected
+
+
+def take_opening(journal, day, send, *, source, manual=None, renamed=None):
+    """Fetch the opening prices for the frozen decision and rebalance both books."""
+    history = journal.history()
+    ready = rules.marks_window(v1.schedule(day))[0]
+    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, ready, journal.clock)
+    opens, actions, revised = inputs.opening_rows(day, history, reader, manual, renamed)
+    return journal.execute(day, opens, actions, source=source), revised
+
+
+def rehearse():
+    """Six invented months with everything that commonly goes wrong. Returns (checks, history)."""
+    from paper_fakes import Market
+    checks = []
+    clock = {"now": None}
+
+    def refused(text, call):
+        try:
+            call()
+        except ValueError:
+            checks.append((text, True))
+        else:
+            checks.append((text, False))
+
+    with TemporaryDirectory() as folder:
+        root = Path(folder).resolve()/"AEGIS"
+        months = rules._months()[:6]
+        market = Market(months[0])
+        journal = Journal(root, lambda: clock["now"])
+
+        def stock_list():
+            return dict(schema=1, source="invented", captured=clock["now"].isoformat(), rows=market.listings())
+
+        def decide(day):
+            market.today, clock["now"] = day, v1.schedule(day)["ready"]
+            return take_decision(journal, day, stock_list(), market)
+
+        def opening(day, manual=None):
+            w = v1.schedule(day)
+            market.today, clock["now"] = w["opening"].date(), rules.marks_window(w)[0]
+            return take_opening(journal, day, market, source="invented", manual=manual)
+
+        dec, jan, feb, mar, apr, may = months
+        w, times = v1.schedule(dec), []
+
+        def slow():
+            """The bell rings between writing the record and committing it."""
+            times.append(w["ready"] if len(times) < 6 else w["opening"])
+            return times[-1]
+
+        clock["now"] = w["ready"]
+        late = Journal(root, slow)
+        refused("A save that runs past the opening bell is undone", lambda: take_decision(late, dec, stock_list(), market))
+        checks[-1] = (checks[-1][0], times[-1] == w["opening"] and checks[-1][1] and journal.records() == [])
+        first = decide(dec)[0]
+        refused("A second decision for the same month is refused", lambda: decide(dec))
+        size = len(journal.records())
+        journal = Journal(root, lambda: clock["now"])
+        opening(dec)
+        checks.append(("Work continues after a restart", len(journal.records()) == size+1))
+
+        held = sorted(journal.history()[-1]["books"]["momentum.original"]["holdings"])
+        names = journal.history()[0]["symbols"]
+        session = v1.schedule(jan)["opening"].date()
+        event = DAYS[DAYS.index(session)-5]
+        market.splits[names[held[0]]], market.dividends[names[held[1]]] = (event, 4), (event, v1.Fraction(1, 100))
+        market.gone[names[held[2]]], market.halted[names[held[3]]] = session, {session}
+        decide(jan)
+        opening(jan, {held[2]: dict(into=None, ratio=[0, 1], cash=30_000_000, evidence="invented takeover")})
+        book = journal.history()[-1]["books"]["momentum.original"]
+        checks.append(("A split, dividend, takeover and halt are all handled", held[2] not in book["holdings"] and book["stuck"] == [held[3]]))
+
+        clock["now"] = v1.schedule(feb)["opening"]
+        refused("A late decision is refused, not backfilled", lambda: take_decision(journal, feb, stock_list(), market))
+        journal.miss(feb, "deadline passed")
+        decide(mar)
+        opening(mar)
+        checks.append(("Holdings carry through a missed month", len(journal.history()) == 7))
+
+        clock["now"], asked = v1.schedule(apr)["ready"], len(market.log)
+        refused("The April 2027 ranking is refused before any request", lambda: take_decision(journal, apr, stock_list(), market))
+        checks[-1] = (checks[-1][0], checks[-1][1] and len(market.log) == asked)
+        journal.miss(apr, "")
+        decide(may)
+        opening(may)
+        checks.append(("No request ever covered April 2026", not any(
+            (d.year, d.month) == inputs.RESERVE for r, _, _ in market.log for d in DAYS if r.first <= d <= r.last)))
+        checks.append(("Every result can be recalculated from saved inputs", journal.verify(first)["records"] == len(journal.records())))
+
+        restored = Journal(root/"restored", lambda: clock["now"])
+        with snapshots.database(restored.folder, True) as target, closing(sqlite3.connect(journal.path)) as source:
+            source.backup(target)
+        checks.append(("A restored copy matches the original", restored.verify(first) == journal.verify(first)))
+        with closing(sqlite3.connect(restored.path)) as db:
+            db.executescript("DROP TRIGGER events_delete; DELETE FROM events WHERE seq = (SELECT max(seq) FROM events)")
+        latest = journal.records()[-1]["digest"]
+        refused("A record removed from the end is noticed with its receipt", lambda: restored.verify(latest))
+        return checks, journal.history()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--rehearse", action="store_true", help="Run six invented months in a temporary folder")
+    mode.add_argument("--status", action="store_true", help="What is saved and what is due next")
+    mode.add_argument("--report", action="store_true", help="Results so far")
+    mode.add_argument("--verify", nargs="?", const="", metavar="RECEIPT", help="Recalculate every saved record")
+    args = parser.parse_args(argv)
+    journal = Journal()
+    try:
+        if args.rehearse:
+            checks, history = rehearse()
+            print("AEGIS · Paper trading rehearsal · INVENTED MARKET · nothing saved, no orders\n")
+            for text, ok in checks:
+                print(f"{'PASS' if ok else 'FAIL'} · {text}")
+            print()
+            rules.terminal(history, symbols=5)
+            return 0 if all(ok for _, ok in checks) else 2
+        if args.verify is not None:
+            result = journal.verify(args.verify or None)
+            print(f"{result['records']} records recalculated and correct" if result["records"] else "The paper journal is empty")
+            if result["receipt"]:
+                print(f"Latest receipt · {result['receipt']}")
+        elif args.status:
+            history = journal.history()
+            due, plan, _ = rules._state(history)
+            w = v1.schedule(due)
+            print(f"{len(journal.records())} records · provider {'open' if inputs.ACTIVE else 'LOCKED, paper trading is not switched on'}")
+            start, end = (w["ready"], w["opening"]) if plan is None else rules.marks_window(w)
+            print(f"Next · {'record opening prices for' if plan else 'decision for'} {due} · {start.astimezone(NZ):%d %b %Y %H:%M} to {end.astimezone(NZ):%d %b %Y %H:%M} NZ")
+        else:
+            history = journal.history()
+            if not history:
+                raise ValueError("No paper decisions yet")
+            rules.terminal(history)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        print(f"Paper journal stopped · {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
