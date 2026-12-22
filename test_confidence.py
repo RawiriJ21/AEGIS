@@ -182,7 +182,8 @@ class Report(unittest.TestCase):
                 self.assertAlmostEqual(got["expectancy"]["value"], float(v["by_date"]["expectancy"]), places=9)
                 self.assertAlmostEqual(got["profit_factor"]["value"], float(v["by_date"]["profit_factor"]), places=9)
                 self.assertEqual(got["expectancy"]["occupied"]+got["expectancy"]["empty"], doc["blocks"])
-        self.assertEqual(c.report(c.example(), PLAN), doc)
+        # A fresh but identical plan and ledger must give the same draws.
+        self.assertEqual(c.report(c.example(), c.plan(START, END, 1, 7)), doc)
         json.dumps(doc, allow_nan=False)
 
     def test_mirrored_trades_give_the_same_expectancy_range(self):
@@ -224,6 +225,16 @@ class Coverage(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertAlmostEqual((gain-loss)/dates, mean, delta=4)
                 self.assertAlmostEqual(gain/loss, factor, delta=0.1)
+
+    def test_generator_has_the_stated_spread_and_overlap(self):
+        for hold in (1, 5, 10):
+            case = dict(trades=1, common=0.3, hold=hold, active=1.1)
+            nets = [g-x-check.EDGE for i in range(40) for _, g, x in check.results(random.Random(f"{hold}/{i}"), case, 1000)]
+            spread = fmean(x*x for x in nets)
+            tie = fmean(a*b for a, b in zip(nets, nets[1:]))/spread
+            with self.subTest(hold=hold):
+                self.assertAlmostEqual(sqrt(spread), check.SPREAD, delta=3)
+                self.assertAlmostEqual(tie, 0.3*(hold-1)/hold, delta=0.03)
 
     def test_a_range_that_is_too_narrow_would_fail(self):
         def covered():
