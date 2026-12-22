@@ -15,6 +15,8 @@ pick up an approved task. A contributor's absence does not stop routine work.
 3. Pick the next ready item or Rawiri's request. Record an in-progress entry with
    task ID, branch and next check. Use a fresh feature branch from the verified
    integration base. Use a separate worktree if the current checkout has edits.
+   If a change depends on an open PR, branch from its checked head, target
+   that branch and record the review order. Recheck the base when it lands.
    Keep existing branches, local changes and other contributors' work intact.
 4. If a decision is pending, continue independent offline work. Record what
    needs Rawiri and why. A design proposal or a review comment alone cannot
@@ -39,6 +41,10 @@ command for HANDOFF.md and AGENTS.md.
 - Python 3.13, standard library, terminal summaries first. Run targeted tests,
   then `python3.13 -B -m unittest` and `git diff --check`. Record any checks
   you could not run. Mark combined tests separately from branch tests.
+- Stop the commit and push sequence on a failed test. Read the outcome
+  before reporting a pass. Commit seeds, cases and pass marks before a
+  recorded check. Keep failed checks and explain any new method in advance.
+  Never search seeds for a pass.
 - Use generated fixtures by default. Keep secrets, account identifiers, raw
   vendor data, local journals and archives out of Git, prompts and logs. Use
   existing hidden local prompts for authorised provider runs only.
@@ -50,6 +56,8 @@ command for HANDOFF.md and AGENTS.md.
 
 ## Before stopping or switching tasks
 
+Refresh the shared branch before editing. Fast-forward when safe and
+reconcile any concurrent changes. Preserve new entries. Push without force.
 Update the appropriate boxes in ROADMAP.md and add a dated entry in HANDOFF.md.
 State exactly what changed, the tested code revision, tests and results,
 remaining risks and one concrete next action. Include unfinished work and

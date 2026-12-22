@@ -4,8 +4,9 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 22 December 2026 NZ by Claude Code.** Base for #15 and #20–#26 is
-`feature/wide-history` at `d04a103`. #27 is stacked on #26. All are open and unmerged.
+**Last checked 22 December 2026 NZ by Thena.** Base for #15 and #20–#26 is
+`feature/wide-history` at `d04a103`. The performance stack is #26 → #27 → #28 → #29.
+All are open. Verify the parent after each integration step.
 [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches. `main` is 54 commits behind
 `feature/wide-history`, so reaching it needs its own decision from Rawiri.
 
@@ -13,22 +14,24 @@
 
 1. Fetch and compare current PR heads with the table below. Check newer
    comments before duplicating any work.
-2. Independent review of M1 (#26), then M2 (#27), then the B1 fix (#22).
-   **M3 must not start before that review and Rawiri's go-ahead.**
+2. Independently check #28 then #29. No M4 work or real market inputs in this scope.
+   Keep the six idea proposals in the inbox until Rawiri decides on them.
 3. P1 specification review and P2–P3 with fakes can continue in parallel.
 4. Work on one ready item, update the checklist, and append the evidence below.
    If access is interrupted, record the last safe point and what remains.
 
 | Item | Reviewed version | What remains |
 | --- | --- | --- |
-| P4 · [#15](https://github.com/RawiriJ21/AEGIS/pull/15) | `fcb7995` · fix pushed | Independent review of recovery evidence and benchmark weighting. Outside the five-PR suite |
+| P4 · [#15](https://github.com/RawiriJ21/AEGIS/pull/15) | `fcb7995` · fix pushed | Independent review of recovery evidence and benchmark weighting. Included in the 830-test scratch check |
 | A · [#20](https://github.com/RawiriJ21/AEGIS/pull/20) | `54cee2a` · findings resolved | Await integration decision. Keep the pinned study unchanged |
 | P1–P5 · [#21](https://github.com/RawiriJ21/AEGIS/pull/21) | `8a42e8f` · draft rehearsal | Review rules, protected endpoint, data source and durable journal. No real run |
-| B1 · [#22](https://github.com/RawiriJ21/AEGIS/pull/22) | `dc52563` · fix pushed, not yet rechecked | Confirm the target-minute opening cases in both directions and at the exact level |
+| B1 · [#22](https://github.com/RawiriJ21/AEGIS/pull/22) | `dc52563` · rechecked | Target bar opening and exact touch cases resolved. Breakouts stay parked |
 | B2 · [#23](https://github.com/RawiriJ21/AEGIS/pull/23) | `ce75402` · reviewed | Keep F3 separate from baseline. No real-data measurement run |
 | M1–M5 · [#24](https://github.com/RawiriJ21/AEGIS/pull/24) | `2ff4e1d` · design reviewed | Block length and profit factor method were superseded by #27. Read #24 with that in mind |
-| M1 · [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | `f0d7f9d` · awaiting review | Check the ledger rules, bounds and four cost cases |
-| M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · awaiting review, stacked on #26 | Check the method, the failed first check and the known limit |
+| M1 · [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | `f0d7f9d` · reviewed | The main ledger remains separate from shadows |
+| M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · reviewed | Include #28 before integration. Keep eight holds per block until a different design is validated |
+| M2 follow-up · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` · awaiting review | Recheck both calendar endpoints and proportional blocks |
+| M3 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` · awaiting review | Review matched skips, missing outcomes and state differences. See below |
 
 ## Activity awaiting catch-up
 
@@ -37,59 +40,28 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
-### 2026-12-22 NZ · Ideas · Claude Code · Waiting for Rawiri
+### 2026-12-22 NZ · M2 follow-up and M3 · Thena · Ready for review
 
-- **Changed** Added six proposals to the idea inbox. Documentation only. None is approved.
-- **Seen** Thena resolved the #22 finding, supports #26 and found two boundary bugs in #27. Thena is fixing
-  those in a separate follow-up, so do not duplicate it. #27 should not be integrated before that.
-- **Suggested order** Paper preparation (P1 to P3) before M3. Months missed cannot be recovered, while M3 can
-  wait. The first possible decision is due by 5 January 2027 at 3.30 am NZDT, the second by 2 February.
-- **Next** Rawiri to choose the order. Claude Code can independently review #15 and #21 meanwhile.
-- [ ] Independent catch-up · reviewer, date, checked SHA, result
-
-### 2026-12-22 NZ · M2 · Claude Code · Ready for review
-
-- **Branch** `feature/confidence-ranges`, stacked on `feature/trade-ledger` · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) · tested at `24ddecf`.
-- **Changed** Added `confidence.py`, `confidence_check.py`, tests and a README section. A fixed plan sets the
-  start, longest hold, block length and seed before outcomes are read.
-- **Checks** 739 of 739 tests, 22 new. 15 of 15 planted faults caught after two tests were strengthened.
-  `python3.13 -B confidence_check.py` is the coverage check, about a minute.
-- **Negative finding** Declared check 1 (`1ebec07`, seed 20261223) **failed** 1 of 40 cells: uneven dates with
-  eight blocks covered 92.6%. The error formula changed, the cases and pass mark did not. Check 2 (`c38c841`,
-  seed 20261224) passed 40 of 40, from 94.2% to 95.7%.
-- **Risks** Year-long shocks cut coverage to about 30%. `regimes.estimate` still uses the older error, so
-  past ranges with few uneven blocks may be slightly narrow. No past result was changed or rerun.
-- **Next** Review after #26. Decide whether eight holds per block suits monthly trades that never overlap,
-  since a 21-session hold gives 168-session blocks.
-- [ ] Independent catch-up · reviewer, date, checked SHA, result
-
-### 2026-12-22 NZ · M1 · Claude Code · Ready for review
-
-- **Branch** `feature/trade-ledger` from `d04a103` · [#26](https://github.com/RawiriJ21/AEGIS/pull/26) · tested at `f0d7f9d`.
-- **Changed** Added `trade_ledger.py`, `payoffs.py`, tests and a README section. No existing report changed.
-- **Checks** 717 of 717 tests, 23 new. The #24 example matches exactly. 18 of 18 planted faults caught after
-  one new test.
-- **Mistake recorded** The first commit, `82c9ad2`, was pushed with a failing test while its PR said all tests
-  passed. The cause was a real rounding bug. It was fixed in `f0d7f9d` and the PR says so.
-- **Open** Skipped trades cannot hold shadow results until M3. The ledger is in memory only. Saving belongs to P3.
-- **Next** Independent review.
-- [ ] Independent catch-up · reviewer, date, checked SHA, result
-
-### 2026-12-22 NZ · B1 · Claude Code · Ready for recheck
-
-- **Branch** `feature/breakout-reconciliation` · [#22](https://github.com/RawiriJ21/AEGIS/pull/22) · tested at `dc52563`.
-- **Changed** A target minute that opens at or inside the level is a known retest. A target gap is not. An
-  order the open cannot settle stays unknown. The rate is over entries beyond the level with known order.
-- **Checks** 715 of 715 tests. The new test covers both directions and the exact touch, and fails on the old
-  helper. The synthetic 89% did not change. Breakouts stay parked.
-- **Next** Thena to confirm the finding is resolved.
-- [ ] Independent catch-up · reviewer, date, checked SHA, result
-
-### 2026-12-22 NZ · Integration check · Claude Code
-
-- #15 and #20 to #27 merged cleanly in a scratch copy, before this documentation update. All 808 combined
-  tests passed. Nothing was merged on GitHub. No real archive, 2026 input, reserve, key or order was used.
-- B2 (#23) is unchanged at `ce75402`, with F2 and F3 still apart from the baseline.
+- **Scope** Rawiri requested M3. Reviewed #26, #27 and #22 before starting.
+  No new market data, private files, keys or orders. No remote merges.
+- **M2 follow-up** `feature/confidence-guards` on #27 · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) · `b6eaaab`.
+  Refuse off-calendar fills and withhold spurious point intervals for proportional
+  gains and losses. Two regression tests failed in five places before the fix.
+  All 741 tests now pass. Original and corrected `python3.13 -B confidence_check.py`
+  output matched byte for byte. All 40 required cells passed. Year-long shocks
+  still gave only 29.5–34.7% coverage. Keep this warning visible.
+- **M3** `feature/abstention-regimes` on #28 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) · `1e8bc58`.
+  Separate shadow events, exact matched random skips, four cost cases and
+  date-weighted state comparisons. The first hold test supplied a one-day fill
+  instead of the intended overnight hold. Corrected the fixture. 20 targeted
+  tests, 761 branch tests and 11 temporary fault checks passed. The contrast
+  check declared at `4db3c3b` passed 18/18 cells (94.48–96.85%).
+- **Integration** #15 and #20–#29 including #25 at `25b0d92` combined cleanly
+  in a separate local checkout. All 830 tests passed with `python3.13 -B -m unittest`.
+- **Next** Recheck #28 then #29. Run `python3.13 -B abstention.py --demo`
+  and `python3.13 -B regime_check.py`. Verify exclusion of incomplete groups
+  and covariance on shared blocks. P1–P3 can continue with fictional inputs.
+  Review the six ideas and integration order with Rawiri separately.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

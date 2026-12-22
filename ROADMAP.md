@@ -20,10 +20,8 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| 1 | M1 · Common ledger | Independent review of [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | Built. Six-date example reconciles, all cost cases share trades, original reports unchanged |
-| 2 | M2 · Confidence ranges | Then review [#27](https://github.com/RawiriJ21/AEGIS/pull/27), stacked on #26 | Built. Second declared coverage check passed 40 of 40. The first failed one |
-| 3 | B1 · Breakout audit | Recheck the target-bar opening fix on [#22](https://github.com/RawiriJ21/AEGIS/pull/22) at `dc52563` | Mirrored tests distinguish an opening retest, a gap exit and unknown wick order |
-| 4 | M3 · Abstention and regimes | **Do not start.** Rawiri asked for a review of M1 and M2 first | M1 and M2 reviewed, then Rawiri's go-ahead |
+| 1 | M2 · Follow-up | Independently check [#28](https://github.com/RawiriJ21/AEGIS/pull/28) on [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | Invalid session dates rejected, proportional profit factors withheld, 40/40 coverage cases reproduced |
+| 2 | M3 · Abstention and regimes | Review [#29](https://github.com/RawiriJ21/AEGIS/pull/29) on [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | Reconcile the exact random comparator and direct differences, including missing evidence |
 | Parallel | P1–P3 · Paper preparation | Review the [Step C draft](https://github.com/RawiriJ21/AEGIS/pull/21) and build the missing parts with fakes | Repeatable pre-open records, replay after restart and no protected data access |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -61,10 +59,12 @@ Mark paused or blocked work explicitly. Move the next action up as work lands.
 [Performance proposal](https://github.com/RawiriJ21/AEGIS/pull/24/files) ·
 [Engineering review](https://github.com/RawiriJ21/AEGIS/pull/24#pullrequestreview-6455603687)
 
-**Approved by Rawiri, 22 December 2026** · M1 and M2 in separate PRs, generated
-inputs only. Stop for review before M3. A tick below means built and tested, not merged. Keep the measurement engine independent of signal selection.
+**Scope on 22 December 2026** · Rawiri requested M3 after review of M1 and M2.
+Generated inputs only. Review order is [#26](https://github.com/RawiriJ21/AEGIS/pull/26) → [#27](https://github.com/RawiriJ21/AEGIS/pull/27) → [#28](https://github.com/RawiriJ21/AEGIS/pull/28) → [#29](https://github.com/RawiriJ21/AEGIS/pull/29).
+Boxes track implementation and testing. Check GitHub for merge status.
+Keep M4 and real inputs outside this scope.
 
-- [x] **M1 · Decisions and payoffs.** Built in [#26](https://github.com/RawiriJ21/AEGIS/pull/26). Independent review pending. Freeze decision facts with a stable
+- [x] **M1 · Decisions and payoffs.** Built in [#26](https://github.com/RawiriJ21/AEGIS/pull/26). Reviewed at `f0d7f9d`. Freeze decision facts with a stable
   candidate ID, rule, evidence stage, US decision time, instrument, side and
   regime definition. Append later outcomes without rewriting a decision.
   Reconcile one row per candidate. Separate traded, abstained, no entry,
@@ -81,7 +81,7 @@ inputs only. Stop for review before M3. A tick below means built and tested, not
     normal and doubled costs. Trade means are +6.50 and −3.50 bp. Test
     empty, all-flat, all-win, all-loss, mirrored and unknown cases. Verify
     output against a second calculation and leave existing reports intact.
-- [x] **M2 · Uncertainty.** Built in [#27](https://github.com/RawiriJ21/AEGIS/pull/27). Independent review pending. Fix the calendar anchor and block length in
+- [x] **M2 · Uncertainty.** Built in [#27](https://github.com/RawiriJ21/AEGIS/pull/27). Reviewed at `24ddecf`. Apply the guards in [#28](https://github.com/RawiriJ21/AEGIS/pull/28) before integration. Fix the calendar anchor and block length in
   advance. Start with 20 scheduled sessions and specify longer blocks for
   longer holds. Preserve the date-weighted estimate when block occupancy
   differs. Withhold expectancy intervals below eight occupied blocks. Keep
@@ -93,10 +93,15 @@ inputs only. Stop for review before M3. A tick below means built and tested, not
     a studentised bootstrap, since plain percentiles were too narrow.
   - Known limit · Conditions that persist for many months break the ranges.
     With generated year-long shocks they held the truth about 30% of the time.
-- [ ] **M3 · Abstention and regimes.** Count losses avoided and wins missed
+- [x] **M3 · Abstention and regimes.** Built offline in [#29](https://github.com/RawiriJ21/AEGIS/pull/29). Independent review pending. Count losses avoided and wins missed
   together. Compare with random skips matched by date and side. Track capacity
-  separately. Proposed daily and monthly label is `spy.sma200_slope.v1`.
+  separately. The primary label is `spy.sma200_slope.v1`.
   Set any intraday definition before a new test. Compare states directly.
+  - Known shadow fills stay apart from real outcomes. Match within US date
+    and side, then weight dates equally. Only complete groups with a taken
+    control enter the matched comparison.
+  - The 18 synthetic cases passed under independent blocks. No real-data
+    conclusion follows. See [M3 notes](https://github.com/RawiriJ21/AEGIS/blob/1e8bc589c67355bb03c7337eb65b8d1abfa028fb/ABSTENTION.md).
 - [ ] **M4 · Book measures.** Require daily marks, cash flows, sizing and
   overlapping positions. Report peak-to-trough drawdown, losing runs and
   risk-adjusted returns. Review a dated one-month Treasury bill cash series
@@ -150,7 +155,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 
 **Parked for performance testing.** Offline measurement repairs can proceed.
 
-- [x] **B1** · Opening-print retest corrected in #22 at `dc52563`. Independent recheck pending. Preserve
+- [x] **B1** · Opening-print retest corrected in #22 at `dc52563`. Mirrored recheck passed. Preserve
   the distinction between already inside, a retest while open and an
   ambiguous exit bar. Keep generated frequencies labelled synthetic.
 - [x] **B2** · Reviewed [#23](https://github.com/RawiriJ21/AEGIS/pull/23).
