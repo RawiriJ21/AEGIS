@@ -197,6 +197,13 @@ class SpinOffs(Case):
         self.same(self.book(3), equity=10000, complete=True)
         self.assertEqual(self.book(3)["holdings"]["NEW"]["cost"], 200)
 
+    def test_shares_of_a_company_that_already_trades_are_refused(self):
+        self.start()
+        self.order(0, "buy", "OLD", 10, 100)
+        self.close(0, OLD=100, NEW=40)
+        with self.assertRaisesRegex(ValueError, "already has a price"):
+            self.put("spin", 1, security="OLD", ratio=[1, 2], into="NEW")
+
     def test_later_events_wait_for_real_prices(self):
         self.spin()
         for kind, more in (("takeover", dict(each=90*M)), ("spin", dict(ratio=[1, 1], into="NEW2")), ("merger", dict(ratio=[1, 1], into="BUYER", each=0))):

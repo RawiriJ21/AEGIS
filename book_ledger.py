@@ -289,6 +289,8 @@ class Calculation:
         if kind == "spin":
             self._free(old)
             self._free(e["into"])
+            if e["into"] in self.last:                       # An implied price would replace the real one for everyone who holds it.
+                raise ValueError(f"{e['into']} already has a price. Shares handed out in a company that already trades are not supported")
             self.waiting[e["into"]] = (old, self.last[old][0], ratio, self.last[old][1], e["day"])
             for b in holders:
                 b.part[e["into"]] = b.shares[old]*ratio
