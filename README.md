@@ -144,7 +144,9 @@ earlier figure is unchanged.
   the same entry and exit dates, equally weighted and including the stock that
   signalled. **Pick** is the stock result less the basket. It asks whether the
   breakout chose well from this list, which SPY cannot answer because the list
-  itself was chosen with hindsight.
+  itself was chosen with hindsight. **Min N** is the smallest basket in the
+  row. A gap after the signal can remove a peer, so this is a retrospective
+  benchmark. A one-stock basket can reduce Pick to zero by construction.
 - **Hedged** adds an equal-dollar SPY position on the opposite side and charges
   both legs. Read it before Δ. Δ compares two positions on the same side, so
   their costs nearly cancel and doubling them hardly changes it. Returns are in
@@ -160,6 +162,49 @@ earlier figure is unchanged.
 
 The equal-dollar hedge does not match beta. The JSON holds each event's basket
 and hedged result under `channel.events` and the table under `channel.controls`.
+
+### Does prior strength help when several stocks signal together?
+
+```bash
+python -B strength.py
+```
+
+This offline comparison uses the same pinned 2020–25 adjusted SIP archive,
+2021–25 signals, SPY calendar, costs and five-session exits as `regimes.py`.
+It leaves every channel reservation in place even for unselected names. It
+measures a choice among existing signals. It never frees a slot, reruns the
+scanner, opens the April 2026 reserve or changes trading rules.
+
+The primary question is whether prior strength helps choose **longs when
+SPY is falling**. The other rows give context. The archive has already been
+inspected. Treat all results as exploratory.
+
+1. Group all signals by date and side before checking outcomes. A single
+   signal gives no choice. Missing input to the original channel check still
+   prevents that signal from being observed.
+2. For each name use 21 consecutive adjusted closes from session t−21 to t−1.
+   Subtract SPY's simple return over those 20 intervals from the stock's
+   return. Multiply by 10,000 and reverse the sign for shorts. The signal
+   day's move is excluded. Subtracting the same SPY return leaves the
+   within-date ordering unchanged. This measures momentum, not RSI.
+3. **Top** equally weights the highest scores, using exact ratios for ties.
+   **All** equally weights every same-side signal including Top. Both
+   allocations have the same initial total exposure. **Gap** excludes the
+   entire comparison for missing history. **Tied** excludes a fully tied
+   group. **Unk** excludes any remaining group with an unknown outcome,
+   even for an unselected peer. Never promote a runner-up after a gap.
+4. Weight scored dates equally. Δ averages Top minus All in net basis points
+   on the same dates. The approximate 95% range uses the same 20-session
+   blocks as the controls above, anchored to the first test session. Trades
+   can overlap across boundaries. Read 2× Top alongside 2× Δ because
+   differences can hide two losing positions. DD20 overlaps the trend rows.
+
+Only consider a fresh validation sample if the primary comparison spans at
+least eight occupied blocks and two signal years, the lower bound for Δ is
+positive and Top stays positive at double costs. Otherwise leave the idea
+parked. A pass would still require independent data. The signal-year table
+shows concentration. Use `--format json` for the dates, scores, selections,
+exclusion reasons and per-name results of scored comparisons.
 
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 
