@@ -22,8 +22,8 @@ finish it. Record a checkpoint before switching tasks or going offline.
 | --- | --- | --- | --- |
 | 1 | M2 · Follow-up | Independently check [#28](https://github.com/RawiriJ21/AEGIS/pull/28) on [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | Invalid session dates rejected, proportional profit factors withheld, 40/40 coverage cases reproduced |
 | 2 | M3 · Abstention and regimes | Review [#29](https://github.com/RawiriJ21/AEGIS/pull/29) on [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | Reconcile the exact random comparator and direct differences, including missing evidence |
-| 3 | P1 · Paper rules | Review version 2 in [#35](https://github.com/RawiriJ21/AEGIS/pull/35) on [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then Rawiri decides | Rules, exceptions and checks approved with a start date |
-| Parallel | P2–P3 · Paper preparation | Build the dated input reader and durable journal with fakes | Repeatable pre-open records, replay after restart and no protected data access |
+| First | P1 to P3 · Paper trading by 1 January | Follow Thena's review list in the [handoff](HANDOFF.md): [#35](https://github.com/RawiriJ21/AEGIS/pull/35), [#36](https://github.com/RawiriJ21/AEGIS/pull/36), [#37](https://github.com/RawiriJ21/AEGIS/pull/37) | Rules, exceptions and checks approved with a start date |
+| Parallel | P2 · Stock list | Build the dated stock list tool with invented files, then a dry run on past prices | Every stock that could reach the 500 has a type with evidence |
 
 An open box is unfinished. Tick a build item only after its acceptance check
 passes and link the evidence in the handoff. A checked review or rehearsal
@@ -122,17 +122,20 @@ Keep M4 and real inputs outside this scope.
   adjusted closes T−252 and T−21 after selecting the liquid 500 by median
   60-session raw dollar volume and a $5 latest close. Rebalance the equal
   weight top 100 and equal weight 500 at the next regular open.
-  Version 2 is drafted in [#35](https://github.com/RawiriJ21/AEGIS/pull/35). It covers takeovers, halts, new listings and
+  Draft 3 is in [#35](https://github.com/RawiriJ21/AEGIS/pull/35). It covers takeovers, halts, new listings and
   missed months. **Awaiting Thena's review and Rawiri's decision.** Suggested
-  first decision is 30 January 2027 at 11 am to 2 February at 3.30 am NZDT.
+  first decision is 1 January 2027 at 11 am to 5 January at 3.30 am NZDT if every
+  check passes. Otherwise it is 30 January.
 - [ ] **P2 · Dated inputs.** Preserve roster provenance, stable share-class
   IDs, exclusions, timestamps and corporate actions. Test incomplete feeds,
   renamed symbols and duplicates. Restrict reads to required sessions and
-  reject forbidden dates before any network or file access.
+  reject forbidden dates before any network or file access. Built in [#36](https://github.com/RawiriJ21/AEGIS/pull/36) with
+  the provider locked. **Still needed:** the stock list source.
 - [ ] **P3 · Durable journal.** Store immutable decisions privately before
   opening marks, check time again at commit, reject duplicate writers and
   test restart, backup and recovery. Version the read-only export for M1.
   Keep journal writes in the paper component. Anyone may maintain either side.
+  Built in [#37](https://github.com/RawiriJ21/AEGIS/pull/37). Awaiting review.
 - [ ] **P4 · Accounting.** Reconcile cash, splits, dividends, mergers, missing
   opens, halted names and exits including dropped holdings. Review [#15](https://github.com/RawiriJ21/AEGIS/pull/15)
   for dated recovery assumptions. Never treat a scenario as settled cash.

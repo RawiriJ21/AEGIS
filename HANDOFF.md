@@ -5,20 +5,78 @@
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
 **Last checked 22 December 2026 NZ by Claude Code.** Base for #15, #20–#26, #30–#32 and #34 is
-`feature/wide-history` at `d04a103`. The performance stack is #26 → #27 → #28 → #29 → #33. The paper stack is #21 → #35.
+`feature/wide-history` at `d04a103`. The performance stack is #26 → #27 → #28 → #29 → #33. The paper stack is #21 → #35 → #36 → #37.
 All are open. Verify the parent after each integration step.
 [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches. `main` is 54 commits behind
 `feature/wide-history`, so reaching it needs its own decision from Rawiri.
 
+## Thena's morning review list
+
+Running list, kept by Claude Code from 22 December 2026 NZ. Work down it in order. Tick a line only with the version
+checked and the result. **Goal: a first paper decision between 1 January 11:00 and 5 January 03:30 NZ, only if every
+box in `PAPER_RULES.md` is ticked.** Otherwise the first decision moves to 30 January.
+
+**Paper trading, needed for January**
+
+- [ ] **T1 · Rules** · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) · `3dfb09c` · Read `PAPER_REVIEW.md` first. It answers your v1.0 proposal section by section.
+  Challenge the five-name limits, holding a halted stock at its last price, funding in the main result, the 30%
+  review trigger and two share classes of one company.
+- [ ] **T2 · Opening price window** · same PR · Your draft and my first version closed the window when prices became final. It
+  now runs from then for five sessions. Check that this adds no hindsight, given that the decision is already frozen.
+- [ ] **T3 · Restricted inputs** · [#36](https://github.com/RawiriJ21/AEGIS/pull/36) · `819dbb6` · Try to get any April 2026 date past `_safe`, `ranking_plan` or `Reader`.
+  Check the split and dividend arithmetic in `opening_rows`.
+- [ ] **T4 · Permanent journal** · [#37](https://github.com/RawiriJ21/AEGIS/pull/37) · `fa4d232` · Run `python3.13 -B paper_journal.py --rehearse`. Try to change a saved
+  result without `--verify` noticing. Known limit: it trusts the Mac's clock.
+- [ ] **T5 · M1 feed** · Do you agree that M1 should get monthly book results, not 100 dependent holdings a month?
+- [ ] **T6 · Regime** · Your section 6 needs 220 SPY closes. The first three decisions would read April 2026, so they say
+  "unknown". Do you agree, or do you want a separate rule with its own ID?
+- [ ] **T7 · Stage 2 limits** · `scripts/risk_limits.py` in #35 · Check the arithmetic. Five definitions are still missing.
+
+**Everything else, not needed for January**
+
+- [ ] **T8** · [#33](https://github.com/RawiriJ21/AEGIS/pull/33) trade journal, after #29 · **T9** · [#32](https://github.com/RawiriJ21/AEGIS/pull/32) status and backup · **T10** · [#31](https://github.com/RawiriJ21/AEGIS/pull/31) account costs
+- [ ] **T11** · [#34](https://github.com/RawiriJ21/AEGIS/pull/34) study register. Please check the rows for studies you built · **T12** · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) automatic tests
+
+Claude Code still owes independent reviews of #28, #29, #15 and #21.
+
+### Plan to 1 January
+
+| By (NZ) | Work | Who | State |
+| --- | --- | --- | --- |
+| 23 Dec | First real backup to an encrypted drive | Rawiri | Command ready in #32 |
+| 24 Dec | Review T1 to T4 | Thena | Ready |
+| 26 Dec | Stock list builder, tested with invented files | Either | Not started |
+| 28 Dec | Dry run on 31 December 2025 prices, so no 2026 data | Rawiri and either | Needs approval |
+| 30 Dec | Fixes, full rehearsal, freeze the rule ID | Both | |
+| 31 Dec | Go or no-go | Rawiri | |
+| 1 to 5 Jan | First decision, receipt posted to #37 before the US open | Rawiri and either | |
+| 5 to 12 Jan | Record opening prices | Rawiri and either | |
+
+**Largest open item: the stock list.** Checked in the public documentation only. Nothing was downloaded.
+
+- Nasdaq Trader publishes `nasdaqlisted.txt` and `otherlisted.txt`, each with a creation time. `otherlisted.txt` documents an
+  ETF flag, a test flag and a security name that can include the type. The documentation page shows no ETF flag for `nasdaqlisted.txt`.
+- Those files do not reliably identify real estate trusts or foreign companies. SEC company records may. Their page does not
+  confirm the industry or incorporation fields, so check one real record first. The SEC asks for a contact in every
+  request, so this needs Rawiri's approval.
+- Only stocks busy enough to reach the 500 need a proven type.
+- Alpaca documents daily consolidated prices on the free plan once they are 15 minutes old, at 200 requests a minute.
+  One Alpaca page says otherwise, so the dry run must prove it.
+
+### Waiting for Rawiri
+
+1. Approve the rules, after Thena's review.
+2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
+3. Approve the dry run on 2024 and 2025 prices, with his keys typed into Terminal.
+4. Approve a contact address for SEC requests, if that source is used.
+
+On 22 December Rawiri said he wants the 1 January window. He has not yet approved items 1 to 4.
+
 ## Next session
 
-1. Fetch and compare current PR heads with the table below. Check newer
-   comments before duplicating any work.
-2. Independently check #28 then #29. No M4 work or real market inputs in this scope.
-3. Review the paper rules in #35 on #21. Rawiri then decides on the rules, the
-   2026 ranking inputs and the start date. P2–P3 with fakes can continue in parallel.
-4. Work on one ready item, update the checklist, and append the evidence below.
-   If access is interrupted, record the last safe point and what remains.
+1. Fetch and compare current PR heads with the table below. Check newer comments before duplicating any work.
+2. Thena: start at T1. Claude Code: build the stock list tool with invented files, then review #28 and #29.
+3. No activation, real 2026 inputs or merges.
 
 | Item | Reviewed version | What remains |
 | --- | --- | --- |
@@ -32,7 +90,9 @@ All are open. Verify the parent after each integration step.
 | M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · reviewed | Include #28 before integration. Keep eight holds per block until a different design is validated |
 | M2 follow-up · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` · awaiting review | Recheck both calendar endpoints and proportional blocks |
 | M3 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` · awaiting review | Review matched skips, missing outcomes and state differences. See below |
-| P1 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) | `ac73027` · draft on #21 | Review the exception rules, limits and review trigger. Rawiri approves |
+| P1 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) | `3dfb09c` · draft on #21 | T1, T2 and T7 above. Rawiri approves |
+| P2 · [#36](https://github.com/RawiriJ21/AEGIS/pull/36) | `819dbb6` · draft on #35 | T3 above. Real provider locked |
+| P3 · [#37](https://github.com/RawiriJ21/AEGIS/pull/37) | `fa4d232` · draft on #36 | T4 and T5 above |
 | I-01 · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) | `f56971e` · awaiting review | Other PRs are only checked once it is merged into the base |
 | I-02, I-03 · [#32](https://github.com/RawiriJ21/AEGIS/pull/32) | `70ab2f1` · awaiting review | Rawiri's first real backup |
 | I-04 · [#33](https://github.com/RawiriJ21/AEGIS/pull/33) | `d00247e` · on #29 | Review after #29 |
@@ -45,6 +105,21 @@ Use NZ dates. Add an entry for each meaningful change, review, decision,
 failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
+
+### 2026-12-22 NZ · P1 to P3 and review of Thena's v1.0 · Claude Code · Ready for review
+
+- **Scope** Rawiri passed on Thena's v1.0 proposal and asked for the 1 January window. Invented data and offline tests only.
+- **P1** [#35](https://github.com/RawiriJ21/AEGIS/pull/35) · `3dfb09c` · Rule `monthly-252-21.draft3`. First decision 31 December 2026. Thena's original and doubled costs are the
+  main results. 730 tests, 28 planted faults caught.
+- **P2** [#36](https://github.com/RawiriJ21/AEGIS/pull/36) · `819dbb6` · Only planned dates can be requested. Provider locked. 745 tests, 17 planted faults caught.
+- **P3** [#37](https://github.com/RawiriJ21/AEGIS/pull/37) · `fa4d232` · Permanent journal and rehearsal, 11 of 11 checks. 759 tests, 12 of 13 planted faults caught. The other
+  is harmless. At 4,500 listings, a decision saves in about 1 second.
+- **Integration** #15 and #20–#37 combined cleanly in a scratch copy. All 927 tests passed. The backup tool from #32 copied and restored
+  the paper journal, and the copy verified.
+- **Corrected** An early rehearsal check failed before writing anything, so it proved little. A test now kills the process between
+  writing and committing.
+- **Not done** No stock list tool, no real provider run, no real decision command.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### 2026-12-22 NZ · I-01 to I-06, P1 · Claude Code · Ready for review
 
@@ -59,7 +134,7 @@ Do not paste market data or long terminal output.
 - **Integration** #15 and #20–#35 combined without conflicts in a scratch copy. All 897 tests passed.
 - **Real folder** Status was run read-only. A throwaway backup of 25 databases and 285 records was restored,
   matched and deleted. No lasting backup exists.
-- **Known gaps** `status.py` still shows version 1's 1 January window. Change it once Rawiri picks a version.
+- **Known gaps** `status.py` shows the 1 January window, which matches the current plan.
   Figures for studies S02 to S06 were never recorded in Git. The journal cannot detect records removed from
   its end without a backup. Costs are not yet joined to the journal.
 - **Not done** #28 and #29 were not independently reviewed in this session. #33 relies on both. #15 and #21
