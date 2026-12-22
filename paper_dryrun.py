@@ -114,6 +114,7 @@ def terminal(doc, listed, info):
     aligned([("Type", "Listings")]+[(k, f"{kinds[k]:,}") for k in rules.KINDS])
     print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['complete']:,} complete · {doc['rejected']} bad bars left out")
     print(f"No prices at all · {len(doc['no_prices'])} · expected for companies listed during 2026")
+    print(f"Symbols Alpaca does not know · {len(doc['refused'])} · {_some(doc['refused'])}")
     print(f"Busy enough for the top 500 · {doc['large']}")
     print(f"  Type unknown · {len(doc['untyped'])} · {_some(doc['untyped'])}")
     print(f"  Missing history · {len(doc['gaps'])} · {_some(doc['gaps'])}")
@@ -128,7 +129,7 @@ def run(send, listed, clock=lambda: datetime.now(timezone.utc)):
     requests = plan()
     reader = inputs.Reader(requests, send, window()["ready"], clock)
     rows = inputs.ranking_rows(DAY, listed, reader, requests)
-    return check(rows, listed, reader.rejected)
+    return dict(check(rows, listed, reader.rejected), refused=reader.refused)
 
 
 def fake():

@@ -106,6 +106,26 @@ class Prices(Case):
             with self.subTest(edit=edit), self.assertRaises(feeds.FeedError):
                 pi.ranking_rows(DEC, self.market.listings(), self.reader())
 
+    def test_unknown_symbols_are_isolated_and_reported(self):
+        odd, market = {"AAB", "ABC", "ASZ"}, self.market
+        def send(request, symbols, token):
+            if odd & set(symbols):
+                raise feeds.FeedError("HTTP 400 · group")
+            return market(request, symbols, token)
+        reader = pi.Reader(pi.ranking_plan(DEC), send, v1.schedule(DEC)["ready"], lambda: self.now)
+        rows = {r["symbol"]: r for r in pi.ranking_rows(DEC, market.listings(), reader)}
+        self.assertEqual(sorted(reader.refused), sorted(odd))   # Asked once each, not again for older prices.
+        self.assertEqual({s for s, r in rows.items() if r["kind"] == "common" and len(r["raw"]) != 60}, odd)
+        self.assertEqual(len(rows["ABD"]["adjusted"]), 2)
+
+    def test_many_refusals_or_other_errors_still_stop(self):
+        for text, message in (("HTTP 400", "too many"), ("HTTP 500", "HTTP 500")):
+            def send(*_):
+                raise feeds.FeedError(text)
+            reader = pi.Reader(pi.ranking_plan(DEC), send, v1.schedule(DEC)["ready"], lambda: self.now)
+            with self.assertRaisesRegex(feeds.FeedError, message):
+                pi.ranking_rows(DEC, self.market.listings(), reader)
+
     def test_a_repeated_page_token_stops_at_once(self):
         self.market.edit = lambda d: d.update(next_page_token="same", bars={})
         with self.assertRaisesRegex(feeds.FeedError, "page token"):
