@@ -1,14 +1,14 @@
 # Wide sample test plan
 
-**Status:** Step A is next. Step B is paused. Step C waits for Step A. Updated 22 December 2026
-at Rawiri's request, before any long-history or wide result exists. Changes after the first result
-need a new experiment ID.
+**Status:** Step A passed on 22 December 2026. Step B is paused. Step C needs Rawiri's decision.
+The Step A rules below were written before its result and have not changed. Any further change needs a new
+experiment ID.
 
 | Step | What | State |
 | --- | --- | --- |
-| A | Free long history, 1927-2025 | **Next** |
+| A | Free long history, 1927-2025 | **Passed.** Run once, no variations |
 | B | Our own historical test, 2017-25 | **Paused.** Fails the feasibility rule below |
-| C | Forward paper test on today's stocks | Only if Step A passes |
+| C | Forward paper test on today's stocks | Allowed by Step A. Rules not written |
 
 ## Question
 Does ranking liquid US stocks by prior 12-month strength, skipping the latest month, beat holding
@@ -86,6 +86,20 @@ return. Leave out all 2026 data.
 
 This is widely published evidence. A pass supports the idea. It does not show that AEGIS can earn it.
 
+**Step A result.** Percent a year, before all costs, from `long_history.py`:
+
+| Measure | Result |
+| --- | --- |
+| Full period, 1927-2025 | +6.46%, 95% range +4.09% to +8.84%. **Above zero** |
+| Average since 1994 | +3.45%. **Positive** |
+| Smallest edge the test could find | 3.39% |
+| Cost that removes the full-period average | 6.46% |
+| Cost at which the pass mark is missed | 3.45% |
+
+Description only: the ranges since 1994 (-0.78% to +7.68%) and since 2000 (-2.33% to +6.75%, average
++2.21%) both include zero. The edge has been smaller in recent decades, and smallest in falling
+months (+1.41%). The worst year was 2021, 28.9 points behind the market.
+
 **Step C, forward paper test.** Rank a list fixed on each date from stocks trading then, so later
 survivors cannot leak in and no historical list is needed. Save the list, ranks, prices and
 intended trades before each next open. It checks data, costs and process. It cannot prove an edge
@@ -120,7 +134,7 @@ includes 2026. Rawiri must approve using them as ranking inputs only, with no 20
 calculated, before Step C starts.
 
 ## Build order
-1. **Step A.** `long_history.py`, offline tests, one run.
+1. **Step A.** `long_history.py`, offline tests, one run. Done.
 2. **Decide.** If it fails, retire momentum as the lead idea. If it passes, write Step C's rules.
 3. **Step C.** Forward paper test.
 
