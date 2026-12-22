@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 import sys
 
+from aegis import NY
 from sessions import DAY_SET
 from study_output import aligned
 
@@ -78,7 +79,7 @@ def check(e):
             raise ValueError(f"Order {e['id']} is incomplete")
         if _day(e["settles"]) < _day(e["day"]):
             raise ValueError(f"Order {e['id']} settles before it trades")
-        if _moment(e["decided"])[:10] > e["day"]:
+        if str(datetime.fromisoformat(_moment(e["decided"])).astimezone(NY).date()) > e["day"]:   # An evening trade is already tomorrow in UTC.
             raise ValueError(f"Order {e['id']} was decided after it traded")
     return e
 
