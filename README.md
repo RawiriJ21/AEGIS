@@ -205,6 +205,31 @@ parked. A pass would still require independent data. The signal-year table
 shows concentration. Use `--format json` for the dates, scores, selections,
 exclusion reasons and per-name results of scored comparisons.
 
+### How dependent is that comparison on a year, a stock or overlapping dates?
+
+```bash
+python -B strength.py --concentration
+```
+
+This diagnostic was added after seeing the first results. The original
+decision and the untouched reserve stay as they were. Within each trend and
+side, start with the scored comparisons and omit one group at a time.
+
+- **Year** drops every date in the same signal year.
+- **Symbol** drops every date containing that stock, even as an unselected
+  peer. The choices and allocations on retained dates stay frozen.
+- **Run** drops all dates linked by overlapping five-session holding periods.
+  Use the full SPY calendar. A new entry exactly at an earlier exit open
+  starts a separate run unless another holding period still overlaps. The
+  first signal date identifies the run. A run can cross a year boundary.
+
+Each range spans the lowest and highest remaining mean Δ in net bp, with
+equal weight per retained date. Empty remainders have no estimate. These
+ranges measure sensitivity. They do not establish statistical significance
+or independence. For falling longs the terminal also shows each year removed
+and the symbol and run whose removal changes Δ most in absolute terms.
+Add `--format json` to inspect every omission under `concentration`.
+
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 
 ```bash

@@ -172,3 +172,15 @@ class Audit(unittest.TestCase):
         self.assertEqual(len(doc["dates"]["rising"]), 1255)
         self.assertGreater(len(doc["comparisons"]), 0)
         self.assertEqual(raw, cli("--format", "json")[1])
+        code, out, err = cli("--concentration")
+        self.assertEqual(code, 0, err)
+        self.assertIn("Omit run", out)
+        code, extended, err = cli("--concentration", "--format", "json")
+        self.assertEqual(code, 0, err)
+        audit = json.loads(extended)
+        for label, sides in audit.pop("concentration").items():
+            for side, fields in sides.items():
+                sample = doc["groups"][label][side]
+                self.assertEqual(fields["full"]["dates"], sample["scored"])
+                self.assertEqual(fields["full"]["net_bp"]["delta"], sample["net_bp"]["delta"]["mean"])
+        self.assertEqual(audit, doc)

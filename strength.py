@@ -13,6 +13,7 @@ import pairs
 from pairs import fmt
 import regimes
 import snapshots
+import strength_concentration
 from study_output import aligned
 
 LOOKBACK = 20
@@ -160,11 +161,17 @@ def terminal(doc):
 def main(argv=None, *, root=snapshots.ROOT, now=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--format", choices=("text", "json"), default="text")
+    parser.add_argument("--concentration", action="store_true",
+                        help="Measure dependence on one year, stock or run of overlapping holds")
     args = parser.parse_args(argv)
     try:
         doc = report(*pairs.history(root, False, now or datetime.now(timezone.utc)))
+        if args.concentration:
+            doc["concentration"] = strength_concentration.audit(doc)
         if args.format == "json":
             print(json.dumps(doc, allow_nan=False, separators=(",", ":")))
+        elif args.concentration:
+            strength_concentration.terminal(doc)
         else:
             terminal(doc)
     except (OSError, sqlite3.Error, KeyError, TypeError, ValueError, ArithmeticError) as exc:
