@@ -1,6 +1,7 @@
 # Book accounting and performance: design for M4 and P4
 
-**Status: proposal for Thena to challenge and Rawiri to approve. No performance code is written yet.** Every number below is invented.
+**Status: reviewed by Thena on 23 December 2026. P4 can be built with invented data. Real daily prices still need Rawiri's approval.**
+Every number below is invented.
 
 P4 keeps the money right: cash, holdings, costs and corporate actions. M4 reads P4's daily values and measures results. M4 never
 changes a book, a decision or a rule.
@@ -40,18 +41,20 @@ Books are recalculated from the list. Nothing is edited. A correction is a new e
 
 **Two checks that must balance every day, to the cent:**
 
-> Equity = settled cash + unsettled cash + dividends owed + market value of holdings
+> Equity = settled cash + unsettled cash + payments owed + market value of holdings
 >
-> Change in equity = deposits less withdrawals + realised + change in unrealised + dividends − fees − funding + currency
+> Change in equity = deposits less withdrawals + realised + change in unrealised + dividends − fees − funding
+
+The strategy books are in USD. Currency is a separate step for the NZD account, so it never enters these two checks.
 
 | Topic | Proposed rule |
 | --- | --- |
 | Realised result | Average cost for each strategy and share class. This is for performance, not tax |
-| Dividend | Owed from the ex-date, cash on the pay date. If the pay date is unknown, it stays owed |
+| Dividend | Owed from the ex-date. It becomes cash only when a payment is recorded with evidence. Until then it stays owed and cannot be spent |
 | Split | Changes shares and cost per share. Equity must not move |
-| Merger or takeover | Cash part is realised. Share part carries its cost into the new company |
-| Spin-off | Proposed: a holding of its own if it has a price, else cash at the documented value. The monthly paper rule uses cash |
-| No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case |
+| Merger or takeover | The cash part is owed until its payment is recorded. Its share of the cost is the cash divided by the old holding's last real value. The rest of the cost moves to the new shares |
+| Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value |
+| No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
 | Missed rebalance | Holdings carry on. The holding period gets longer. It is one result, not two |
 | Shorts | Out of scope until borrow costs have a dated source |
 
@@ -63,7 +66,8 @@ books independently from the journal's saved prices and events. Any difference a
 - **Each strategy keeps its own book and cash.** The account total is their sum. The first version has no shared cash, because
   shared cash mixes results: one strategy's skipped trade would depend on another's luck.
 - **Every lot belongs to one strategy.** If two strategies hold the same share, each keeps its own cost. The account shows one combined position.
-- **Exposure counts gross.** The same company held twice adds up, across share classes too.
+- **Exposure always names its denominator.** Money in a company, across strategies and share classes, is divided by **account** equity. The same
+  money divided by one strategy's own equity is shown separately and never added up across strategies.
 - **Not enough cash:** earliest decision first, then lowest stable ID. A trade that does not fit is recorded as `CAPACITY`. It is
   never a skip, never resized and never filled later.
 - **Unknown sector or company** is its own group and is never shared out among the others.
@@ -122,6 +126,7 @@ These are arithmetic on current holdings, not forecasts. No probability is attac
 ## Acceptance tests
 
 Write these first. Each has an answer that can be checked by hand, and each needs a second, separate calculation.
+**Corrected 23 December:** test 15 first said 20%, because it added percentages of two different totals. Thena found this.
 
 | # | Case | Expected |
 | ---: | --- | --- |
@@ -139,7 +144,8 @@ Write these first. Each has an answer that can be checked by hand, and each need
 | 12 | USD 1,000 bought at 0.60, sold for USD 1,100 at 0.55, no fees | NZD +333.33: price +166.67 and currency +166.67 |
 | 13 | Four positions of 10% open 20% lower, each planned to risk 0.5% | Loss 8%, against a planned 2% |
 | 14 | Cash 1,000 and two signals of 800 | First fills. Second is `CAPACITY`, with no skip counted |
-| 15 | Two strategies each hold 10% in the same company through different classes | Company exposure 20% |
+| 15 | Two strategies start with 10,000 each. Each puts 1,000 in the same company through different classes | 10% of each strategy. 2,000 of 20,000, so **10% of the account** |
+| 15b | The same, but one strategy has 10,000 and the other 30,000, each with 10% of its own equity | 4,000 of 40,000, so 10% of the account. If only the smaller one holds it, 2.5% |
 | 16 | One holding has no price for three days | Those days, and the first day back, are left out of volatility. No zero returns |
 | 17 | A missed rebalance between two good ones | One paired result covering two months |
 | 18 | The whole monthly rehearsal | P4 matches `paper_rules.py` in every cost case |
@@ -157,13 +163,14 @@ Write these first. Each has an answer that can be checked by hand, and each need
 5. Stress cases, test 13.
 6. Ratios and ranges last, tests 21-22. They are the least useful for the first years.
 
-## Decisions needed
+## Decisions
 
-| # | Question | Suggestion |
+Thena recommended these on 23 December and Rawiri passed them on for the synthetic build.
+
+| # | Question | Decision |
 | ---: | --- | --- |
-| 1 | Realised result by average cost, or first in first out? | Average cost. Simple, and not used for tax |
-| 2 | One cash pool, or one for each strategy? | One each |
-| 3 | Is 20 blocks the right bar for Sharpe and Sortino? | Yes. It matches M2's bar for bootstrap ranges |
-| 4 | Approve daily closes for held names from January 2027? | After step 3 passes on invented data |
-| 5 | Which Treasury bill and exchange rate sources? | Choose together, then freeze source, time of day and conversion |
-| 6 | Main report in USD or NZD? | USD for the strategy, NZD for the account |
+| 1 | Realised result | Average cost. For performance, not tax |
+| 2 | Cash | One account for each strategy |
+| 3 | Smallest sample for Sharpe and Sortino | 20 blocks, **provisional** |
+| 4 | Reports | USD for each strategy, NZD for the account |
+| 5 | Daily prices, Treasury bill returns and exchange rates | **Not approved.** Each needs Rawiri's separate decision |
