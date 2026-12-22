@@ -92,7 +92,7 @@ This is widely published evidence. A pass supports the idea. It does not show th
 | --- | --- |
 | Full period, 1927-2025 | +6.46%, 95% range +4.09% to +8.84%. **Above zero** |
 | Average since 1994 | +3.45%. **Positive** |
-| Smallest edge the test could find | 3.39% |
+| Smallest edge the full-period range alone could show, at about 80% power | 3.39% |
 | Cost that removes the full-period average | 6.46% |
 | Cost at which the pass mark is missed | 3.45% |
 

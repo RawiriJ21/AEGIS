@@ -101,12 +101,25 @@ def private(root, refresh):
 
 
 def refresh(root, now):
-    """Pin one copy. A second refresh never replaces it."""
+    """Pin one usable copy. A second refresh never replaces it, and unusable data is never pinned."""
     folder = private(root, True)
     if snapshots.unique_id(SOURCE, folder, initialize=True) is not None:
         return False
-    snapshots.save(collect(now), folder)
-    return True
+    record = collect(now)
+    returns(record)
+    return snapshots.save_once(record, folder) is not None
+
+
+def returns(record):
+    """Check and convert every value the study needs. Used before saving and again on reading."""
+    top, market = {}, {}
+    for y, m, high, excess, rf in record["rows"]:
+        market[y, m] = growth(excess, rf)
+        if high is not None:
+            top[y, m] = growth(high)
+    if list(market) != months(FACTOR_START, END) or list(top) != months(START, END):
+        raise ValueError("Unexpected saved months")
+    return top, market
 
 
 def load(root):
@@ -115,14 +128,7 @@ def load(root):
     if number is None:
         raise ValueError("Missing data. Run long_history.py --refresh first.")
     record = snapshots.load(SOURCE, number, folder)[1]
-    top, market = {}, {}
-    for y, m, high, excess, rf in record["rows"]:
-        market[y, m] = growth(excess, rf)
-        if high is not None:
-            top[y, m] = growth(high)
-    if list(market) != months(FACTOR_START, END) or list(top) != months(START, END):
-        raise ValueError("Unexpected saved months")
-    return record, top, market
+    return record, *returns(record)
 
 
 def growth(*parts):
@@ -192,7 +198,7 @@ def analyse(top, market):
         return dict(months=len(keys), top=fmean(top[k] for k in keys), market=fmean(market[k] for k in keys),
                     edge=fmean(edge[k] for k in keys)) if keys else dict(months=0)
     return dict(full=full, recent=since, passed=full["low"] > 0 and since["mean"] > 0,
-                smallest=feasibility.detectable(full["half"], full["blocks"]),
+                smallest=feasibility.detectable(full["half"], full["blocks"]) if full["half"] > 0 else None,
                 removes=full["mean"], fails_at=min(full["low"], since["mean"]),
                 modern=block_range({k: v for k, v in edge.items() if k[0] >= MODERN}),
                 decades={d: row(k) for d, k in decades.items()}, states={s: row(k) for s, k in by_state.items()},
@@ -221,7 +227,9 @@ def report(record, r):
     print(f"\n{'PASS' if r['full']['low'] > 0 else 'FAIL'} · full-period range is above zero")
     print(f"{'PASS' if r['recent']['mean'] > 0 else 'FAIL'} · average since {RECENT} is positive · {pct(r['recent']['mean'])} a year")
     print(f"Step A · {'PASS' if r['passed'] else 'FAIL'}")
-    print(f"\nSmallest edge this test could find · {pct(r['smallest'])} a year, four times in five")
+    print("\nSmallest edge the full-period range alone could show, at about 80% power · "
+          + ("unavailable, the range has zero width" if r["smallest"] is None else f"{pct(r['smallest'])} a year"))
+    print(f"The average since {RECENT} is a separate condition and is not covered by that figure.")
     if r["removes"] > 0:
         print(f"Yearly cost that removes the full-period average · {r['removes']*1200:.2f}%")
     else:

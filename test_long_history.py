@@ -1,11 +1,13 @@
 """Made-up return files only. No network and no real returns."""
 from contextlib import redirect_stderr, redirect_stdout
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import io
 from pathlib import Path
 import random
 from statistics import fmean
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -116,8 +118,46 @@ class LongHistory(unittest.TestCase):
             self.assertEqual(lh.main(["--refresh"], root=self.root, now=NOW), 1)
 
     def test_missing_month_stops_the_result(self):
-        self.run_cli("--refresh", files=self.files(lambda m: -99.99 if m == (1950, 5) else 1.0))
-        self.assertIn("required month is missing", self.run_cli(code=1)[1])
+        gap = lambda m: -99.99 if m == (1950, 5) else 1.0
+        no_rate = factors(lambda m: 0.8).replace("195005, 0.80, 9.00, 9.00, 0.20", "195005, 0.80, 9.00, 9.00, -99.99")
+        for bad in (self.files(gap), self.files(market=gap), self.files(**{lh.FILES["factors"]: packed(no_rate)})):
+            self.assertIn("required month is missing", self.run_cli("--refresh", files=bad, code=1)[1])
+            self.assertIn("Run long_history.py --refresh first", self.run_cli(code=1)[1])
+        # Corrected files can then be saved, and that first usable copy stays.
+        self.assertIn("Data saved", self.run_cli("--refresh", files=self.files())[0])
+        first = lh.load(self.root)[0]
+        self.assertIn("Nothing was replaced", self.run_cli("--refresh", files=self.files(lambda m: 5.0))[0])
+        self.assertEqual(lh.load(self.root)[0], first)
+        self.run_cli()
+
+    def test_two_refreshes_at_once_save_one_copy(self):
+        files, gate = self.files(), Barrier(2)
+        def serve(host, path):
+            # Both writers pass the first check before either can save.
+            gate.wait(timeout=10)
+            return files[path.rsplit("/", 1)[1]]
+        lh.snapshots.unique_id(lh.SOURCE, lh.private(self.root, True), initialize=True)
+        with patch("feeds.download", side_effect=serve), ThreadPoolExecutor(2) as pool:
+            saved = list(pool.map(lambda _: lh.refresh(self.root, NOW), range(2)))
+        self.assertEqual(sorted(saved), [False, True])
+        self.assertEqual(max(lh.load(self.root)[1]), (2025, 12))
+
+    def test_other_sources_can_still_save_several_copies(self):
+        folder = lh.private(self.root, True)
+        record = dict(schema=1, source="example")
+        self.assertEqual([lh.snapshots.save(record, folder) for _ in range(2)], [1, 2])
+        self.assertIsNone(lh.snapshots.save_once(record, folder))
+        self.assertEqual(lh.snapshots.save_once(record | dict(source="other"), folder), 3)
+
+    def test_zero_width_range_keeps_the_decision(self):
+        for top, word in ((1.00, "FAIL"), (1.20, "PASS")):
+            out = io.StringIO()
+            r = lh.analyse({m: top/100 for m in STUDY}, {m: 0.01 for m in ALL})
+            with redirect_stdout(out):
+                lh.report(dict(fetched="2026-12-22", files={}), r)
+            self.assertIsNone(r["smallest"])
+            self.assertIn("unavailable, the range has zero width", out.getvalue())
+            self.assertIn(f"Step A · {word}", out.getvalue())
 
     def test_range_matches_the_shared_method_and_covers(self):
         rng = random.Random(3)
