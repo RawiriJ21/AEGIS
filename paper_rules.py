@@ -1,4 +1,4 @@
-"""Monthly momentum paper trading, rules version 2. Made-up prices only. No feeds, orders or saved files."""
+"""Monthly momentum paper trading, rules draft 3. Made-up prices only. No feeds, orders or saved files."""
 import argparse
 from datetime import date
 from fractions import Fraction
@@ -12,17 +12,20 @@ from aegis import NZ
 import forward_paper as v1
 from sessions import BUFFER, DAYS, close
 
-RULE = "monthly-252-21.draft2"
-FIRST = date(2027, 1, 29)
+RULE = "monthly-252-21.draft3"
+FIRST = date(2026, 12, 31)
 POOL, PICKS = v1.POOL, v1.PICKS
 BOOKS = v1.BOOKS
-# Trading cost in bp per dollar traded, then yearly funding. The stress case assumes the whole book is borrowed.
-CASES = {"main": (5, 0.0), "stress": (10, 0.05)}
+# Trading cost in bp per dollar traded, then yearly funding. The first two are Thena's original experiment.
+# Nothing is borrowed, so that funding is an opportunity cost. The third case leaves it out and is shown separately.
+CASES = {"original": (5, 0.05), "doubled": (10, 0.10), "unborrowed": (5, 0.0)}
+MAIN = "original"
 # Above five unexplained names the feed is a likelier cause than five separate events.
 GAPS = 5
 BLOCK_MONTHS, BLOCKS = 8, 8  # A 95% range needs eight blocks of eight one-month holds.
 REVIEW = -0.30
-FIELDS = {"id", "symbol", "sector", "listed", "raw", "adjusted"}
+FIELDS = {"id", "symbol", "issuer", "sector", "kind", "listed", "raw", "adjusted"}
+KINDS = ("common", "fund", "preferred", "reit", "depositary", "foreign", "unit", "unknown")
 MISSES = ("deadline passed", "inputs incomplete", "opening prices withheld")
 
 
@@ -37,10 +40,10 @@ def rank(window, rows):
     """
     if v1.protected(window):
         raise ValueError("Protected April input required. No ranking")
-    ids, symbols, full, gaps, out = set(), set(), [], [], {}
+    ids, symbols, full, gaps, untyped, out = set(), set(), [], [], [], {}
     days, ends = set(map(str, window["liquid"])), {str(window["start"]), str(window["end"])}
     for row in rows:
-        if set(row) != FIELDS or not all(isinstance(row[k], str) and row[k].strip() for k in ("id", "symbol", "sector")):
+        if set(row) != FIELDS or not all(isinstance(row[k], str) and row[k].strip() for k in ("id", "symbol", "issuer", "sector")) or row["kind"] not in KINDS:
             raise ValueError("Unexpected listing fields")
         key, listed = row["id"], date.fromisoformat(row["listed"])
         if key in ids or row["symbol"] in symbols:
@@ -52,8 +55,13 @@ def rank(window, rows):
         good = {d: v for d, v in row["raw"].items() if len(v) == 2 and all(map(v1.positive, v))}
         last = good.get(str(window["decision"]))
         liquidity = median(Fraction(p*q) for p, q in good.values()) if good else None
-        if last and last[0] < 5_000_000:
+        if row["kind"] not in ("common", "unknown"):
+            out[key] = "not eligible: "+row["kind"]
+        elif last and last[0] < 5_000_000:
             out[key] = "close below $5"
+        elif row["kind"] == "unknown":
+            out[key] = "type unknown"
+            untyped.append(liquidity)
         elif listed > window["start"]:
             out[key] = "short history"
         elif set(good) != days or set(row["adjusted"]) != ends or not all(map(v1.positive, row["adjusted"].values())):
@@ -67,6 +75,8 @@ def rank(window, rows):
     # A gap in a thinly traded stock is harmless. One that could belong in the 500 is not.
     if sum(g is None or g >= full[POOL-1][1] for g in gaps) > GAPS:
         raise ValueError("Too many large stocks have incomplete data")
+    if any(u is None or u >= full[POOL-1][1] for u in untyped):
+        raise ValueError("A listing that could be in the 500 has an unknown type. Settle it before ranking")
     out.update({key: "outside liquid 500" for key, _, _ in full[POOL:]})
     ordered = sorted(full[:POOL], key=lambda c: (-c[2], c[0]))
     return [(key, float(score-1)) for key, _, score in ordered], out
@@ -112,7 +122,7 @@ def decide(history, day, rows, *, source, captured, now):
     picked = {key for key, _ in ordered}
     return dict(rule=RULE, kind="decision", day=str(day), source=source, captured=captured.isoformat(), frozen=now.isoformat(),
                 opening=w["opening"].isoformat(), inputs=sha256(v1.encode(rows).encode()).hexdigest(), ranking=ordered,
-                excluded=out, sectors={r["id"]: r["sector"] for r in rows if r["id"] in picked},
+                excluded=out, issuers={r["id"]: r["issuer"] for r in rows if r["id"] in picked}, sectors={r["id"]: r["sector"] for r in rows if r["id"] in picked},
                 symbols={r["id"]: r["symbol"] for r in rows if r["id"] in picked})
 
 
@@ -222,7 +232,7 @@ def orders(history):
         plan = events[-1]
         earlier = [e for e in history if e["kind"] == "rebalance" and e["day"] < plan["day"]]
         last = earlier[-1] if earlier else None
-    held = set(last["books"]["momentum.main"]["holdings"]) if last else set()
+    held = set(last["books"]["momentum."+MAIN]["holdings"]) if last else set()
     picks = [key for key, _ in plan["ranking"][:PICKS]]
     scores = dict(plan["ranking"])
     return dict(day=plan["day"], buy=[k for k in picks if k not in held], hold=[k for k in picks if k in held],
@@ -250,11 +260,13 @@ def report(history):
     doc["difference"] = {c: doc["books"][f"momentum.{c}"]["value"]-doc["books"][f"benchmark.{c}"]["value"] for c in CASES}
     intervals = len(done)-1
     doc["range"] = dict(low=None, high=None, withheld=f"{intervals} of {BLOCK_MONTHS*BLOCKS} monthly results")
-    sectors, share = _labels(history, "sectors"), {}
-    for key, value in done[-1]["books"]["momentum.main"]["holdings"].items():
-        label = sectors.get(key, "Unpriced or converted")
-        share[label] = share.get(label, 0.0)+value/done[-1]["books"]["momentum.main"]["value"]
-    doc["largest_sector"] = max(((v, k) for k, v in share.items()), default=(0, ""))[::-1]
+    book = done[-1]["books"]["momentum."+MAIN]
+    for name in ("sector", "issuer"):
+        labels, share = _labels(history, name+"s"), {}
+        for key, value in book["holdings"].items():
+            label = labels.get(key, "Unknown")
+            share[label] = share.get(label, 0.0)+value/book["value"]
+        doc["largest_"+name] = max(((v, k) for k, v in share.items()), default=(0, ""))[::-1]
     # Operating gates count process only. No return can pass or fail them.
     closed = [e for e in history if e["kind"] != "decision" and not e.get("planned")]
     good = [e["kind"] == "rebalance" for e in closed]
@@ -271,7 +283,7 @@ def report(history):
     at = months.index(done[-1]["day"])
     year = [e for e in done if months.index(e["day"]) == at-12]
     if year:
-        now, then = ({n: e["books"][f"{n}.main"]["value"] for n in BOOKS} for e in (done[-1], year[0]))
+        now, then = ({n: e["books"][f"{n}.{MAIN}"]["value"] for n in BOOKS} for e in (done[-1], year[0]))
         doc["last_12_months"] = now["momentum"]/then["momentum"]/(now["benchmark"]/then["benchmark"])-1
         if doc["last_12_months"] <= REVIEW:
             doc["warnings"].append("REVIEW · 30% or more behind over 12 months. Check data and code before the next decision")
@@ -287,12 +299,12 @@ def terminal(history, symbols=8):
             names = [latest["symbols"].get(k, k)+(f" {latest['scores'][k]:+.0%}" if k in latest["scores"] else "") for k in keys[:symbols]]
             print(f"  {title} · "+", ".join(names)+(f" and {len(keys)-symbols} more" if len(keys) > symbols else ""))
     if doc["books"]:
-        print("\nBook                 Value  Worst fall  Traded  Fees so far  In cash  If unpriced = 0")
+        print("\nBook                    Value  Worst fall  Traded  Fees so far  In cash  If unpriced = 0")
         for name, b in doc["books"].items():
-            print(f"{name:<18} {b['value']:7.4f} {b['worst_fall']:10.1%} {b['traded']:7.0%} {b['fees']:12.5f} {b['cash']:8.1%} {b['if_unpriced_worthless']:16.4f}")
-        print(f"\nMomentum less benchmark · {10000*doc['difference']['main']:+.0f} bp · stress {10000*doc['difference']['stress']:+.0f} bp")
+            print(f"{name:<21} {b['value']:7.4f} {b['worst_fall']:10.1%} {b['traded']:7.0%} {b['fees']:12.5f} {b['cash']:8.1%} {b['if_unpriced_worthless']:16.4f}")
+        print(f"\nMomentum less benchmark · {10000*doc['difference'][MAIN]:+.0f} bp · doubled costs {10000*doc['difference']['doubled']:+.0f} bp · without funding {10000*doc['difference']['unborrowed']:+.0f} bp")
         print(f"95% range withheld · {doc['range']['withheld']}")
-        print(f"Largest sector · {doc['largest_sector'][0]} {doc['largest_sector'][1]:.0%}")
+        print(f"Largest sector · {doc['largest_sector'][0]} {doc['largest_sector'][1]:.0%} · largest company {doc['largest_issuer'][1]:.1%}")
         print(f"Process check after 3 months: {doc['gates']['first_3']} · after 12: {doc['gates']['first_12']}")
     for m in doc["missed"]:
         print(f"Missed {m['day']} · {m['reason']}{' · planned' if m['planned'] else ''} · holdings carried")
@@ -301,19 +313,22 @@ def terminal(history, symbols=8):
 
 
 def fixtures(day):
-    """505 invented listings. Two have gaps that the rules must handle."""
+    """507 invented listings. Four have problems that the rules must handle."""
     w = v1.schedule(day)
-    rows = [dict(row, sector=f"Sector {i % 11}", listed="2015-01-02") for i, row in enumerate(v1.fixtures(day))]
+    rows = [dict(row, issuer=f"C{i:04}", kind="common", sector=f"Sector {i % 11}", listed="2015-01-02") for i, row in enumerate(v1.fixtures(day))]
     rows[0]["listed"] = str(w["end"])
     rows[0]["adjusted"] = {}
     rows[1]["raw"].pop(str(w["liquid"][5]))
+    small = {str(d): [9_000_000, 10] for d in w["liquid"]}
+    for n, kind in enumerate(("fund", "unknown")):
+        rows.append(dict(id=f"ID09{n}0", symbol=f"SIM09{n}0", issuer=f"C09{n}0", kind=kind, sector="None", listed="2015-01-02", raw=small, adjusted={}))
     return rows
 
 
 def demo():
-    """Five invented months: a takeover, a split, a trading halt and the blocked April decision."""
+    """Six invented months: a takeover, a split, a trading halt and the blocked April decision."""
     history = []
-    for n, day in enumerate(_months()[:5]):
+    for n, day in enumerate(_months()[:6]):
         w = v1.schedule(day)
         if v1.protected(w):
             history.append(miss(history, day, "", w["ready"]))
@@ -337,7 +352,7 @@ def demo():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--demo", action="store_true", help="Five invented months")
+    mode.add_argument("--demo", action="store_true", help="Six invented months")
     mode.add_argument("--schedule", action="store_true", help="Decision deadlines in New Zealand time")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
