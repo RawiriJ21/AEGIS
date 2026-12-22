@@ -27,7 +27,7 @@ box in `PAPER_RULES.md` is ticked.** Otherwise the first decision moves to 30 Ja
   Check the split and dividend arithmetic in `opening_rows`.
 - [ ] **T4 · Permanent journal** · [#37](https://github.com/RawiriJ21/AEGIS/pull/37) · `fa4d232` · Run `python3.13 -B paper_journal.py --rehearse`. Try to change a saved
   result without `--verify` noticing. Known limit: it trusts the Mac's clock.
-- [ ] **T4b · Dry run and stock list** · [#38](https://github.com/RawiriJ21/AEGIS/pull/38) · `815f547` · Try to make it ask for a 2026 price. Challenge the name rules in
+- [ ] **T4b · Dry run and stock list** · [#38](https://github.com/RawiriJ21/AEGIS/pull/38) · `9fbe990` · Try to make it ask for a 2026 price. Challenge the name rules in
   `stock_list.py`. A wrong "common" matters more than an extra "unknown".
 - [ ] **T5 · M1 feed** · Do you agree that M1 should get monthly book results, not 100 dependent holdings a month?
 - [ ] **T6 · Regime** · Your section 6 needs 220 SPY closes. The first three decisions would read April 2026, so they say
@@ -47,8 +47,8 @@ Claude Code still owes independent reviews of #28, #29, #15 and #21.
 | --- | --- | --- | --- |
 | 23 Dec | First real backup to an encrypted drive | Rawiri | Command ready in #32 |
 | 24 Dec | Review T1 to T4 | Thena | Ready |
-| 26 Dec | Prove which large stocks are American and not property trusts | Either | Needs a source. Names alone cannot show it |
-| 23 Dec | Dry run on 31 December 2025 prices, so no 2026 data | Rawiri | Built in #38. Rawiri starts it in Terminal |
+| 26 Dec | Settle the types of large stocks with the SEC's 2025 Q4 file, then by hand | Either | Tool built in #38. Rawiri downloads the file |
+| 23 Dec | Dry run on 31 December 2025 prices, so no 2026 data | Rawiri | **Done.** Free Alpaca data is enough |
 | 30 Dec | Fixes, full rehearsal, freeze the rule ID | Both | |
 | 31 Dec | Go or no-go | Rawiri | |
 | 1 to 5 Jan | First decision, receipt posted to #37 before the US open | Rawiri and either | |
@@ -69,7 +69,7 @@ Claude Code still owes independent reviews of #28, #29, #15 and #21.
 
 1. Approve the rules, after Thena's review.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
-3. Run the dry run. He approved it on 22 December 2026.
+3. Download the SEC's 2025 Q4 file and run the dry run once more.
 4. Approve a contact address for SEC requests, if that source is used.
 
 On 22 December Rawiri said he wants the 1 January window. He has not yet approved items 1, 2 or 4.
@@ -108,13 +108,17 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
-### 2026-12-22 NZ · Dry run · Claude Code · Ready to run
+### 2026-12-22 NZ · Dry run · Claude Code · First real run done
 
-- **Approved** Rawiri approved building it on 22 December 2026. It covers 2024 and 2025 prices and Nasdaq's public stock list.
-- **Built** [#38](https://github.com/RawiriJ21/AEGIS/pull/38) · `815f547` · `paper_dryrun.py`, `stock_list.py`. 771 tests. 15 of 17 planted faults caught, and the other two are
-  stopped by a second guard. #15 and #20–#38 combined cleanly and passed together.
-- **Not run yet** No real price has been requested. Only the headers of the two Nasdaq files were checked.
-- **Note** Alpaca's adjusted prices for past dates include later splits and dividends, some from 2026. Rankings are unaffected.
+- **Approved** Rawiri approved it on 22 December 2026 and ran it himself. It covers 2024 and 2025 prices and Nasdaq's stock list.
+- **Built** [#38](https://github.com/RawiriJ21/AEGIS/pull/38) · `9fbe990` · `paper_dryrun.py`, `stock_list.py`. 778 branch tests passed.
+- **Run 1** Stopped. Alpaca refuses a whole group of 50 over one unknown symbol. Fixed by splitting the group.
+- **Run 2** Finished in 318 seconds and 183 requests. 4,330 of 4,535 stocks had prices, so the free plan is enough. 536 stocks were
+  busy enough for the top 500. Of those, 29 had no known type and 7 lacked a year of history. The rules stopped, as they
+  should. With those names left out, they ranked 500.
+- **Do not loosen the five-name limit** because of the 7. They need listing dates with evidence, which makes them "short history".
+- **Open** 1,571 price bars were rejected. The next run prints the reasons.
+- **Next** Run 3 with the SEC's 2025 Q4 file to settle company types. Then write notes for the names left over.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### 2026-12-22 NZ · P1 to P3 and review of Thena's v1.0 · Claude Code · Ready for review
