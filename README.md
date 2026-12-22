@@ -22,7 +22,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh**, **pairs.py --refresh** and **wide_history.py --probe** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh**, **pairs.py --refresh**, **long_history.py --refresh** and **wide_history.py --probe** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -114,6 +114,29 @@ This offline check reads two public SEC files you have downloaded and saves noth
 measures which stocks were listed and traded, how many can be tied to one company, and which
 unresolved names could still change a top-500 list. `--cutoff YYYY-MM-DD` ignores later facts.
 Results and rules are in [UNIVERSE_FEASIBILITY.md](UNIVERSE_FEASIBILITY.md).
+
+### Test the momentum idea on a long history
+
+```bash
+python -B long_history.py --refresh
+python -B long_history.py
+```
+
+This is Step A in [WIDE_SAMPLE.md](WIDE_SAMPLE.md). The first command downloads two public
+files from the [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
+once, without keys. It keeps only the needed columns up to December 2025, with checksums
+of the original files, in `long-history-v1` inside the private AEGIS data folder. A second
+refresh never replaces them. The library does not allow its data to be redistributed, so keep it out of Git.
+
+The second command is offline. It compares the highest momentum group with the US market
+from 1927 to 2025, and gives a 95% range that counts each calendar year as one observation.
+
+- **Pass mark:** the full-period range is above zero and the average since 1994 is positive.
+- **Percent a year** is the average monthly difference times 12, before all costs.
+- **Worst year** is the calendar year with the largest compounded shortfall against the market.
+- **Worst fall** runs from a month-end peak to a later month-end low.
+- **Market state** uses the total-return market index at the prior month-end. Falling means below its
+  10-month average while that average is lower than a month earlier. Rising is the reverse. Other months are mixed.
 
 ## 0.7.3 — What happens when SPY falls?
 
