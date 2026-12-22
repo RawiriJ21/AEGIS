@@ -135,6 +135,77 @@ These hand-picked survivors and revised historical prices are exploratory.
 SPY does not control for differences in beta. Overlapping dates, assumed fills,
 borrow availability, margin and capital constraints preclude portfolio claims.
 
+### Is it the market, the stock list or the pick?
+
+The fairer controls table reuses the same events and date weights. Every
+earlier figure is unchanged.
+
+- **Basket** takes the same side in all stocks with complete holding bars on
+  the same entry and exit dates, equally weighted and including the stock that
+  signalled. **Pick** is the stock result less the basket. It asks whether the
+  breakout chose well from this list, which SPY cannot answer because the list
+  itself was chosen with hindsight. **Min N** is the smallest basket in the
+  row. A gap after the signal can remove a peer, so this is a retrospective
+  benchmark. A one-stock basket can reduce Pick to zero by construction.
+- **Hedged** adds an equal-dollar SPY position on the opposite side and charges
+  both legs. Read it before Δ. Δ compares two positions on the same side, so
+  their costs nearly cancel and doubling them hardly changes it. Returns are in
+  basis points of the stock leg. Halve them for the gross exposure of both legs.
+- **95%** treats each 20-session calendar block as one observation, with a
+  Student t range on the number of blocks holding a closed signal. Below eight
+  blocks no range is shown. They are approximate. Returns can overlap a block
+  boundary, and nothing adjusts for reading many rows or for having inspected
+  this archive already. `python -B range_coverage.py` repeats the check on 600
+  generated markets with no edge. Seed 1 holds the true gross value 93% to 96%
+  of the time in every trend and side. It takes one to two minutes offline.
+- **Unknown** separates signals too close to the archive end from missing bars.
+
+The equal-dollar hedge does not match beta. The JSON holds each event's basket
+and hedged result under `channel.events` and the table under `channel.controls`.
+
+### Does prior strength help when several stocks signal together?
+
+```bash
+python -B strength.py
+```
+
+This offline comparison uses the same pinned 2020–25 adjusted SIP archive,
+2021–25 signals, SPY calendar, costs and five-session exits as `regimes.py`.
+It leaves every channel reservation in place even for unselected names. It
+measures a choice among existing signals. It never frees a slot, reruns the
+scanner, opens the April 2026 reserve or changes trading rules.
+
+The primary question is whether prior strength helps choose **longs when
+SPY is falling**. The other rows give context. The archive has already been
+inspected. Treat all results as exploratory.
+
+1. Group all signals by date and side before checking outcomes. A single
+   signal gives no choice. Missing input to the original channel check still
+   prevents that signal from being observed.
+2. For each name use 21 consecutive adjusted closes from session t−21 to t−1.
+   Subtract SPY's simple return over those 20 intervals from the stock's
+   return. Multiply by 10,000 and reverse the sign for shorts. The signal
+   day's move is excluded. Subtracting the same SPY return leaves the
+   within-date ordering unchanged. This measures momentum, not RSI.
+3. **Top** equally weights the highest scores, using exact ratios for ties.
+   **All** equally weights every same-side signal including Top. Both
+   allocations have the same initial total exposure. **Gap** excludes the
+   entire comparison for missing history. **Tied** excludes a fully tied
+   group. **Unk** excludes any remaining group with an unknown outcome,
+   even for an unselected peer. Never promote a runner-up after a gap.
+4. Weight scored dates equally. Δ averages Top minus All in net basis points
+   on the same dates. The approximate 95% range uses the same 20-session
+   blocks as the controls above, anchored to the first test session. Trades
+   can overlap across boundaries. Read 2× Top alongside 2× Δ because
+   differences can hide two losing positions. DD20 overlaps the trend rows.
+
+Only consider a fresh validation sample if the primary comparison spans at
+least eight occupied blocks and two signal years, the lower bound for Δ is
+positive and Top stays positive at double costs. Otherwise leave the idea
+parked. A pass would still require independent data. The signal-year table
+shows concentration. Use `--format json` for the dates, scores, selections,
+exclusion reasons and per-name results of scored comparisons.
+
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 
 ```bash
@@ -169,6 +240,32 @@ from `--ex-tech` never enter this comparison.
 Use `--format json` for matched dates, counts, results after each omission
 in each window, and reasons for unresolved outcomes. In the matched JSON,
 `left` denotes the indicated tech subset and `right` denotes the other group.
+
+### Does the listing exchange explain the unknowns?
+
+```bash
+python -B listing_audit.py
+```
+
+This separate offline command reads the same three discovery windows. It has no
+refresh or reserve option and changes no rule, tolerance or strict result.
+
+- **Sessions** compares the daily open with the first regular minute's open
+  for all 24 stocks on every date, in whole cents. Stock-dates without a
+  09:30 bar are left out. **Candidates** counts strict unknown outcomes in the
+  original shortlist.
+- Listings are entered by hand and dated, since the snapshots do not record
+  them. PLTR counts as NYSE before 26 November 2024 and Nasdaq from then on.
+- **Variation explained** compares one rate per sector with one rate per
+  exchange. **Both** gives each exchange and sector pair its own rate.
+- SOFI is the only Nasdaq stock outside the tech proxy. The last check applies
+  the percentage gaps seen in Nasdaq tech to SOFI's lower price, where many
+  round to the same cent.
+
+One stock cannot separate sector from its own habits, and dates within a stock
+are not independent. The audit locates the mismatch. It cannot say which open
+is right. That needs the individual opening trades. Use `--format json` for
+each stock-date.
 
 ## 0.7.1 — Check market coverage and reliance on a few stocks
 
