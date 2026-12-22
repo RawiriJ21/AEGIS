@@ -12,17 +12,21 @@ def minimum_rr(value):
     return Decimal(text)
 
 
-def assess(plan, minimum, *, close=None, low=None):
+def assess(plan, minimum, *, close=None, low=None, high=None):
     """Use only the signal close unless explicitly checking a subsequent session."""
     price = plan["close"] if close is None else close
     bottom, top = plan["entry_low"], plan["entry_high"]
     distance = max(price - top, bottom - price, 0)
     side = "above" if price > top else "below" if price < bottom else "inside"
-    if price <= plan["invalidation"] or (low is not None and low <= plan["invalidation"]):
+    short = plan.get("direction") == "short"
+    stop = plan["invalidation"]
+    invalid = (price >= stop or (high is not None and high >= stop)) if short else (
+        price <= stop or (low is not None and low <= stop))
+    if invalid:
         status = "invalidated"
     elif side == "inside":
         status = "within_entry_zone"
-    elif side == "above" and distance <= plan["atr"]:
+    elif side == ("below" if short else "above") and distance <= plan["atr"]:
         status = "approaching_entry"
     else:
         status = "monitoring"
@@ -37,10 +41,13 @@ def assess(plan, minimum, *, close=None, low=None):
         group = "in_zone"
     else:
         group = "watchlist"
-    return dict(status=status, group=group, close=price / 100, side=side,
+    result = dict(status=status, group=group, close=price / 100, side=side,
                 session_low=low / 100 if low is not None else None,
                 distance_pct=round(100 * distance / price, 8),
                 passes_min_rr=passes, ready_for_review=group == "in_zone")
+    if short:
+        result["session_high"] = high / 100 if high is not None else None
+    return result
 
 
 def unavailable(reason):

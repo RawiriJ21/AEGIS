@@ -26,7 +26,8 @@ def render_entry_review(doc):
     threshold = f"{floor:.6f}".rstrip("0").rstrip(".") + "R" if floor else "off"
     print(f"\nEntry review at {review['session']} close | Minimum T1/R: {threshold}")
     if review["next_session"]:
-        print(f"Levels and scores frozen on {doc['session']}. A low at or below invalidation cancels a setup.")
+        stop_rule = "high at or above" if doc.get("direction") == "short" else "low at or below"
+        print(f"Levels and scores frozen on {doc['session']}. A {stop_rule} invalidation cancels a setup.")
     print("In zone and passes filter: " + (", ".join(groups["in_zone"]) or "none"))
     print("Watchlist passing filter: " + (", ".join(groups["watchlist"]) or "none"))
     if groups["below_min_rr"]:
@@ -52,14 +53,16 @@ def render_entry_review(doc):
         print(f"{row['symbol']:7} {entry['close']:8.2f} {distance:>10}   {entry['side']:8} "
               f"{status:19} {label:>7}    {verdict if floor else 'off'}")
         if entry["status"] == "invalidated":
-            print(f"  Session low {entry['session_low']:.2f} reached invalidation "
-                  f"{row['levels']['invalidation']:.2f}")
+            extreme = "high" if doc.get("direction") == "short" else "low"
+            value = entry.get("session_" + extreme)
+            label = f"Session {extreme} {value:.2f}" if value is not None else f"Close {entry['close']:.2f}"
+            print(f"  {label} reached invalidation {row['levels']['invalidation']:.2f}")
     print("Distance uses the nearest zone edge as a percentage of the observed close. Review only.")
 
 
 def render_swing(doc, details=False):
     if doc["status"] == "NO_MATCH":
-        print(f"Run {doc['run']} | NO MATCH | {doc['sessions_checked']} signal dates checked")
+        print(f"Run {doc['run']} | {doc.get('direction', 'long').upper()} | NO MATCH | {doc['sessions_checked']} signal dates checked")
         print(doc["message"])
         return
     mode = "HISTORICAL REPLAY" if doc["replay"] else "LAST EXPECTED SESSION"
@@ -68,8 +71,10 @@ def render_swing(doc, details=False):
     if search := doc.get("replay_search"):
         print(f"Latest matching signal | {search['sessions_checked']} dates checked | "
               f"Passed on {doc['session']}: {', '.join(search['signal_candidates'])}")
+    short = doc.get("direction") == "short"
+    label = "Short-only" if short else "Long-only"
     print(f"{doc['counts']['ranked']}/{doc['counts']['requested']} ranked | "
-          "Long-only research | Experimental score /100 | No backtest or win probability")
+          f"{label} research | Experimental score /100 | No backtest or win probability")
     print("Hypothetical next-session levels in raw USD. No fills assumed. Check gaps, splits and feed coverage.")
     if not doc["counts"]["ranked"] and doc["entry_review"]["next_session"]:
         print(f"No ranked setups on {doc['session']}. Nothing to check on "
@@ -105,4 +110,7 @@ def render_swing(doc, details=False):
             print(f"{row['symbol']:7} {row['state'].replace('_', ' ')} | {', '.join(row['reasons'])}")
             for gap in row["gaps"]:
                 print(f"  {gap['previous']} to {gap['session']} ({gap['change_pct']:+.2f}%)")
-    print("1R = entry zone high minus invalidation. Gaps can cause larger losses. No orders placed.")
+    basis = "invalidation minus entry zone low" if short else "entry zone high minus invalidation"
+    print(f"1R = {basis}. Gaps can cause larger losses. No orders placed.")
+    if short:
+        print("Borrow, margin, locate, dividend and short-sale restrictions are not modelled.")

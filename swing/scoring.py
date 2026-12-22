@@ -3,6 +3,7 @@ from fractions import Fraction
 
 
 MODEL = "swing.long.v1"
+SHORT_MODEL = "swing.short.breakdown.v1"
 WEIGHTS = {"liquidity": 20, "trend": 20, "momentum": 15, "structure": 15,
            "reward_risk": 20, "market": 10}
 
@@ -34,6 +35,7 @@ def score(row, plan, market):
     # Evaluate volume gates on the original shares and cents, before display rounding.
     bars = row["bars"]
     double_volume = bars[-1]["volume"] * 10 >= sum(b["volume"] for b in bars[:-1])
+    short = plan.get("direction") == "short"
     components = {
         "liquidity": category(
             (10, True, "Passed the daily liquidity screen"),
@@ -57,4 +59,21 @@ def score(row, plan, market):
             (5, market in ("mixed", "bullish"), "SPY mixed or bullish"),
             (5, market == "bullish", "SPY bullish")),
     }
+    if short:
+        components.update(
+            trend=category(
+                (8, m["close"] < v["sma20"], "Below SMA20"),
+                (8, m["close"] < v["ema20"], "Below EMA20"),
+                (4, m["move_pct"] < 0, "Negative 20-session move")),
+            momentum=category(
+                (5, 30 <= v["rsi14"] <= 50, "RSI14 between 30 and 50 inclusive"),
+                (5, v["macd"] < 0, "Negative MACD"),
+                (5, v["macd_histogram"] < 0, "MACD below signal")),
+            structure=category(
+                (5, plan["high5"] < plan["high20"], "Five-session high below 20-session high"),
+                (5, 2*plan["close"] <= plan["high20"] + plan["low20"], "At or below prior range midpoint"),
+                (5, plan["entry_high"] - plan["close"] <= plan["atr"], "Within one ATR of entry ceiling")),
+            market=category(
+                (5, market in ("mixed", "bearish"), "SPY mixed or bearish"),
+                (5, market == "bearish", "SPY bearish")))
     return sum(c["points"] for c in components.values()), components

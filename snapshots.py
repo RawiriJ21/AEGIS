@@ -8,11 +8,16 @@ from contextlib import closing, contextmanager
 
 ROOT = Path.home() / "Library" / "Application Support" / "AEGIS"
 LIMIT = 256 * 1024
+HISTORY_LIMIT = 2 * 1024 * 1024
+SEC_LIMIT = 8 * 1024 * 1024
 
 
 @contextmanager
-def database(root, write):
-    path = root / "daily.sqlite3"
+def database(root, write, *, news=False, sec=False, history=False, splits=False, premarket=False, intraday=False):
+    files = (("intraday", intraday), ("premarket", premarket), ("splits", splits),
+             ("history", history), ("sec", sec), ("news", news))
+    name = next((key for key, enabled in files if enabled), "daily")
+    path = root / (name + ".sqlite3")
     if write:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not root.is_dir():
@@ -35,27 +40,47 @@ def database(root, write):
         yield db
 
 
+def _storage(source):
+    flags = dict(sec=source == "sec-edgar", history=source in ("alpaca-history", "alpaca-pairs-v1"),
+                 splits=source.startswith("alpaca-splits:"), premarket=source.startswith("alpaca-premarket:"),
+                 intraday=source.startswith("alpaca-intraday:"))
+    limit = HISTORY_LIMIT if flags["history"] or flags["intraday"] else SEC_LIMIT if flags["sec"] else LIMIT
+    return flags, limit
+
+
 def save(record, root=ROOT):
     raw = json.dumps(record, allow_nan=False, separators=(",", ":")).encode()
-    if len(raw) > LIMIT:
+    flags, limit = _storage(record["source"])
+    if len(raw) > limit:
         raise ValueError("Snapshot exceeds limit")
     digest = hashlib.sha256(raw).hexdigest()
-    with database(root, True) as db, db:
+    with database(root, True, **flags) as db, db:
         return db.execute("INSERT INTO runs(source,payload,digest) VALUES (?,?,?)",
                           (record["source"], raw, digest)).lastrowid
 
 
 def load(source, run_id=None, root=ROOT):
-    with database(root, False) as db:
+    flags, limit = _storage(source)
+    with database(root, False, **flags) as db:
         row = db.execute("""SELECT id, substr(payload,1,?), digest FROM runs
                          WHERE source=? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1""",
-                         (LIMIT+1, source, run_id, run_id)).fetchone()
+                         (limit+1, source, run_id, run_id)).fetchone()
     if row is None:
         raise ValueError("No matching snapshot. Check source and run number.")
     num, raw, digest = row
-    if not isinstance(raw, bytes) or len(raw) > LIMIT or hashlib.sha256(raw).hexdigest() != digest:
+    if not isinstance(raw, bytes) or len(raw) > limit or hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("Snapshot integrity check failed")
     obj = json.loads(raw)
     if obj["source"] != source or obj["schema"] != 1:
         raise ValueError("Snapshot source or schema mismatch")
     return num, obj
+
+
+def unique_id(source, root, *, initialize=False):
+    """Look up one pinned input in an isolated study directory."""
+    flags, _ = _storage(source)
+    with database(root, initialize, **flags) as db:
+        rows = db.execute("SELECT id FROM runs WHERE source=? LIMIT 2", (source,)).fetchall()
+    if len(rows) > 1:
+        raise ValueError("Multiple snapshots for a fixed study input")
+    return rows[0][0] if rows else None

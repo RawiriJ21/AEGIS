@@ -3,6 +3,7 @@ from datetime import date, datetime
 from itertools import pairwise
 
 import aegis
+from archive import History
 from feeds import FEEDS, ordered
 from history import US, is_gap, summarize
 from sessions import close, expected, window
@@ -17,6 +18,8 @@ def select(provider, selection):
 
 
 def saved_bars(record, symbol, target):
+    if isinstance(record, History):
+        return record.through(symbol, target)
     rows = record["bars"][symbol]
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise ValueError("Invalid snapshot history length")
@@ -36,7 +39,7 @@ def opening_gaps(bars):
 
 
 def analyse(record, target, symbols):
-    provider = FEEDS[record["source"]]
+    provider = record if isinstance(record, History) else FEEDS[record["source"]]
     dates = window(target)
     items, issues, data = [], {}, {}
     for sym in symbols:
@@ -76,7 +79,7 @@ def bar_fields(b):
 
 def build_report(num, record, now, as_of=None, selection=None, details=False, *,
                  interval="1d", history=100):
-    provider = FEEDS[record["source"]]
+    provider = record if isinstance(record, History) else FEEDS[record["source"]]
     included = select(provider, ",".join(record["symbols"]))
     if included != record["symbols"]:
         raise ValueError("Invalid snapshot symbols")
@@ -107,7 +110,7 @@ def build_report(num, record, now, as_of=None, selection=None, details=False, *,
                          metrics=None, indicators=None, bars=[]))
     rules = aegis.Rules()
     return dict(
-        schema="aegis.scan.v1", version="0.5.1", run=num, source=provider.name,
+        schema="aegis.scan.v1", version="0.7.3", run=num, source=provider.name,
         market="us_equities", currency="USD", volume_unit="shares", adjusted=False,
         calendar=US.name, session=target.isoformat(), replay=as_of is not None,
         close_at=close(target).isoformat(), started=started.isoformat(),

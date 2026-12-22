@@ -68,7 +68,7 @@ class Calendar(unittest.TestCase):
                          date(2027, 12, 23))
 
     def test_calendar_bounds(self):
-        for d in (date(2026, 11, 26), date(2026, 1, 5), date(2029, 1, 10)):
+        for d in (date(2026, 11, 26), date(2016, 1, 6), date(2029, 1, 10)):
             with self.assertRaises(ValueError):
                 sessions.window(d)
         with self.assertRaises(ValueError):
