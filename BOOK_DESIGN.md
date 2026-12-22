@@ -53,7 +53,7 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Dividend | Owed from the ex-date. It becomes cash only when a payment is recorded with evidence. Until then it stays owed and cannot be spent |
 | Split | Changes shares and cost per share. Equity must not move |
 | Merger or takeover | The cash part is owed until its payment is recorded. Its share of the cost is the cash divided by the old holding's last real value. The rest of the cost moves to the new shares |
-| Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value |
+| Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value. Shares of a company that already trades are refused for now |
 | No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
 | Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two payouts are entered as one |
 | Missed rebalance | Holdings carry on. The holding period gets longer. It is one result, not two |
