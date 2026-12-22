@@ -100,6 +100,9 @@ class Falls(unittest.TestCase):
     def test_8_worst_fall_and_recovery(self):
         got = self.fall(100, 110, 99, F("104.5"), 110, 121)
         self.assertEqual((got["worst"], got["underwater"], got["recovery"], got["open"]), (F(-1, 10), 3, 2, False))
+        self.assertEqual((got["peak"], got["low"], got["back"]), (DAYS[1], DAYS[2], DAYS[4]))
+        got = self.fall(95, 90, 99)
+        self.assertEqual((got["peak"], got["low"], got["back"]), (None, DAYS[1], None))                 # The start was the high.
 
     def test_9_first_and_last_values_only(self):
         got = self.fall(100, None, None, None, None, 121)
@@ -161,6 +164,46 @@ class Trading(Case):
         average = 10000+1000-F(5, 2)
         self.assertEqual((got["traded"], got["turnover"], got["cost"]), (5000/average, 2500/average, F(5, 2)))
         self.assertIsNone(br.turnover(bl.Calculation(self.log[:1]), "s"))
+
+    def result(self, name="s"):
+        calc = bl.Calculation(self.log)
+        rows = br.series(calc, name)
+        return br.chain(rows)["total"], br.chain(rows, br.paid(calc, name))["total"]
+
+    def test_flat_prices_with_fees_lose_exactly_the_fees(self):
+        self.start()
+        self.order(0, "buy", "AAA", 50, 100, fee=1000)
+        self.close(0, AAA=100)
+        self.put("fee", 1, strategy="s", amount=999)
+        self.close(1, AAA=100)
+        self.put("funding", 2, strategy="s", amount=1)
+        self.close(2, AAA=100)
+        self.assertEqual(self.result(), (F(-20, 10_000), 0))
+        self.assertIn("costs took 0.20 points · USD 20.00", dict(br.terminal(bl.Calculation(self.log), "s"))["Before costs"])
+
+    def test_costs_across_missing_prices_are_added_back_once(self):
+        self.start()
+        self.order(0, "buy", "AAA", 50, 100)
+        self.close(0, AAA=100)
+        self.put("fee", 1, strategy="s", amount=10_000)                                              # No real price that day.
+        self.put("fee", 2, strategy="s", amount=10_000)
+        self.close(2, AAA=110)
+        self.assertEqual(self.result(), (F(300, 10_000), F(500, 10_000)))
+        self.close(3, AAA=110)
+        self.assertEqual(self.result(), (F(300, 10_000), F(500, 10_000)))
+
+    def test_deposits_and_splits_earn_nothing(self):
+        self.start()
+        self.order(0, "buy", "AAA", 50, 100)
+        self.close(0, AAA=100)
+        self.put("deposit", 1, strategy="s", amount=333_300)
+        self.put("split", 1, security="AAA", ratio=[3, 1])
+        self.put("price", 1, security="AAA", price=100*M//3)
+        net, gross = self.result()
+        self.assertEqual(net, gross)
+        self.assertLess(abs(net), F(1, 10**8))                                                       # A third of USD 100 is not a whole price.
+        self.close(2, AAA=40)
+        self.assertGreater(self.result()[0], 0)
 
     def test_volatility_needs_sixty_real_days(self):
         rows = [(str(n), F(1 if n % 2 else -1, 100)) for n in range(60)]

@@ -11,7 +11,7 @@ import json
 import sys
 
 from aegis import NY
-from sessions import DAY_SET
+from sessions import DAY_SET, DAYS
 from study_output import aligned
 
 COMMON = {"id", "kind", "day", "recorded", "evidence"}
@@ -26,6 +26,7 @@ FIELDS = {
     "price": {"security", "price"}, "dividend": {"security", "each"}, "payment": {"of", "each"}, "split": {"security", "ratio"},
     "spin": {"security", "ratio", "into"}, "merger": {"security", "ratio", "into", "each"}, "takeover": {"security", "each"}}
 FILLED, CAPACITY = "filled", "CAPACITY"
+REPEAT = 10  # Sessions. Two equal dividends closer than this may be one recorded twice.
 
 
 def _whole(value, zero=False):
@@ -59,9 +60,9 @@ def _moment(value):
 
 def check(e):
     """One event on its own. Facts that depend on other events are checked when it is applied."""
-    if not isinstance(e, dict) or e.get("kind") not in FIELDS or set(e)-{"replaces"} != COMMON | FIELDS[e["kind"]]:
+    if not isinstance(e, dict) or e.get("kind") not in FIELDS or set(e)-{"replaces"}-({"ref"} if e["kind"] == "dividend" else set()) != COMMON | FIELDS[e["kind"]]:
         raise ValueError("Unexpected event fields")
-    if not all(_text(e[k]) for k in ("id", "evidence", *({"strategy", "security", "into", "of", "reason"} & set(e)))):
+    if not all(_text(e[k]) for k in ("id", "evidence", *({"strategy", "security", "into", "of", "reason", "ref"} & set(e)))):
         raise ValueError(f"Event {e['id']} is missing a name or its evidence")
     if _day(e["day"]) > date.fromisoformat(e["recorded"]):
         raise ValueError(f"Event {e['id']} was recorded before it happened")
@@ -135,7 +136,7 @@ class Calculation:
         self.events, self.root = arrange(log, known_by)
         self.books, self.last, self.closed, self.waiting = {}, {}, {}, {}
         self.days, self.each = {}, {}                        # `each` is what one share is owed, to check payments.
-        self.acted = set()                                   # (share, day) pairs that already had a company event.
+        self.acted, self.paid = set(), {}                    # (share, day) pairs that already had a company event, and dividends by share.
         self.gone = {}                                       # Shares that were replaced or bought out, and when.
         today = None
         for first, e in self.events:
@@ -189,9 +190,13 @@ class Calculation:
                 raise ValueError(f"{s} stopped existing on {self.gone[s]}. Event {e['id']} cannot use it")
         if PHASE[kind] == PHASE["dividend"]:
             touched = {(s, e["day"]) for s in (e["security"], e.get("into")) if s}
-            if touched & self.acted:
+            if kind == "dividend":
+                self._distinct(e)
+            elif touched & self.acted:
                 raise ValueError(f"Event {e['id']} is a second company event for the same share on {e['day']}. Their order would change the result")
             self.acted |= touched
+            if kind == "dividend":
+                self.paid.setdefault(e["security"], []).append(e)
         if kind in ("merger", "takeover"):
             self._free(e["security"])
             self.gone[e["security"]] = e["day"]
@@ -232,6 +237,18 @@ class Calculation:
                 b.settled += b.owed.pop(source)
         else:
             self._action(first, e)
+
+    def _distinct(self, e):
+        """A regular and a special dividend can share a day. Both count only with separate references and evidence."""
+        security, day, earlier = e["security"], e["day"], self.paid.get(e["security"], [])
+        twins = [old for old in earlier if old["day"] == day]
+        if (security, day) in self.acted and not twins:
+            raise ValueError(f"Event {e['id']} is a second company event for the same share on {day}. Their order would change the result")
+        if "ref" in e and any(old.get("ref") == e["ref"] for old in earlier):
+            raise ValueError(f"Dividend {e['id']} repeats the reference {e['ref']}. Correct the earlier record instead")
+        near = [old for old in earlier if old["each"] == e["each"] and DAYS.index(date.fromisoformat(day))-DAYS.index(date.fromisoformat(old["day"])) < REPEAT]
+        if any("ref" not in e or "ref" not in old or old["evidence"] == e["evidence"] for old in twins+near):
+            raise ValueError(f"Dividend {e['id']} may be the same payout recorded twice. Give each its own reference and evidence")
 
     def _order(self, book, e):
         security, shares = e["security"], Fraction(*e["shares"])
@@ -326,19 +343,21 @@ class Calculation:
             holdings[s] = dict(shares=shares, cost=b.cost[s], price=price, dated=dated, value=shares*price, provisional=not real)
         value = sum((h["value"] for h in holdings.values()), Fraction(0))
         stale = sum((h["value"] for h in holdings.values() if h["provisional"]), Fraction(0))
-        unsettled, owed = sum((out+into for out, into in b.pending.values()), Fraction(0)), sum(b.owed.values(), Fraction(0))
-        doc = dict(settled=b.settled, unsettled=unsettled, owed=owed, market=value-stale, provisional=stale,
+        due, incoming = (sum((pair[n] for pair in b.pending.values()), Fraction(0)) for n in (0, 1))
+        unsettled, owed = due+incoming, sum(b.owed.values(), Fraction(0))
+        cash, liabilities = max(b.settled, Fraction(0)), -due+max(-b.settled, Fraction(0))   # Purchases not yet paid for, and any overdraft.
+        doc = dict(cash=cash, incoming=incoming, liabilities=liabilities, settled=b.settled, unsettled=unsettled, owed=owed, market=value-stale, provisional=stale,
                    equity=b.settled+unsettled+owed+value, spendable=b.spendable(), overdrawn=b.spendable() < 0, deposits=b.deposits, realised=b.realised,
                    unrealised=value-sum(b.cost.values(), Fraction(0)), dividends=b.dividends, fees=b.fees, funding=b.funding,
                    holdings=holdings, complete=not any(h["provisional"] for h in holdings.values()), capacity=tuple(b.capacity), missed=tuple(b.missed))
         doc["if_worthless"] = doc["equity"]-stale
         earned = doc["realised"]+doc["unrealised"]+doc["dividends"]-doc["fees"]-doc["funding"]
-        if doc["equity"] != doc["deposits"]+earned:
+        if not doc["equity"] == doc["deposits"]+earned == cash+incoming+owed+value-liabilities:
             raise ArithmeticError(f"The {name} book does not balance on {day}. Nothing is shown")
         return doc
 
 
-MONEY = ("settled", "unsettled", "owed", "market", "provisional", "equity", "if_worthless", "deposits", "realised", "unrealised", "dividends", "fees", "funding")
+MONEY = ("cash", "incoming", "liabilities", "settled", "unsettled", "owed", "market", "provisional", "equity", "if_worthless", "deposits", "realised", "unrealised", "dividends", "fees", "funding")
 
 
 def account(books):

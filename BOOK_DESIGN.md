@@ -37,11 +37,12 @@ Daily values must never feed back into the monthly ranking.
 conversion, missed rebalance and price. Each has a stable ID, the time it happened, the time it was known and its evidence.
 Books are recalculated from the list. Nothing is edited. A correction is a new event that names the one it replaces.
 
-**Exact money.** Whole cents and fractions, never rounded floats. Any rounding goes to a visible rounding line.
+**Exact money.** Whole cents and fractions, never rounded floats. Any rounding goes to a visible rounding line. `book_statement.py`
+shows a day in whole cents, and compares it with an outside statement. One cent of difference blocks a clean result.
 
 **Two checks that must balance every day, to the cent:**
 
-> Equity = settled cash + unsettled cash + payments owed + market value of holdings
+> Equity = settled cash + sales not yet settled + payments owed + market value of holdings − money owed
 >
 > Change in equity = deposits less withdrawals + realised + change in unrealised + dividends − fees − funding
 
@@ -55,7 +56,9 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Merger or takeover | The cash part is owed until its payment is recorded. Its share of the cost is the cash divided by the old holding's last real value. The rest of the cost moves to the new shares |
 | Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value. Shares of a company that already trades are refused for now |
 | No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
-| Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two payouts are entered as one |
+| Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two dividends are the exception, because their order does not matter. Both count only with separate references and separate evidence |
+| Equal dividends within ten sessions | Refused unless both have a reference and separate evidence. They may be one payout recorded twice |
+| Return before costs | Each period's own fees and funding are added back. It is the return on the money actually invested, not what a free account would have earned |
 | Missed rebalance | Holdings carry on. The holding period gets longer. It is one result, not two |
 | Shorts | Out of scope until borrow costs have a dated source |
 
@@ -147,6 +150,7 @@ Write these first. Each has an answer that can be checked by hand, and each need
 | 14 | Cash 1,000 and two signals of 800 | First fills. Second is `CAPACITY`, with no skip counted |
 | 15 | Two strategies start with 10,000 each. Each puts 1,000 in the same company through different classes | 10% of each strategy. 2,000 of 20,000, so **10% of the account** |
 | 15b | The same, but one strategy has 10,000 and the other 30,000, each with 10% of its own equity | 4,000 of 40,000, so 10% of the account. If only the smaller one holds it, 2.5% |
+| 15c | Two strategies of 5,000 each hold 500 of the same company | 1,000 of 10,000, so **10% of the account** |
 | 16 | One holding has no price for three days | Those days, and the first day back, are left out of volatility. No zero returns |
 | 17 | A missed rebalance between two good ones | One paired result covering two months |
 | 18 | The whole monthly rehearsal | P4 matches `paper_rules.py` in every cost case |
