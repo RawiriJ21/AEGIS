@@ -323,6 +323,11 @@ class Records(Case):
             with self.subTest(dates=dates), self.assertRaises(ValueError):
                 bl.add(self.log, self.event("deposit", strategy="s", amount=1) | dates)
 
+    def test_an_evening_trade_belongs_to_its_new_york_day(self):
+        self.start()
+        self.order(0, "buy", "AAA", 1, 10, at="19:59")
+        self.assertEqual(list(self.book(0)["holdings"]), ["AAA"])
+
     def test_a_share_that_is_gone_stays_gone(self):
         self.start()
         self.order(0, "buy", "AAA", 10, 100)
