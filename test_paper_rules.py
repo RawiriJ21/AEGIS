@@ -345,6 +345,20 @@ class Accounts(Case):
             self.execute(DEC, {k: 0 for k in keys})
         self.execute(DEC, {k: 10_000_000 for k in keys[5:]})
 
+    def test_a_few_names_can_still_be_too_much_of_a_book(self):
+        self.run_month(DEC)
+        held = list(self.h[1]["books"]["momentum.unborrowed"]["holdings"])
+        self.decide(JAN)
+        crash = {k: 6_000_000 for k in self.needed()}
+        with self.assertRaisesRegex(ValueError, "of the momentum book"):    # Four names, but the rest of the book fell 40%.
+            self.execute(JAN, {k: v for k, v in crash.items() if k not in held[:4]})
+        self.execute(JAN, {k: v for k, v in crash.items() if k not in held[:2]})
+
+    def test_five_new_picks_without_prices_are_the_limit(self):
+        self.decide(DEC)
+        picks = [k for k, _ in self.h[-1]["ranking"]][:5]
+        self.assertAlmostEqual(self.execute(DEC, {k: 10_000_000 for k in self.needed()-set(picks)})["books"]["momentum.unborrowed"]["cash"], .05, places=3)
+
     def test_second_calculation_counts_shares(self):
         """Follow exact share counts and cash with fractions, sharing no accounting code with the rules."""
         rng, fee = random.Random(4), F(5, 10000)
@@ -414,16 +428,58 @@ class Reports(Case):
         self.assertIsNone(doc["range"]["low"])
         self.assertIn("2 of 64", doc["range"]["withheld"])
 
+    def test_one_paired_result_per_holding_period(self):
+        self.run_month(DEC)
+        self.decide(JAN)
+        held = set(self.h[1]["books"]["momentum.original"]["holdings"])
+        self.execute(JAN, {k: 11_000_000 if k in held else 10_000_000 for k in self.needed()})
+        self.h.append(p.miss(self.h, FEB, "deadline passed", v1.schedule(FEB)["opening"]))
+        self.run_month(MAR)
+        pairs = p.report(self.h)["pairs"]
+        self.assertEqual([(x["start"], x["end"], x["months"]) for x in pairs], [("2027-01-04", "2027-02-01", 1), ("2027-02-01", "2027-04-01", 2)])
+        for case in p.CASES:
+            a, b = (self.h[i]["books"][f"momentum.{case}"]["value"] for i in (1, 3))
+            self.assertAlmostEqual(pairs[0][case]["momentum"], b/a-1)
+        x = pairs[0]["unborrowed"]
+        self.assertAlmostEqual(x["momentum"], .1, delta=.002)   # Less costs.
+        self.assertAlmostEqual(x["benchmark"], .02, delta=.002)   # A hundred of the 500 rose 10%.
+        self.assertAlmostEqual(x["difference"], x["momentum"]-x["benchmark"])
+
+    def test_carried_holdings_show_age_weight_and_a_zero_case(self):
+        self.run_month(DEC)
+        halted = next(iter(self.h[1]["books"]["momentum.original"]["holdings"]))
+        for day, days, warned in ((JAN, 28, False), (FEB, 56, False), (MAR, 87, True)):
+            self.decide(day)
+            self.execute(day, {k: 10_000_000 for k in self.needed()-{halted}})
+            doc = p.report(self.h)
+            c, = doc["carried"]
+            self.assertEqual((c["id"], c["last_price"], c["days"]), (halted, "2027-01-04", days))
+            self.assertEqual(any("no real price" in w for w in doc["warnings"]), warned)
+        self.assertAlmostEqual(c["weight"]["momentum"], .01, places=3)
+        lost = {n: self.h[-1]["books"][f"{n}.original"]["holdings"][halted] for n in p.BOOKS}
+        self.assertAlmostEqual(doc["difference_if_worthless"]["original"], doc["difference"]["original"]-lost["momentum"]+lost["benchmark"])
+        with redirect_stdout(StringIO()) as out:
+            p.terminal(self.h)
+        self.assertIn("2027-01-04, 87 days, 1.0%", out.getvalue())
+        self.assertIn("Several share classes", out.getvalue())
+        issuers = p._labels(self.h, "issuers")
+        book = self.h[-1]["books"]["momentum.original"]
+        held = {}
+        for k, amount in book["holdings"].items():
+            held.setdefault(issuers[k], []).append(amount/book["value"])
+        self.assertTrue(any(len(v) == 1 for v in held.values()) and any(len(v) > 1 for v in held.values()))
+        self.assertEqual({k: round(x, 9) for k, x in doc["several_classes"].items()}, {k: round(sum(v), 9) for k, v in held.items() if len(v) > 1})
+
     def test_review_warning_needs_a_full_year_and_a_large_gap(self):
         history = []
         for n, day in enumerate(MONTHS[:14]):
             value = 1.0 if n < 11 else 0.7
             history.append(dict(rule=p.RULE, kind="decision", day=str(day), ranking=[], sectors={}, issuers={}, symbols={}))
             book = lambda v: dict(value=v, before=v, traded=0, fees=0, cash=0, holdings={}, stuck=[])
-            history.append(dict(rule=p.RULE, kind="rebalance", day=str(day), unpriced=[],
+            history.append(dict(rule=p.RULE, kind="rebalance", day=str(day), session=str(v1.schedule(day)["opening"].date()) if day != APR else "2027-05-03", unpriced=[], marked={},
                                 books={f"{b}.{c}": book(value if b == "momentum" else 1.0) for b in p.BOOKS for c in p.CASES}))
-        self.assertTrue(any("REVIEW" in w for w in p.report(history)["warnings"]))
-        self.assertFalse(any("REVIEW" in w for w in p.report(history[:-4])["warnings"]))  # Eleven months only.
+        self.assertTrue(any("INVESTIGATE" in w for w in p.report(history)["warnings"]))
+        self.assertFalse(any("INVESTIGATE" in w for w in p.report(history[:-4])["warnings"]))  # Eleven months only.
         self.assertEqual(p.report(history)["gates"]["first_12"], "met")
         april = history[:8]+[dict(rule=p.RULE, kind="missed", day=str(APR), planned=True, reason="x")]+history[10:24]
         self.assertEqual(p.report(april)["gates"]["first_12"], "pending")  # Eleven counted months and the planned skip.

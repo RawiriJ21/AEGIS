@@ -138,6 +138,11 @@ def settle(listed, info, midas=None, notes=None):
     if notes:
         listed, problems = stock_list.apply_notes(listed, json.loads(Path(notes).read_text()), as_of)
         info["remarks"] += ["Note not used · "+p for p in problems]
+    if as_of:  # The journal would refuse these, so the strict result must too.
+        strict = [dict(r, kind=inputs.proven(r, as_of)) for r in listed]
+        if lost := sum(a["kind"] == "common" != b["kind"] for a, b in zip(listed, strict)):
+            info["remarks"].append(f"{lost:,} common stocks have no company ID, only a symbol. The journal would refuse them")
+        listed = strict
     return listed, info
 
 

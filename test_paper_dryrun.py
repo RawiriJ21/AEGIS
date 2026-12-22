@@ -146,11 +146,14 @@ class Settling(unittest.TestCase):
             path = sec_file(folder, [(world.symbol(i), "Stock") for i in range(520) if i not in (3, 4, 5, 6)])
             with redirect_stdout(StringIO()) as out:
                 self.assertEqual(dry.main(["--demo", "--midas", str(path)]), 2)
-            self.assertIn("BLOCKED · 1 unresolved", out.getvalue())
+            self.assertIn("516 common stocks have no company ID", out.getvalue())
+            self.assertIn("BLOCKED · 517 unresolved", out.getvalue())
             notes = Path(folder)/"notes.json"
             note = dict(evidence="invented", checked="2025-12-31", name="Invented", id=None)
-            notes.write_text(json.dumps({world.symbol(5): dict(note, kind="foreign", listed=None),
-                                         world.symbol(7): dict(note, kind="common", listed="2025-06-05")}))
+            known = {world.symbol(i): dict(note, kind="common", listed=None, id=f"CIK-{i}-COMMON") for i in range(520) if i not in (3, 4, 5, 6)}
+            known.update({world.symbol(5): dict(note, kind="foreign", listed=None),
+                          world.symbol(7): dict(note, kind="common", listed="2025-06-05", id="CIK-7-COMMON")})
+            notes.write_text(json.dumps(known))
             with redirect_stdout(StringIO()) as out:
                 self.assertEqual(dry.main(["--demo", "--midas", str(path), "--notes", str(notes)]), 0)
         self.assertIn("STRICT RESULT · complete, 500 stocks", out.getvalue())

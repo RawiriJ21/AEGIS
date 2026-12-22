@@ -182,6 +182,13 @@ class Alpaca:
         return feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?"+urlencode(query), paper=self.paper)
 
 
+def proven(row, captured):
+    """The type, or unknown if its evidence is old or missing, or if a common stock is known only by its symbol."""
+    age = (captured-date.fromisoformat(row["checked"])).days if row["checked"] else None
+    nameless = row["kind"] == "common" and row["id"] in (row["symbol"], "SYMBOL-"+row["symbol"])
+    return "unknown" if age is None or not -2 <= age <= MAX_AGE or nameless else row["kind"]
+
+
 def roster(doc, day, now):
     """A dated stock list with a reason for every classification.
 
@@ -202,13 +209,7 @@ def roster(doc, day, now):
     if len({r["symbol"] for r in doc["rows"]}) != len(doc["rows"]) or len({r["id"] for r in doc["rows"]}) != len(doc["rows"]):
         raise ValueError("Duplicate listing")
     captured = v1.datetime.fromisoformat(doc["captured"]).astimezone(NY).date()
-    rows = []
-    for row in doc["rows"]:
-        age = (captured-date.fromisoformat(row["checked"])).days if row["checked"] else None
-        if row["kind"] != "unknown" and (age is None or not -2 <= age <= MAX_AGE or (row["kind"] == "common" and row["id"] in (row["symbol"], "SYMBOL-"+row["symbol"]))):
-            row = dict(row, kind="unknown")
-        rows.append(row)
-    return rows
+    return [dict(row, kind=proven(row, captured)) for row in doc["rows"]]
 
 
 def ranking_rows(day, listings, reader, plan=None, halts=None):

@@ -21,6 +21,8 @@ CASES = {"original": (5, 0.05), "doubled": (10, 0.10), "unborrowed": (5, 0.0)}
 MAIN = "original"
 # Opening prices only. Above five names the feed is a likelier cause than five separate events.
 GAPS = 5
+WEIGHT = 0.05  # Most of either book that may be unpriced at one rebalance.
+AGE = 60        # Days since a real price before a carried holding needs a written review.
 BLOCK_MONTHS, BLOCKS = 8, 8  # A 95% range needs eight blocks of eight one-month holds.
 REVIEW = -0.30
 FIELDS = {"id", "symbol", "issuer", "sector", "kind", "listed", "raw", "adjusted"}
@@ -253,7 +255,10 @@ def execute(history, day, opens, actions, *, observed, source):
                     cash += value*paid/last["marks"][key]
                     if into is not None:
                         held[into] = held.get(into, 0.0)+value*ratio*opens[into]/last["marks"][key]
-            books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
+            book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
+            unknown = fsum(stuck.values())/book["value"]+sum(k not in opens and k not in stuck for k in ranked[:count])/count
+            if unknown > WEIGHT+1e-9:
+                raise ValueError(f"Names worth {unknown:.1%} of the {name} book have no opening price. Withhold both books")
     return dict(rule=RULE, kind="rebalance", day=str(day), session=str(w["opening"].date()), observed=observed.isoformat(),
                 source=source, actions=actions, unpriced=unpriced, marks=marks, marked=marked,
                 carried=sorted({k for b in books.values() for k in b["stuck"]}), books=books)
@@ -267,6 +272,22 @@ def _labels(history, field):
 def _waiting(event):
     """Names with no price at a rebalance, including a holding whose merger partner has none."""
     return {*event["unpriced"], *event.get("carried", ())}
+
+
+def _pairs(done):
+    """One paired result per holding period: both books over the same dates, after costs. This is the unit for statistics.
+
+    A hundred holdings in one month move together, so they are not a hundred results. Names ranked 101 to 500 were
+    never declined trades, so they are not counted as skips.
+    """
+    result = []
+    for a, b in zip(done, done[1:]):
+        row = dict(start=a["session"], end=b["session"], months=_months().index(date.fromisoformat(b["day"]))-_months().index(date.fromisoformat(a["day"])))
+        for case in CASES:
+            grown = {n: b["books"][f"{n}.{case}"]["value"]/a["books"][f"{n}.{case}"]["value"]-1 for n in BOOKS}
+            row[case] = dict(grown, difference=grown["momentum"]-grown["benchmark"])
+        result.append(row)
+    return result
 
 
 def orders(history):
@@ -304,10 +325,21 @@ def report(history):
         b = done[-1]["books"][name]
         doc["books"][name] = dict(value=b["value"], worst_fall=fall, traded=b["traded"]/b["before"], fees=fsum(e["books"][name]["fees"] for e in done),
                                   cash=b["cash"]/b["value"], if_unpriced_worthless=b["value"]-fsum(b["holdings"][k] for k in b["stuck"]))
+    doc["pairs"] = _pairs(done)
+    now, value = date.fromisoformat(done[-1]["session"]), done[-1]["books"]
+    doc["carried"] = [dict(id=k, symbol=_labels(history, "symbols").get(k, k), last_price=done[-1]["marked"][k],
+                           days=(now-date.fromisoformat(done[-1]["marked"][k])).days,
+                           weight={n: value[f"{n}.{MAIN}"]["holdings"].get(k, 0.0)/value[f"{n}.{MAIN}"]["value"] for n in BOOKS})
+                      for k in done[-1].get("carried", ())]
+    doc["difference_if_worthless"] = {c: doc["books"][f"momentum.{c}"]["if_unpriced_worthless"]-doc["books"][f"benchmark.{c}"]["if_unpriced_worthless"] for c in CASES}
     doc["difference"] = {c: doc["books"][f"momentum.{c}"]["value"]-doc["books"][f"benchmark.{c}"]["value"] for c in CASES}
     intervals = len(done)-1
     doc["range"] = dict(low=None, high=None, withheld=f"{intervals} of {BLOCK_MONTHS*BLOCKS} monthly results")
     book = done[-1]["books"]["momentum."+MAIN]
+    classes = {}
+    for key, amount in book["holdings"].items():
+        classes.setdefault(_labels(history, "issuers").get(key, "Unknown"), []).append(amount/book["value"])
+    doc["several_classes"] = {k: fsum(v) for k, v in sorted(classes.items()) if len(v) > 1}
     for name in ("sector", "issuer"):
         labels, share = _labels(history, name+"s"), {}
         for key, value in book["holdings"].items():
@@ -322,6 +354,9 @@ def report(history):
                         first_12="pending" if len(good) < 12 else "met" if sum(good[:12]) >= 11 and not twice else "not met")
     if twice:
         doc["warnings"].append("Unpriced two rebalances running: "+", ".join(twice))
+    for c in doc["carried"]:
+        if c["days"] > AGE:
+            doc["warnings"].append(f"{c['symbol']} has had no real price for {c['days']} days. Write a review note before the next decision")
     if done[-1]["unpriced"]:
         doc["warnings"].append(f"{len(done[-1]['unpriced'])} names had no opening price")
     if doc["largest_sector"][1] > 0.4:
@@ -333,7 +368,7 @@ def report(history):
         now, then = ({n: e["books"][f"{n}.{MAIN}"]["value"] for n in BOOKS} for e in (done[-1], year[0]))
         doc["last_12_months"] = now["momentum"]/then["momentum"]/(now["benchmark"]/then["benchmark"])-1
         if doc["last_12_months"] <= REVIEW:
-            doc["warnings"].append("REVIEW · 30% or more behind over 12 months. Check data and code before the next decision")
+            doc["warnings"].append("INVESTIGATE · 30% or more behind over 12 months. Check data and code. The rule does not change and trading does not stop")
     return doc
 
 
@@ -350,6 +385,11 @@ def terminal(history, symbols=8):
         for name, b in doc["books"].items():
             print(f"{name:<21} {b['value']:7.4f} {b['worst_fall']:10.1%} {b['traded']:7.0%} {b['fees']:12.5f} {b['cash']:8.1%} {b['if_unpriced_worthless']:16.4f}")
         print(f"\nMomentum less benchmark · {10000*doc['difference'][MAIN]:+.0f} bp · doubled costs {10000*doc['difference']['doubled']:+.0f} bp · without funding {10000*doc['difference']['unborrowed']:+.0f} bp")
+        if doc["carried"]:
+            print("Carried at the last real price · "+", ".join(f"{c['symbol']} {c['last_price']}, {c['days']} days, {c['weight']['momentum']:.1%}" for c in doc["carried"]))
+            print(f"  If those are worth nothing · momentum less benchmark {10000*doc['difference_if_worthless'][MAIN]:+.0f} bp")
+        if doc["several_classes"]:
+            print("Several share classes · "+", ".join(f"{k} {v:.1%}" for k, v in doc["several_classes"].items()))
         print(f"95% range withheld · {doc['range']['withheld']}")
         print(f"Largest sector · {doc['largest_sector'][0]} {doc['largest_sector'][1]:.0%} · largest company {doc['largest_issuer'][1]:.1%}")
         print(f"Process check after 3 months: {doc['gates']['first_3']} · after 12: {doc['gates']['first_12']}")
