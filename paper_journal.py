@@ -241,8 +241,12 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None):
     return journal.execute(day, opens, actions, source=source, audit=audit), found["revised"]
 
 
-def rehearse():
-    """Six invented months with everything that commonly goes wrong. Returns (checks, history)."""
+def rehearse(market=None):
+    """Six invented months with everything that commonly goes wrong. Returns (checks, history).
+
+    Pass a `Market` to keep it, for example to value the books on other days.
+    """
+    import company_ids
     from paper_fakes import Market
     checks = []
     clock = {"now": None}
@@ -258,11 +262,17 @@ def rehearse():
     with TemporaryDirectory() as folder:
         root = Path(folder).resolve()/"AEGIS"
         months = rules._months()[:6]
-        market = Market(months[0])
+        market = market or Market(months[0])
         journal = Journal(root, lambda: clock["now"])
 
         def stock_list():
-            return dict(schema=1, source="invented", captured=clock["now"].isoformat(), rows=market.listings())
+            """Every common share gets its ID from an invented company list, never from its ticker."""
+            listed = [dict(r, name=r["issuer"]) for r in market.listings()]
+            raw = json.dumps(dict(fields=["cik", "name", "ticker", "exchange"], data=[[9_000_000+int(r["issuer"][1:]), r["issuer"], r["symbol"], "NYSE"] for r in listed]))
+            rows, unknown = company_ids.identify(listed, company_ids.read(raw.encode(), clock["now"]), clock["now"])
+            if unknown:
+                raise ValueError("An invented company could not be identified")
+            return dict(schema=1, source="invented", captured=clock["now"].isoformat(), rows=[{k: v for k, v in r.items() if k != "name"} for r in rows])
 
         def decide(day, halts=None):
             market.today, clock["now"] = day, v1.schedule(day)["ready"]
@@ -282,7 +292,7 @@ def rehearse():
             return times[-1]
 
         clock["now"] = w["ready"]
-        rows = inputs.ranking_rows(dec, market.listings(), inputs.Reader(inputs.ranking_plan(dec), market, w["ready"], lambda: clock["now"]))
+        rows = inputs.ranking_rows(dec, stock_list()["rows"], inputs.Reader(inputs.ranking_plan(dec), market, w["ready"], lambda: clock["now"]))
         late = Journal(root, slow)
         refused("A save that runs past the opening bell is undone", lambda: late.decide(dec, rows, source="invented", captured=w["ready"]))
         checks[-1] = (checks[-1][0], len(times) == 2 and checks[-1][1] and journal.records() == [])
@@ -299,6 +309,7 @@ def rehearse():
 
         held = sorted(journal.history()[-1]["books"]["momentum.original"]["holdings"])
         names = journal.history()[0]["symbols"]
+        checks.append(("Common shares are known by company, not ticker", all(k.startswith("CIK-") for k in names)))
         session = v1.schedule(jan)["opening"].date()
         event = DAYS[DAYS.index(session)-5]
         market.splits[names[held[0]]], market.dividends[names[held[1]]] = (event, 4), (event, v1.Fraction(1, 100))
