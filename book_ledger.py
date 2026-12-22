@@ -113,13 +113,13 @@ def arrange(log, known_by=None):
 class Book:
     """One strategy's own cash and holdings."""
     def __init__(self, reuse):
-        self.reuse, self.settled, self.pending, self.owed = reuse, Fraction(0), [], {}
+        self.reuse, self.settled, self.pending, self.owed = reuse, Fraction(0), {}, {}   # `pending` is [paid out, coming in] by settlement day.
         self.shares, self.cost, self.part = {}, {}, {}       # `part` is new shares still waiting for their cost.
         self.deposits = self.realised = self.dividends = self.fees = self.funding = Fraction(0)
         self.capacity, self.missed = [], []
 
     def spendable(self):
-        return self.settled+sum(x for _, x in self.pending if x < 0 or self.reuse)
+        return self.settled+sum(out+(into if self.reuse else 0) for out, into in self.pending.values())
 
     def add(self, security, shares, cost):
         self.shares[security] = self.shares.get(security, 0)+shares
@@ -178,8 +178,8 @@ class Calculation:
     # ---- events
     def _settle(self, today):
         for b in self.books.values():
-            b.settled += sum(x for d, x in b.pending if d <= today)
-            b.pending = [(d, x) for d, x in b.pending if d > today]
+            for d in [d for d in b.pending if d <= today]:
+                b.settled += sum(b.pending.pop(d))
 
     def _apply(self, first, e):
         kind, book = e["kind"], None
@@ -258,7 +258,7 @@ class Calculation:
                 book.drop(security)
             cash = shares*price-fee
         book.fees += fee
-        book.pending.append((e["settles"], cash))
+        book.pending.setdefault(e["settles"], [Fraction(0), Fraction(0)])[cash > 0] += cash
         self._settle(e["day"])
 
     def _action(self, first, e):
@@ -325,7 +325,7 @@ class Calculation:
             holdings[s] = dict(shares=shares, cost=b.cost[s], price=price, dated=dated, value=shares*price, provisional=not real)
         value = sum((h["value"] for h in holdings.values()), Fraction(0))
         stale = sum((h["value"] for h in holdings.values() if h["provisional"]), Fraction(0))
-        unsettled, owed = sum((x for _, x in b.pending), Fraction(0)), sum(b.owed.values(), Fraction(0))
+        unsettled, owed = sum((out+into for out, into in b.pending.values()), Fraction(0)), sum(b.owed.values(), Fraction(0))
         doc = dict(settled=b.settled, unsettled=unsettled, owed=owed, market=value-stale, provisional=stale,
                    equity=b.settled+unsettled+owed+value, spendable=b.spendable(), overdrawn=b.spendable() < 0, deposits=b.deposits, realised=b.realised,
                    unrealised=value-sum(b.cost.values(), Fraction(0)), dividends=b.dividends, fees=b.fees, funding=b.funding,
