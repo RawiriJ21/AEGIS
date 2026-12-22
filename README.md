@@ -62,6 +62,14 @@ See the only dates a decision could ever ask for. This command requests nothing,
 .venv/bin/python -B paper_inputs.py --plan 2026-12-31
 ```
 
+Practise one decision with real past prices, as if today were 31 December 2025. It cannot ask for a 2026 price. It asks
+for your Alpaca **paper** keys at hidden prompts and saves nothing.
+
+```bash
+.venv/bin/python -B paper_dryrun.py --plan
+.venv/bin/python -B paper_dryrun.py --run
+```
+
 Rehearse the whole process in an invented market. It uses a temporary folder and places no orders.
 
 ```bash

@@ -111,7 +111,9 @@ class Reader:
             raise ValueError
         try:
             opening, high, low, last, volume = (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
-            if not (0 < low <= opening <= high and low <= last <= high and volume > 0 and volume == int(volume)):
+            # Adjusted volume is never used, and a split can leave it with a fraction.
+            sound = request.adjustment == "all" or (volume > 0 and volume == int(volume))
+            if not (0 < low <= opening <= high and low <= last <= high and sound):
                 raise feeds.FeedError("inconsistent")
             values = tuple(int((x*1_000_000).to_integral_value()) for x in (opening, last))
             if min(values) < 1:
@@ -160,9 +162,9 @@ def roster(doc, day, now):
     return doc["rows"]
 
 
-def ranking_rows(day, listings, reader):
+def ranking_rows(day, listings, reader, plan=None):
     """Join the stock list and prices into the exact rows `paper_rules.decide` freezes."""
-    raw_plan, start, end = ranking_plan(day)
+    raw_plan, start, end = plan or ranking_plan(day)
     wanted = {r["symbol"] for r in listings if r["kind"] in ("common", "unknown")}
     raw = reader.fetch(raw_plan, wanted)
     # Anything already below $5 is excluded, so its older prices are not requested.

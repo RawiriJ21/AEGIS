@@ -81,7 +81,7 @@ class Ranking(unittest.TestCase):
         for raw in ({}, {str(d): [10_000_000, 9_000_000] for d in self.w["liquid"]}):
             with self.assertRaisesRegex(ValueError, "unknown type"):
                 p.rank(self.w, self.rows+[dict(small, raw=raw)])
-        self.rows[0]["kind"] = "other"
+        self.rows[0]["kind"] = "stock"
         with self.assertRaises(ValueError):
             p.rank(self.w, self.rows)
 
