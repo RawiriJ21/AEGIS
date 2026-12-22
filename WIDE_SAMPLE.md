@@ -90,6 +90,7 @@ intraday reserve keeps its own protection and must be excluded when 2026 is open
 
 ## Build order
 1. **Probe.** A few requests to learn whether delisted names return full history. Stop here if not.
+   Findings and possible universe sources are in [WIDE_PROBE.md](WIDE_PROBE.md).
 2. **Collect.** Resumable, checksummed, rate limited, stored outside Git.
 3. **Universe.** Membership by year, with tests for look-ahead.
 4. **Study.** Run once.

@@ -83,15 +83,23 @@ hidden prompts, makes about 35 read-only requests and prints a summary. It saves
 nothing, so no archive changes. Prices stop at 31 December 2025.
 
 - **Calendar** compares SPY daily SIP bars from 4 January 2016 with the session list.
-- **Names** requests raw daily bars for TWTR, ATVI, SIVB, FRC, CELG and WFM. Full
-  means the first session is present, no session is missing and the last bar falls
-  within five sessions of the expected final trading day. Those days are entered by
-  hand, so check the printed dates.
+- **Names** requests raw daily bars for TWTR, ATVI, SIVB, FRC, CELG and WFM and compares
+  them with each final trading date. There is no tolerance. It lists missing sessions,
+  missing sessions at the end, bars after trading ceased, and invalid bars before and
+  after that date. Sources for the dates are in [WIDE_PROBE.md](WIDE_PROBE.md).
+- **Invalid bars** are printed with their date, open, high, low, close, volume, trade count
+  and the check they failed. They are never removed, corrected or filled in.
 - **asof** decides which company a ticker refers to. The probe compares no mapping
   (`-`), the end of 2016 when all six traded, and the end of 2025.
 - **Inactive list** asks Alpaca for US stocks marked inactive and looks for the six.
   This uses `paper-api.alpaca.markets`. The key guard allows only that exact path
   there, so account and order requests stay blocked.
+
+| Exit code | Meaning |
+| ---: | --- |
+| 0 | Every criterion passed |
+| 1 | The probe could not finish: a failed request, missing keys, a bad command or an interruption |
+| 2 | The probe finished, but a criterion failed |
 
 A pass covers six well-known names. It cannot prove that every delisted stock is
 available.

@@ -1,11 +1,15 @@
-"""Wide sample, step 1 only. Probe whether Alpaca keeps delisted US stocks. Saves nothing."""
+"""Wide sample, step 1 only. Probe whether Alpaca keeps delisted US stocks. Saves nothing.
+
+Exit codes: 0 criteria passed, 1 the probe could not finish, 2 it finished but a criterion failed.
+"""
 import argparse
-from bisect import bisect_right
 from collections import Counter
 from datetime import date, datetime
+from decimal import Decimal
 import re
 import sys
 import time
+from typing import NamedTuple
 from urllib.parse import urlencode
 
 from aegis import NY
@@ -16,23 +20,95 @@ from study_output import aligned
 
 START, END = date(2016, 1, 4), date(2025, 12, 31)
 CALENDAR = tuple(d for d in sessions.DAYS if START <= d <= END)
-# Final regular trading days entered by hand. Compared loosely, so check the printed dates.
-NAMES = {"TWTR": ("Twitter", date(2022, 10, 27)), "ATVI": ("Activision", date(2023, 10, 13)),
-         "SIVB": ("SVB Financial", date(2023, 3, 9)), "FRC": ("First Republic", date(2023, 4, 28)),
-         "CELG": ("Celgene", date(2019, 11, 20)), "WFM": ("Whole Foods", date(2017, 8, 28))}
-TOLERANCE = 5
+PASSED, FAILED, STOPPED = 0, 1, 2
+
+
+class Name(NamedTuple):
+    company: str
+    final: date            # last regular session with trading on the listing exchange
+    suspended: date        # date the exchange suspended the listing
+    event: str
+    basis: str             # what the final date rests on
+    successor: str = ""
+
+
+# Checked against exchange, clearing and SEC notices. Links and open points are in WIDE_PROBE.md.
+NAMES = {
+    "TWTR": Name("Twitter", date(2022, 10, 27), date(2022, 10, 28), "acquisition",
+                 "NYSE suspended it before the open on 2022-10-28"),
+    "ATVI": Name("Activision", date(2023, 10, 12), date(2023, 10, 16), "acquisition",
+                 "Nasdaq states this last trading date, then halted all of 2023-10-13"),
+    "SIVB": Name("SVB Financial", date(2023, 3, 9), date(2023, 3, 28), "trading halt, then bankruptcy",
+                 "Nasdaq halted it before the open on 2023-03-10, then suspended it", "SIVBQ (OTC) from 2023-03-28"),
+    "FRC": Name("First Republic", date(2023, 4, 28), date(2023, 5, 2), "bank receivership",
+                "halted from 2023-05-01, suspended by NYSE on 2023-05-02", "FRCB (OTC) from 2023-05-03"),
+    "CELG": Name("Celgene", date(2019, 11, 20), date(2019, 11, 21), "acquisition",
+                 "Nasdaq states this last trading date"),
+    "WFM": Name("Whole Foods", date(2017, 8, 25), date(2017, 8, 29), "acquisition",
+                "inferred: merger closed before the open on 2017-08-28. Some price sites show that day"),
+}
 # No mapping, a date when all six traded, and the end of the sample.
 ASOF = ("-", "2016-12-30", "2025-12-31")
+FIELDS = dict(o="open", h="high", l="low", c="close", v="volume")
 PAGES = 10
 PAUSE = 0.4
+SHOWN = 20
+
+
+class Invalid(NamedTuple):
+    """A provider row that failed validation. Kept and reported, never repaired or dropped."""
+    values: tuple
+    reasons: tuple
+
+
+def faults(item):
+    """Name every check a rejected bar fails. feeds.make_bar alone decides whether it is rejected."""
+    found, good = [], {}
+    for key, name in FIELDS.items():
+        try:
+            good[key] = feeds.number(item[key])
+        except KeyError:
+            found.append(f"{name} is missing")
+        except feeds.FeedError:
+            found.append(f"{name} is not a plain non-negative number")
+    prices = {k: v for k, v in good.items() if k != "v"}
+    for key, value in prices.items():
+        if value < Decimal("0.005"):
+            found.append(f"{FIELDS[key]} is zero or below one cent")
+        elif value > 10**10:
+            found.append(f"{FIELDS[key]} is too large")
+    for key in "oc":
+        if key in prices and "h" in prices and prices[key] > prices["h"]:
+            found.append(f"high is below {FIELDS[key]}")
+        if key in prices and "l" in prices and prices[key] < prices["l"]:
+            found.append(f"low is above {FIELDS[key]}")
+    if "v" in good:
+        if good["v"] == 0:
+            found.append("volume is zero")
+        elif good["v"] != int(good["v"]):
+            found.append("volume is not a whole number")
+        elif good["v"] > 10**12:
+            found.append("volume is too large")
+    return tuple(found) or ("fails the ordinary bar check",)
+
+
+def shown(item, key):
+    """Provider numbers only. Any other content is described, never echoed."""
+    if key not in item:
+        return "missing"
+    value = item[key]
+    if isinstance(value, bool) or not isinstance(value, int | Decimal):
+        return "not a number"
+    text = str(value)
+    return text if len(text) <= 24 else "too long to show"
 
 
 def bars(symbol, asof, paper):
-    """Return dated raw bars and a count of rows that fail the ordinary price checks."""
+    """Return every dated raw row: a bar, or an Invalid record when it fails the ordinary checks."""
     query = dict(symbols=symbol, timeframe="1Day", feed="sip", adjustment="raw", asof=asof,
                  start=f"{START}T00:00:00Z", end=sessions.close(END).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  sort="asc", limit=1000)
-    rows, bad, seen = {}, 0, set()
+    rows, seen = {}, set()
     for _ in range(PAGES):
         time.sleep(PAUSE)
         raw = feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?" + urlencode(query), paper=paper)
@@ -51,12 +127,12 @@ def bars(symbol, asof, paper):
                         or not START <= day <= END or (rows and day <= next(reversed(rows)))):
                     raise ValueError
                 try:
-                    rows[day] = feeds.make_bar(day, [item[k] for k in ("o", "h", "l", "c", "v")])
-                except feeds.FeedError:
-                    rows[day], bad = None, bad+1
+                    rows[day] = feeds.make_bar(day, [item[k] for k in FIELDS])
+                except (KeyError, feeds.FeedError):
+                    rows[day] = Invalid(tuple(shown(item, k) for k in (*FIELDS, "n")), faults(item))
             token = data.get("next_page_token")
             if token is None:
-                return rows, bad
+                return rows
             if not isinstance(token, str) or not 1 <= len(token) <= 2048 or not token.isprintable() or token in seen:
                 raise ValueError
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
@@ -66,41 +142,51 @@ def bars(symbol, asof, paper):
     raise feeds.FeedError("page limit reached")
 
 
-def compare_calendar(rows, first=START, last=END):
-    """Scheduled sessions without a bar, and bars on unscheduled dates."""
-    scheduled = {d for d in CALENDAR if first <= d <= last}
-    return sorted(scheduled - rows.keys()), sorted(rows.keys() - scheduled)
+def examine(rows, final=END):
+    """Split every difference from the calendar at the final trading date. No tolerance."""
+    expected = [d for d in CALENDAR if d <= final]
+    inside = [d for d in rows if d <= final]
+    last = max(inside, default=None)
+    absent = [d for d in expected if d not in rows]
+    after = [d for d in rows if d > final]
+    result = dict(bars=len(rows), actual=max(rows, default=None),
+                  missing=[d for d in absent if last and d < last],
+                  terminal=[d for d in absent if not last or d > last],
+                  unscheduled=[d for d in inside if d not in sessions.DAY_SET],
+                  invalid={d: rows[d] for d in inside if isinstance(rows[d], Invalid)},
+                  after=after, invalid_after={d: rows[d] for d in after if isinstance(rows[d], Invalid)})
+    result["complete"] = bool(rows) and not (result["missing"] or result["terminal"] or result["unscheduled"] or result["invalid"])
+    result["clean"] = not after
+    return result
 
 
-def judge(symbol, rows, bad):
-    if not rows:
-        return dict(status="none", bars=0)
-    first, last = min(rows), max(rows)
-    missing, extra = compare_calendar(rows, first, last)
-    drift = bisect_right(CALENDAR, last) - bisect_right(CALENDAR, NAMES[symbol][1])
-    full = first == START and not missing and not extra and not bad and abs(drift) <= TOLERANCE
-    # Bars long after the final trading day suggest another company took the ticker.
-    status = "full" if full else "runs on" if drift > TOLERANCE else "partial"
-    return dict(status=status, bars=len(rows), first=first, last=last, missing=len(missing), extra=len(extra), bad=bad)
+def status(r):
+    if "error" in r:
+        return "error"
+    if not r["bars"]:
+        return "none"
+    if r["complete"]:
+        return "complete" if r["clean"] else "bars after"
+    return "incomplete"
 
 
 def names(paper):
     result = {}
-    for symbol in NAMES:
+    for symbol, name in NAMES.items():
         series = {}
         result[symbol] = {}
         for asof in ASOF:
             try:
-                rows, bad = bars(symbol, asof, paper)
+                series[asof] = bars(symbol, asof, paper)
             except (feeds.RateLimit, feeds.ProviderUnavailable):
                 raise
             except feeds.FeedError as exc:
-                result[symbol][asof] = dict(status="error", bars=0, reason=str(exc))
+                result[symbol][asof] = dict(error=str(exc))
                 continue
-            series[asof] = rows
-            result[symbol][asof] = judge(symbol, rows, bad)
+            result[symbol][asof] = examine(series[asof], name.final)
         for asof, rows in series.items():
-            result[symbol][asof]["same"] = rows == series.get("-")
+            if "-" in series:
+                result[symbol][asof]["same"] = rows == series["-"]
     return result
 
 
@@ -119,8 +205,8 @@ def inactive(paper):
         raise feeds.FeedError("invalid asset list") from None
     tickers = Counter(item["symbol"] for item in items)
     found = {}
-    for symbol, (company, _) in NAMES.items():
-        other = {i["symbol"] for i in items if company.lower() in (i["name"] or "").lower()} - {symbol}
+    for symbol, name in NAMES.items():
+        other = {i["symbol"] for i in items if name.company.lower() in (i["name"] or "").lower()} - {symbol}
         found[symbol] = dict(listed=symbol in tickers, other=sorted(s for s in other if re.fullmatch(r"[\w./-]{1,24}", s)))
     return dict(total=len(items), exchanges=Counter(i["exchange"] for i in items), found=found,
                 repeated=sum(n > 1 for n in tickers.values()),
@@ -131,37 +217,90 @@ def spans(days, limit=6):
     return ", ".join(map(str, days[:limit])) + (f" and {len(days)-limit} more" if len(days) > limit else "")
 
 
+def show_invalid(label, invalid):
+    if not invalid:
+        return
+    print(f"  {label} ({len(invalid)})")
+    for day, row in list(invalid.items())[:SHOWN]:
+        values = " ".join(f"{k} {v}" for k, v in zip(("O", "H", "L", "C", "V"), row.values))
+        print(f"    {day} · {values} · trades {row.values[5]} · {'; '.join(row.reasons)}")
+    if len(invalid) > SHOWN:
+        print(f"    and {len(invalid)-SHOWN} more")
+
+
+def show_after(name, r):
+    """Say what late bars can and cannot show about the ticker."""
+    if not r["bars"]:
+        print("  No bars returned")
+        return
+    if not r["after"]:
+        print("  No bars after the final trading date, so no ticker reuse appears in these bars")
+        return
+    print(f"  Bars after the final trading date ({len(r['after'])}) · {spans(r['after'])}")
+    halted = [d for d in r["after"] if d < name.suspended]
+    later = [d for d in r["after"] if d >= name.suspended]
+    if halted:
+        print(f"    {len(halted)} before the listing was suspended on {name.suspended}, while trading was halted or closed")
+    if later:
+        print(f"    {len(later)} on or after suspension on {name.suspended}. Ticker reuse, a late record or OTC trading. Identity unresolved")
+
+
+def show_name(symbol, asof, r):
+    name = NAMES[symbol]
+    print(f"\n{symbol} · {name.company} · {name.event}" + ("" if asof == "-" else f" · differs with asof {asof}"))
+    print(f"  Expected final {name.final} · {name.basis}")
+    print(f"  Actual last bar {r['actual'] or 'none'}")
+    if name.successor:
+        print(f"  Ticker changed to {name.successor}. This probe does not request it")
+    for label, key in (("Missing inside the trading period", "missing"), ("Missing at the end", "terminal"),
+                       ("Bars on unscheduled dates", "unscheduled")):
+        if r[key]:
+            print(f"  {label} ({len(r[key])}) · {spans(r[key])}")
+    show_invalid("Invalid during the trading period", r["invalid"])
+    show_after(name, r)
+    show_invalid("Invalid after trading ceased", r["invalid_after"])
+
+
 def report(spy, checked, assets):
-    rows, bad = spy
-    missing, extra = compare_calendar(rows)
-    calendar = not (missing or extra or bad)
+    """Print the summary and return its exit code."""
+    s = examine(spy)
     print("AEGIS · Wide sample step 1 · probe only · nothing saved")
-    print(f"\n1. SPY calendar · {START} to {END} · {'MATCH' if calendar else 'MISMATCH'}")
-    print(f"{len(rows)} bars · {len(CALENDAR)} scheduled sessions · {bad} invalid bars")
-    if missing:
-        print(f"Scheduled without a bar ({len(missing)}) · {spans(missing)}")
-    if extra:
-        print(f"Bar on an unscheduled date ({len(extra)}) · {spans(extra)}")
+    print(f"\n1. SPY calendar · {START} to {END} · {'MATCH' if s['complete'] else 'MISMATCH'}")
+    print(f"{s['bars']} bars · {len(CALENDAR)} scheduled sessions · {len(s['invalid'])} invalid bars")
+    absent = s["missing"] + s["terminal"]
+    if absent:
+        print(f"Scheduled without a bar ({len(absent)}) · {spans(absent)}")
+    if s["unscheduled"]:
+        print(f"Bar on an unscheduled date ({len(s['unscheduled'])}) · {spans(s['unscheduled'])}")
+    show_invalid("Invalid bars", s["invalid"])
 
     print("\n2. Delisted names · raw daily SIP")
-    table = [("Name", "asof", "Result", "Bars", "First", "Last", "Missing", "Extra", "Invalid", "Same as -")]
+    table = [("Name", "asof", "Result", "Bars", "Expected end", "Last bar", "Missing", "End gap", "Invalid", "After", "Inv after", "Same as -")]
     for symbol, settings in checked.items():
         for asof, r in settings.items():
             same = "—" if asof == "-" or "same" not in r else "yes" if r["same"] else "no"
-            table.append((symbol, asof, r["status"], r["bars"],
-                          *(r.get(k, "—") for k in ("first", "last", "missing", "extra", "bad")), same))
+            counts = ["—"] * 7 if "error" in r else [r["bars"], r["actual"] or "—", *(
+                len(r[k]) for k in ("missing", "terminal", "invalid", "after", "invalid_after"))]
+            table.append((symbol, asof, status(r), counts[0], NAMES[symbol].final, *counts[1:], same))
     aligned(table)
+    failed = False
     for symbol, settings in checked.items():
         for asof, r in settings.items():
-            if "reason" in r:
-                print(f"{symbol} asof {asof} · {r['reason']}")
-    works = [a for a in ASOF if all(s[a]["status"] == "full" for s in checked.values())]
-    print("Full history for all six with asof · " + (", ".join(works) or "none"))
+            if "error" in r:
+                failed = True
+                print(f"{symbol} asof {asof} · request failed · {r['error']}")
+            elif asof == "-" or not r.get("same"):
+                show_name(symbol, asof, r)
+    complete = [a for a in ASOF if all(s[a].get("complete") for s in checked.values())]
+    clean = [a for a in ASOF if all(s[a].get("clean") for s in checked.values())]
+    print("\nEvery expected session valid for all six with asof · " + (", ".join(complete) or "none"))
+    print("No bars after the final date for all six with asof · " + (", ".join(clean) or "none"))
 
     print("\n3. Inactive US stocks")
+    listed = None
     if isinstance(assets, str):
+        failed = True
         print("Not available · " + assets)
-        listed = False
     else:
         print(f"{assets['total']} listed · " + " · ".join(
             f"{re.sub(r'[^A-Za-z0-9 _-]', '', k) or 'blank'} {n}" for k, n in assets["exchanges"].most_common(8)))
@@ -170,19 +309,36 @@ def report(spy, checked, assets):
                   + (f" · same company name under {', '.join(f['other'][:4])}" if f["other"] else ""))
         print(f"Tickers listed more than once · {assets['repeated']}")
         if not assets["dated"]:
-            print("No listing or delisting dates. Each year's members would have to come from the bars.")
+            print("No listing or delisting dates. Each year's members would have to come from another source.")
         listed = all(f["listed"] for f in assets["found"].values())
 
+    unknown = any("error" in r for settings in checked.values() for r in settings.values())
+    # The last two must hold for the same asof setting before the names criterion can pass.
+    tidy = any(a in clean for a in complete or ASOF)
+    criteria = (("SPY matches the calendar", s["complete"]),
+                ("Every session to the final date has a valid bar", True if complete else None if unknown else False),
+                ("No bars after the final trading date", True if tidy else None if unknown else False),
+                ("All six are on the inactive list", listed))
+    code = FAILED if failed else PASSED if all(ok for _, ok in criteria) else STOPPED
     print("\nStep 1 result")
-    for label, passed in (("SPY matches the calendar", calendar), ("Delisted names have full history", bool(works)),
-                          ("All six are on the inactive list", listed)):
-        print(f"{'PASS' if passed else 'STOP'} · {label}")
+    for label, ok in criteria:
+        print(f"{'UNKNOWN' if ok is None else 'PASS' if ok else 'STOP'} · {label}")
+    print("Invalid bars are reported as received. None was removed, corrected or filled in.")
     print("Six known names cannot prove full coverage. No download has been built.")
-    return calendar and bool(works) and listed
+    print(f"Exit code {code} · " + ("criteria passed", "a request failed, so the probe is unfinished",
+                                    "probe finished, but a criterion failed")[code])
+    return code
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse uses 2 for a bad command. Here 2 means a finished probe that failed.
+        self.print_usage(sys.stderr)
+        self.exit(FAILED, f"{self.prog}: error: {message}\n")
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = Parser(description=__doc__, allow_abbrev=False, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--probe", action="store_true", required=True, help="Make about 35 read-only requests with paper keys")
     parser.parse_args(argv)
     try:
@@ -194,14 +350,12 @@ def main(argv=None):
             assets = inactive(paper)
         except feeds.FeedError as exc:
             assets = str(exc)
-        report(spy, checked, assets)
+        return report(spy, checked, assets)
     except KeyboardInterrupt:
         print("Interrupted. Nothing was saved.", file=sys.stderr)
-        return 130
     except (ValueError, OSError) as exc:
         print("Probe stopped. Nothing was saved.", ascii(str(exc)), file=sys.stderr)
-        return 1
-    return 0
+    return FAILED
 
 
 if __name__ == "__main__":
