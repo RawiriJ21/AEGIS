@@ -1,0 +1,185 @@
+# El Libro de AEGIS · Shared roadmap
+
+**Updated 22 December 2026 NZ · US equities · 0.7.3 preview · research only**
+
+[Activity and resume points](HANDOFF.md) · [Working agreement](AGENTS.md) ·
+[Commands and product background](README.md) · [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
+
+AEGIS is a private, local research tool for Rawiri's Mac. Its job is to find
+liquid opportunities, explain the setup and risk, and say when the evidence
+is too weak to act. Rawiri makes trading decisions manually. Keep the terminal
+workflow working before investing in a dashboard.
+
+**Start here if this is your only file.** Read the handoff and working agreement
+above. Fetch GitHub, check what has changed and pick a ready item. The last
+verified base for this work was `feature/wide-history` at `d04a103`. Check the
+current PR targets before branching. The person who starts a task need not
+finish it. Record a checkpoint before switching tasks or going offline.
+
+## Where to resume
+
+| Order | Work | Next action | Evidence for checking it off |
+| --- | --- | --- | --- |
+| 1 | B1 · Breakout audit | Address the target-bar opening case on [#22](https://github.com/RawiriJ21/AEGIS/pull/22#pullrequestreview-6455601297) | Mirrored tests distinguish an opening retest, a gap exit and unknown wick order |
+| 2 | M1 · Common ledger | After Rawiri agrees, build the first part of [#24](https://github.com/RawiriJ21/AEGIS/pull/24#pullrequestreview-6455603687) offline | Six-date example reconciles, all cost cases share trades, original reports unchanged |
+| 3 | M2 · Confidence ranges | Use the reviewed M1 schema in a separate PR | Generated coverage passes and insufficient evidence suppresses the range |
+| Parallel | P1–P3 · Paper preparation | Review the [Step C draft](https://github.com/RawiriJ21/AEGIS/pull/21) and build the missing parts with fakes | Repeatable pre-open records, replay after restart and no protected data access |
+
+An open box is unfinished. Tick a build item only after its acceptance check
+passes and link the evidence in the handoff. A checked review or rehearsal
+says nothing about deployment. Record merges and real activation separately.
+Mark paused or blocked work explicitly. Move the next action up as work lands.
+
+## Evidence already available
+
+- [x] **Core** · Daily and weekly indicators, liquidity screening, swing longs
+  and shorts, historical replay, holdings, briefs, news and SEC context exist.
+  See [README.md](README.md) for inputs, limits and optional commands.
+- [x] **Discovery** · Entry timing, risk, participation, tech concentration,
+  coverage, matched comparisons and relative strength have been inspected.
+  Findings are exploratory. Do not keep varying filters on those dates.
+- [x] **Regimes and pairs** · Daily channel controls and pairs research exist.
+  Eligible pair trades concentrated in rising markets. Falling-market results
+  do not establish resilience. Keep these as diagnostics.
+- [x] **Portfolio risk** · A [synthetic risk audit](PORTFOLIO_RISK.md) measures
+  concentration and correlation. A real marked portfolio is still pending.
+- [x] **Step A** · [Published momentum comparison](https://github.com/RawiriJ21/AEGIS/pull/20)
+  passed the frozen historical criteria. Annualised simple gross difference
+  was +6.46% over 1927–2025. The range since 2000 includes zero. No evidence
+  yet that AEGIS earns that result after costs. Do not repeat Step A.
+- [x] **Step B feasibility** · [Historical pilot](WIDE_SAMPLE.md) and
+  [SEC universe reconstruction](UNIVERSE_FEASIBILITY.md) are **paused**.
+  Nine years lacked power for the expected edge. Historical identity and
+  membership remain unresolved. No bulk download.
+- [x] **Step C rehearsal** · Two synthetic monthly decisions and opening marks
+  in [#21](https://github.com/RawiriJ21/AEGIS/pull/21). Rawiri selected the
+  top 100 versus all 500. No real ranking, scheduler or broker connection.
+
+## M · Measure every strategy consistently
+
+[Performance proposal](https://github.com/RawiriJ21/AEGIS/pull/24/files) ·
+[Engineering review](https://github.com/RawiriJ21/AEGIS/pull/24#pullrequestreview-6455603687)
+
+**Recommended first scope** · M1 and M2 in separate PRs, generated inputs only.
+Review before M3. Keep the measurement engine independent of signal selection.
+
+- [ ] **M1 · Decisions and payoffs.** Freeze decision facts with a stable
+  candidate ID, rule, evidence stage, US decision time, instrument, side and
+  regime definition. Append later outcomes without rewriting a decision.
+  Reconcile one row per candidate. Separate traded, abstained, no entry,
+  unknown and capacity. Reject duplicate or conflicting IDs. Keep inspected,
+  reserve and forward evidence separate. Report longs and shorts first.
+  - [ ] Use net basis points of entry value, equal weight per scored US date
+    and equal weights within date. Show per-trade results too. Account for
+    empty dates, flats and unknowns. State when a bound cannot be justified.
+  - [ ] Report expectancy, average gain and loss, profit factor, non-flat
+    win rate beside break-even, cost sensitivity and counts. Preserve the
+    same trades under baseline, doubled baseline, one-cent spread stress
+    and doubled stress. Never use a win-rate target to select a rule.
+  - [ ] Validate the #24 example. Date means are +11.67 and +1.67 bp at
+    normal and doubled costs. Trade means are +6.50 and −3.50 bp. Test
+    empty, all-flat, all-win, all-loss, mirrored and unknown cases. Verify
+    output against a second calculation and leave existing reports intact.
+- [ ] **M2 · Uncertainty.** Fix the calendar anchor and block length in
+  advance. Start with 20 scheduled sessions and specify longer blocks for
+  longer holds. Preserve the date-weighted estimate when block occupancy
+  differs. Withhold expectancy intervals below eight occupied blocks. Keep
+  empty blocks in resampling and require at least 20 blocks for bootstrap
+  intervals. Predeclare synthetic seeds, repetitions and dependence cases.
+  Verify 93–97% empirical coverage for nominal 95% intervals before use.
+- [ ] **M3 · Abstention and regimes.** Count losses avoided and wins missed
+  together. Compare with random skips matched by date and side. Track capacity
+  separately. Proposed daily and monthly label is `spy.sma200_slope.v1`.
+  Set any intraday definition before a new test. Compare states directly.
+- [ ] **M4 · Book measures.** Require daily marks, cash flows, sizing and
+  overlapping positions. Report peak-to-trough drawdown, losing runs and
+  risk-adjusted returns. Review a dated one-month Treasury bill cash series
+  and its conversion first. Do not infer daily drawdown from monthly marks.
+- [ ] **M5 · Calibration.** Wait for frozen forward forecasts with an event,
+  horizon and earlier training cutoff. Check reliability and Brier skill
+  against the training base rate. Require a valid interval before displaying
+  calibrated probabilities. Until then report “No calibrated probability”.
+  A research score ranks candidates. The suggested 92 and 79 figures are
+  aspirations only.
+
+## P · Start a forward paper journal safely
+
+- [ ] **P1 · Freeze the specification.** Record Rawiri's decision on the
+  eligible universe, tie rules, verified source, timing, cost assumptions,
+  missed sessions, evidence policy and start date. Proposed ranking uses
+  adjusted closes T−252 and T−21 after selecting the liquid 500 by median
+  60-session raw dollar volume and a $5 latest close. Rebalance the equal
+  weight top 100 and equal weight 500 at the next regular open.
+- [ ] **P2 · Dated inputs.** Preserve roster provenance, stable share-class
+  IDs, exclusions, timestamps and corporate actions. Test incomplete feeds,
+  renamed symbols and duplicates. Restrict reads to required sessions and
+  reject forbidden dates before any network or file access.
+- [ ] **P3 · Durable journal.** Store immutable decisions privately before
+  opening marks, check time again at commit, reject duplicate writers and
+  test restart, backup and recovery. Version the read-only export for M1.
+  Keep journal writes in the paper component. Anyone may maintain either side.
+- [ ] **P4 · Accounting.** Reconcile cash, splits, dividends, mergers, missing
+  opens, halted names and exits including dropped holdings. Review [#15](https://github.com/RawiriJ21/AEGIS/pull/15)
+  for dated recovery assumptions. Never treat a scenario as settled cash.
+  Reconcile actual turnover, funding and doubled costs with both portfolios.
+  Check sector and issuer concentration before reporting.
+- [ ] **P5 · Activate only after approval.** Complete an end-to-end offline
+  rehearsal. Record the frozen version and Rawiri's permitted inputs. The
+  draft's first possible decision window is 1 January 2027 at 11 am through
+  strictly before 5 January at 3.30 am NZDT. If missed, agree a fresh
+  prospective start and update the fixed start and tests. Never backfill.
+- [ ] **P6 · Observe.** Preserve intended trades before each open, then record
+  simulated marks, costs, net benchmark difference, exceptions and abstentions.
+  Keep operational errors separate from trading outcomes. Review behaviour in
+  rising, mixed and falling markets without tuning on the observation period.
+
+**Protected data** · No new 2026 market data access or performance calculation
+for this work. Rawiri must authorise the final daily ranking inputs before
+activation. The 30 April 2027 decision needs the 29 April 2026 close. The draft
+blocks it and later records depend on that missing month. Resolve the daily
+endpoint policy explicitly before activation. Keep the April 2026 intraday
+reserve closed independently. Do not share credentials or vendor archives.
+
+## B · Breakouts and related research
+
+**Parked for performance testing.** Offline measurement repairs can proceed.
+
+- [ ] **B1** · Finish the opening-print retest correction in #22. Preserve
+  the distinction between already inside, a retest while open and an
+  ambiguous exit bar. Keep generated frequencies labelled synthetic.
+- [x] **B2** · Reviewed [#23](https://github.com/RawiriJ21/AEGIS/pull/23).
+  F2 applies a one-cent spread stress per leg. F3 distinguishes certain
+  pre-entry cancellations in the optional report. Preserve the baseline.
+- [ ] **B3** · Before reopening, resolve F1 sub-cent precision, F4 tiny
+  reversal risk and F5 EMA warm-up. Document the missing pre-open interval,
+  time-aligned SPY, quotes, size, costs, halts and short availability.
+- [ ] **B4** · Require a reason to expect an edge beyond costs, adequate
+  independent dates, a predeclared rule, coverage checks and feasibility
+  under the [audit criteria](https://github.com/RawiriJ21/AEGIS/pull/22/files).
+  Keep the reserve closed until specifically released. A new rule gets a new ID.
+
+## Later milestones and new ideas
+
+- [ ] **R1** · Combine holdings and cash into one simulated account. Specify
+  simultaneous signals, position limits, daily loss limits, correlated exposure,
+  USD/NZD reporting and how idle days are handled. Reconcile to daily marks.
+- [ ] **R2** · Revisit swing, pairs and spread research when independent
+  samples can answer the question. Model both legs, borrow and funding.
+  Investigate carry separately with its own instruments and costs.
+- [ ] **R3** · Expand liquidity, fundamentals and investment research with
+  dated filings, source evidence, valuation, dilution and cash generation.
+  Track feed interruptions and stale data before live observation.
+- [ ] **R4** · Once engine outputs are stable, build a private local dashboard,
+  alerts and daily briefs that reconcile to the terminal. Keep execution manual.
+- [ ] **R5** · Consider options, FX and crypto only after US equities have a
+  reliable paper workflow. Each market needs separate data, costs and controls.
+
+### Rawiri's idea inbox
+
+Copy the line below with a new ID. Capture the idea in Rawiri's terms and
+keep its status visible. When promoted, link the task and carry its ID into
+the handoff. Preserve the original decision if it is deferred or declined.
+
+```md
+- [ ] I-YYYYMMDD-01 · Request · Why it matters · Acceptance check · Dependencies · Proposed / approved / deferred · Related task or PR
+```

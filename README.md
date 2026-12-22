@@ -3,7 +3,7 @@ Stock Trading Indicator · 0.7.3 preview for macOS
 
 Screen US stocks and ETFs at the end of the day. Review relative volume, historical dollar turnover, 20-session price change and breakouts. AEGIS places no orders. Daily data cannot establish current spreads, available size or a fill price.
 
-[Development roadmap](#development-roadmap)
+**Start here** · [Shared roadmap and next tasks](ROADMAP.md) · [Activity and handoff](HANDOFF.md) · [How to contribute](AGENTS.md)
 
 ## First run
 
@@ -2122,6 +2122,11 @@ python -B market.py scan --run 1 --as-of 2026-12-17
 A replay uses only bars through the selected date. It reflects the vendor history as collected, including any earlier revisions. An unavailable refresh is recorded separately. No older run is silently reused. If a rate limit appears, wait before retrying. On a TLS error check the clock and Python certificate setup. Do not disable certificate verification.
 
 ## Development roadmap
+
+Use the [shared checklist](ROADMAP.md) for current priorities and the
+[handoff log](HANDOFF.md) for active branches, evidence and outstanding reviews.
+The themes below describe the longer-term product. Their numbering does
+not set the build order or reopen a parked study.
 
 The first beta focuses on US stocks. Forex and crypto are on hold until
 AEGIS can ingest live stock data reliably, detect interruptions, and evaluate
