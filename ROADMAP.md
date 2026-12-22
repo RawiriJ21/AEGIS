@@ -195,11 +195,11 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-YYYYMMDD-01 · Request · Why it matters · Acceptance check · Dependencies · Proposed / approved / deferred · Related task or PR
 ```
 
-**Proposed by Claude Code, 22 December 2026.** Rawiri invited suggestions. None is approved yet.
+**Proposed by Claude Code, 22 December 2026.** Rawiri approved all six the same day.
 
-- [ ] I-20261222-01 · Run the offline tests on GitHub for every PR · A failing commit was pushed to #26 and nothing stopped it · A PR with a failing test shows a red check · No keys or data needed · Proposed · All PRs
-- [ ] I-20261222-02 · One status command for data age, last backup and the next paper deadline · Every refresh is manual, so stale data is easy to miss · Reports each source's age offline and flags anything overdue · None · Proposed · R3, P5
-- [ ] I-20261222-03 · Backup and tested restore of the private data folder · Only the journal has a backup task today · A restored copy matches every checksum · Rawiri picks an encrypted location · Proposed · P3
-- [ ] I-20261222-04 · Journal of Rawiri's own trading decisions, with reasons, costs and skips · It measures the decisions actually made · Entries feed the M1 ledger and are never edited after the outcome · M1 · Proposed · R1
-- [ ] I-20261222-05 · Currency conversion and account fees in the cost model · A NZD account may pay more to convert than the 5 bp a side assumed now · Results shown in USD and NZD with dated fees · Rawiri's broker fee schedule · Proposed · P4, R1
-- [ ] I-20261222-06 · One register of every study, its rule, verdict and number of versions tried · Parked ideas should not be retested by accident · Each past study has one row linked to its PR · None · Proposed · M, B
+- [ ] I-20261222-01 · Run the offline tests on GitHub for every PR · A failing commit was pushed to #26 and nothing stopped it · A PR with a failing test shows a red check · No keys or data needed · Approved 22 December 2026 · All PRs
+- [ ] I-20261222-02 · One status command for data age, last backup and the next paper deadline · Every refresh is manual, so stale data is easy to miss · Reports each source's age offline and flags anything overdue · None · Approved 22 December 2026 · R3, P5
+- [ ] I-20261222-03 · Backup and tested restore of the private data folder · Only the journal has a backup task today · A restored copy matches every checksum · Rawiri picks an encrypted location · Approved 22 December 2026 · P3
+- [ ] I-20261222-04 · Journal of Rawiri's own trading decisions, with reasons, costs and skips · It measures the decisions actually made · Entries feed the M1 ledger and are never edited after the outcome · M1 · Approved 22 December 2026 · R1
+- [ ] I-20261222-05 · Currency conversion and account fees in the cost model · A NZD account may pay more to convert than the 5 bp a side assumed now · Results shown in USD and NZD with dated fees · Rawiri's broker fee schedule · Approved 22 December 2026 · P4, R1
+- [ ] I-20261222-06 · One register of every study, its rule, verdict and number of versions tried · Parked ideas should not be retested by accident · Each past study has one row linked to its PR · None · Approved 22 December 2026 · M, B

@@ -40,6 +40,14 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
+### 2026-12-22 NZ · I-01 to I-06, P1 · Claude Code · In progress
+
+- **Approved** Rawiri approved all six ideas (I-20261222-01 to -06) and paper trading preparation on
+  22 December 2026. Fictional inputs only for P1. No activation, real 2026 inputs, orders or merges.
+- **Branches claimed** `feature/ci-tests`, `feature/status-backup`, `feature/trade-journal` (on #29),
+  `feature/account-costs`, `feature/study-register` and `feature/paper-rules` (on #21).
+- **Next** Focused PRs for each, then a combined check. Thena, please avoid these files until then.
+
 ### 2026-12-22 NZ · M2 follow-up and M3 · Thena · Ready for review
 
 - **Scope** Rawiri requested M3. Reviewed #26, #27 and #22 before starting.
