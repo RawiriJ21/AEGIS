@@ -98,10 +98,12 @@ rule is close to "hold for 30 minutes after a break". Tuning stops and targets w
 | --- | --- | ---: |
 | Did the break minute close back on or inside the level? | All | 35% |
 | Was price at or inside the level at some point in the next 30 minutes? | All, including those entered inside | 93% |
-| Did price come back to the level while the trade was open? | Only those entered beyond it, 61% of trades | 89% |
+| Did price come back to the level while the trade was open? | Entered beyond it, with a known order of events. 61% of trades | 89% |
 
 The second row is not a retest rate. It counts trades that were inside from the start, ignores exits
-and can cover fewer than 30 minutes near the close. The third row is the retest rate. Both are high by
+and can cover fewer than 30 minutes near the close. The third row is the retest rate. A minute that
+opens at or inside the level counts as a retest, even if the target follows. If the target and the level
+are both reached and the open does not settle the order, the trade is unknown and left out. None was here. Both are high by
 chance, so counting false breakouts proves nothing, and "it came back to retest" is not a signal by
 itself.
 

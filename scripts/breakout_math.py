@@ -55,7 +55,7 @@ def seen_inside(bars, entry, sign, trigger):
 def retested(bars, trade, sign, trigger):
     """Did price come back to the level while the trade was open? Only for entries beyond the level.
 
-    None means the question does not apply, or a target exit in the same minute hides the order."""
+    None means the question does not apply, or the order inside a target minute is unknown."""
     entry, end = trade["entry_minute"], trade["exit_minute"]
     if not trade["beyond_trigger_at_entry"]:
         return None
@@ -63,9 +63,13 @@ def retested(bars, trade, sign, trigger):
         return sign*(b[3 if sign == 1 else 2]-trigger) <= 0
     if any(touched(b) for b in bars[entry:end]):
         return True
-    # A target gap exits at the open. Otherwise the last minute's order is unknown for a target.
-    if trade["exit_reason"] == "target" and touched(bars[end]):
-        return False if sign*(bars[end][1]-round(100*trade["exit_reference"])) >= 0 else None
+    if trade["exit_reason"] == "target":
+        opening = bars[end][1]
+        if sign*(opening-trigger) <= 0:
+            return True  # The opening print is at or inside the level, before the target.
+        if sign*(opening-round(100*trade["exit_reference"])) >= 0:
+            return False  # A target gap exits at the open.
+        return None if touched(bars[end]) else False
     return touched(bars[end])
 
 
@@ -137,7 +141,8 @@ def simulated(paths, seed):
     beyond = [x["retest"] for x in control if x["beyond"]]
     known = [x for x in beyond if x is not None]
     print(f"Entered beyond the level · {share([x['beyond'] for x in control])} · {len(beyond)} trades")
-    print(f"Of those, price came back to the level while the trade was open · {share(known)} · {len(beyond)-len(known)} unclear")
+    print(f"Of those, price came back to the level while the trade was open · {share(known)} "
+          f"of {len(known)} with known order · {len(beyond)-len(known)} unknown")
     print("\n3. Session VWAP mostly repeats 'close beyond the level'")
     for where, trades in (("mid-range", control), ("10c from the level", pick(close, "exit_30", "long"))):
         for name, inside in (("beyond", False), ("inside", True)):

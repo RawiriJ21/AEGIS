@@ -388,6 +388,22 @@ class Interpretation(unittest.TestCase):
         self.assertTrue(path([2, 9950, 9960, 9940, 9950, 100]))         # gap stop went through the level
 
 
+    def test_target_minute_opening_at_or_inside_the_level_is_a_retest(self):
+        """The case from the review of 288de1b. Levels 100.00, 99.50 and 100.50."""
+        first = [0, 9995, 10006, 9990, 10005, 100]
+        entry = [1, 10005, 10010, 10002, 10005, 100]
+        for opening, low, expected in ((9995, 9990, True), (10000, 9990, True), (10000, 10000, True),
+                                       (10001, 9990, None), (10001, 10000, None), (10001, 10001, False),
+                                       (10050, 9990, False), (10055, 9990, False)):
+            bars = [first, entry, [2, opening, 10060, low, 10055, 100], *(quiet(i, 10050) for i in range(3, 40))]
+            for side, series, t in (("long", bars, (10000, 9950, 10050)),
+                                    ("short", mirrored(bars), (10000, 10050, 9950))):
+                with self.subTest(opening=opening, low=low, side=side):
+                    r = engine(idea(side, *t, series), series)["exit_30"]
+                    self.assertEqual((r["exit_reason"], r["exit_minute"], r["beyond_trigger_at_entry"]), ("target", 2, True))
+                    self.assertIs(breakout_math.retested(series, r, 1 if side == "long" else -1, t[0]), expected)
+
+
 class Totals(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
