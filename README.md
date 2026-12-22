@@ -22,7 +22,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh** and **pairs.py --refresh** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh**, **pairs.py --refresh** and **wide_history.py --probe** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -71,6 +71,30 @@ The IEX feed covers one exchange. Daily opens, closes, turnover and relative vol
 from consolidated data. Keep results separate by source. For offline scans and backtests add
 `--source alpaca-iex` and use the saved IEX run number. Both SPY and at least 34 sessions
 are needed for the backtest. No authentication is needed for an offline replay.
+
+## Wide sample, step 1 — Can Alpaca supply stocks that no longer trade?
+
+```bash
+python -B wide_history.py --probe
+```
+
+This is the probe in [WIDE_SAMPLE.md](WIDE_SAMPLE.md). It asks for paper keys at the
+hidden prompts, makes about 35 read-only requests and prints a summary. It saves
+nothing, so no archive changes. Prices stop at 31 December 2025.
+
+- **Calendar** compares SPY daily SIP bars from 4 January 2016 with the session list.
+- **Names** requests raw daily bars for TWTR, ATVI, SIVB, FRC, CELG and WFM. Full
+  means the first session is present, no session is missing and the last bar falls
+  within five sessions of the expected final trading day. Those days are entered by
+  hand, so check the printed dates.
+- **asof** decides which company a ticker refers to. The probe compares no mapping
+  (`-`), the end of 2016 when all six traded, and the end of 2025.
+- **Inactive list** asks Alpaca for US stocks marked inactive and looks for the six.
+  This uses `paper-api.alpaca.markets`. The key guard allows only that exact path
+  there, so account and order requests stay blocked.
+
+A pass covers six well-known names. It cannot prove that every delisted stock is
+available.
 
 ## 0.7.3 — What happens when SPY falls?
 
