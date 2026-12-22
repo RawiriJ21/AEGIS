@@ -290,6 +290,8 @@ class Accounts(Case):
         deal = {key: dict(into="NEWCO", ratio=[1, 2], cash=1_000_000, evidence="merger")}
         gone = lambda day: [r for r in rows(day) if r["id"] != key]
         for day in (JAN, FEB, MAR):
+            if day == MAR:  # 86 days since the last real price.
+                self.h.append(p.review(self.h, key, "Merged. The new shares have not traded yet", "Invented merger notice", v1.schedule(day)["ready"]))
             self.decide(day, gone(day))
             got = self.execute(day, {k: 10_000_000 for k in self.needed()-{key}}, deal)
             self.assertEqual((got["unpriced"], got["carried"], got["marked"][key], got["marks"][key]), (["NEWCO"], [key], first["session"], 10_000_000))
@@ -451,7 +453,9 @@ class Reports(Case):
     def test_carried_holdings_show_age_weight_and_a_zero_case(self):
         self.run_month(DEC)
         halted = next(iter(self.h[1]["books"]["momentum.original"]["holdings"]))
-        for day, days, warned in ((JAN, 28, False), (FEB, 56, False), (MAR, 87, True)):
+        for day, days, warned in ((JAN, 28, False), (FEB, 56, True), (MAR, 87, True)):  # Warned from February, because it is 86 days old by the March decision.
+            if day == MAR:
+                self.h.append(p.review(self.h, halted, "Still halted, no date given", "Invented exchange notice", v1.schedule(day)["ready"]))
             self.decide(day)
             self.execute(day, {k: 10_000_000 for k in self.needed()-{halted}})
             doc = p.report(self.h)
@@ -484,7 +488,7 @@ class Reports(Case):
         self.assertTrue(any("INVESTIGATE" in w for w in p.report(history)["warnings"]))
         self.assertFalse(any("INVESTIGATE" in w for w in p.report(history[:-4])["warnings"]))  # Eleven months only.
         self.assertEqual(p.report(history)["gates"]["first_12"], "met")
-        april = history[:8]+[dict(rule=p.RULE, kind="missed", day=str(APR), planned=True, reason="x")]+history[10:24]
+        april = history[:8]+[dict(rule=p.RULE, kind="missed", day=str(APR), planned=True, discretionary=False, decided=False, attempts=0, reason="x")]+history[10:24]
         self.assertEqual(p.report(april)["gates"]["first_12"], "pending")  # Eleven counted months and the planned skip.
         history[-2-1]["unpriced"] = history[-1]["unpriced"] = ["HALTED"]
         self.assertEqual(p.report(history)["gates"]["first_12"], "not met")

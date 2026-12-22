@@ -135,7 +135,8 @@ class Limits(Months):
     def test_the_report_shows_the_limits_in_force(self):
         shown = {n["name"]: (n["allowed"], n["refused"], n["status"]) for n in rd.build(EMPTY, W["ready"], saved=SAVED)["limits"]}
         self.assertEqual(shown["Names without an opening price"], ("5", "6", "draft"))
-        self.assertEqual(shown["Age of evidence for a type or company"], ("100 days", "101 days", "draft"))
+        self.assertEqual(shown["Age of evidence for a company or its identity"], ("100 days", "101 days", "draft"))
+        self.assertEqual([shown[f"Age of evidence for a type, {x}"][0] for x in ("on its own", "with that proof")], ["100 days", "125 days"])
         self.assertEqual(shown["Days since a holding's last real price"][0], "60")
 
     def test_five_names_and_exactly_five_percent_pass_and_six_do_not(self):
@@ -164,9 +165,8 @@ class Limits(Months):
         key = sorted(self.h[-1]["books"]["momentum.original"]["holdings"])[0]
         self.decide(JAN)
         self.execute(JAN, {k: 10_000_000 for k in self.needed() if k != key})
-        latest = v1.schedule(JAN)["opening"].date()                                       # The last scheduled rebalance before the February decision.
         for days, blocked in ((60, False), (61, True)):
-            self.h[-1]["marked"][key] = str(latest-timedelta(days=days))
+            self.h[-1]["marked"][key] = str(FEB-timedelta(days=days))  # Counted to the decision date.
             self.assertEqual(bool(rules.overdue(self.h, FEB)), blocked)
             facts = dict(EMPTY, records=[1]*4, history=self.h, receipt="r", compared="r")
             doc = rd.build(facts, v1.schedule(FEB)["ready"], saved=SAVED)

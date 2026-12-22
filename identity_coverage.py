@@ -112,7 +112,7 @@ def resolve(listing, records, clash, as_of):
     if words(listing["issuer"]) != words(r.name) or not words(r.name):
         return "ambiguous", f"the names differ: {listing['issuer']} and {r.name}", None
     if not stock_list.fresh(r.available, as_of):
-        return "stale", f"last confirmed more than {stock_list.MAX_AGE} days ago", None
+        return "stale", f"last confirmed more than {stock_list.RECENT} days ago", None
     return "resolved", r.source, r
 
 
@@ -122,7 +122,7 @@ def coverage(window, rows, records, as_of):
     `rows` are in the form `paper_rules.screen` takes, with an optional exchange. Returns (report, rows ready to rank).
     A listing without a resolved identity is ranked as an unknown type, so it blocks the month if it could be large enough.
     """
-    if not isinstance(as_of, datetime) or not as_of <= window["opening"]:
+    if not isinstance(as_of, datetime) or as_of.utcoffset() is None or not as_of < window["opening"]:  # The bell itself is too late.
         raise ValueError("Identities need an exact time before the opening")
     records, clash = known(records, as_of)
     names = {r.issuer: r.name for r in sorted(records, key=lambda r: (r.available, r.security)) if r.issuer}
@@ -171,9 +171,15 @@ def tickers(records, security, days, as_of):
 def follow(prices, path):
     """One share's prices, read from whichever ticker it had that day. `prices` is {ticker: {day: price}}.
 
-    The ticker's other owners, before or after, are never read.
+    The ticker's other owners, before or after, are never read. Two spellings of one ticker, such as X.A and X-A, must
+    hold the same history. If they differ in any price or any day, neither is used.
     """
-    clean = {plain(s): found for s, found in prices.items()}
+    clean, spelt = {}, {}
+    for s, found in sorted(prices.items()):
+        key = plain(s)
+        if key in clean and clean[key] != found:
+            raise ValueError(f"{spelt[key]} and {s} are the same ticker with different price histories. Settle which one is right")
+        clean[key], spelt[key] = found, s
     return {d: clean[s][d] for d, s in path.items() if d in clean.get(s, {})}
 
 

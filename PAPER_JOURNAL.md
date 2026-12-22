@@ -14,7 +14,8 @@ Private, on Rawiri's Mac, append only. **Not switched on.** It stores decisions 
 | --- | --- | --- |
 | Decision | Every row the ranking used | The full stock list with its source, capture time and evidence, halts, requests made, refused symbols and rejected bars |
 | Opening prices | Opening prices and corporate actions | Raw, split and fully adjusted prices, dated events with evidence, changed past prices, requests, refusals and rejected bars |
-| Missed month | None | The reason |
+| Failed try at opening prices | None | The exact error, how many requests were sent and when. The month stays open |
+| Missed month | None | The reason, whether a decision existed, how many tries failed and whether it was a choice |
 
 `--verify` recalculates every record from its inputs, then checks that the audit trail leads to those same inputs. Records without a
 trail are counted and shown. The provider's own files are not kept, so a wrong price that looked valid cannot be traced further back.
@@ -22,7 +23,7 @@ trail are counted and shown. The provider's own files are not kept, so a wrong p
 An incomplete trail is refused before it is saved. Every day without trading needs a halt notice or the provider's own zero-volume bar. Every holding was compared with its last price, or the trail says why not: no opening price, ended for cash, or became another share.
 Every holding that kept its identity and has an opening price must have been compared with its last price.
 
-A **review** is its own record: the holding, what was found and the evidence. It is required once a price is more than 60 days old.
+A **review** is its own record: the holding, what was found and the evidence. It is required once the last real price is more than 60 days before the decision.
 
 ## Deadlines
 
@@ -30,7 +31,7 @@ If the computer stops while a record is being saved, the journal says so. Comple
 undoes the half-saved one by itself, or run `paper_journal.py --recover`.
 
 The clock is checked before the first request, before every later request and again just before saving. If time runs out, nothing is
-saved and the month is logged as missed.
+completed and the month is logged as missed. If requests were sent for opening prices, the failed try is saved.
 
 ## Why a receipt must leave this Mac
 

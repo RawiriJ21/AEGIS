@@ -37,7 +37,9 @@ LIMITS = (
     ("Names without an opening price", f"{rules.GAPS}", f"{rules.GAPS+1}"),
     ("Weight without an opening price", f"{rules.WEIGHT:.0%} of either book", f"anything above {rules.WEIGHT:.0%}"),
     ("Days since a holding's last real price", f"{rules.AGE}", f"{rules.AGE+1}, until a review is written"),
-    ("Age of evidence for a type or company", f"{stock_list.MAX_AGE} days", f"{stock_list.MAX_AGE+1} days"),
+    ("Age of evidence for a company or its identity", f"{stock_list.RECENT} days", f"{stock_list.RECENT+1} days"),
+    ("Age of evidence for a type, on its own", f"{stock_list.RECENT} days", f"{stock_list.RECENT+1} days, without proof that the share is unchanged"),
+    ("Age of evidence for a type, with that proof", f"{stock_list.MAX_AGE} days", f"{stock_list.MAX_AGE+1} days"),
 )
 
 

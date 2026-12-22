@@ -185,9 +185,9 @@ class Alpaca:
         return feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?"+urlencode(query), paper=self.paper)
 
 
-def proven(row, captured):
-    """The type, or unknown if its evidence is old, missing or from after the list was made, or if a common stock is known only by its symbol."""
-    recent = bool(row["checked"]) and stock_list.fresh(stock_list.moment(row["checked"]), captured)
+def proven(row, captured, session=None, item=None):
+    """The type, or unknown if its evidence is too weak, or if a common stock is known only by its symbol. See `stock_list.supported`."""
+    recent = not stock_list.supported(row, session, captured, item)
     nameless = row["kind"] == "common" and row["id"] in (row["symbol"], "SYMBOL-"+row["symbol"])
     return "unknown" if not recent or nameless else row["kind"]
 
@@ -196,9 +196,10 @@ def roster(doc, day, now):
     """A dated stock list with a reason for every classification.
 
     Old evidence, or a common stock known only by its symbol, is treated as an unknown type. Symbols get reused.
+    `continuity` is optional: {symbol: proof that the share is unchanged since evidence that is 101 to 125 days old}.
     """
     w = v1.schedule(day)
-    if not isinstance(doc, dict) or set(doc) != {"schema", "source", "captured", "rows"} or doc["schema"] != 1:
+    if not isinstance(doc, dict) or set(doc)-{"continuity"} != {"schema", "source", "captured", "rows"} or not isinstance(doc.get("continuity", {}), dict) or doc["schema"] != 1:
         raise ValueError("Unexpected stock list format")
     if not isinstance(doc["source"], str) or not doc["source"].strip():
         raise ValueError("The stock list needs a source")
@@ -211,8 +212,10 @@ def roster(doc, day, now):
             raise ValueError(f"No evidence for the type of {row['symbol']}")
     if len({r["symbol"] for r in doc["rows"]}) != len(doc["rows"]) or len({r["id"] for r in doc["rows"]}) != len(doc["rows"]):
         raise ValueError("Duplicate listing")
-    captured = v1.datetime.fromisoformat(doc["captured"])
-    return [dict(row, kind=proven(row, captured)) for row in doc["rows"]]
+    captured, unchanged = v1.datetime.fromisoformat(doc["captured"]), doc.get("continuity", {})
+    if odd := sorted(set(unchanged)-{r["symbol"] for r in doc["rows"]}):
+        raise ValueError("Continuity records for symbols that are not listed · "+", ".join(odd[:5]))
+    return [dict(row, kind=proven(row, captured, day, unchanged.get(row["symbol"]))) for row in doc["rows"]]
 
 
 def notice(item, clock):
@@ -325,7 +328,10 @@ def compose(key, events, after, until):
             into = e["into"]
     if into in spun:
         raise ValueError(f"{key} was replaced by a company it also spun off. Record one combined event")
-    return dict({"spun": {k: [r.numerator, r.denominator] for k, r in spun.items()}} if spun else {},
+    extra = {"spun": {k: [r.numerator, r.denominator] for k, r in spun.items()}} if spun else {}
+    if refs:  # Kept with the result, so a later month can see which payouts were already counted.
+        extra["refs"] = {k: refs[k]["ex"] for k in sorted(refs)}
+    return dict(extra,
                 into=into, ratio=[shares.numerator, shares.denominator], cash=round(cash),
                 evidence=" · ".join(f"{e['ex']} {e['kind']}{' '+e['ref'] if 'ref' in e else ''}: {e['evidence']}" for e in sorted(events, key=lambda e: (e["ex"], str(e.get("ref", ""))))))
 
@@ -359,12 +365,17 @@ def _explained(key, action, p, opens):
         raise ValueError(f"The dated {'spin-off' if action.get('spun') else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size")
 
 
-def actions_from(prices, events, days, opening, opens=None):
-    """Corporate actions from saved prices and dated events. Repeating it later gives the same answer."""
+def actions_from(prices, events, days, opening, opens=None, used=None):
+    """Corporate actions from saved prices and dated events. Repeating it later gives the same answer.
+
+    `used` comes from `paper_rules.counted`. A reference stands for one payout, so it can never be counted in a second month, even
+    with another date or amount, or under the new ID of a merged share.
+    """
     if odd := sorted(set(events)-set(days)):
         raise ValueError("Events for names that are not held · "+", ".join(odd[:5]))
     actions = {k: compose(k, items, days[k], opening) for k, items in events.items() if items}
-    problems = []
+    problems = [f"{k} has the payout {ref} dated {ex}, already counted for {used[ref][0]} on {used[ref][2]} with the date {used[ref][1]}"
+                for k, a in sorted(actions.items()) for ref, ex in a.get("refs", {}).items() if ref in (used or {})]
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
         try:
@@ -417,7 +428,7 @@ def opening_rows(day, history, reader, events=None, renamed=None):
                 raise ValueError(f"No adjusted price for {s}. The month cannot be checked") from None
             if prices[k]["raw"][0] != last[0]["marks"][k]:
                 revised[k] = dict(session=str(past), frozen=last[0]["marks"][k], now=prices[k]["raw"][0])
-    actions = actions_from(prices, events, days, opening, opens)
+    actions = actions_from(prices, events, days, opening, opens, rules.counted(history))
     return opens, actions, dict(prices=prices, events=events, renamed=dict(renamed or {}), revised=revised, unchecked=unchecked(days, opens, actions))
 
 
