@@ -125,7 +125,7 @@ Do not paste market data or long terminal output.
 | 7 | 60-day review | `May decision accepted without reviewing the old price` |
 
 - **Built** #45 to #50. Versions and counts are in the review list. #44 was corrected at `3b0f7ff`.
-- **Planted faults** 25, 12 and 14 on #45 to #47, and 29, 20 and 11 on #48 to #50. All are caught now. Ten survived at first and led to new or sharper tests.
+- **Planted faults** 25, 12 and 14 on #45 to #47, and 28, 20 and 11 on #48 to #50. All are caught now. Eleven survived at first and led to new or sharper tests.
 - **Failed and corrected** 1. The review age first counted to the decision day, which broke Thena's own setup. 2. In the ledger, alphabetical order
   decided who was paid when two company events hit one share on one day. 18 of 10,000 random histories showed it. Now refused.
   3. The first draft of returns showed a total loss as 0%. 4. The funding rates in the match were first typed wrong, before any result was used.
