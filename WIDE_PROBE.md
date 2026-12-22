@@ -1,27 +1,35 @@
 # Wide sample step 1: probe findings and universe sources
 
-**Status:** step 1 only, 22 December 2026. No download, universe or backtest exists.
-Reviewed by Thena at `c920b65`. The improved probe has only been run on fake data so far.
+**Step 1 remains blocked.** The revised live probe finished with exit code 2 on
+22 December 2026. No bulk download, universe or wide backtest exists.
 
 ## Where step 1 stands
 
-Rawiri's first live run, with the old probe:
+Rawiri's second live run used the revised final dates and separate checks for late rows.
 
 | Check | Result |
 | --- | --- |
 | SPY against the calendar, 2016-25 | Match, 2,514 of 2,514 sessions |
-| Six delisted names | Bars from 4 January 2016 to each last bar, no missing session. One invalid ATVI bar |
-| `asof` settings | All three gave the same bars for all six |
+| Six delisted names | All expected sessions through the specified final dates passed for all three settings. ATVI had one additional invalid row. |
+| `asof` settings | The probe reported agreement for all six under its original comparison. |
 | Inactive list | Only CELG found. TWTR, ATVI, SIVB, FRC and WFM are absent |
 
 **The inactive list cannot be used to build the universe.** Five of six known names are missing
-and it has no dates. The bars exist even where the list has no entry.
+and it has no listing dates. The bars exist even where the list has no entry.
+Passing the six checks for expected sessions does not establish coverage for other stocks.
+
+The live comparison used prices rounded to cents for valid bars and omitted their trade
+counts and VWAP. The probe now compares dates and unrounded OHLC, volume, trade count and
+VWAP across all rows, including rejected rows. It lists differing dates without printing
+their field values in the comparison. This change has only been tested offline. The old
+run saved no bars, so the new comparison cannot be inferred from that run.
 
 ### The invalid ATVI bar
 Nasdaq gives 12 October 2023 as the last trading date. There are 1,958 sessions to that day.
-Alpaca returned 1,959 rows with no gaps, so exactly one row is dated 13 October, when the stock was
-halted all day. That row is probably the invalid one, but **the old output does not prove it** and
-nothing was saved. The improved probe prints the date, values, trade count and failed check.
+The revised live run confirmed the extra row was on 13 October, during the halt. It had
+zero volume and zero trades. It fails the clean ending check under all three settings.
+Keep this row visible in the audit. It cannot establish an executable exit or prove
+payment of merger proceeds. The inactive list failure is independent of this row.
 
 ## Final trading dates
 
