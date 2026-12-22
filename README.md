@@ -409,6 +409,13 @@ spread and SPY rules. Sharing code across strategies never retrains them.
 made, and the outcome is added later. Each row ends as traded, abstained, no entry, unknown or
 capacity. Repeated or conflicting candidates are refused.
 
+To check everything at once, run the full rehearsal. It takes an invented market from the monthly ranking to a report in NZD, and
+stops at the first step that does not agree. It needs both the paper and the ledger branches.
+
+```bash
+.venv/bin/python -B rehearsal.py
+```
+
 `book_ledger.py` keeps cash, holdings and results for several strategies, recalculated from one list of events. Money owed cannot be
 spent, old prices are marked provisional, and nothing is shown unless the books balance exactly. Invented data only.
 `book_returns.py` adds returns, falls and turnover. Days without real prices are left out, never counted as 0%.
