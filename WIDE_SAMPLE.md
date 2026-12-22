@@ -1,8 +1,14 @@
 # Wide sample test plan
 
-**Status:** draft for Rawiri's approval. Written 22 December 2026, before any wide data exists.
-Revised the same day, still before any wide data exists. Changes after the first result need a
-new experiment ID.
+**Status:** Step A is next. Step B is paused. Step C waits for Step A. Updated 22 December 2026
+at Rawiri's request, before any long-history or wide result exists. Changes after the first result
+need a new experiment ID.
+
+| Step | What | State |
+| --- | --- | --- |
+| A | Free long history, 1927-2025 | **Next** |
+| B | Our own historical test, 2017-25 | **Paused.** Fails the feasibility rule below |
+| C | Forward paper test on today's stocks | Only if Step A passes |
 
 ## Question
 Does ranking liquid US stocks by prior 12-month strength, skipping the latest month, beat holding
@@ -65,10 +71,31 @@ stocks and more years, expect something near ±50 bp. Treat falling-market rows 
 - 100 names measure the signal. A manual portfolio would hold fewer and be noisier.
 
 ## Tests
-**Step A, free long history.** Kenneth French's data library publishes returns for portfolios sorted
-on momentum over many decades, with far more falling markets than our own data. Label each month
-with our SPY-style trend rule on the market series and measure the top group less the market. This
-is published evidence with no trading costs, so it can support the idea but cannot pass it.
+**Step A, free long history.** Kenneth French's data library has monthly returns for ten portfolios
+sorted on momentum from January 1927. Use the value-weighted groups and the Fama/French market
+return. Leave out all 2026 data.
+
+- **Main measure:** top momentum group less the market, 1927-2025, 95% range from 12-month blocks.
+- **Pass:** the full-period range is above zero **and** the average since 1994 is positive.
+- **Description only:** since 2000, by decade, worst year, worst fall, and by market state. A month
+  is falling when the market index is below its 10-month average and that average is lower than a
+  month earlier, using the prior month-end. Rising is the reverse. Other months are mixed.
+- Returns are before costs. Show the yearly cost that would remove the result, and the smallest
+  edge the test could find.
+- Run once. No variations afterwards.
+
+This is widely published evidence. A pass supports the idea. It does not show that AEGIS can earn it.
+
+**Step C, forward paper test.** Rank a list fixed on each date from stocks trading then, so later
+survivors cannot leak in and no historical list is needed. Save the list, ranks, prices and
+intended trades before each next open. It checks data, costs and process. It cannot prove an edge
+of 1-2% a year in any useful time. Write its exact rules before the first ranking.
+
+**Why Step B is paused.** In `scripts/design_power.py` a true edge of 2.3% a year gave a median t
+of 1.9 over nine years. That implies a smallest reliable edge near 3.4% a year, in generated
+markets that are calmer than real ones. The expected edge is 1-2%. By this plan's own rule it
+should not run. The SEC stock-list pilot in [UNIVERSE_FEASIBILITY.md](UNIVERSE_FEASIBILITY.md) is
+paused with it. Its design (Why wider, Data, Rules and the table below) is kept in case the expected edge or the data changes.
 
 **Step B, our data, one primary test,** 2017-25, all market states pooled:
 
@@ -81,21 +108,32 @@ is published evidence with no trading costs, so it can support the idea but cann
 The result must also survive both treatments of delisted stocks. Breakouts, breakdowns, trend,
 sector and size rows are descriptive.
 
-**Expectation:** undecided. Published momentum effects shrink after publication, and an edge near
+**Expectation for Step B:** undecided. Published momentum effects shrink after publication, and an edge near
 1-2% a year is hard to separate from luck in nine years.
 
 ## Held back
 Daily bars from 1 January 2026 stay closed until one final rule is chosen. The April 2026
 intraday reserve keeps its own protection and must be excluded when 2026 is opened.
 
-## Build order
-1. **Probe.** A few requests to learn whether delisted names return full history. Stop here if not.
-   Findings and possible universe sources are in [WIDE_PROBE.md](WIDE_PROBE.md).
-2. **Collect.** Resumable, checksummed, rate limited, stored outside Git.
-3. **Universe.** Membership by year, with tests for look-ahead.
-4. **Study.** Run once.
+**Open decision for Step C.** Ranking today's stocks needs prices from the past 12 months, which
+includes 2026. Rawiri must approve using them as ranking inputs only, with no 2026 performance
+calculated, before Step C starts.
 
-Step A needs no Alpaca data and can run alongside the probe.
+## Build order
+1. **Step A.** `long_history.py`, offline tests, one run.
+2. **Decide.** If it fails, retire momentum as the lead idea. If it passes, write Step C's rules.
+3. **Step C.** Forward paper test.
+
+The delisted-stock probe finished. All six names had complete history to their final date, but
+Alpaca's inactive list cannot supply a historical universe. See [WIDE_PROBE.md](WIDE_PROBE.md).
+
+If Step B is ever resumed, its identity rule needs revising first. Requiring zero unresolved names
+blocks on companies such as CVS that simply had no failed trades. Unbroken trading under one ticker
+should count as evidence, with outside identifiers needed for tickers that start, stop or have gaps.
+
+## Data terms
+Rawiri still needs to check which Alpaca terms apply to this account before raw bars are shared
+with an AI tool. Share summaries until then.
 
 ## Known limits
 Revised prices, assumed fills and borrow, long-only results still carry
