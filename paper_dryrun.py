@@ -5,6 +5,8 @@ It cannot ask for a 2026 price. It shows no returns or picks, saves nothing and 
 import argparse
 from collections import Counter
 from datetime import date, datetime, timezone
+import json
+from pathlib import Path
 import sys
 import time
 
@@ -17,6 +19,7 @@ import paper_rules as rules
 from sessions import BUFFER, DAYS, close
 import stock_list
 from study_output import aligned
+import universe_check
 
 DAY, LAST = date(2025, 12, 31), date(2025, 12, 31)
 SHOWN = 15
@@ -113,23 +116,40 @@ def terminal(doc, listed, info):
     print(f"\nStock list · made {info['created'].astimezone(NZ):%d %b %Y %H:%M} NZ · {len(listed):,} listings · {info['tests']} test entries left out")
     aligned([("Type", "Listings")]+[(k, f"{kinds[k]:,}") for k in rules.KINDS])
     print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['complete']:,} complete · {doc['rejected']} bad bars left out")
+    if doc["why"]:
+        print("  Why · "+" · ".join(f"{k} {v:,}" for k, v in doc["why"].items()))
     print(f"No prices at all · {len(doc['no_prices'])} · expected for companies listed during 2026")
     print(f"Symbols Alpaca does not know · {len(doc['refused'])} · {_some(doc['refused'])}")
     print(f"Busy enough for the top 500 · {doc['large']}")
-    print(f"  Type unknown · {len(doc['untyped'])} · {_some(doc['untyped'])}")
-    print(f"  Missing history · {len(doc['gaps'])} · {_some(doc['gaps'])}")
-    print(f"  Called common stock, still to check for property trusts and foreign companies · {doc['provisional']}")
+    print(f"  Type unknown · {len(doc['untyped'])} · {', '.join(doc['untyped']) or 'none'}")
+    print(f"  Missing history · {len(doc['gaps'])} · {', '.join(doc['gaps']) or 'none'}")
+    print(f"  Common stock {'by name only, still to check' if not info.get('sec') else 'confirmed by the SEC file or a note'} · {doc['provisional']}")
     print(f"\nRanking with everything · {'worked' if doc['ranked'] else 'would stop · '+doc['blocked']}")
     print(f"Ranking once those names are settled · {'worked, '+str(doc['ranked_without'])+' stocks' if doc['ranked_without'] else 'still stops · '+doc['blocked_without']}")
     print("\nToday's stock list was used with past prices, so this tests the plumbing and nothing else.")
     print("No returns or picks shown. Nothing saved. No orders.")
 
 
+def settle(listed, info, midas=None, notes=None):
+    """Use the SEC's quarterly file, then any notes made by a person."""
+    if midas:
+        text, _ = universe_check.read_member(midas)
+        found, _ = universe_check.read_midas(text)
+        last = max(d for days in found.values() for d in days)
+        if last != LAST:
+            raise ValueError(f"Expected the SEC file for October to December 2025. This one ends {last}")
+        listed, info = stock_list.settle(listed, found), dict(info, sec=True)
+    if notes:
+        listed = stock_list.apply_notes(listed, json.loads(Path(notes).read_text()))
+    return listed, info
+
+
 def run(send, listed, clock=lambda: datetime.now(timezone.utc)):
     requests = plan()
     reader = inputs.Reader(requests, send, window()["ready"], clock)
+    listed = [{k: v for k, v in r.items() if k != "name"} for r in listed]
     rows = inputs.ranking_rows(DAY, listed, reader, requests)
-    return dict(check(rows, listed, reader.rejected), refused=reader.refused)
+    return dict(check(rows, listed, reader.rejected), refused=reader.refused, why=dict(reader.why.most_common()))
 
 
 def fake():
@@ -152,6 +172,8 @@ def main(argv=None):
     mode.add_argument("--plan", action="store_true", help="Show what it would ask for. Offline")
     mode.add_argument("--demo", action="store_true", help="Run it on an invented market. Offline")
     mode.add_argument("--run", action="store_true", help="Run it with your paper keys")
+    parser.add_argument("--midas", metavar="FILE", help="SEC file individual_security_2025_q4.zip, to settle company types")
+    parser.add_argument("--notes", metavar="FILE", help="Types and listing dates settled by hand, as JSON")
     args = parser.parse_args(argv)
     try:
         if args.plan:
@@ -160,13 +182,14 @@ def main(argv=None):
             return 0
         if args.demo:
             world, one, two = fake()
-            listed, info = stock_list.build(one, two)
+            listed, info = settle(*stock_list.build(one, two), args.midas, args.notes)
             print("INVENTED MARKET · offline")
             doc = run(world, listed)
         else:
+            settle([], {}, args.midas, None)  # Find a wrong file before asking for keys.
             paper = market.paper_credentials()
             print("Downloading today's stock list, then past prices. This takes a few minutes.", file=sys.stderr, flush=True)
-            listed, info = listings()
+            listed, info = settle(*listings(), args.midas, args.notes)
             started, send = time.monotonic(), PastOnly(paper)
             doc = run(send, listed)
             print(f"AEGIS · Dry run as if on {DAY} · {send.calls} price requests, {send.retries} repeated · {time.monotonic()-started:.0f} seconds")

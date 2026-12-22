@@ -1,8 +1,12 @@
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import feeds
 import paper_dryrun as dry
@@ -41,10 +45,12 @@ class Types(unittest.TestCase):
         _, one, two = dry.fake()
         rows, info = stock_list.build(one, two)
         self.assertEqual((len(rows), info["tests"], str(info["created"])), (520, 1, "2026-12-22 03:01:00-05:00"))
-        self.assertTrue(all(r["listed"] is None and set(r) == inputs.ROSTER for r in rows))
+        self.assertTrue(all(r["listed"] is None and set(r) == inputs.ROSTER | {"name"} for r in rows))
         self.assertEqual({r["kind"] for r in rows[3:7]}, {"fund", "reit", "unknown", "foreign"})
         odd = two.replace(b"AMA|", b"AM$A|", 1)
-        self.assertEqual([r["kind"] for r in stock_list.build(one, odd)[0] if "$" in r["symbol"]], ["unknown"])
+        self.assertEqual([r["kind"] for r in stock_list.build(one, odd)[0] if "$" in r["symbol"]], ["preferred"])
+        odd = two.replace(b"AMA|", b"AM=A|", 1)
+        self.assertEqual([r["kind"] for r in stock_list.build(one, odd)[0] if "=" in r["symbol"]], ["unknown"])
 
     def test_damaged_files_are_refused(self):
         _, one, two = dry.fake()
@@ -53,6 +59,61 @@ class Types(unittest.TestCase):
                     one.replace(b"|Q|N|", b"|Q|?|", 1), one.replace(b"1222202603:01", b"1219202603:01"), one.replace(b"\nAAB|", b"\nAAA|")):
             with self.subTest(bad=bad[:30]), self.assertRaises(ValueError):
                 stock_list.build(bad, two)
+
+
+def sec_file(folder, rows, days=("2025-10-01", "2025-12-31"), name="midas.zip"):
+    path = Path(folder)/name
+    body = "Date,Security,Ticker,TradeVolForOddLots(\'000)\n"+"".join(f"{d},{kind},{s},5\n" for d in days for s, kind in rows)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("data.csv", body)
+    return path
+
+
+class Settling(unittest.TestCase):
+    def listing(self, symbol, kind, name):
+        return dict(id=symbol, symbol=symbol, name=name, issuer=symbol, sector="x", kind=kind, listed=None, evidence="" if kind == "unknown" else "e")
+
+    def test_two_sources_decide(self):
+        day = date(2025, 12, 31)
+        midas = {s: {day: (kind, 1.0)} for s, kind in dict(AAA="Stock", BBB="Stock", CCC="ETF", DDD="Stock").items()}
+        cases = (("AAA", "common", "A Inc. Common Stock", "common"), ("BBB", "unknown", "B Trust Corp", "common"), ("CCC", "common", "C Common Stock", "fund"),
+                 ("DDD", "foreign", "D Ordinary Shares", "unknown"),            # The sources disagree.
+                 ("EEE", "common", "E Inc. Common Stock", "unknown"),            # Absent, but nothing else says why.
+                 ("FFF", "unknown", "F Realty Trust", "other"), ("GGG", "unknown", "G Holdings", "unknown"),
+                 ("HHH", "foreign", "H Ordinary Shares", "foreign"), ("AAA.WS", "other", "A Warrants", "other"))
+        got = stock_list.settle([self.listing(s, k, n) for s, k, n, _ in cases], midas)
+        for row, (symbol, _, _, kind) in zip(got, cases, strict=True):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(row["kind"], kind)
+                self.assertEqual(bool(row["evidence"]), kind != "unknown")
+
+    def test_notes_need_evidence_and_a_known_symbol(self):
+        rows = [self.listing("AAA", "unknown", "A")]
+        good = dict(kind="common", listed="2025-02-13", evidence="invented filing")
+        self.assertEqual(stock_list.apply_notes(rows, {"AAA": good})[0], dict(rows[0], **good))
+        for bad in ({"AAA": dict(good, evidence=" ")}, {"AAA": dict(good, listed="soon")}, {"AAA": {"kind": "common"}}, {"ZZZ": good}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                stock_list.apply_notes(rows, bad)
+
+    def test_only_the_right_sec_file_is_accepted_before_keys_are_asked_for(self):
+        with TemporaryDirectory() as folder:
+            old = sec_file(folder, [("AAA", "Stock")], ("2025-07-01", "2025-09-30"))
+            new = sec_file(folder, [("AAA", "Stock")], ("2025-12-31", "2026-01-02"), "new.zip")
+            for path, message in ((old, "Expected the SEC file"), (new, "2026 data stays closed"), (Path(folder)/"none.zip", "cannot read")):
+                with patch("market.paper_credentials", side_effect=AssertionError("asked for keys")), redirect_stderr(StringIO()) as err:
+                    self.assertEqual(dry.main(["--run", "--midas", str(path)]), 1)
+                self.assertIn(message, err.getvalue())
+
+    def test_a_settled_market_ranks_in_full(self):
+        world, _, _ = dry.fake()
+        with TemporaryDirectory() as folder:
+            path = sec_file(folder, [(world.symbol(i), "Stock") for i in range(520) if i not in (3, 4, 5, 6)])
+            notes = Path(folder)/"notes.json"
+            notes.write_text(json.dumps({world.symbol(5): dict(kind="foreign", listed=None, evidence="invented")}))
+            with redirect_stdout(StringIO()) as out:
+                self.assertEqual(dry.main(["--demo", "--midas", str(path), "--notes", str(notes)]), 0)
+        self.assertIn("Ranking with everything · worked", out.getvalue())
+        self.assertIn("confirmed by the SEC file", out.getvalue())
 
 
 class Limits(unittest.TestCase):
@@ -154,6 +215,16 @@ class Runs(unittest.TestCase):
                 redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
             self.assertEqual(dry.main(["--run"]), 1)
         self.assertIn("Nothing was saved", err.getvalue())
+
+    def test_bad_bars_are_explained(self):
+        faults = iter((dict(v=0), dict(h=0.02), dict(o="x"), dict(v=1.5)))
+        def edit(doc):
+            for bars in doc["bars"].values():
+                for b in bars:
+                    b.update(next(faults, {}))
+        self.world.edit = edit
+        self.assertEqual(self.run_it()["why"], {"no volume": 1, "open or close outside the day's range": 1, "invalid number": 1,
+                                                "fractional volume": 1})
 
     def test_adjusted_volume_may_be_fractional_but_raw_may_not(self):
         world = Market(dry.DAY)

@@ -89,11 +89,59 @@ def build(nasdaq, other):
             tests += 1
             continue
         kind, evidence = classify(name, fund)
-        if kind in ("common", "unknown") and not SYMBOL.fullmatch(symbol):
+        if "$" in symbol:
+            kind, evidence = "preferred", "Nasdaq writes preferred share symbols with a $"
+        elif kind in ("common", "unknown") and not SYMBOL.fullmatch(symbol):
             kind, evidence = "unknown", ""
-        listings.append(dict(id="SYMBOL-"+symbol, symbol=symbol, issuer=CLASS.sub("", name).strip() or symbol, sector="Not checked",
+        listings.append(dict(id="SYMBOL-"+symbol, symbol=symbol, name=name, issuer=CLASS.sub("", name).strip() or symbol, sector="Not checked",
                              kind=kind, listed=None, evidence=evidence))
     seen = Counter(r["symbol"] for r in listings)
     if twice := sorted(s for s, n in seen.items() if n > 1):
         raise ValueError("The same symbol appears twice in the stock lists · "+", ".join(twice[:5]))
     return listings, dict(created=min(made_first, made_second), tests=tests)
+
+
+def settle(listings, midas):
+    """Check types against the SEC's quarterly list, which holds US common stocks and funds only.
+
+    It leaves out property trusts, foreign companies and depositary receipts. A missing ticker could also be a new or
+    renamed company, so absence alone never decides. It needs a warning sign in the name as well.
+    """
+    days = {d for seen in midas.values() for d in seen}
+    first, last = min(days), max(days)
+    period = f"{first} to {last}"
+    result = []
+    for row in listings:
+        row = dict(row)
+        found = {kind for kind, _ in midas.get(row["symbol"], {}).values()}
+        if row["kind"] in ("common", "unknown", "foreign", "reit") and SYMBOL.fullmatch(row["symbol"]):
+            if found == {"Stock"} and row["kind"] in ("common", "unknown"):
+                row.update(kind="common", evidence=f"The SEC lists it as a US common stock, {period}")
+            elif found == {"ETF"}:
+                row.update(kind="fund", evidence=f"The SEC lists it as a fund, {period}")
+            elif found:
+                row.update(kind="unknown", evidence="")  # The two sources disagree.
+            elif row["kind"] == "unknown" and DOUBT.search(row["name"].lower()):
+                row.update(kind="other", evidence=f"Not among the SEC's US common stocks, {period}, and the name suggests a trust or foreign company")
+            elif row["kind"] == "common":
+                row.update(kind="unknown", evidence="")
+        result.append(row)
+    return result
+
+
+def apply_notes(listings, notes):
+    """Types and first trading dates settled by a person. Each needs evidence."""
+    left = dict(notes)
+    result = []
+    for row in listings:
+        note = left.pop(row["symbol"], None)
+        if note is not None:
+            if set(note) != {"kind", "listed", "evidence"} or not isinstance(note["evidence"], str) or not note["evidence"].strip():
+                raise ValueError(f"The note for {row['symbol']} needs kind, listed and evidence")
+            if note["listed"]:
+                datetime.strptime(note["listed"], "%Y-%m-%d")
+            row = dict(row, **note)
+        result.append(row)
+    if left:
+        raise ValueError("Notes for symbols that are not listed · "+", ".join(sorted(left)[:5]))
+    return result

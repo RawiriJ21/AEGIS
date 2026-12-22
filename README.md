@@ -70,6 +70,14 @@ for your Alpaca **paper** keys at hidden prompts and saves nothing.
 .venv/bin/python -B paper_dryrun.py --run
 ```
 
+To settle which companies are US common stocks, download "2025 Q4" from the SEC's
+[individual security page](https://www.sec.gov/data-research/sec-markets-data/marketstructuredata-security) and add it. Files
+with any 2026 data are refused.
+
+```bash
+.venv/bin/python -B paper_dryrun.py --run --midas ~/Downloads/individual_security_2025_q4.zip
+```
+
 Rehearse the whole process in an invented market. It uses a temporary folder and places no orders.
 
 ```bash

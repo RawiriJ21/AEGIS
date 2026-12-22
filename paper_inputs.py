@@ -3,6 +3,7 @@
 The real provider is locked. Everything here is tested with invented responses.
 """
 import argparse
+from collections import Counter
 from datetime import date
 from fractions import Fraction
 import sys
@@ -62,7 +63,7 @@ class Reader:
     """`send(request, symbols, token)` returns one raw page. Requests outside `allowed` never reach it."""
     def __init__(self, allowed, send, ready, clock):
         self.allowed, self.send, self.ready, self.clock = frozenset(map(_safe, allowed)), send, ready, clock
-        self.rejected, self.refused, self.pages = [], [], 0
+        self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
 
     def fetch(self, request, symbols):
         """{symbol: {session: (open, close, volume)}} in USD millionths. Missing stays missing."""
@@ -130,12 +131,15 @@ class Reader:
             opening, high, low, last, volume = (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
             # Adjusted volume is never used, and a split can leave it with a fraction.
             sound = request.adjustment == "all" or (volume > 0 and volume == int(volume))
-            if not (0 < low <= opening <= high and low <= last <= high and sound):
-                raise feeds.FeedError("inconsistent")
+            if not sound:
+                raise feeds.FeedError("no volume" if volume == 0 else "fractional volume")
+            if not (0 < low <= opening <= high and low <= last <= high):
+                raise feeds.FeedError("open or close outside the day's range")
             values = tuple(int((x*1_000_000).to_integral_value()) for x in (opening, last))
             if min(values) < 1:
-                raise feeds.FeedError("too small")
-        except (KeyError, feeds.FeedError):
+                raise feeds.FeedError("price too small")
+        except (KeyError, feeds.FeedError) as exc:
+            self.why["missing field" if isinstance(exc, KeyError) else str(exc)] += 1
             # Kept visible and treated as missing. Never repaired.
             self.rejected.append((symbol, str(day), request.adjustment))
             return
