@@ -37,6 +37,16 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
+### 2026-12-22 NZ · Ideas · Claude Code · Waiting for Rawiri
+
+- **Changed** Added six proposals to the idea inbox. Documentation only. None is approved.
+- **Seen** Thena resolved the #22 finding, supports #26 and found two boundary bugs in #27. Thena is fixing
+  those in a separate follow-up, so do not duplicate it. #27 should not be integrated before that.
+- **Suggested order** Paper preparation (P1 to P3) before M3. Months missed cannot be recovered, while M3 can
+  wait. The first possible decision is due by 5 January 2027 at 3.30 am NZDT, the second by 2 February.
+- **Next** Rawiri to choose the order. Claude Code can independently review #15 and #21 meanwhile.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
 ### 2026-12-22 NZ · M2 · Claude Code · Ready for review
 
 - **Branch** `feature/confidence-ranges`, stacked on `feature/trade-ledger` · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) · tested at `24ddecf`.
