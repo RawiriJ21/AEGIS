@@ -69,8 +69,12 @@ def daily(trades):
     dates = defaultdict(list)
     for day, net in trades:
         dates[day].append(net)
-    return {day: dict(net=sum(group)/len(group), gain=sum(x for x in group if x > 0)/len(group),
-                      loss=-sum(x for x in group if x < 0)/len(group)) for day, group in sorted(dates.items())}
+    result = {}
+    for day, group in sorted(dates.items()):
+        share = Fraction(1, len(group))  # Keeps an empty side an exact zero, not a float.
+        result[day] = dict(net=share*sum(group), gain=share*sum(x for x in group if x > 0),
+                           loss=-share*sum(x for x in group if x < 0))
+    return result
 
 
 def _worst(known, sure, maybe):

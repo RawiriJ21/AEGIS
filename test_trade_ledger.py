@@ -228,6 +228,12 @@ class Payoffs(unittest.TestCase):
                 self.assertEqual(gain/loss if loss else None, case["by_date"]["profit_factor"])
                 self.assertEqual(sum(case["by_date"][k] for k in ("wins", "losses", "flats")), v["states"]["traded"])
 
+    def test_one_sided_dates_stay_exact(self):
+        v = measured(book([(DAYS[0], 10), (DAYS[1], -10), (DAYS[2], 0)]), payoffs.COSTS)
+        for case in v["cases"].values():
+            for d in case["daily"].values():
+                self.assertEqual({type(x) for x in d.values()}, {Fraction})
+
     def test_wins_can_become_losses_when_costs_double(self):
         v = measured(book([(DAYS[0], 15), (DAYS[1], 40), (DAYS[2], -10)]), payoffs.COSTS)
         self.assertEqual((v["cases"]["baseline"]["by_date"]["wins"], v["cases"]["doubled"]["by_date"]["wins"]), (2, 1))
