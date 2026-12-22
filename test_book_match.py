@@ -60,11 +60,11 @@ class Matches(unittest.TestCase):
         make = test_paper_spinoffs.Books()                                                       # Only for its short invented history.
         h = make.decided(SECOND)
         first = ({"0": act("0", [1, 1], SPUN=[1, 4]), "1": act("BUYER", [1, 2], 3_000_000), "2": act("2", [3, 1], 500_000, TWO=[1, 1], THREE=[2, 5]),
-                  "6": act("6", [1, 10]), "8": act("BUYER2", [1, 1], 250_000, FOUR=[1, 3])},
+                  "5": act(None, [0, 1], 12_500_000), "6": act("6", [1, 10]), "8": act("BUYER2", [1, 1], 250_000, FOUR=[1, 3])},
                  {"0": 8_000_000, "SPUN": 9_000_000, "BUYER": 15_000_000, "2": 2_000_000, "TWO": 1_500_000, "THREE": 4_000_000, "6": 97_000_000,
-                  "BUYER2": 7_000_000, "FOUR": 6_000_000, "9": 11_300_000, "450": 7_770_000}, ("1", "8", "10"), ["10"])
-        second = ({"3": act("4", [2, 3]), "5": act(None, [0, 1], 12_500_000), "7": act("PARTNER", [1, 1], 1_000_000), "9": act("9", [1, 1], LATE=[1, 5])},
-                  {"4": 14_000_000, "9": 8_000_000}, ("3", "5", "7"), ["7", "9"])
+                  "BUYER2": 7_000_000, "FOUR": 6_000_000, "9": 11_300_000, "450": 7_770_000}, ("1", "5", "8", "10"), ["10"])
+        second = ({"3": act("4", [2, 3]), "7": act("PARTNER", [1, 1], 1_000_000), "9": act("BUYER3", [1, 1], LATE=[1, 5])},
+                  {"4": 14_000_000, "BUYER3": 8_000_000}, ("3", "7", "9"), ["7", "9"])
         for actions, prices, gone, carried in (first, second):
             opens = {k: v for k, v in make.opens(**prices).items() if k not in gone}
             history = [*h, make.execute(h, SECOND, opens, actions)]
