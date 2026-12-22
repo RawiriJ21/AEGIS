@@ -88,7 +88,7 @@ experiment ID, a pass mark set first and unseen dates.
 | New pick has no opening price | Its 1% waits in cash. No replacement |
 | More than five names unpriced, or more than 5% of either book | Treat it as a data fault. Withhold both books |
 | Any stock with missing data that could reach the 500 | Do not rank until it is settled |
-| Full-day halt | With a written notice, or a provider record of no volume, it counts as a day of zero volume, not as missing |
+| Full-day halt | It counts as a day of zero volume, not as missing, with a provider record of no volume or a notice. The notice must say full-day halt or no trading, name its source and give the exact time it was published, before the inputs were captured. A halt for part of a day proves nothing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
 | Deadline missed | Log it and carry the holdings. Never backfill |
 | Ranking needs an April 2026 price | Skip the month. Known in advance for 30 April 2027 |
@@ -136,9 +136,14 @@ The formula, the 500, the 100, equal weights, monthly timing and costs are uncha
 | 5 | An unpriced merger partner keeps the last real price and date | The date used to move forward without a new price | Date was reset |
 | 6 | At most 5% of either book may be unpriced, as well as five names | Five names can be more than 5% once prices move | Five names only |
 | 7 | Holdings carried over 60 days block the next decision until reviewed | A halt can hide a total loss | Warned after two rebalances |
-| 8 | A type needs evidence from the last 100 days and a company ID | Symbols get reused | A name was enough |
+| 8 | A type needs evidence from the last 100 days and a company ID. A plain date is a US date. A check made on the later New Zealand date needs its exact time | Symbols get reused, and evidence must not come from the future | A name was enough |
 
 The 5%, 60 days and 100 days are judgement calls, not results from data. They should be agreed before the first decision.
+
+**Two dividends close together.** A regular and a special dividend can share a day. Both are paid only when each has its own
+reference from the source and its own evidence. Without that they may be one payout recorded twice, so the month stops. The same
+reference with a different amount or date also stops. A split and a dividend on one day still need one combined event, because the
+order is unknown.
 
 **Dividend evidence.** Two adjusted prices cannot give the size of a dividend on their own. In Thena's example, USD 1.00 and
 USD 1.30 both fit the same prices, depending on the price on the day it was paid. So a dated record is required, not estimated.

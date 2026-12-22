@@ -141,7 +141,7 @@ class Trail(Case):
         roster, halted = self.roster(), str(W["liquid"][3])
         roster["rows"][0]["checked"] = "2026-01-05"            # Old evidence. This stock is too small to matter.
         self.market.halted["ASZ"] = {W["liquid"][3]}
-        halts = {"ASZ": {halted: "invented halt notice"}}
+        halts = {"ASZ": {halted: dict(kind="full-day halt", source="invented halt notice", published="2026-12-01T09:30:00-05:00")}}
         digest, _ = pj.take_decision(self.j, DEC, roster, self.market, halts=halts)
         trail = self.j.audit(digest)
         self.assertEqual((trail["roster"], trail["halts"]), (roster, halts))
@@ -205,7 +205,7 @@ class Trail(Case):
             doc = json.loads(json.dumps(trail))
             doc["roster"]["rows"][9].update(change)
             return doc
-        for bad in (with_row(kind="reit"), with_row(issuer="Other"), with_row(checked="2026-01-05"), dict(trail, halts={"ASZ": {last: "x"}}),
+        for bad in (with_row(kind="reit"), with_row(issuer="Other"), with_row(checked="2026-01-05"), dict(trail, halts={"ASZ": {last: dict(kind="full-day halt", source="invented halt notice", published="2026-12-01T09:30:00-05:00")}}),
                     dict(trail, rejected=[dict(symbol="ASZ", session=last, adjustment="raw", reason="x", bar={})])):
             with self.assertRaisesRegex(ValueError, "does not lead"):
                 pj.check_audit([], decision, rows, bad)
@@ -214,10 +214,13 @@ class Trail(Case):
         mark = past[1]["marks"][key]
         event = dict(kind="rebalance", day=str(JAN))
         flat = dict(raw=[mark, mark], split=[mark, mark], all=[mark, mark])
-        good = dict(prices={key: flat}, events={}, revised={}, renamed={})
+        rest = {k: "no opening price" for k in pj.inputs.mark_days(past) if k != key}
+        good = dict(prices={key: flat}, events={}, revised={}, renamed={}, unchecked=rest)
         pj.check_audit(past, event, dict(opens={key: mark}, actions={}), good)
         for data, bad in ((dict(opens={key: mark+1}, actions={}), good), (dict(opens={key: mark}, actions={key: {}}), good),
-                          (dict(opens={key: mark}, actions={}), dict(good, revised={key: {}})),
+                          (dict(opens={key: mark}, actions={}), dict(good, revised={key: {}})), (dict(opens={key: mark}, actions={}), dict(good, unchecked={})),
+                          (dict(opens={key: mark}, actions={}), dict(good, unchecked=dict(rest, **{key: "no opening price"}))),
+                          (dict(opens={key: mark}, actions={}), {k: v for k, v in good.items() if k != "unchecked"}),
                           (dict(opens={key: mark}, actions={}), dict(good, prices={key: dict(flat, raw=[mark+50, mark])}))):
             with self.assertRaisesRegex(ValueError, "does not lead"):
                 pj.check_audit(past, event, data, bad)

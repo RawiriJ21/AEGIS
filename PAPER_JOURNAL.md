@@ -19,7 +19,7 @@ Private, on Rawiri's Mac, append only. **Not switched on.** It stores decisions 
 `--verify` recalculates every record from its inputs, then checks that the audit trail leads to those same inputs. Records without a
 trail are counted and shown. The provider's own files are not kept, so a wrong price that looked valid cannot be traced further back.
 
-An incomplete trail is refused before it is saved. Every day without trading needs a halt notice or the provider's own zero-volume bar.
+An incomplete trail is refused before it is saved. Every day without trading needs a halt notice or the provider's own zero-volume bar. Every holding was compared with its last price, or the trail says why not: no opening price, ended for cash, or became another share.
 Every holding that kept its identity and has an opening price must have been compared with its last price.
 
 A **review** is its own record: the holding, what was found and the evidence. It is required once a price is more than 60 days old.

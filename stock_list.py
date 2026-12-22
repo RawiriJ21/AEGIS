@@ -1,10 +1,10 @@
 """Sort today's US listings into types, using only Nasdaq's public files. Offline. Never guesses in favour of a stock."""
 from bisect import bisect_left
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, time
 import re
 
-from aegis import NY, NZ
+from aegis import NY
 
 MAX_AGE = 100  # Days.
 NOTE = {"kind", "listed", "evidence", "checked", "name", "id"}
@@ -120,15 +120,37 @@ def build(nasdaq, other):
     return listings, dict(created=min(made_first, made_second), tests=tests)
 
 
+def moment(text):
+    """A plain US date, or an exact time with its offset. Anything else is refused."""
+    if len(text) == 10:
+        return date.fromisoformat(text)
+    when = datetime.fromisoformat(text)
+    if when.utcoffset() is None:
+        raise ValueError(f"The time {text} needs an offset, such as +13:00")
+    return when
+
+
+def older(a, b):
+    """The earlier of two evidence dates. A plain date counts from the start of that US day."""
+    start = lambda text: m if isinstance(m := moment(text), datetime) else datetime.combine(m, time(0), NY)
+    return min(a, b, key=start)
+
+
 def fresh(day, as_of):
     """Evidence must be no more than about a quarter older than the stock list it is used with, and never from its future.
 
-    `as_of` is best given as the exact time the list was made. New Zealand can then be a calendar day ahead of New York.
+    A plain date means a US date. New Zealand is often a day ahead, so a check made on that later date needs its exact
+    time. The date alone cannot show that it came first.
     """
     if as_of is None:
         return False
-    today, latest = (as_of.astimezone(NY).date(), as_of.astimezone(NZ).date()) if isinstance(as_of, datetime) else (as_of, as_of)
-    return day <= latest and (today-day).days <= MAX_AGE
+    exact = isinstance(as_of, datetime)
+    today = as_of.astimezone(NY).date() if exact else as_of
+    if isinstance(day, datetime):
+        if not exact or day > as_of:
+            return False
+        day = day.astimezone(NY).date()
+    return day <= today and (today-day).days <= MAX_AGE
 
 
 def settle(listings, midas, as_of=None):
@@ -175,7 +197,7 @@ def apply_notes(listings, notes, as_of=None):
     for symbol, note in sorted(notes.items()):
         if set(note) != NOTE or not all(isinstance(note[k], str) and note[k].strip() for k in ("kind", "evidence", "name", "checked")):
             raise ValueError(f"The note for {symbol} needs {', '.join(sorted(NOTE))}")
-        checked = date.fromisoformat(note["checked"])
+        checked = moment(note["checked"])
         if note["listed"]:
             date.fromisoformat(note["listed"])
         row = at.get(symbol)

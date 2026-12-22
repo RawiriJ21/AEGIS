@@ -107,7 +107,7 @@ def identify(listings, snapshot, as_of):
         used[new].append(row)
         row.update(id=new, issuer=f"{min(owners)[1]} (CIK {cik})")
         if row.get("evidence") and row.get("checked"):  # The weaker of the two dates counts.
-            row.update(evidence=f"{row['evidence']}. Company from the SEC list saved {saved}", checked=min(row["checked"], str(saved)))
+            row.update(evidence=f"{row['evidence']}. Company from the SEC list saved {saved}", checked=stock_list.older(row["checked"], str(saved)))
     for key, same in used.items():
         if len(same) > 1:  # Two listings that look like one class. The list cannot say which is which.
             for row in same:

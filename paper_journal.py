@@ -195,7 +195,10 @@ def check_audit(past, event, data, audit):
         same = len(listed) == len(data) and all(
             r["id"] in listed and all(r[k] == listed[r["id"]][k] for k in ("symbol", "issuer", "sector", "kind", "listed")) for r in data)
         bars = {r["symbol"]: r["raw"] for r in data}
-        same = same and all(bars[s].get(d) == [0, 0] and isinstance(why, str) and why.strip() for s, found in audit["halts"].items() for d, why in found.items())
+        for found in audit["halts"].values():
+            for why in found.values():
+                inputs.notice(why, lambda: datetime.fromisoformat(event["captured"]))
+        same = same and all(bars[s].get(d) == [0, 0] for s, found in audit["halts"].items() for d in found)
         # The other way round too: a day without trading needs a halt notice or the provider's own zero-volume bar.
         shown = {(s, d) for s, found in audit["halts"].items() for d in found} | {
             (b["symbol"], b["session"]) for b in audit["rejected"] if b["adjustment"] == "raw" and b["reason"] == "no volume"}
@@ -206,12 +209,13 @@ def check_audit(past, event, data, audit):
         opening = v1.schedule(day)["opening"].date()
         days, opens = inputs.mark_days(past), data["opens"]
         again = inputs.actions_from(audit["prices"], audit["events"], days, opening, opens)
-        # Every holding that kept its identity and has an opening price must have been compared with its last price.
-        compared = {k for k in days if k in opens and again.get(k, {}).get("into", k) == k}
+        # Every holding must have been compared with its last price, or carry the reason why it could not be.
+        skipped = inputs.unchecked(days, opens, again)
+        compared = set(days)-set(skipped)
         inputs.one_each(opens, {**rules._labels(past, "symbols"), **audit["renamed"]})
         marks = next((e["marks"] for e in reversed(past) if e["kind"] == "rebalance"), {})
         revised = {k for k, p in audit["prices"].items() if p["raw"][0] != marks[k]}
-        same = (v1.encode(again) == v1.encode(data["actions"]) and set(audit["revised"]) == revised and set(audit["prices"]) == compared
+        same = (v1.encode(again) == v1.encode(data["actions"]) and set(audit["revised"]) == revised and set(audit["prices"]) == compared and audit.get("unchecked") == skipped
                 and all(p["raw"][1] == opens[k] for k, p in audit["prices"].items()))
     if not same:
         raise ValueError(f"The audit trail for the {event['kind']} of {day} does not lead to its saved inputs")
@@ -325,7 +329,7 @@ def rehearse(market=None):
         refused("A late decision is refused, not backfilled", lambda: take_decision(journal, feb, stock_list(), market))
         journal.miss(feb, "deadline passed")
         refused("A large stock with one unexplained gap stops the ranking", lambda: decide(mar))
-        decide(mar, {names[held[3]]: {str(session): "invented halt notice"}})
+        decide(mar, {names[held[3]]: {str(session): dict(kind="full-day halt", source="invented halt notice", published=v1.schedule(jan)["opening"].isoformat())}})
         opening(mar)
         checks.append(("Holdings carry through a missed month", len(journal.history()) == 7))
 

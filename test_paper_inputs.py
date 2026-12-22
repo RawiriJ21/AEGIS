@@ -209,7 +209,7 @@ class Openings(Case):
         self.assertEqual(history[-1]["books"]["momentum.unborrowed"]["stuck"], [held[1]])
         self.assertEqual(pi.mark_days(history)[held[1]], date.fromisoformat(history[1]["session"]))
         # Two months later the halted stock trades again and grows from its last real price.
-        halts = {names[held[1]]: {str(session): "invented halt notice"}}
+        halts = {names[held[1]]: {str(session): dict(kind="full-day halt", source="invented halt notice", published=f"{session}T09:30:00-05:00")}}
         with self.assertRaisesRegex(ValueError, "1 of 60 sessions missing"):
             self.month(history[:], FEB)
         self.halts = halts
@@ -279,12 +279,13 @@ class Openings(Case):
 
     def test_halt_evidence_is_checked(self):
         first = str(pi.ranking_plan(DEC)[0].first)
-        for halts in ({"AAB": {first: "invented"}}, {"AAB": {"2026-01-05": "invented"}}):   # It traded, or outside the window.
+        notice = dict(kind="full-day halt", source="invented halt notice", published="2026-12-01T09:30:00-05:00")
+        for halts in ({"AAB": {first: notice}}, {"AAB": {"2026-01-05": notice}}, {"AAB": {"2026-12-25": notice}}):   # It traded, outside the window, or a holiday.
             with self.assertRaisesRegex(ValueError, "halt recorded for AAB"):
                 pi.ranking_rows(DEC, self.market.listings(), self.reader(), halts=halts)
         self.market.halted["AAB"] = {date.fromisoformat(first)}
         with self.assertRaisesRegex(ValueError, "halt recorded for AAB"):
-            pi.ranking_rows(DEC, self.market.listings(), self.reader(), halts={"AAB": {first: " "}})
+            pi.ranking_rows(DEC, self.market.listings(), self.reader(), halts={"AAB": {"2026-01-05": notice}})
 
     def test_a_reported_day_without_volume_is_a_known_zero(self):
         def edit(doc):

@@ -29,6 +29,9 @@ def sample(day, count=501):
             for i in range(count)]
 
 
+NOTICE = dict(kind="full-day halt", source="invented notice", published="2026-12-01T09:30:00-05:00")
+
+
 class Absent:
     """A provider with nothing to say."""
     idle = ()
@@ -86,17 +89,75 @@ class Payouts(Case):
                 self.actions(event, copied)
 
 
+class DistinctPayouts(unittest.TestCase):
+    """A regular and a special dividend can share a day. Nothing may be paid twice."""
+    OLD, NEW = date(2027, 1, 4), date(2027, 2, 1)
+
+    def cash(self, *changes):
+        base = dict(kind="dividend", ex="2027-01-12", ratio=[1, 1], into=None, cash=1_000_000, evidence="regular notice", ref="D-1")
+        return pi.compose("X", [{k: v for k, v in dict(base, **c).items() if v is not None or k == "into"} for c in changes], self.OLD, self.NEW)["cash"]
+
+    def test_two_real_payouts_are_both_paid(self):
+        special = dict(ref="D-2", evidence="special notice")
+        self.assertEqual(self.cash({}, dict(special, cash=3_000_000)), 4_000_000)
+        self.assertEqual(self.cash({}, special), 2_000_000)                                   # Equal amounts, but two records.
+        self.assertEqual(self.cash({}, dict(special, ex="2027-01-14")), 2_000_000)
+        self.assertEqual(self.cash(dict(special, cash=3_000_000), {}), 4_000_000)             # Order does not matter.
+
+    def test_anything_that_may_be_one_payout_stops(self):
+        for text, *events in (("twice", {}, {}), ("two versions", {}, dict(cash=1_500_000)), ("two versions", {}, dict(ex="2027-01-20")),
+                              ("recorded twice", {}, dict(ref="D-2")),                        # Two references, one piece of evidence.
+                              ("recorded twice", {}, dict(ref=None, evidence="special notice")), ("recorded twice", {}, dict(ref="D-2", ex="2027-01-14")),
+                              ("blank", dict(ref=" "), {})):
+            with self.subTest(text=text, events=events), self.assertRaisesRegex(ValueError, text):
+                self.cash(*events)
+        split = dict(kind="split", ex="2027-01-12", ratio=[2, 1], cash=0, into=None, evidence="split notice")
+        with self.assertRaisesRegex(ValueError, "Only a dividend"):
+            pi.compose("X", [dict(split, ref="S-1")], self.OLD, self.NEW)
+        dividend = dict(kind="dividend", ex="2027-01-12", ratio=[1, 1], cash=1, into=None, evidence="regular notice", ref="D-1")
+        with self.assertRaisesRegex(ValueError, "two events"):                                # Before or after the split is unknown.
+            pi.compose("X", [split, dividend], self.OLD, self.NEW)
+
+
 class Halts(Case):
     def test_only_written_evidence_can_settle_a_halt(self):
         rows = sample(FIRST)
         last = rows.pop()
         with self.assertRaisesRegex(ValueError, "could change the 500"):
             rules.rank(v1.schedule(FIRST), rows+pi.ranking_rows(FIRST, [last], Absent()))
-        for bad in (None, False, True, 0, [], {}, ["notice"], b"notice", "", " \n"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "no evidence"):
+        for bad in (None, False, True, 0, [], {}, ["notice"], b"notice", "", " \n", "A person wrote this", dict(NOTICE, source=" "),
+                    dict(NOTICE, kind="volatility pause"), dict(NOTICE, more=1)):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "A halt needs"):
                 pi.ranking_rows(FIRST, [last], Absent(), halts={last["symbol"]: {str(FIRST): bad}})
         with self.assertRaisesRegex(ValueError, "not listed"):
-            pi.ranking_rows(FIRST, [last], Absent(), halts={"ZZZZ": {str(FIRST): "invented notice"}})
+            pi.ranking_rows(FIRST, [last], Absent(), halts={"ZZZZ": {str(FIRST): NOTICE}})
+        for empty in (None, {}, []):
+            with self.subTest(empty=empty), self.assertRaisesRegex(ValueError, "no sessions"):
+                pi.ranking_rows(FIRST, [last], Absent(), halts={last["symbol"]: empty})
+
+    def test_a_notice_must_be_public_before_the_inputs_were_captured(self):
+        ready = v1.schedule(FIRST)["ready"]
+        for published, good in ((ready, True), (ready+timedelta(seconds=1), False), (ready.replace(tzinfo=None), False), (ready.date(), False)):
+            with self.subTest(published=published):
+                item = dict(NOTICE, published=published.isoformat())
+                if good:
+                    pi.notice(item, lambda: ready)
+                else:
+                    with self.assertRaises(ValueError):
+                        pi.notice(item, lambda: ready)
+        for bad in (None, 5, "soon"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pi.notice(dict(NOTICE, published=bad), lambda: ready)
+
+    def test_a_real_notice_settles_one_day_and_a_bad_one_stops_before_any_request(self):
+        name, day = Market.symbol(9), v1.schedule(FIRST)["liquid"][3]
+        self.market.halted[name] = {day}
+        with self.assertRaisesRegex(ValueError, "A halt needs"):
+            self.take(FIRST, {name: {str(day): "typed by hand"}})
+        self.assertEqual(self.market.log, [])
+        self.assertTrue(self.take(FIRST, {name: {str(day): NOTICE}}))
+        trail = self.j.audit(self.j.records()[0]["digest"])
+        self.assertEqual(trail["halts"], {name: {str(day): NOTICE}})
 
     def test_a_zero_day_without_a_reason_is_never_saved(self):
         """Someone who bypasses the first check still cannot save it with an audit trail."""
@@ -111,12 +172,12 @@ class Halts(Case):
         name = rows[9]["symbol"]
         with self.assertRaisesRegex(ValueError, "does not lead"):
             pj.check_audit([], record["event"], rows, trail)
-        pj.check_audit([], record["event"], rows, dict(trail, halts={name: {day: "invented notice"}}))
+        pj.check_audit([], record["event"], rows, dict(trail, halts={name: {day: NOTICE}}))
         bar = dict(symbol=name, session=day, adjustment="raw", reason="no volume", bar={})
         pj.check_audit([], record["event"], rows, dict(trail, rejected=[bar]))
         for bad in (dict(trail, halts={name: {day: None}}), dict(trail, rejected=[dict(bar, reason="fractional volume")]),
                     dict(trail, rejected=[bar], refused=[name])):      # A refused symbol cannot have prices.
-            with self.assertRaisesRegex(ValueError, "does not lead"):
+            with self.assertRaisesRegex(ValueError, "does not lead|A halt needs"):
                 pj.check_audit([], record["event"], rows, bad)
 
 
@@ -127,10 +188,18 @@ class Dates(Case):
         return pi.roster(dict(schema=1, source="invented", captured=t.isoformat(), rows=[row]), FIRST, t)[0]["kind"]
 
     def test_evidence_from_the_future_proves_nothing(self):
-        # At the deadline it is 31 December in New York and 1 January in Auckland.
-        self.assertEqual([self.kind(d) for d in ("2027-01-02", "2027-01-01", "2026-12-31")], ["unknown", "common", "common"])
-        late = datetime(2027, 1, 2, 12, tzinfo=timezone.utc)          # 3 January in Auckland.
-        self.assertEqual([self.kind(d, late) for d in ("2027-01-03", "2027-01-04")], ["common", "unknown"])
+        # At the deadline it is 31 December in New York and 1 January in Auckland. A plain date means New York.
+        self.assertEqual([self.kind(d) for d in ("2027-01-02", "2027-01-01", "2026-12-31")], ["unknown", "unknown", "common"])
+        ready = v1.schedule(FIRST)["ready"]
+        nz = ready.astimezone(rules.v1.NZ)
+        self.assertEqual(str(nz.date()), "2027-01-01")
+        self.assertEqual([self.kind((nz+timedelta(seconds=n)).isoformat()) for n in (-1, 0, 1)], ["common", "common", "unknown"])   # An exact time settles it.
+        with self.assertRaisesRegex(ValueError, "offset"):
+            self.kind("2027-01-01T10:00:00")
+
+    def test_the_earlier_of_two_dates_is_kept(self):
+        for a, b, want in (("2026-12-30", "2026-12-31", 0), ("2026-12-31T00:30:00+13:00", "2026-12-31", 0), ("2026-12-31T23:00:00-05:00", "2026-12-31", 1)):
+            self.assertEqual((stock_list.older(a, b), stock_list.older(b, a)), ((a, b)[want],)*2)
 
     def test_age_and_future_limits_for_plain_dates(self):
         day = date(2026, 12, 31)
@@ -138,7 +207,9 @@ class Dates(Case):
             self.assertEqual(stock_list.fresh(day-timedelta(days=days), day), good)
         self.assertFalse(stock_list.fresh(day, None))
         moment = datetime(2026, 12, 31, 22, tzinfo=timezone.utc)
-        self.assertEqual([stock_list.fresh(day+timedelta(days=n), moment) for n in (0, 1, 2)], [True, True, False])
+        self.assertEqual([stock_list.fresh(day+timedelta(days=n), moment) for n in (0, 1, 2)], [True, False, False])
+        self.assertFalse(stock_list.fresh(moment, day))                # An exact check time needs an exact list time.
+        self.assertFalse(stock_list.fresh(moment-timedelta(days=101), moment))
 
 
 class Tickers(Case):
@@ -188,6 +259,11 @@ class Notes(Case):
 
 
 class Comparisons(Case):
+    def test_every_holding_without_a_comparison_has_a_reason(self):
+        days = dict.fromkeys("ABCD", FIRST)
+        actions = {"B": dict(into="B2"), "C": dict(into=None), "A": dict(into="A")}
+        self.assertEqual(pi.unchecked(days, {"A": 1, "B": 1, "C": 1}, actions), {"B": "became B2", "C": "ended for cash", "D": "no opening price"})
+
     def test_a_missing_price_comparison_is_never_saved(self):
         self.take(FIRST)
         self.open(FIRST)
