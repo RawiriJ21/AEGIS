@@ -26,6 +26,9 @@ A **review** is its own record: the holding, what was found and the evidence. It
 
 ## Deadlines
 
+If the computer stops while a record is being saved, the journal says so. Complete records are safe. The next decision or opening
+undoes the half-saved one by itself, or run `paper_journal.py --recover`.
+
 The clock is checked before the first request, before every later request and again just before saving. If time runs out, nothing is
 saved and the month is logged as missed.
 

@@ -1,6 +1,6 @@
 """Permanent private journal for paper trading, and a full rehearsal in an invented market. Places no orders."""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
@@ -29,6 +29,10 @@ def regime_note(day):
     return "unknown, not supplied"
 
 
+class Interrupted(ValueError):
+    """A crash left a half-saved record. The complete ones are unharmed."""
+
+
 class Journal:
     """Append only. Every record names the one before it and can be recalculated from its saved inputs."""
     def __init__(self, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc)):
@@ -37,6 +41,30 @@ class Journal:
     @property
     def path(self):
         return self.folder/"daily.sqlite3"
+
+    @contextmanager
+    def _read(self):
+        try:
+            with snapshots.database(self.folder, False) as db:
+                yield db
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_READONLY_ROLLBACK:
+                raise
+            raise Interrupted("The last save was interrupted. Complete records are safe. Run paper_journal.py --recover") from None
+
+    def recover(self):
+        """Undo a save that a crash cut short, so the journal can be read again. Complete records never change.
+
+        SQLite does this itself when a file is opened for writing. True means there was something to undo.
+        """
+        try:
+            self.records()
+            return False
+        except Interrupted:
+            with snapshots.database(self.folder, True):
+                pass
+        self.records()
+        return True
 
     @staticmethod
     def _load(db):
@@ -54,7 +82,7 @@ class Journal:
     def records(self):
         if not self.path.exists():
             return []
-        with snapshots.database(self.folder, False) as db:
+        with self._read() as db:
             return self._load(db)[0]
 
     @staticmethod
@@ -135,7 +163,7 @@ class Journal:
         found = [r for r in self.records() if r["digest"] == digest]
         if not found or not found[0]["audit"]:
             raise ValueError("No audit trail for that record")
-        with snapshots.database(self.folder, False) as db:
+        with self._read() as db:
             return json.loads(self._stored(db)[found[0]["audit"]])
 
     @staticmethod
@@ -158,7 +186,7 @@ class Journal:
             raise ValueError("That receipt is not in this journal. Records were removed or replaced")
         if not records:
             return dict(records=0, receipt=None)
-        with snapshots.database(self.folder, False) as db:
+        with self._read() as db:
             stored = self._stored(db)
         past, unaudited = [], 0
         for r in records:
@@ -223,6 +251,7 @@ def check_audit(past, event, data, audit):
 
 def take_decision(journal, day, stock_list, send, halts=None):
     """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider."""
+    journal.recover()
     w, started = v1.schedule(day), journal.clock()
     listings = inputs.roster(stock_list, day, started)
     reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock, w["opening"])
@@ -233,6 +262,7 @@ def take_decision(journal, day, stock_list, send, halts=None):
 
 def take_opening(journal, day, send, *, source, events=None, renamed=None):
     """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window."""
+    journal.recover()
     history, started = journal.history(), v1.check_time(journal.clock())
     first, final = rules.marks_window(v1.schedule(day))
     if rules._due(history, day)[1] is None:
@@ -361,6 +391,7 @@ def main(argv=None):
     mode.add_argument("--rehearse", action="store_true", help="Run six invented months in a temporary folder")
     mode.add_argument("--status", action="store_true", help="What is saved and what is due next")
     mode.add_argument("--report", action="store_true", help="Results so far")
+    mode.add_argument("--recover", action="store_true", help="Undo a save that was cut short by a crash")
     mode.add_argument("--verify", nargs="?", const="", metavar="RECEIPT", help="Recalculate every saved record")
     args = parser.parse_args(argv)
     journal = Journal()
@@ -373,7 +404,9 @@ def main(argv=None):
             print()
             rules.terminal(history, symbols=5)
             return 0 if all(ok for _, ok in checks) else 2
-        if args.verify is not None:
+        if args.recover:
+            print("The interrupted save was undone. Run --verify, then record it again if its deadline is still open" if journal.recover() else "Nothing to recover")
+        elif args.verify is not None:
             result = journal.verify(args.verify or None)
             print(f"{result['records']} records recalculated and correct" if result["records"] else "The paper journal is empty")
             if result.get("unaudited"):
