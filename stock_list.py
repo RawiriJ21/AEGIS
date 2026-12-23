@@ -6,7 +6,10 @@ import re
 
 from aegis import NY
 
-MAX_AGE = 100  # Days.
+RECENT = 100   # Days a type's evidence counts on its own.
+MAX_AGE = 125  # Days it can still count, but only with proof that nothing about the share has changed since.
+SAME = ("ticker", "issuer", "company_id", "security_id", "share_class", "exchange")
+UNCHANGED = {"was", "now", "start", "end", "published", "source"}
 NOTE = {"kind", "listed", "evidence", "checked", "name", "id"}
 # Names are the only evidence here, so "common" is only ever a guess and any conflict becomes "unknown".
 RULES = (
@@ -136,8 +139,8 @@ def older(a, b):
     return min(a, b, key=start)
 
 
-def fresh(day, as_of):
-    """Evidence must be no more than about a quarter older than the stock list it is used with, and never from its future.
+def fresh(day, as_of, limit=RECENT):
+    """Evidence must be no more than `limit` days older than the stock list it is used with, and never from its future.
 
     A plain date means a US date. New Zealand is often a day ahead, so a check made on that later date needs its exact
     time. The date alone cannot show that it came first.
@@ -150,18 +153,73 @@ def fresh(day, as_of):
         if not exact or day > as_of:
             return False
         day = day.astimezone(NY).date()
-    return day <= today and (today-day).days <= MAX_AGE
+    return day <= today and (today-day).days <= limit
 
 
-def settle(listings, midas, as_of=None):
+def changed(item, row, checked, session, as_of):
+    """Why this is not proof that a share stayed the same from its type evidence to the decision, or "" if it is.
+
+    `item` holds two dated observations of the six facts in SAME: `was` on `start`, no later than the type evidence, and
+    `now` on `end`, no earlier than the decision session. Every fact must match, and the later one must match the listing.
+    Two observations cannot show a change that was reversed between them. Nothing here is filled in or guessed.
+    """
+    if not isinstance(item, dict) or set(item) != UNCHANGED or not isinstance(item["source"], str) or not item["source"].strip():
+        return "the continuity record is incomplete"
+    was, now = item["was"], item["now"]
+    if not all(isinstance(x, dict) and set(x) == set(SAME) and all(isinstance(v, str) and v.strip() == v != "" for v in x.values()) for x in (was, now)):
+        return "the continuity record needs "+", ".join(SAME)+" on both dates"
+    try:
+        start, end, published = date.fromisoformat(item["start"]), date.fromisoformat(item["end"]), datetime.fromisoformat(item["published"])
+    except (TypeError, ValueError):
+        return "the continuity record needs two dates and the exact time it was published"
+    if not isinstance(as_of, datetime) or published.utcoffset() is None or published > as_of:
+        return "the continuity record needs the exact time it was published, before the stock list was made"
+    evidence = checked.astimezone(NY).date() if isinstance(checked, datetime) else checked
+    if start > evidence:
+        return f"the continuity record starts on {start}, after the type evidence of {evidence}"
+    if end < session or end > published.astimezone(NY).date():
+        return f"the continuity record ends on {end}. It must reach {session} and cannot describe days after it was published"
+    if moved := [k for k in SAME if was[k] != now[k]]:
+        return "changed since the type evidence: "+", ".join(moved)
+    wrong = [k for k, known in (("ticker", row["symbol"]), ("issuer", row["issuer"]), ("security_id", row["id"])) if now[k] != known]
+    if not re.fullmatch(re.escape(now["company_id"])+r"(?:-.+)?", now["security_id"]):
+        wrong.append("company_id")
+    if row.get("exchange") and now["exchange"] != row["exchange"]:
+        wrong.append("exchange")
+    return "the continuity record does not match the listing: "+", ".join(wrong) if wrong else ""
+
+
+def supported(row, session, as_of, item=None):
+    """Why the evidence for a type is too weak to use, or "" if it can be used.
+
+    Up to 100 days old it stands alone. From 101 to 125 days it also needs `item`, see `changed`. After that it never counts.
+    """
+    if not row["checked"]:
+        return "no dated evidence"
+    checked = moment(row["checked"])
+    if fresh(checked, as_of):
+        return ""
+    if not fresh(checked, as_of, MAX_AGE):
+        return f"the evidence is more than {MAX_AGE} days old, or later than the stock list"
+    if item is None:
+        return f"the evidence is more than {RECENT} days old and there is no proof that the share is unchanged"
+    return changed(item, row, checked, session, as_of)
+
+
+def settle(listings, midas, as_of=None, limit=RECENT):
     """Check types against the SEC's quarterly list, which holds US common stocks and funds only.
 
     The file has tickers but no company names, so it cannot show that a ticker still belongs to the same company.
     It counts as proof only when it is recent, one type throughout, and the ticker traded in it without a break to its
     last day. Anything weaker, and any absence, leaves the type unknown. `likely` keeps the best guess for diagnostics.
+
+    `limit` may be raised to MAX_AGE to keep types that still need a continuity record. `paper_inputs.roster` then
+    refuses each one that has none.
     """
+    if limit not in (RECENT, MAX_AGE):
+        raise ValueError("Unknown evidence limit")
     days = sorted({d for seen in midas.values() for d in seen})
-    period, recent, result = f"{days[0]} to {days[-1]}", fresh(days[-1], as_of), []
+    period, recent, result = f"{days[0]} to {days[-1]}", fresh(days[-1], as_of, limit), []
     for row in listings:
         row, guess = dict(row), row.get("likely", row["kind"])
         seen = midas.get(row["symbol"], {})

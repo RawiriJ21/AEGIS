@@ -77,7 +77,7 @@ def identify(listings, snapshot, as_of):
     if not isinstance(as_of, datetime) or as_of.utcoffset() is None:
         raise ValueError("Matching needs the exact time the stock list was made")
     saved = snapshot.captured.astimezone(stock_list.NY).date()
-    current = snapshot.captured-as_of <= timedelta(days=1) and (as_of-snapshot.captured).days <= stock_list.MAX_AGE
+    current = snapshot.captured-as_of <= timedelta(days=1) and (as_of-snapshot.captured).days <= stock_list.RECENT
     for row in listings:
         row = dict(row)
         rows.append(row)

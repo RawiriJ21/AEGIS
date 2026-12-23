@@ -56,7 +56,7 @@ class Dashboard(unittest.TestCase):
                     self.assertIn(part, text[state])
 
     def test_every_figure_matches_the_terminal(self):
-        for state, history in (("provisional", self.history[:4]), ("reconciled", self.history)):
+        for state, history in (("provisional", d.through_halt(self.history)), ("reconciled", self.history)):
             out = StringIO()
             with redirect_stdout(out):
                 rules.terminal(history)

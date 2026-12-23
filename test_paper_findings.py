@@ -275,10 +275,11 @@ class Comparisons(Case):
             del audit["prices"][next(iter(audit["prices"]))]
             return opens, actions, audit
 
-        before = len(self.j.records())
+        before = self.j.history()
         with patch.object(pi, "opening_rows", incomplete), self.assertRaisesRegex(ValueError, "does not lead"):
             self.open(SECOND)
-        self.assertEqual(len(self.j.records()), before)
+        *same, tried = self.j.history()                                # Only the failed try is kept, never a rebalance.
+        self.assertEqual((same, tried["kind"]), (before, "attempt"))
         digest, _ = self.open(SECOND)                                  # The complete trail is accepted.
         self.assertEqual(self.j.verify()["unaudited"], 0)
         # An old journal that already holds an incomplete trail fails too.
@@ -299,6 +300,8 @@ class Reviews(Case):
         super().setUp()
         for i, day in enumerate(MONTHS[:4]):
             self.now = v1.schedule(day)["ready"]
+            if rules.overdue(self.j.history(), day):  # March. 86 days since 4 January.
+                self.j.review("0", *self.FACTS)
             self.j.decide(day, sample(day, 500), source="invented", captured=self.now)
             self.now = rules.marks_window(v1.schedule(day))[0]
             self.j.execute(day, {str(k): 10_000_000 for k in range(int(i > 0), 500)}, {}, source="invented")
@@ -326,7 +329,7 @@ class Reviews(Case):
         self.assertFalse(any("blocked until" in w for w in rules.report(self.j.history())["warnings"]))
         self.may()
         self.assertEqual([e for e in self.j.history() if e["kind"] == "rebalance"][-1]["books"], books)      # No value changed.
-        self.assertEqual(self.j.verify()["records"], 11)
+        self.assertEqual(self.j.verify()["records"], 12)
         with self.assertRaisesRegex(ValueError, "already decided"):
             self.j.review("0", *self.FACTS)
 
@@ -339,10 +342,10 @@ class Reviews(Case):
 
     def test_missed_months_do_not_hide_the_age(self):
         h = self.j.history()[:4]                                       # Last rebalance 1 February. The price is from 4 January.
-        self.assertEqual(rules.overdue(h, MONTHS[2]), {})
+        self.assertEqual(rules.overdue(h, MONTHS[2]), {})               # 53 days at the February decision.
         for i in (2, 3):
             h.append(rules.miss(h, MONTHS[i], "deadline passed", v1.schedule(MONTHS[i])["opening"]))
-            self.assertEqual(bool(rules.overdue(h, MONTHS[i+1])), i == 3)
+            self.assertEqual(rules.overdue(h, MONTHS[i+1]), {"0": "2027-01-04"})   # 86 and 116 days.
 
     def test_a_removed_review_fails_the_check(self):
         self.skip_april()

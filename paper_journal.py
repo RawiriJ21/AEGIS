@@ -146,6 +146,9 @@ class Journal:
     def miss(self, day, reason):
         return self._append(lambda h, now: rules.miss(h, day, reason, now))
 
+    def attempt(self, day, error, requests, started):
+        return self._append(lambda h, now: rules.attempt(h, day, error, requests, started, now))
+
     def review(self, holding, finding, evidence):
         """Required before a decision when a holding has had no real price for more than 60 days."""
         return self._append(lambda h, now: rules.review(h, holding, finding, evidence, now))
@@ -201,6 +204,8 @@ class Journal:
                 again = rules.decide(past, day, data, source=e["source"], captured=datetime.fromisoformat(e["captured"]), now=now)
             elif e["kind"] == "rebalance":
                 again = rules.execute(past, day, data["opens"], data["actions"], observed=now, source=e["source"])
+            elif e["kind"] == "attempt":
+                again = rules.attempt(past, day, e["error"], e["requests"], datetime.fromisoformat(e["started"]), now)
             elif e["kind"] == "review":
                 again = rules.review(past, e["about"], e["finding"], e["evidence"], now)
             else:
@@ -236,7 +241,7 @@ def check_audit(past, event, data, audit):
     else:
         opening = v1.schedule(day)["opening"].date()
         days, opens = inputs.mark_days(past), data["opens"]
-        again = inputs.actions_from(audit["prices"], audit["events"], days, opening, opens)
+        again = inputs.actions_from(audit["prices"], audit["events"], days, opening, opens, rules.counted(past))
         # Every holding must have been compared with its last price, or carry the reason why it could not be.
         skipped = inputs.unchecked(days, opens, again)
         compared = set(days)-set(skipped)
@@ -270,9 +275,17 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None):
     if not first <= started <= final:
         raise ValueError("Outside the window for recording opening prices. No request was made")
     reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, first, journal.clock, final)
-    opens, actions, found = inputs.opening_rows(day, history, reader, events, renamed)
-    audit = dict(reader.facts(), **found, started=started.isoformat(), finished=journal.clock().isoformat())
-    return journal.execute(day, opens, actions, source=source, audit=audit), found["revised"]
+    try:
+        opens, actions, found = inputs.opening_rows(day, history, reader, events, renamed)
+        audit = dict(reader.facts(), **found, started=started.isoformat(), finished=journal.clock().isoformat())
+        return journal.execute(day, opens, actions, source=source, audit=audit), found["revised"]
+    except (ValueError, OSError) as exc:  # Kept whether or not it is retried. The month stays open.
+        if reader.asked:
+            try:
+                journal.attempt(day, f"{type(exc).__name__}: {exc}", len(reader.asked), started)
+            except (ValueError, OSError, sqlite3.Error) as second:
+                exc.add_note(f"The failed attempt could not be saved either: {second}")
+        raise
 
 
 def rehearse(market=None):
@@ -358,10 +371,13 @@ def rehearse(market=None):
         clock["now"] = v1.schedule(feb)["opening"]
         refused("A late decision is refused, not backfilled", lambda: take_decision(journal, feb, stock_list(), market))
         journal.miss(feb, "deadline passed")
+        refused("A holding with no real price for over 60 days needs a written review", lambda: decide(mar))
+        journal.review(held[3], "Still halted. No date has been given for trading to resume", "Invented exchange notice, read on the day")
         refused("A large stock with one unexplained gap stops the ranking", lambda: decide(mar))
         decide(mar, {names[held[3]]: {str(session): dict(kind="full-day halt", source="invented halt notice", published=v1.schedule(jan)["opening"].isoformat())}})
         opening(mar)
-        checks.append(("Holdings carry through a missed month", len(journal.history()) == 7))
+        checks.append(("Holdings carry through a missed month", len(journal.history()) == 9))
+        checks.append(("A failed try at opening prices stays on the record", [e["day"] for e in journal.history() if e["kind"] == "attempt"] == [str(jan)]))
 
         clock["now"], asked = v1.schedule(apr)["ready"], len(market.log)
         refused("The April 2027 ranking is refused before any request", lambda: take_decision(journal, apr, stock_list(), market))

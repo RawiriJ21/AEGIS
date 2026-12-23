@@ -49,7 +49,7 @@ def report(history, checked):
         metrics=metrics, gaps={c: f"{10000*doc['difference'][c]:+.0f} bp" if done else None for c in CASES},
         path=[dict(day=e["session"], **{f"{b}.{c}": round(e["books"][f"{b}.{c}"]["value"], 6) for b in NAMES for c in CASES}) for e in done],
         stale=[dict(symbol=s["symbol"], since=s["last_price"], **{b: f"{s['weight'][b]:.2%}" for b in NAMES}) for s in checked["stale"]],
-        issues=[*doc.get("warnings", ()), *(f"Missed {m['day']} · {m['reason']}{' · planned' if m['planned'] else ''} · holdings carried" for m in doc.get("missed", ()))],
+        issues=[*doc.get("warnings", ()), *map(rules.missed, doc.get("missed", ()))],
         withheld=[("Range for the difference", doc["range"]["withheld"] if done else NONE_YET), ("Daily volatility", "Needs daily closing prices, which are not approved"),
                   ("Sharpe ratio", "Needs Treasury bill returns, which are not approved")],
         rehearsal=rehearsal and f"{rehearsal['passed']} of {rehearsal['total']} rehearsal checks passed in an invented market. This approves nothing.")
@@ -180,6 +180,11 @@ def page(doc):
             f'<body><div class="label">{LABEL}</div><main>{"".join(parts)}</main><script>{SCRIPT}</script></body></html>\n')
 
 
+def through_halt(history):
+    """The rehearsal up to its second rebalance, where a stock is halted."""
+    return history[:[n for n, e in enumerate(history) if e["kind"] == "rebalance"][1]+1]
+
+
 def fixtures():
     """{state: report} from the invented rehearsal and the invented stock list."""
     import identity_coverage
@@ -192,7 +197,7 @@ def fixtures():
         facts = dict(records=[None]*len(past), history=past, error=None, receipt="invented" if past else None, unaudited=0, compared="invented" if past else None)
         return report(past, readiness.build(facts, now, saved=saved, coverage=found, rehearsal=checks, invented=True))
     after = lambda past: rules.marks_window(v1.schedule(date.fromisoformat(past[-1]["day"])))[0]+timedelta(hours=1)
-    early = history[:4]                                        # Through the rebalance with a halted stock.
+    early = through_halt(history)
     return dict(blocked=make([], as_of, coverage), empty=make([], as_of-timedelta(days=3)), provisional=make(early, after(early)), reconciled=make(history, after(history)))
 
 

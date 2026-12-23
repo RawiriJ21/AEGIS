@@ -82,7 +82,7 @@ experiment ID, a pass mark set first and unseen dates.
 | Dividend | Hold it as cash from its date and reinvest at the next rebalance. Needs a dated record that agrees with the provider's adjusted prices |
 | Provider shows a split or payout with no dated record | Stop. Find the record within the five sessions, or log a miss |
 | Held stock has no opening price | Carry it at its last real price, with that date, age and weight shown. Do not trade it. Also show both books and the gap between them if it is worth nothing |
-| Carried for more than 60 days at the latest scheduled rebalance | The next decision is **blocked** until a written review is saved. It counts for one decision and changes no value |
+| Last real price more than 60 days before the decision date | The next decision is **blocked** until a written review is saved. It counts for one decision and changes no value |
 | The same payout recorded twice | Refused. One event a day for each share, and equal payouts must be at least 10 sessions apart |
 | Two securities pointing to one ticker | Refused until the old holder has a dated rename or event |
 | New pick has no opening price | Its 1% waits in cash. No replacement |
@@ -91,6 +91,10 @@ experiment ID, a pass mark set first and unseen dates.
 | Full-day halt | It counts as a day of zero volume, not as missing, with a provider record of no volume or a notice. The notice must say full-day halt or no trading, name its source and give the exact time it was published, before the inputs were captured. A halt for part of a day proves nothing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
 | Deadline missed | Log it and carry the holdings. Never backfill |
+| Decided, but opening prices could not be recorded | A failed try is saved by itself with its exact error. Only then may the miss be logged as "opening prices withheld" |
+| Decided, and no failed try is on record | The only reason accepted is "discretionary". Prices were already known by then, so these misses are counted and shown on their own |
+| The same payout reference in a later month | Refused, for every holding and every date. A holding that was still waiting for a price has had nothing added, so its events are entered again |
+| A newer close exists for a carried share | Show it beside the paper value with its own date. The paper value, its date and its zero-value case stay on the last real rebalance price |
 | Ranking needs an April 2026 price | Skip the month. Known in advance for 30 April 2027 |
 
 Each corporate action needs written evidence. A frozen decision is never replaced, and a miss can only be logged once the chance to trade has passed.
@@ -135,10 +139,16 @@ The formula, the 500, the 100, equal weights, monthly timing and costs are uncha
 | 4 | A spin-off stays as shares until it is sold at a real price | Thena: nobody was paid, so it cannot be cash | Not stated. An earlier draft 4 used cash |
 | 5 | An unpriced merger partner keeps the last real price and date | The date used to move forward without a new price | Date was reset |
 | 6 | At most 5% of either book may be unpriced, as well as five names | Five names can be more than 5% once prices move | Five names only |
-| 7 | Holdings carried over 60 days block the next decision until reviewed | A halt can hide a total loss | Warned after two rebalances |
-| 8 | A type needs evidence from the last 100 days and a company ID. A plain date is a US date. A check made on the later New Zealand date needs its exact time | Symbols get reused, and evidence must not come from the future | A name was enough |
+| 7 | Holdings with no real price for over 60 days, counted to the decision date, block that decision until reviewed | A halt can hide a total loss | Warned after two rebalances |
+| 8 | A type needs evidence from the last 100 days and a company ID. From 101 to 125 days it also needs dated proof that the ticker, issuer, company ID, security ID, share class and exchange are unchanged. A plain date is a US date. A check made on the later New Zealand date needs its exact time | Symbols get reused, and evidence must not come from the future | A name was enough |
 
-The 5%, 60 days and 100 days are judgement calls, not results from data. They should be agreed before the first decision.
+The 5%, 60 days, 100 days and 125 days are judgement calls, not results from data. They should be agreed before the first decision.
+
+**Evidence from 101 to 125 days old.** The SEC file for a quarter can appear too late for the next month-end. The stock list may
+then carry a `continuity` record for a symbol. It holds the six facts on two dates: one no later than the type evidence, one no
+earlier than the decision. Both must be the same and match the listing, with a source and an exact publication time before the
+list was made. Two dates cannot show a change that was reversed in between, so the source should report changes and not only
+two snapshots. Company matching itself keeps the 100-day limit. No source for these records has been chosen yet.
 
 **Two dividends close together.** A regular and a special dividend can share a day. Both are paid only when each has its own
 reference from the source and its own evidence. Without that they may be one payout recorded twice, so the month stops. The same

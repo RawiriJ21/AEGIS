@@ -277,12 +277,14 @@ class Trail(Case):
         with self.assertRaisesRegex(ValueError, "No further request"):
             pj.take_opening(slow, DEC, self.market, source="invented")
         self.assertGreater(len(self.market.log), asked)
-        names = {k for k, _ in self.j.history()[-1]["ranking"]}
-        times = iter([first, final+timedelta(seconds=1)])
+        decision, tried = self.j.history()
+        self.assertEqual((tried["kind"], tried["requests"]), ("attempt", len(self.market.log)-asked))   # The try itself is kept.
+        names = {k for k, _ in decision["ranking"]}
+        times = iter([final, final+timedelta(seconds=1)])
         slow = pj.Journal(self.root, lambda: next(times))
         with self.assertRaisesRegex(ValueError, "deadline passed"):
             slow.execute(DEC, {k: 10_000_000 for k in names}, {}, source="invented")
-        self.assertEqual(len(self.j.records()), 1)
+        self.assertEqual(len(self.j.records()), 2)
 
 
 class Checking(Case):
@@ -353,9 +355,9 @@ class Rehearsal(unittest.TestCase):
         with patch("socket.socket", side_effect=AssertionError("network")):
             checks, history = pj.rehearse()
         self.assertEqual([text for text, ok in checks if not ok], [])
-        self.assertEqual(len(checks), 16)
+        self.assertEqual(len(checks), 18)
         self.assertEqual([e["kind"] for e in history],
-                         ["decision", "rebalance"]*2+["missed"]+["decision", "rebalance", "missed", "decision", "rebalance"])
+                         ["decision", "rebalance", "decision", "attempt", "rebalance", "missed", "review", "decision", "rebalance", "missed", "decision", "rebalance"])
 
     def test_commands(self):
         with TemporaryDirectory() as folder:
