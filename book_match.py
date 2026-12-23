@@ -217,7 +217,7 @@ def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None,
         m.rebalance(plan, e, last, calc)
         calc = m.calc()
         # The paper record accepted these opening prices, so its result is what must be matched. They are listed, not hidden.
-        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if d["kind"] == "takeover" or e["marked"].get(d["into"] or d["security"]) == e["session"]}:
+        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if d["kind"] in ("takeover", "spin") or e["marked"].get(d["into"] or d["security"]) == e["session"]}:
             m.accept(large.values(), last, bool(closes))
             accepted += [{k: d[k] for k in ("security", "day", "move", "hint")} for d in large.values()]
             calc = m.calc()

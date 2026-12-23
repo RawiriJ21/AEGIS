@@ -563,14 +563,14 @@ class Records(Case):
         self.assertEqual(after(first, lambda d: self.put("takeover", d, security="BBB", each=4*M)), [("AAA", None, 100, 28)])
 
     def test_two_shares_that_became_one_are_both_checked(self):
-        for each, asked in ((0, []), (200, ["CCC"])):
-            with self.subTest(each=each):
+        for first, second, asked in ((0, 0, []), (0, 200, ["CCC"]), (200, 0, ["AAA"])):
+            with self.subTest(first=first, second=second):
                 self.setUp()
                 self.start()
                 self.order(0, "buy", "AAA", 10, 100)
                 self.order(0, "buy", "CCC", 10, 100, at="09:01")
-                self.put("merger", 1, security="AAA", into="BBB", ratio=[1, 1], each=0)
-                self.put("merger", 2, security="CCC", into="BBB", ratio=[1, 1], each=each*M)
+                self.put("merger", 1, security="AAA", into="BBB", ratio=[1, 1], each=first*M)
+                self.put("merger", 2, security="CCC", into="BBB", ratio=[1, 1], each=second*M)
                 self.close(3, BBB=100)
                 self.assertEqual([d["security"] for d in self.book(3)["doubts"]], asked)
 
@@ -625,6 +625,19 @@ class Records(Case):
                         again()
                     shares = self.book(6)["holdings"][name]["shares"]
                     self.assertEqual(self.book(6)["dividends"], 10+shares*F(each, M))
+
+    def test_rounding_goes_to_whole_cents_and_no_further(self):
+        for each, amount, same in ((333_333, F(M, 3), True), (330_000, F(M, 3), True), (300_000, F(M, 3), False), (M, F(4*M, 3), False), (M, F(M), True), (1_005_000, F(1_005_400), True), (1_010_000, F(1_005_000), True), (1_010_000, F(1_004_999), False)):
+            with self.subTest(each=each, amount=amount):
+                self.assertEqual(bl.restated(each, amount), same)
+
+    def test_the_buyers_own_payouts_are_kept_through_a_merger(self):
+        self.merged([10, 1])                                                                                   # Day 1. Both books hold BBB now.
+        self.put("dividend", 2, security="BBB", each=M)
+        self.order(2, "buy", "OLD", 1, 100)
+        self.put("merger", 3, security="OLD", into="BBB", ratio=[10, 1], each=0)
+        with self.assertRaisesRegex(ValueError, "recorded twice"):
+            self.put("dividend", 4, security="BBB", each=M)
 
     def test_restating_a_payout_never_changes_the_window_or_the_share(self):
         self.start()
@@ -712,14 +725,31 @@ class Records(Case):
         held()
         again(day=11)                                                                                          # Ten sessions on.
 
-    def test_the_first_price_after_a_spin_off_is_not_checked(self):
-        """A known limit. How the old value divides is not on record, so there is nothing to compare with."""
+    def test_a_spin_off_is_judged_by_what_both_shares_are_worth(self):
+        """How the old value divides is not on record, but the total is. A 72% loss used to pass here without a word."""
+        for ratio, old, new, worth, asked, noted in (([1, 1], 20, 8, 28, True, False), ([1, 1], 60, 40, 100, False, False), ([1, 4], 80, 80, 100, False, False), ([1, 1], 50, 10, 60, True, False), ([1, 1], 50, 11, 61, False, True), ([3, 1], 50, 40, 170, True, False), ([3, 1], 10, 53, 169, False, True)):
+            with self.subTest(ratio=ratio, old=old, new=new):
+                self.setUp()
+                self.hold(100)
+                spin = self.put("spin", 1, security="AAA", ratio=ratio, into="NEW")
+                self.close(1, AAA=old)
+                self.assertEqual((self.book(1)["doubts"], self.book(1)["checks"]), ((), ()))                    # Not before both have traded.
+                self.close(2, NEW=new, AAA=old)
+                b = self.book(2)
+                self.assertEqual((bool(b["doubts"]), bool(b["checks"]), b["complete"]), (asked, noted, not asked))
+                self.same(b, equity=5000+50*worth)
+                if asked:
+                    d, = b["doubts"]
+                    self.assertEqual((d["id"], d["about"], d["day"], d["before"], d["after"]), (spin, "AAA", DAYS[2], 100, worth))
+                    self.assertIn(f"AAA with its spin-off went from 100.00 to {worth:.2f}", bl.question(d))
+                    self.put("confirm", 2, security="AAA", of=spin)
+                    self.same(self.book(2), complete=True, doubts=())
+        self.setUp()
         self.hold(100)
         self.put("spin", 1, security="AAA", ratio=[1, 1], into="NEW")
-        self.close(1, AAA=20, NEW=8)
-        self.same(self.book(1), complete=True, doubts=(), equity=5000+50*28)
-        self.close(2, AAA=2, NEW=8)
-        self.assertFalse(self.book(2)["complete"])
+        self.put("split", 2, security="AAA", ratio=[2, 1])                                                     # 100 was one old share, now two of 30 and a new one of 40.
+        self.close(3, AAA=30, NEW=40)
+        self.same(self.book(3), complete=True, doubts=(), equity=10_000)
 
     def test_selling_at_the_odd_price_does_not_clear_the_doubt(self):
         self.start("other")
@@ -860,7 +890,7 @@ class RandomBooks(unittest.TestCase):
                 books = bl.Calculation(log).days[DAYS[5]]
                 # The generator does not make merger terms fair, so any of them can be questioned. Nothing else is.
                 for d in {d["id"]: d for b in books.values() for d in b["doubts"]}.values():
-                    self.assertIn(d["security"], {e["security"] for e in log if e["kind"] in ("merger", "takeover")})
+                    self.assertIn(d["security"], {e["security"] for e in log if e["kind"] in ("merger", "takeover", "spin")})
                     log = bl.add(log, dict(id="C-"+d["id"], kind="confirm", day=d["day"], recorded=DAYS[5], evidence="invented check", security=d["about"], of=d["id"]))
                 books = bl.Calculation(log).days[DAYS[5]]
                 self.assertTrue(all(b["complete"] for b in books.values()))

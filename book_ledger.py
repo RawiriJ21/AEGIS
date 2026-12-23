@@ -161,6 +161,7 @@ class Calculation:
         self.acted, self.paid = set(), {}                    # (share, day) pairs that already had a company event, and payouts by share.
         self.refs = {}                                       # Each payout reference, whichever share it was for. A merger does not make it new.
         self.base, self.doubts = {}, {}                      # The price each share should be near, and moves nobody has explained.
+        self.spins = {}                                      # The spin-off behind each entry in `waiting`.
         self.terms = {}                                      # For a new share with no price yet, what each old share was worth and became.
         self.checks = {}                                     # Smaller moves that look like a split. Their prices count.
         self.confirmed = self._confirmations(log)
@@ -178,7 +179,7 @@ class Calculation:
 
     def _confirmations(self, log):
         """IDs of prices and merger terms a person has checked. A corrected one is a new fact and needs its own check."""
-        prices, found = {e["id"]: e for e in log if e["kind"] in ("price", "order", "merger", "takeover")}, set()
+        prices, found = {e["id"]: e for e in log if e["kind"] in ("price", "order", "merger", "takeover", "spin")}, set()
         for _, e in self.events:
             if e["kind"] == "confirm":
                 if e["of"] not in prices or prices[e["of"]]["security"] != e["security"]:
@@ -198,14 +199,14 @@ class Calculation:
         self._compare(e, self.base.get(e["security"]), price)
         self.base[e["security"]] = price
 
-    def _compare(self, e, base, worth, old=None, into=None):
+    def _compare(self, e, base, worth, old=None, into=None, day=None):
         """What one share was worth against all it is worth now, for everyone who holds it.
 
         In a merger `old` became `into`, and `worth` is the cash plus every new share. `about` is the share a confirmation must name.
         """
         holders = [n for n, b in self.books.items() if b.shares.get(e["security"])]
         if base and holders and e["id"] not in self.confirmed and e["id"] not in self.doubts:
-            found = dict(security=old or e["security"], into=into, day=e["day"], before=base, after=worth, books=holders, move=worth/base-1, kind=e["kind"], about=e["security"])
+            found = dict(security=old or e["security"], into=into, day=day or e["day"], before=base, after=worth, books=holders, move=worth/base-1, kind=e["kind"], about=e["security"])
             if not base*DOWN < worth < base*UP:
                 self.doubts[e["id"]] = dict(found, hint=like_split(worth/base, LARGE))
             elif hint := like_split(worth/base, SMALL):
@@ -224,9 +225,10 @@ class Calculation:
     def _holders(self, security):
         return [b for b in self.books.values() if b.shares.get(security)]
 
-    def _share_cost(self, new):
-        """Once both shares have traded, split the old cost by value."""
-        parent = self.waiting.pop(new)[0]
+    def _share_cost(self, new, today):
+        """Once both shares have traded, compare their joint value with the old price and split the old cost by value."""
+        parent, before, ratio, *_ = self.waiting.pop(new)
+        self._compare(self.spins.pop(new), before, self.last[parent][0]+ratio*self.last[new][0], day=today)
         for b in self.books.values():
             if part := b.part.pop(new, 0):
                 a, z = part*self.last[new][0], b.shares[parent]*self.last[parent][0]
@@ -400,6 +402,7 @@ class Calculation:
             if e["into"] in self.last:                       # An implied price would replace the real one for everyone who holds it.
                 raise ValueError(f"{e['into']} already has a price. Shares handed out in a company that already trades are not supported")
             self.waiting[e["into"]] = (old, self.last[old][0], ratio, self.last[old][1], e["day"])
+            self.spins[e["into"]] = e
             for b in holders:
                 b.part[e["into"]] = b.shares[old]*ratio
                 b.add(e["into"], b.part[e["into"]], Fraction(0))
@@ -422,7 +425,7 @@ class Calculation:
     # ---- statements
     def _end(self, day):
         for new in [n for n, (parent, *_, ex) in self.waiting.items() if self._traded(n, ex) and self._traded(parent, ex)]:
-            self._share_cost(new)
+            self._share_cost(new, day)
         self.days[day] = {name: self._statement(name, b, day) for name, b in self.books.items()}
 
     def _statement(self, name, b, day):
@@ -456,7 +459,7 @@ MONEY = ("cash", "incoming", "liabilities", "settled", "unsettled", "owed", "mar
 
 def question(d):
     """One unexplained move in plain words."""
-    what = f"{d['security']} became {d['into']} and" if d["into"] else f"{d['security']} was bought for cash and" if d["kind"] == "takeover" else d["security"]
+    what = f"{d['security']} became {d['into']} and" if d["into"] else f"{d['security']} was bought for cash and" if d["kind"] == "takeover" else f"{d['security']} with its spin-off" if d["kind"] == "spin" else d["security"]
     return f"{what} went from {float(d['before']):,.2f} to {float(d['after']):,.2f} on {d['day']} ({float(d['move']):+.1%})"+(f". That is close to a {d['hint']}" if d["hint"] else "")
 
 

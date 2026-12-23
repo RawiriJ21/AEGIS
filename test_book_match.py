@@ -193,6 +193,17 @@ class Matches(unittest.TestCase):
                 self.assertLess(got["worst"], bm.TOLERANCE)
                 self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
 
+    def test_terms_into_a_share_that_never_traded_are_listed_too(self):
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        for price, listed in ((10_000_000, []), (1_000_000, [("1", F(-9, 10))])):
+            opens = {k: v for k, v in make.opens(BUYER=price).items() if k != "1"}
+            history = [*h, make.execute(h, SECOND, opens, {"1": dict(into="BUYER", ratio=[1, 1], cash=0, evidence="invented")})]
+            with self.subTest(price=price):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+
     def test_a_cash_takeover_the_paper_record_used_is_listed_too(self):
         make = test_paper_spinoffs.Books()
         h = make.decided(SECOND)
