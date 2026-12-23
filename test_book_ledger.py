@@ -626,6 +626,30 @@ class Records(Case):
                     self.put("confirm", end, 5, security="AAA", of=about)
                     self.same(self.book(end), complete=True, doubts=())
 
+    def test_an_event_recorded_late_is_asked_again(self):
+        self.hold(100)
+        self.close(1, AAA=20)
+        quote = self.log[-1]["id"]
+        self.put("confirm", 1, 2, security="AAA", of=quote)
+        self.put("split", 1, 3, security="AAA", ratio=[2, 1])
+        self.assertEqual([(d["id"], d["before"]) for d in self.book(1)["doubts"]], [(quote, 50)])
+        self.put("confirm", 1, 4, security="AAA", of=quote)
+        self.same(self.book(1), complete=True, doubts=())
+
+    def test_a_split_of_the_buyer_before_the_merger_counts_too(self):
+        """The buyer already trades, so its last price is used, adjusted for its own split since."""
+        self.hold(100)
+        self.start("other")
+        self.order(0, "buy", "BBB", 1, 60, "other")
+        self.close(0, BBB=60)
+        split = self.put("split", 1, security="BBB", ratio=[2, 1])
+        deal = self.put("merger", 2, security="AAA", into="BBB", ratio=[1, 1], each=0)
+        self.assertEqual([(d["id"], d["after"]) for d in self.book(2)["doubts"]], [(deal, 30)])
+        self.put("confirm", 2, 3, security="AAA", of=deal)
+        self.same(self.book(2), doubts=())
+        self.put("split", 1, 4, security="BBB", ratio=[3, 1], replaces=split)
+        self.assertEqual([(d["id"], d["after"]) for d in self.book(2)["doubts"]], [(deal, 20)])
+
     def test_an_unrelated_event_does_not_ask_again(self):
         self.hold(100)
         self.close(1, AAA=20)
