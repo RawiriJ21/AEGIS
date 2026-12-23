@@ -233,12 +233,14 @@ class Tries(Case):
         self.take(FIRST)
         for blank in ("", "  ", None):
             self.assertIsNone(self.broken_try(source=blank))
-        for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.OURS), (ConnectionResetError("reset"), rules.PROVIDER), (TimeoutError(), rules.PROVIDER), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
-                             (feeds.FeedError("HTTP 408"), rules.PROVIDER), (feeds.FeedError("timeout while reading"), rules.PROVIDER), (feeds.FeedError("HTTP 401"), rules.OURS), (feeds.FeedError("HTTP 403"), rules.OURS),
+        decides = None
+        for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.OURS), (ConnectionResetError("reset"), rules.UNCLEAR), (TimeoutError(), rules.UNCLEAR), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
+                             (feeds.FeedError("HTTP 408"), rules.PROVIDER), (feeds.FeedError("timeout while reading"), rules.UNCLEAR), (feeds.FeedError("HTTP 401"), rules.OURS), (feeds.FeedError("HTTP 403"), rules.OURS),
                              (feeds.FeedError("HTTP 400"), rules.OURS), (feeds.FeedError("HTTP 422"), rules.OURS), (ValueError("Alpaca paper credentials denied"), rules.OURS), (PermissionError("keys"), rules.OURS), (FileNotFoundError("keys"), rules.OURS)):
             with self.subTest(error=error):
                 self.assertEqual(self.broken_try(error), cause)
-                self.assertEqual(self.withheld(), cause != rules.OURS)   # The latest try decides, whatever came before.
+                decides = decides if cause == rules.UNCLEAR else cause
+                self.assertEqual(self.withheld(), decides == rules.PROVIDER)   # The latest try that shows anything decides, whatever came before.
         for bad in ({"bars": 3}, {"bars": {"NOPE": []}}, {"bars": {}, "next_page_token": 5}):
             with self.subTest(bad=bad):
                 self.assertEqual(self.broken_try(send=lambda *_: json.dumps(bad).encode()), rules.PROVIDER)
