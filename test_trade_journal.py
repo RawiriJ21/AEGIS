@@ -165,6 +165,21 @@ class Reports(Case):
         self.assertEqual((s["total"], s["known"], s["missing"], s["avoided"], s["missed"]), (2, 1, 1, 1, 0))
         self.assertAlmostEqual(s["value"], 109.95)
 
+    def test_every_skip_is_in_exactly_one_group(self):
+        self.begin()
+        self.finish(self.add("abstain", symbol="MSFT"), out="99")
+        for symbol, facts in (("AAA", dict(result="no_entry")), ("BBB", dict(result="unknown", doubt="payoff")),
+                              ("CCC", dict(result="unknown", doubt="participation")), ("DDD", None), ("EEE", dict(result="unknown", doubt="payoff"))):
+            key = self.add("abstain", symbol=symbol)
+            if facts:
+                self.journal.result(key, dict(facts, reason="invented"))
+            if symbol == "EEE":                                  # Settled later, so it moves from unknown to known.
+                self.finish(key, out="102")
+        s = self.report()["groups"]["on_time"]["skipped"]
+        self.assertEqual([s[k] for k in ("total", "known", "no_entry", "unknown", "missing")], [6, 2, 1, 2, 1])
+        self.assertEqual(s["known"]+s["no_entry"]+s["unknown"]+s["missing"], s["total"])
+        self.assertIn("Skipped 6 · result known 2 · would not have filled 1 · unknown 2 · not recorded 1", self.main("report")[1])
+
     def test_late_entries_never_mix_with_the_rest(self):
         self.begin()
         self.finish(self.add())

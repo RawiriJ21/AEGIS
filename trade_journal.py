@@ -1,5 +1,6 @@
 """Private journal of your own trades and skips. Reasons first, results later. Places no orders and fetches nothing."""
 import argparse
+from collections import Counter
 from datetime import datetime, time, timezone
 from fractions import Fraction
 import hashlib
@@ -205,7 +206,10 @@ def report(records):
         passed = [r for r in mine if r["state"] == "abstained"]
         known = [(r["decision"], shadows[r["id"]]) for r in passed if shadows.get(r["id"], {}).get("result") == "traded"]
         nets = _nets(known, payoffs.COSTS)
-        group["skipped"] = dict(total=len(passed), known=len(known), missing=sum(r["id"] not in shadows for r in passed),
+        results = Counter(shadows.get(r["id"], {}).get("result", "missing") for r in passed)
+        if not set(results) <= {"traded", "missing", "unknown", "no_entry"}:
+            raise ValueError("A skipped trade has an unexpected result")
+        group["skipped"] = dict(total=len(passed), known=results["traded"], missing=results["missing"], unknown=results["unknown"], no_entry=results["no_entry"],
                                 avoided=sum(x < 0 for _, x in nets), avoided_bp=-sum(x for _, x in nets if x < 0),
                                 missed=sum(x > 0 for _, x in nets), missed_bp=sum(x for _, x in nets if x > 0),
                                 value=-payoffs.summary(payoffs.by_date(nets))["expectancy"] if nets else None)
@@ -237,7 +241,7 @@ def terminal(doc):
         if reason:
             print(f"Range withheld · {reason}")
         s = g["skipped"]
-        print(f"Skipped {s['total']} · result known for {s['known']}, missing for {s['missing']}")
+        print(f"Skipped {s['total']} · result known {s['known']} · would not have filled {s['no_entry']} · unknown {s['unknown']} · not recorded {s['missing']}")
         if s["known"]:
             print(f"  Losses avoided {s['avoided']} ({_bp(s['avoided_bp'])} bp) · gains missed {s['missed']} ({_bp(s['missed_bp'])} bp) · "
                   f"skipping was worth {_bp(s['value'])} bp on average, by date")
