@@ -20,7 +20,7 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Stages A, B and [C](CONSOLIDATION.md#stage-c-merged) of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stage D is on hold and [prepared for review](CONSOLIDATION.md#stage-d-prepared-for-review). It needs Rawiri's approval, and Thena's check of [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (T40) first. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
+| **Now** | Consolidation | Stages A, B and [C](CONSOLIDATION.md#stage-c-merged) of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stage D is [ready](CONSOLIDATION.md#stage-d-prepared-for-review). Thena has checked it (T40). It needs Rawiri's approval, then [#69](https://github.com/RawiriJ21/AEGIS/pull/69) and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) need theirs, in that order | Tests pass after each step |
 | First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
@@ -117,7 +117,11 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   A research score ranks candidates. The suggested 92 and 79 figures are
   aspirations only.
   - **Design proposed** in [#72](https://github.com/RawiriJ21/AEGIS/pull/72), asked for by Rawiri on 23 December 2026. Thena reviewed
-    it on 24 December (T37) and accepts its five recommendations, subject to coverage. Counts corrected (T41). Nothing is built and no model is trained.
+    it on 24 December (T37) and accepts its five recommendations, subject to coverage. She reproduced the corrected counts and coverage (T41). Nothing is built and no model is trained.
+  - **Eight blocks are needed but not enough.** With year-long conditions, 35.5% of generated tests saw an
+    improvement that was not there. A persistence assessment is designed and not run (T43).
+  - **Decided by Thena, 24 December 2026:** a predictive loss filter needs the whole validated range of net
+    expected value above zero, and a positive benefit over no filter after costs and winners given up.
   - Setup quality, probability and expected value stay apart. Withholding a
     probability never blocks a trade. No new cut-offs are proposed.
   - Required: a positive paired Brier improvement, a valid base for any ratio, forecasts that
@@ -218,6 +222,8 @@ reserve closed independently. Do not share credentials or vendor archives.
   CFD model. An unexplained difference blocks the whole account, and AEGIS never sells holdings by itself.
   Costs, conversion, funding and slippage stay apart for each broker. Every order needs
   its own approval by a person. Real orders are not planned.
+  Added by Thena on 24 December 2026 (T42): evidence for every link between a trade placed by hand and
+  its recommendation, replacement tickets under one intention, and no unexpected or unknown permission.
 - [ ] **R7 · Long-term portfolio.** Use exported Sharesies and Tiger files for value, mix,
   currency, dividends and fees. Never trade there, and never mix them with strategy results.
 

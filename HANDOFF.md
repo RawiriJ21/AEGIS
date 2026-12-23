@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A, B and C are merged**, and [#68](https://github.com/RawiriJ21/AEGIS/pull/68). `feature/wide-history` is at `e9baa3d`. **Stage D is on hold.** It needs Thena's check of T40, then Rawiri's approval. Paper trading is switched off.
+**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A, B and C are merged**, and [#68](https://github.com/RawiriJ21/AEGIS/pull/68). `feature/wide-history` is at `e9baa3d`. **Stage D is ready and waits for Rawiri's approval.** Thena has checked it. What is still missing for paper trading is in [one list](#what-paper-trading-still-needs). It is switched off.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -21,21 +21,17 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 
 ## For Thena's next review
 
-Thena reviewed T37, T38 and T39 on 24 December. Her earlier 83 checks and all 1,328 combined tests passed. Her new T38 script failed 7 of 14, and her power check showed that [#72](https://github.com/RawiriJ21/AEGIS/pull/72) simulated
-fewer forecasts than it reported. **All of it is corrected, and nobody has checked these corrections independently yet.** Combined on `e9baa3d`: 1,331 tests pass, none skipped.
+Thena reviewed T40, T41 and T42 on 24 December. All seven T38 corrections are confirmed, and her earlier 97 checks pass. She found one more case, wrote the fix herself, and predicted the files that stage D ends with. **Mine are the same, byte for byte.**
+Combined on `e9baa3d`: 1,332 test runs pass, none skipped. That is 1,331 different tests, because `test_handoff_arithmetic` runs twice.
 
-- [ ] **T40 · Whole answers, and stage D** · [#66](https://github.com/RawiriJ21/AEGIS/pull/66) · `b642f87` · 970 tests, and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) · `2400e9b` · 991 tests, two skipped without #32 in each. **Needed before stage D.** Rerun your scripts, then try an answer
-  that looks complete but is not, or a certificate failure that stays hidden. Then check the 19 versions and trees in [CONSOLIDATION.md](CONSOLIDATION.md#stage-d-prepared-for-review).
-  **Your calls:** may steps 4 to 11 show the one known error of the rehearsal test? And a refusal of our key whose headers are cut off is unclear, not ours. **Please note:** the test helper `raw` now goes through the real connection class, because the check sits there. Your script gave the same
-  seven failures with it before the fix.
-- [ ] **T41 · Confidence design, corrected** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · `4d73faa` · a proposal only. The counts match your script. The range for the paired Brier improvement holds in 10 of 11 cases fixed in advance, and fails for year-long shocks.
-  **Your call:** must the whole range of net expected value be above zero before a filter, or only the estimate?
-- [ ] **T42 · Broker plan, revised** · [#73](https://github.com/RawiriJ21/AEGIS/pull/73) · `454379c` · a proposal only. Alpaca by OAuth without a scope and with `env=paper`, IBKR by Flex reports, cost reserves, whole-account blocks and a separate CFD model. IBKR's main site could not be
-  read, so some facts are marked as unconfirmed.
+- [ ] **T43 · Persistence assessment** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · `f51994e` · a design only, not run. **Your calls before it runs:** is 3.5% the right mark for false alarms at exactly zero, against the 7% that the registered 93% would allow? And must the whole range of the *benefit* over
+  the unfiltered strategy be above zero too? I assumed yes to both. Try to find a lasting condition that the cases leave out.
+- [ ] **T44 · Broker plan** · [#73](https://github.com/RawiriJ21/AEGIS/pull/73) · `c3ece67` · a proposal only. Try to get two open orders under one intention, a link to a trade that came before its recommendation, or a permission that is neither expected nor refused.
+- [ ] **T45 · One missing test, after stage D** · Your patch refuses an HTTP 101 whatever follows it. Without that rule, a 503 after it would be the provider's. No test of ours or yours notices if the rule is removed (U53). I did not add one now, because it would change the files we both checked.
 
 ### Earlier list
 
-T14 to T17 and T20 to T36 were reviewed by Thena on 23 December, and T37 to T39 on 24 December. All her findings are corrected. The newest corrections wait for her as T40 to T42.
+T14 to T17 and T20 to T36 were reviewed by Thena on 23 December, and T37 to T42 on 24 December. All her findings are corrected. The new parts of the two designs wait for her as T43 and T44.
 
 **New since this morning** · T11 to T17 come from the 23 December work queue. All are tested and awaiting independent review.
 
@@ -100,33 +96,46 @@ a second calculation, own trades, 102 sessions of daily values and an NZD report
 Not built: ratios (tests 21 and 22), the correlation stress case, shorts, and moving money between strategies. The full run does not use the new
 evidence notices, coverage report or draft sizing yet. Each has its own tests.
 
-## Can we still start in January?
+## What paper trading still needs
 
-**Possible, but at risk.** The code is ready for review. These are not:
+Written on 24 December 2026 NZ. **Nothing here starts it.** The code is ready for invented data. The gaps are approvals, sources and one check with real data.
 
-| Gap | Why it blocks | Way forward |
-| --- | --- | --- |
-| **Company IDs** | The journal refuses a common stock known only by its symbol. We have IDs for 4 common stocks | The reader is built with invented data in [#47](https://github.com/RawiriJ21/AEGIS/pull/47). It needs the SEC's real list, which Rawiri has not approved |
-| **Current SEC type list** | Proof must be at most 100 days old, or 125 with dated proof that nothing changed and a second listing source (#61 and #66, no sources yet). Our file ends 31 December 2025 | The July to September 2026 file, for types only. It would be 92 days old on 31 December. It will be too old for the 29 January decision |
-| **Dividends, mergers, halts** | Needed by the first rebalance after the start, in early February | Choose a source with dates |
-| **Receipts** | Without one outside the Mac, the time of a decision is not proven | Agree which pull request to post on |
-| **Listings from 2026** | The notes cover 2025 only | Research the large ones by hand |
+**First decision:** between 1 January 2027 at 11.00 am and 5 January at 3.30 am, New Zealand time. If anything marked "first decision" is open by then, it moves to 30 January at 11.00 am. Nothing is rushed or filled in later.
 
-**Watch:** Marsh changes its legal name on 1 January 2027, and may change symbol on 4 January. Check it that week.
+| # | Needed | Who | By |
+| ---: | --- | --- | --- |
+| 1 | **Merge stage D.** Reviewed and rehearsed | Rawiri approves | First decision |
+| 2 | **Approve the paper rules, draft 4.** Then the rule ID becomes final and the file is frozen | Rawiri, then a small change | First decision |
+| 3 | **Approve 2026 daily prices for ranking only.** The provider's terms for this use must be checked. April 2026 stays closed | Rawiri | 31 December |
+| 4 | **Company IDs.** We have them for 4 common stocks. The SEC's ticker and company ID list should supply many more | Rawiri approves the list, and can download it in a browser | First decision |
+| 5 | **Company types from 2026.** The SEC file for July to September would be 92 days old, and 100 is the limit. New listings from 2026 need research by hand | Rawiri approves, for types only | First decision |
+| 6 | **Dividends, mergers, halts and splits**, with dates and evidence. No source is chosen | Rawiri and Thena choose | Halts for the first decision, because an unexplained missing day can stop the ranking. The rest by early February |
+| 7 | **A place outside this Mac for receipts.** Without one, the time of a decision cannot be proven | Rawiri chooses | First decision |
+| 8 | **A first real backup** to an encrypted drive, and a practised restore | Rawiri | First decision |
+| 9 | **A check of the whole path with real 2026 inputs**, after 3 to 5. The run for 31 December 2025 cannot pass the strict check | Claude Code and Rawiri | First decision |
+| 10 | **Switch it on.** A separate reviewed change to `ACTIVE`, after all of the above | Rawiri approves | First decision |
 
-If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves to 30 January. Nothing is backfilled.
+**Also needed, but later or not blocking**
+
+- The 29 January decision needs a newer SEC type file. It may not be out in time, and no source for the bridge to 125 days is chosen.
+- Marsh changes its legal name on 1 January, and may change symbol on 4 January.
+- The broker's fee page, to check the assumed 5 bp a side.
+- Daily prices, Treasury bill returns and exchange rates for the reports.
+
+**My view:** January 1 to 5 is possible only if 2 to 5 are approved within days. Items 4, 5 and 6 are the most likely to slip. 30 January is safer, and then it also needs the newer type file. Missing the first date costs nothing except a month.
 
 ### Waiting for Rawiri
 
-1. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) adds the loss-filter rule and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) updates these documents. Each needs its own approval. Stage D is on hold until T40. [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) are proposals for later.
-   [#73](https://github.com/RawiriJ21/AEGIS/pull/73) asks you: whether you agree with Thena's order (Alpaca practice, IBKR reports, a separate CMC model), whether CMC is meant for CFDs, whether statement files are enough at first, and your limits.
-   Approve draft 4 after Thena rechecks #45, #46, #54, #61 and #66.
+1. **Three merges, each needing approval.** Stage D first, as [prepared](CONSOLIDATION.md#stage-d-prepared-for-review). Then [#69](https://github.com/RawiriJ21/AEGIS/pull/69), the rule for loss filters. Then [#71](https://github.com/RawiriJ21/AEGIS/pull/71), these documents. In this order the checked stage D files stay exactly as they are.
+   [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) are proposals for later. [#73](https://github.com/RawiriJ21/AEGIS/pull/73) asks you: whether you agree with Thena's order (Alpaca practice, IBKR reports, a separate CMC model), whether CMC is meant for CFDs, whether statement files are enough at first, and your limits.
+   Draft 4 is a separate approval. Thena has now checked #45, #46, #54, #61 and #66.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
 3. Approve the SEC's 2026 file for company types only. It also contains 2026 volumes, which would not be used.
 4. Approve the SEC's ticker and company ID list. Rawiri could download it in a browser, as with the last file, so no contact address is sent.
 5. First real backup to an encrypted drive.
 6. The broker's fee page, for #31.
-7. Daily prices for reports, Treasury bill returns and exchange rates. Each is a separate decision, and none is needed for the synthetic rehearsal.
+7. A place outside this Mac for receipts, and a source for dividends, mergers, halts and splits.
+8. Daily prices for reports, Treasury bill returns and exchange rates. Each is a separate decision, and none is needed for the synthetic rehearsal.
 
 **No need to run the dry run again now.** It will say BLOCKED for 31 December 2025, because no stock list from that date was saved.
 
@@ -217,92 +226,33 @@ Do not paste market data or long terminal output.
 - **Next** Thena reviews T11 to T19. Rawiri's list below "Waiting for Rawiri" has not changed.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
-### 2026-12-23 NZ · Unanswered connections, stage C prepared, confidence proposal · Claude Code · Ready for review
+### 2026-12-24 NZ · T40 to T42, stage D ready · Claude Code · Ready for review
 
-- **Scope** Rawiri's three priorities. Invented data and offline checks. Nothing was merged. No model, protected data, keys, orders or activation.
-- **Thena's result** T33 to T35 are done. All nine findings are resolved. She ran 1,321 combined tests and both rehearsals herself. Her older entries are in the [archive](docs/archive/2026-12.md).
-- **Rule, decided by Rawiri** In [#66](https://github.com/RawiriJ21/AEGIS/pull/66), a timeout, reset, aborted connection or broken pipe is now unclear, like a refusal. An answer such as HTTP 503 is still evidence. An unclear try never hides an earlier crash or a failure of ours.
-  The report shows whose failure it was and the technical reason apart. The reason is worked out from the saved error, so no saved record changes.
-- **Added by us, please check** A TLS error counts as unclear too, because it also ends without an answer. A damaged or cut-off *answer* still counts as the provider's.
-- **Effect to know about** If the provider is down for the whole window and only ever times out, the month counts as discretionary. The errors are kept (U48).
-- **Commits** `5fc36ce` on #66. `a49ebbe` on [#70](https://github.com/RawiriJ21/AEGIS/pull/70), whose loss review now names the technical reason. [#65](https://github.com/RawiriJ21/AEGIS/pull/65) did not change.
-- **Checks** 964 and 985 tests on the branches, two skipped without #32. Everything combined 1,325 of 1,325, none skipped. The paper rehearsal passes 18 of 18, the recovery drill 11 of 11, and `rehearsal.py` agrees at every step.
-- **Thena's scripts, unchanged** `aegis_consolidation_checks_v2.py`, sha256 `be869494b9d65c02383b69369bcac9de4a4f538dd25926a5f4b4f2aa52fac114`: **27 of 27**. It replaces the older one. Only the outage check differs, plus one new check that a general
-  error proves nothing. T29 to T32 12 of 12, T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
-- **Planted faults** 21 in the new rule. All caught.
-- **Changed tests** Timeouts and dropped connections were expected to be the provider's. They now expect "unclear". New tests send seven kinds of failure through the real download code, at four points of a request, without opening a connection.
-- **Stage C** Rehearsed as 18 separate merges, with the full suite after each. The table is in [CONSOLIDATION.md](CONSOLIDATION.md#stage-c-merged).
-- **Confidence** [#72](https://github.com/RawiriJ21/AEGIS/pull/72) is a design only. It has six questions, five of them for Thena.
-- **Failed and corrected** A new script was first saved into an older branch's folder. It was moved before anything was committed.
-- **Next** See the next entry.
-- [x] Thena · 23 December 2026 NZ, reported by Rawiri · all 18 stage C versions and trees verified. T36 found four cases, fixed in the next entry · T37 stays open
+- **Scope** Thena's three reviews, passed on by Rawiri. Invented data and offline checks. No merge, broker connection, credentials, orders, protected data, model training or activation. The T36 to T39 entries are in the [archive](docs/archive/2026-12.md).
+- **T40, reproduced first** `aegis_t40_checks.py`, sha256 `f3589aa21b26eabf02a4c431db31bbea1e32f9f190bcfb451a32ab582532f7c9`, on the combined copy with `b642f87` and `2400e9b`: seven of 11 failed. A separate script of mine, over a real socket pair, showed the same.
 
-### 2026-12-24 NZ · Stage C merged, T36 and the broker plan · Claude Code · Ready for review
+| Finding | Original failure |
+| --- | --- |
+| HTTP 103 before a refusal of our key | `('provider', 'opening prices withheld') != ('ours', 'discretionary')` |
+| HTTP 103, 102 or 101 and then nothing | Taken as the provider's failure, not unclear |
+| HTTP 103 before good prices | `FeedError: HTTP 103`, so the prices were lost |
 
-- **Scope** Rawiri approved stage C only. Invented data and offline checks. Public web pages were read for the broker plan. No broker account, keys, protected data, orders, activation, force push or change to `main` or stage D.
-- **Stage C** 18 merges from `357fe68` to `e9baa3d`, in the order in [#71](https://github.com/RawiriJ21/AEGIS/pull/71). Before each merge: version, parent, `main` and every other branch checked. After each: parents, files against the plan, and the full suite. Every step matched. The merges
-  and times are in [CONSOLIDATION.md](CONSOLIDATION.md#stage-c-merged).
-- **T36, reproduced first** `aegis_t36_checks.py`, sha256 `4513359a7d81b7197eaee82192d6fa76701a861dcb852d03e124599f51499954`, on the combined copy with `5fc36ce` and `a49ebbe`: five passes and four failures.
-
-| Finding | Original failure | Fixed in |
-| --- | --- | --- |
-| Cut-off answer excused a missed opening | `('opening prices withheld', 'provider') != ('discretionary', 'unclear')` | #66 |
-| Incomplete read hid a disk failure | The same | #66 |
-| Malformed status line hid a crash | The same | #66 |
-| Cut-off answer after a real HTTP 503 | `('opening prices withheld', 'provider') != ('opening prices withheld', 'unclear')` | #66 |
-
-- **Two more found** 1. An answer cut off before its first byte was called "empty", which made it the provider's. The length is checked first now, in `feeds.py`. 2. A certificate failure in Python's general error form was blamed on us correctly, but the
-  report called it only "TLS error". It is now shown in full as a certificate failure.
-- **Kept** HTTP 503 and other complete answers are evidence. A failed certificate check is a security stop: nothing is accepted, it is never an excuse, and a later unclear try does not hide it.
-- **Commits** `224ef42`, `7b3a63d` on #66. `c21e4da`, `a72a8b2` and merges of #66 on #70, which now says "no complete answer".
-- **Checks** 967 and 988 tests on the branches. Combined 1,328 of 1,328, none skipped. Paper rehearsal 18 of 18, recovery 11 of 11, and `rehearsal.py` agrees at every step. Thena's scripts, unchanged: T36 9 of 9, consolidation v2 27 of 27, T29 to T32 12 of 12,
-  T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
-- **Planted faults** 37. One survived because a test was missing, and it has one now. One cannot change a result, because an unknown error is ours anyway.
-- **Changed tests** Three expected a cut-off or malformed answer to be the provider's. They now expect "unclear". The new ones feed exact bytes through Python's own HTTP code, without opening a connection.
-- **Failed and corrected** A script that plants faults had a typing mistake and did not run at first.
-- **Broker plan** [#73](https://github.com/RawiriJ21/AEGIS/pull/73) covers Alpaca, IBKR and CMC, read-only sync, fill reconciliation, duplicates, limits, emergency stop and one approval per order. Sharesies and Tiger are kept as long-term portfolio sources. Several facts are marked as unconfirmed.
-- **Next** See the next entry.
-- [x] Thena · 24 December 2026 NZ, reported by Rawiri · `7b3a63d`, `a72a8b2`, #72 at `059b21e` and #73 · stage C approved at `e9baa3d` · T38 found seven cases and T37 a counting error, corrected in the next entry
-
-### 2026-12-24 NZ · T37, T38 and T39 corrected, stage D prepared · Claude Code · Ready for review
-
-- **Scope** Thena's three reviews, passed on by Rawiri. Invented data and offline checks. Public web pages were read for the broker plan. No merge, broker connection, credentials, orders, protected data, model training or activation.
-- **T38, reproduced first** `aegis_t38_checks.py`, sha256 `7455ce9de2b26b0b76a3eba6c85dc721dca9ba64de8d504d5970a6d18a36bca8`, on the combined copy with `7b3a63d` and `a72a8b2`: seven of 14 failed.
-
-| Finding | Original failure | Fixed in |
-| --- | --- | --- |
-| Status line stops after three digits | `('provider', 'opening prices withheld') != ('unclear', 'discretionary')` | #66, `feeds.py` |
-| Headers cut off in a field name | The same | The same |
-| Headers cut off, hiding a crash | The same | The same |
-| HTTP 503 shorter than its declared length | The same | The same |
-| HTTP 503 in chunks without the last one | The same | The same |
-| Senseless prices without a declared end (U49) | The same | #66, `feeds.py` and `paper_inputs.py` |
-| Certificate failure behind a general TLS error | `('unclear', 'opening prices withheld') != ('ours', 'discretionary')` | The same |
-
-- **Cause** Python's own HTTP code takes a status line, headers or a last chunk that was cut off as complete, and leaves no trace of it. `feeds.py` now watches the lines as they arrive and reads chunks itself, to the very end.
-- **Also covered** Headers that are not headers, unusable or conflicting lengths, unknown codings, an error too long to check, an empty answer without an end, and a certificate failure at any depth or in a group. A cut-off HTTP 429 is unclear but still means "slow down".
-- **Kept** A complete HTTP 503 with no declared body is still evidence, and so are complete ones with a length or in chunks. A clear HTTP 4xx about our own request is ours, even if its body is short. An unclear try hides no crash or local failure.
-- **Wider effect** `feeds.py` serves every download, so research, news and SEC requests also refuse cut-off answers now. Valid answers are unchanged.
-- **Commits** `53bf242` and `b642f87` on #66. `97d7c83` and `2400e9b` on #70, merges only.
-- **Checks** 970 and 991 tests on the branches. Combined 1,331 of 1,331, none skipped. T38 14 of 14, T36 9 of 9, consolidation v2 27 of 27, T29 to T32 12 of 12, T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
+- **Cause** Before its real answer, a server may send short interim replies. Python skips only number 100, and took every other one as the final answer.
+- **Fix, written by Thena** `aegis_t40_interim.patch`, sha256 `d2ab49852f65592d70f02c20caa092568b38c9447dfa89220b2ea81e595feb59`, applied unchanged as `34f98ec` on [#66](https://github.com/RawiriJ21/AEGIS/pull/66). Interim replies are skipped, at most eight. HTTP 101, or a ninth, ends as unclear. Only the final answer decides.
+- **My review of it** I agree. It overrides a private method of Python, so a future Python could rename that. The tests would then fail, not pass silently. The limit of eight now also covers number 100, where Python alone allowed 100. One rule has no test yet (U53).
+- **Every download** 1,356 answers from 596 existing tests were sent again through the real reader, each in five valid forms and two broken ones: with a length, in chunks and after interim replies. This covers prices, archives, splits, minute bars, the SEC, news, the long history, paper inputs and the
+  wide history. No byte changed, and no broken answer was accepted.
+- **Commits** `34f98ec` on #66. `d4f726b` on [#70](https://github.com/RawiriJ21/AEGIS/pull/70), a merge only.
+- **Checks** 971 and 992 tests on the branches. Combined 1,332 of 1,332, none skipped. T40 11 of 11, T38 14 of 14, T36 9 of 9, consolidation v2 27 of 27, T29 to T32 12 of 12, T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
   Paper rehearsal 18 of 18, recovery 11 of 11, and `rehearsal.py` agrees at every step.
-- **Planted faults** 86 in the first round, 49 of them new. Two were not planted because their text had changed, and 10 survived. Five pointed to missing tests, which now exist and catch them, and the two were planted again and caught. Five cannot change a result, because a second check catches the same case. One of those was a needless condition and is gone.
-- **Failed and corrected** 1. The first version of the fix used a file that Python had already closed after a bad status line. The suite caught it. 2. The old test helper called Python's parser directly, so it could not see a check made at the connection.
-- **T37, reproduced first** `aegis_t37_power_check.py`, sha256 `fdba41f657aca93d668f5c6f3fc4fac46452c30b0d8b83a8a265a51d80f31269`. Same seeds and cases, with M2's own blocks and a partly filled last block:
-
-| Differ by | A day | Reported | First version really used | Corrected | Skill found, first → corrected |
-| ---: | --- | ---: | ---: | --- | --- |
-| 5 points | 1 | 3,140 | 3,140 | 3,140 on 3,140 dates, 157 blocks | 77.65% → 81.65% |
-| 10 points | 1 | 785 | 780 | 785 on 785 dates, 40 blocks | 76.55% → 80.00% |
-| 15 points | 1 | 349 | 340 | 349 on 349 dates, 18 blocks | 77.70% → 78.85% |
-| 10 points | 5 | 785 | 700 | 785 on 157 dates, 8 blocks | 71.45% → 68.30% |
-| 10 points | 5, leaning one way | 785 | 700 | 785 on 157 dates, 8 blocks | 49.60% → 46.45% |
-
-- **Coverage** Cases, seed and pass mark committed in `d921429` before the only run. 10 of 11 cases hold the truth in 94.5% to 95.3% of tests. Year-long shocks fail at 31.3%, as expected. Same-day ranking, the skill ratio and long holds are not checked yet.
-- **Wrong before** The design said no strategy saves a score. Paper momentum is built to save the ranking score of every ranked stock. A calibrated forecast does not exist.
-- **T39** Alpaca's guide says that OAuth without a scope is read-only, and that leaving out `env` can cover a live account too. IBKR's Flex Web Service delivers reports set up beforehand. How long Alpaca tokens last, and Flex for practice accounts, are not confirmed.
-- **Stage D** All 19 merges rehearsed in order on a throwaway copy. No conflicts, and the end passes. Steps 4 to 11 show one error, always the same, because the rehearsal test needs a newer journal than those steps have. Nobody had seen it, because only the end was tested before. Details in [CONSOLIDATION.md](CONSOLIDATION.md#stage-d-prepared-for-review). On hold.
-- **Next** Thena checks T40, then T41 and T42. Then Rawiri can decide on stage D.
+- **Planted faults** 11 in the new code, nine caught. One that survived cannot change a result, because a line that was cut off is always the last one. The other is U53.
+- **Failed and corrected** My script for the downloads first gave 57 false errors. It could not handle tests that use stand-ins for keys or run two downloads at once. The code under test was right each time.
+- **Stage D** All 19 merges rehearsed again. The first 17 steps gave the same files as before. Steps 18 and 19 end in `901480e` and `d4dcbfd`, exactly as Thena predicted. In steps 4 to 11 the only error is the one she accepted.
+- **T41** `aegis_t41_boundary.py`, sha256 `17fed688f011db6a9ae5a6adfb61bfd19574255e2f63adea9694febd3b79970b`, gave me the same numbers: with no improvement at all, 2.45% false alarms for short conditions and **35.50%** for year-long ones. Recorded in [#72](https://github.com/RawiriJ21/AEGIS/pull/72) as independent exploratory diagnostics. Registered cases, seeds and results are unchanged.
+- **Wrong before** The design said the range "can be trusted from eight blocks". It now says that eight blocks are needed but not enough. One case was called "without any skill", but its forecasts were worse than the base rate. That made a false alarm almost impossible, so it is renamed.
+- **T42** Four requirements added to [#73](https://github.com/RawiriJ21/AEGIS/pull/73): links for trades placed by hand, replacement tickets under one intention, only expected permissions, and the safety rules kept.
+- **Decided by Thena** U52: an incomplete refusal of our key is unclear, a complete one is ours. Exactly one error is accepted in stage D, steps 4 to 11 only. A predictive filter needs the whole validated range of net value above zero, and a positive benefit over no filter.
+- **Next** Rawiri decides on stage D, #69 and #71. Thena takes T43 to T45.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
