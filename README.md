@@ -56,6 +56,12 @@ something goes wrong. It is a draft that uses invented prices. It places no orde
 .venv/bin/python -B paper_rules.py --demo
 ```
 
+See the only dates a decision could ever ask for. This command requests nothing, and the real price provider is locked.
+
+```bash
+.venv/bin/python -B paper_inputs.py --plan 2026-12-31
+```
+
 ## Optional Alpaca paper account check
 
 Use [Alpaca paper trading](https://docs.alpaca.markets/us/docs/paper-trading) for a separate IEX daily snapshot.
