@@ -141,7 +141,7 @@ class Prices(Case):
         rows = {r["symbol"]: r for r in pi.ranking_rows(DEC, self.market.listings(), reader)}
         self.assertEqual(len(rows["AAB"]["raw"]), 59)
         self.assertEqual(rows["AAB"]["adjusted"], {})
-        self.assertEqual({(s, a) for s, _, a in reader.rejected}, {("AAB", "raw"), ("AAB", "all")})
+        self.assertEqual({(b["symbol"], b["adjustment"]) for b in reader.rejected}, {("AAB", "raw"), ("AAB", "all")})
 
 
 class Listings(Case):

@@ -65,8 +65,9 @@ def opening_plan(day, marked):
 
 class Reader:
     """`send(request, symbols, token)` returns one raw page. Requests outside `allowed` never reach it."""
-    def __init__(self, allowed, send, ready, clock):
-        self.allowed, self.send, self.ready, self.clock = frozenset(map(_safe, allowed)), send, ready, clock
+    def __init__(self, allowed, send, ready, clock, until=None):
+        self.allowed, self.send, self.ready, self.clock, self.until = frozenset(map(_safe, allowed)), send, ready, clock, until
+        self.asked = []  # Every group sent, kept for the audit trail.
         self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
         self.idle = set()  # (symbol, session) the provider reports with no trading at all.
 
@@ -87,6 +88,9 @@ class Reader:
     def _batch(self, request, symbols, found):
         token, seen = None, set()
         for _ in range(PAGES):
+            if self.until is not None and v1.check_time(self.clock()) >= self.until:
+                raise ValueError("The deadline has passed. No further request was made")
+            self.asked.append([request.adjustment, str(request.first), str(request.last), len(symbols), symbols[0]])
             try:
                 raw = self.send(request, symbols, token)
             except feeds.FeedError as exc:
@@ -146,11 +150,18 @@ class Reader:
             if min(values) < 1:
                 raise feeds.FeedError("price too small")
         except (KeyError, feeds.FeedError) as exc:
-            self.why["missing field" if isinstance(exc, KeyError) else str(exc)] += 1
+            reason = "missing field" if isinstance(exc, KeyError) else str(exc)
+            self.why[reason] += 1
             # Kept visible and treated as missing. Never repaired.
-            self.rejected.append((symbol, str(day), request.adjustment))
+            self.rejected.append(dict(symbol=symbol, session=str(day), adjustment=request.adjustment, reason=reason,
+                                      bar={k: str(bar[k])[:40] for k in ("o", "h", "l", "c", "v") if k in bar}))
             return
         rows[day] = (*values, int(volume))
+
+
+    def facts(self):
+        """What was asked for, refused or thrown away. Saved with the record it led to."""
+        return dict(asked=self.asked, refused=sorted(self.refused), rejected=self.rejected)
 
 
 class Alpaca:
