@@ -4,13 +4,13 @@
 **Stage D is not approved.** Rawiri decides it after Thena's check.
 
 Thena has checked the corrections five times on 23 December. Those from her review through #56 are in [#61](https://github.com/RawiriJ21/AEGIS/pull/61) (paper) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62) (ledger). Later ones are in [#65](https://github.com/RawiriJ21/AEGIS/pull/65) (ledger), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) (paper),
-[#67](https://github.com/RawiriJ21/AEGIS/pull/67) (backups, merged) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (loss review). Her checks gave 18, 9, 11 and 9 failures. All are fixed, and she has confirmed it. Her T36 script then found four more cases in #66. They are fixed and wait for her as T38.
+[#67](https://github.com/RawiriJ21/AEGIS/pull/67) (backups, merged) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (loss review). Her checks gave 18, 9, 11 and 9 failures. All are fixed, and she has confirmed it. Her T36 and T38 scripts then found four and seven more cases in #66. All are fixed. She has confirmed the first four. The seven wait for her as T40.
 
 ## Decisions for Rawiri
 
 | # | Question | Suggested | If nothing is decided |
 | ---: | --- | --- | --- |
-| 1 | Approve stage D, after Thena checks T38? | Not yet | The paper branches stay apart. Nothing is lost |
+| 1 | Approve stage D, after Thena checks T40? See the [exact sequence](#stage-d-prepared-for-review) | Not yet. It is on hold. The approval must also accept [one known error](#stage-d-prepared-for-review) in steps 4 to 11 | The paper branches stay apart. Nothing is lost |
 | 1b | Merge [#69](https://github.com/RawiriJ21/AEGIS/pull/69), documents only | Yes. It adds the rule for loss filters | That rule applies only once it is merged |
 | 2 | Evidence for a type may be up to 125 days old, with dated proof that nothing changed | Yes, once a source for that proof exists | The 100-day limit stands in practice, because no source is chosen |
 | 3 | Moves of -40% and +70% need an explanation, also for the total terms of a merger, takeover or spin-off | Yes, Thena recommends it. The two are about equal as growth, 0.60 and 1.70 | They stay a draft |
@@ -26,7 +26,7 @@ Stage A was tried at `d04a103`. Stage B was merged on 23 December and matches th
 | **A · Foundations** | #30 → #24 → #68 into #63, then #63 into #25, then #25 → #64 into #34, then #34 | 696 pass | **Merged.** #68 followed as `95495f8` |
 | **B · Standalone** | #20 → #22 → #23 → #15 → #31 → #32 → **#67** | **795 pass, none skipped** | **Merged** as `357fe68`. #31 stays without broker fees |
 | **C · Performance** | #26 → #27 → #28 → #29 → #33 → #43 → #44 → #48 → #49 → #50 → #51 → #52 → #53 → #56 → #58 → #60 → #62 → **#65** | **1,034 pass, 25 of them skipped until stage D** | **Merged** as `e9baa3d` |
-| **D · Paper** | #21 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #45 → #46 → #47 → #54 → #55 → #57 → #59 → #61 → **#66** → #70 | **1,328 pass, none skipped** | Thena checks T38 in #66 and #70, then Rawiri's approval. Merge all of it or none. Merging does not start paper trading |
+| **D · Paper** | #21 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #45 → #46 → #47 → #54 → #55 → #57 → #59 → #61 → **#66** → #70 | **1,331 pass, none skipped** | Thena checks T40 in #66 and #70, then Rawiri's approval. Merge all of it or none. Merging does not start paper trading |
 
 #7, #8 and `main` are not part of this. `main` is 168 commits behind and needs its own decision.
 
@@ -36,7 +36,7 @@ Stage A was tried at `d04a103`. Stage B was merged on 23 December and matches th
 2. Change its target to `feature/wide-history`, unless that is already the target. In stage A, #63 and #64 were the exception.
 3. Use **Create a merge commit**. Squash or rebase would give the commits new IDs, and later pull requests in the stack could then conflict or show old work again.
 4. Run `.venv/bin/python -B -m unittest` on the result. After stage D also run `rehearsal.py` and `paper_journal.py --rehearse`. `rehearsal.py` stops by design until both C and D are in.
-5. **Stop on any failure or conflict.** Undo with a new revert commit, never a force push. Do not delete branches until the stage is done.
+5. **Stop on any failure or conflict**, except the one named under stage D, if it is accepted. Undo with a new revert commit, never a force push. Do not delete branches until the stage is done.
 
 **GitHub will not check everything by itself.** #30 runs when a pull request is opened or gets a new commit. It does not run when only the target
 changes, or after a merge. So step 4 is still needed. Closing and reopening a pull request also starts the check. A follow-up could run it on every push to `feature/wide-history`.
@@ -71,6 +71,41 @@ the plan. No conflict, failure or unexpected change. All branches were kept. `ma
 
 Skipped tests need the paper branches. They run after stage D, and all pass on the full combined copy. The older remarks on #27 and #48 are fixed by #28 and by #60, #62 and #65.
 
+## Stage D, prepared for review
+
+**On hold. Nothing below is merged.** On 24 December 2026 NZ the 19 versions on GitHub were merged in order on a throwaway copy of `e9baa3d`, with the full suite after each. No conflicts. **Steps 4 to 11 have one known error**, explained below. The last tree is byte for byte
+the copy on which every other check ran. **Merge all 19 or none.** The older remarks on the earlier paper branches are fixed later in the same stage, up to #66 and #70.
+
+| Step | Pull request | Version | Files after it (tree) | Tests (skipped) |
+| ---: | --- | --- | --- | ---: |
+| 1 | [#21](https://github.com/RawiriJ21/AEGIS/pull/21) | `8a42e8f` | `a5265fa` | 1,044 (25) |
+| 2 | [#35](https://github.com/RawiriJ21/AEGIS/pull/35) | `3dfb09c` | `639e3e8` | 1,070 (25) |
+| 3 | [#36](https://github.com/RawiriJ21/AEGIS/pull/36) | `819dbb6` | `8fc4d11` | 1,085 (25) |
+| 4 | [#37](https://github.com/RawiriJ21/AEGIS/pull/37) | `fa4d232` | `42ae3fe` | 1,094 (20) · **one known error** |
+| 5 | [#38](https://github.com/RawiriJ21/AEGIS/pull/38) | `5b3d101` | `e2fae97` | 1,114 (20) · **one known error** |
+| 6 | [#39](https://github.com/RawiriJ21/AEGIS/pull/39) | `b6d4341` | `bcc6ea0` | 1,124 (20) · **one known error** |
+| 7 | [#40](https://github.com/RawiriJ21/AEGIS/pull/40) | `40d7f14` | `a5db36e` | 1,126 (20) · **one known error** |
+| 8 | [#41](https://github.com/RawiriJ21/AEGIS/pull/41) | `33f5c53` | `7a53d65` | 1,135 (20) · **one known error** |
+| 9 | [#42](https://github.com/RawiriJ21/AEGIS/pull/42) | `2f04932` | `8cd96a8` | 1,139 (20) · **one known error** |
+| 10 | [#45](https://github.com/RawiriJ21/AEGIS/pull/45) | `1acc5d9` | `5a86909` | 1,154 (20) · **one known error** |
+| 11 | [#46](https://github.com/RawiriJ21/AEGIS/pull/46) | `20e84b2` | `54dfd06` | 1,161 · **one known error** |
+| 12 | [#47](https://github.com/RawiriJ21/AEGIS/pull/47) | `0bdef05` | `37a5370` | 1,179 |
+| 13 | [#54](https://github.com/RawiriJ21/AEGIS/pull/54) | `02d1c44` | `a0a65ba` | 1,185 |
+| 14 | [#55](https://github.com/RawiriJ21/AEGIS/pull/55) | `2623566` | `ae23ff1` | 1,199 |
+| 15 | [#57](https://github.com/RawiriJ21/AEGIS/pull/57) | `0426f12` | `7e15f28` | 1,218 |
+| 16 | [#59](https://github.com/RawiriJ21/AEGIS/pull/59) | `9ccb436` | `d2ef3c3` | 1,225 |
+| 17 | [#61](https://github.com/RawiriJ21/AEGIS/pull/61) | `b30c4f1` | `b011bdb` | 1,246 |
+| 18 | [#66](https://github.com/RawiriJ21/AEGIS/pull/66) | `b642f87` | `f9b5a8e` | 1,310 |
+| 19 | [#70](https://github.com/RawiriJ21/AEGIS/pull/70) | `2400e9b` | `fdf2f83` | 1,331 |
+
+**The known error.** `rehearsal.py` arrived with stage C and needs the paper journal in the form that step 12 (#47) brings. From step 4 its test finds an older journal and stops, always with exactly this:
+`ERROR: setUpClass (test_rehearsal.Full)` · `TypeError: rehearse() takes 0 positional arguments but 1 was given`. Its five tests do not run until step 12, and all pass from then on. Earlier rehearsals of stage D tested only the end, so nobody
+had seen it. "Stop on any failure" would have halted a real merge at step 4. **Suggested:** accept exactly this one error in steps 4 to 11 only, and stop on anything else. Changing the test instead would alter the reviewed base.
+
+**Only #66 and #70 changed since Thena's last check.** The other 17 were part of the combined version she tested, and are unchanged. All 19 are drafts, and all but #21 need their target changed to `feature/wide-history` first.
+**After the last step** also run `rehearsal.py`, `paper_journal.py --rehearse` and `recovery_drill.py`. The tree changes if a document pull request is merged first, so the order must be fixed before approval.
+Merging does not start paper trading. `ACTIVE` stays off, and the provider lock, April reserve and draft rules stay as they are.
+
 ## What was corrected
 
 | From | Correction | Where |
@@ -101,6 +136,7 @@ Skipped tests need the paper branches. They run after stage D, and all pass on t
 | #70 | A pick that could not be traded at that opening is left out of the estimate and of the random comparison | #70, fourth check |
 | #66 | A timeout, reset, aborted connection, broken pipe or TLS error is unclear. The technical reason is reported apart | #66, #70, decided by Rawiri |
 | #66 | A cut-off answer, incomplete read or malformed status line is unclear too. A failed certificate check stays a security stop | #66, #70, Thena's T36 |
+| #66 | An answer is evidence only if its status, headers and any declared end arrived. Senseless prices without a declared end are unclear. A certificate failure is found anywhere behind an error | #66, #70, Thena's T38 |
 
 **Found on the way** · #60 stopped the paper comparison whenever a held share really fell 40% between rebalances. Fixed in #62.
 
@@ -157,8 +193,10 @@ Skipped tests need the paper branches. They run after stage D, and all pass on t
 | U46 | If a sector has no priced share in the 500, it is compared with the whole market | The review names the sector |
 | U47 | Two sources agreeing on an exchange code does not prove the share trades there. The list of five is provisional | A check when a listing source is chosen |
 | U48 | If the provider itself refuses or never answers for the whole window, nothing on record proves it | The month counts as discretionary. The errors are kept |
-| U49 | **Resolved in #66.** Timeouts, broken connections and cut-off answers are unclear. An answer sent without its length cannot be checked for completeness, so if it is cut off it shows as an invalid price response, which counts as the provider's | A question for Thena in T38 |
+| U49 | **Decided by Thena, 24 December.** Senseless prices are unclear if the answer never declared where it ends | None. Built in #66 |
 | U50 | A correction that changes only the evidence text also asks for a new confirmation | One extra question, never a missing one |
+| U51 | A complete HTTP 503 that declares no body still counts as the provider's, as before. Its body cannot be checked, because nothing says there is one | Thena kept this rule in T38 |
+| U52 | A refusal of our key (HTTP 401) whose headers are cut off is unclear, not ours. An earlier provider failure can then still excuse the month | A question for Thena in T40. The next try shows the real refusal |
 
 **Evidence and review**
 
@@ -166,7 +204,7 @@ Skipped tests need the paper branches. They run after stage D, and all pass on t
 | --- | --- | --- |
 | U23 | No figures are recorded for S02 and S03 | A replay from saved data, which needs its own request |
 | U24 | The figures for S04 to S06 come from Rawiri's handoff. Nobody has reproduced them | The same |
-| U25 | #57 to #62 were reviewed by Thena on 23 December, with findings, and all findings are resolved. The newest change in #66 and #70 has no independent review | Thena, T38 |
+| U25 | #57 to #62 were reviewed by Thena on 23 December, with findings, and all findings are resolved. The newest change in #66 and #70 has no independent review | Thena, T40 |
 | U26 | The separate simulator for the ledger did not cover mergers, spin-offs, corrections or withdrawals | A second simulator |
 | U27 | Every limit is a judgement: 5%, 60, 100 and 125 days, 40%, 70%, 2% | Agreement before the first decision, then no changes |
 | U28 | **No AEGIS strategy has a proven edge.** Momentum passed on published data before costs. Since 2000 its range includes zero | The forward paper test |

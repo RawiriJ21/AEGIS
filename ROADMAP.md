@@ -20,7 +20,7 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Stages A, B and [C](CONSOLIDATION.md#stage-c-merged) of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stage D needs Rawiri's approval, and Thena's check of [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (T38) first. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
+| **Now** | Consolidation | Stages A, B and [C](CONSOLIDATION.md#stage-c-merged) of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stage D is on hold and [prepared for review](CONSOLIDATION.md#stage-d-prepared-for-review). It needs Rawiri's approval, and Thena's check of [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (T40) first. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
 | First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
@@ -116,10 +116,15 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   calibrated probabilities. Until then report “No calibrated probability”.
   A research score ranks candidates. The suggested 92 and 79 figures are
   aspirations only.
-  - **Design proposed** in [#72](https://github.com/RawiriJ21/AEGIS/pull/72), asked for by Rawiri on 23 December 2026. Thena reviews
-    it after consolidation (T37). Nothing is built and no model is trained.
+  - **Design proposed** in [#72](https://github.com/RawiriJ21/AEGIS/pull/72), asked for by Rawiri on 23 December 2026. Thena reviewed
+    it on 24 December (T37) and accepts its five recommendations, subject to coverage. Counts corrected (T41). Nothing is built and no model is trained.
   - Setup quality, probability and expected value stay apart. Withholding a
     probability never blocks a trade. No new cut-offs are proposed.
+  - Required: a positive paired Brier improvement, a valid base for any ratio, forecasts that
+    cannot change after they are saved, same-day comparisons with real variation, expiry and
+    withdrawal fixed in advance, and positive net expected value before any filter.
+  - The paired improvement passes its coverage check, except when shocks last a year.
+    Same-day ranking, the ratio and long holds are still to be checked.
   - Monthly momentum would need over 11 years to train and test. A first
     calibration needs short holds and many candidates.
 
@@ -209,6 +214,8 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **R6 · Brokers, later.** Plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) for Alpaca, IBKR and CMC. Nothing is built or
   connected. Order of work: record formats and checks with invented data, statement files,
   read-only sync, fill reconciliation, then order tickets that Rawiri places in the broker's app.
+  Brokers in Thena's order: Alpaca practice account, IBKR reconciliation, then a separate CMC
+  CFD model. An unexplained difference blocks the whole account, and AEGIS never sells holdings by itself.
   Costs, conversion, funding and slippage stay apart for each broker. Every order needs
   its own approval by a person. Real orders are not planned.
 - [ ] **R7 · Long-term portfolio.** Use exported Sharesies and Tiger files for value, mix,
