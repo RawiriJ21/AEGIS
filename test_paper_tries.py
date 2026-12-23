@@ -477,6 +477,9 @@ class Whose(Tries):
                 error.__cause__ = cause
                 with self.subTest(said=said, cause=cause):
                     self.assertEqual(pi.blame(pi.told(error)), rules.OURS)
+        error = ValueError("Our own check failed")                           # The error itself decides, not a service message behind it.
+        error.__cause__ = TimeoutError("timed out")
+        self.assertEqual(pi.blame(pi.told(error)), rules.OURS)
 
     def test_errors_of_this_computer_are_ours(self):
         """Each one goes through the real `feeds.download`, so the words are the ones it really uses. No socket is opened."""
