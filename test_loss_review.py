@@ -269,6 +269,69 @@ class Judge(Month):
                 self.assertAlmostEqual(got, bought*(2+move)*5/10_000, 12)
 
 
+class Stuck(Month):
+    """Thena's fourth check of 23 December. An old holding without an opening price cannot be sold, so no skip could have avoided what came next."""
+    def carried(self, price=None, never=False):
+        """One pick without a price at the January opening. It is an old holding, or with `never` a new one that was never bought."""
+        self.setUp()
+        self.after({})
+        book = "momentum.original"
+        picks = [k for k, _ in self.h[2]["ranking"][:rules.PICKS]]
+        old = self.h[1]["books"][book]["holdings"]
+        k = next(i for i in picks if (i not in old) == never)
+        self.h = self.h[:3]
+        self.execute(JAN, {i: FLAT for i in self.needed() if i != k})
+        self.assertEqual((k in self.h[3]["books"][book]["stuck"], k in self.h[3]["books"][book]["holdings"]), (not never, not never))
+        self.decide(FEB)
+        moved = next(i for i in picks if i != k)
+        opens = {i: FLAT for i in self.needed()}
+        opens[moved] = FLAT*9//10
+        opens.pop(k, None)
+        self.execute(FEB, dict(opens, **({k: price} if price else {})))
+        self.assertEqual(self.h[4]["kind"], "decision")
+        return k, moved, self.h[3]["books"][book]["holdings"][moved], picks
+
+    def judged(self, ids):
+        late = self.h[4]
+        return lr.judge(self.h, dict(name="invented", reason="invented", frozen=self.h[1]["observed"],
+                                     skips={str(JAN): dict(made=self.h[2]["frozen"], ids=ids), str(FEB): dict(made=late["frozen"], ids=[])}))
+
+    def test_a_skip_that_could_change_nothing_is_not_measured(self):
+        for price, never in ((FLAT//2, False), (2*FLAT, False), (FLAT, False), (None, False), (FLAT//2, True), (2*FLAT, True)):
+            with self.subTest(price=price, never=never):
+                k, *_ = self.carried(price, never)
+                doc = self.judged([k])
+                self.assertEqual({doc[x] for x in ("avoided", "missed", "net", "random", "better_than_random", "largest_missed")} | set(doc["costs_saved_at_most"].values()), {None})
+                self.assertEqual([doc[x] for x in ("skipped", "untradeable", "unknown", "losses", "wins", "flat")], [1, 1, 0, 0, 0, 0])
+                self.assertEqual((doc["evidence"][:7], doc["enough"]), ("0 of 64", False))
+                out = StringIO()
+                with redirect_stdout(out):
+                    lr.verdict(doc)
+                self.assertIn("not tradeable at that opening, so a skip changes nothing · 1", out.getvalue())
+                self.assertIn("Not enough evidence for any estimate", out.getvalue())
+
+    def test_neither_side_of_the_comparison_counts_it(self):
+        """The random skips are drawn from the shares that could be traded, with the same average for each."""
+        for price in (FLAT//2, 2*FLAT):
+            with self.subTest(price=price):
+                k, moved, unit, picks = self.carried(price)
+                doc = self.judged([k, moved])
+                self.assertAlmostEqual(doc["net"], 0.1*unit, 12)
+                self.assertAlmostEqual(doc["random"], 0.1*unit/(len(picks)-1), 12)                               # 99 could be traded, and one of them fell 10%.
+                self.assertAlmostEqual(doc["costs_saved_at_most"]["original"], 1.9*unit*5/10_000, 12)
+                self.assertEqual([doc[x] for x in ("skipped", "untradeable", "unknown", "losses", "wins")], [2, 1, 0, 1, 0])
+                self.assertAlmostEqual(self.judged(picks)["better_than_random"], 0, 12)
+                self.assertNotEqual(lr.explain(self.h)["periods"][-1]["gains"][k], 0)                            # What the book really made is still explained.
+
+    def test_a_holding_that_gets_stuck_later_is_unknown_instead(self):
+        self.after({})
+        k = next(i for i, _ in self.h[2]["ranking"][:rules.PICKS])
+        self.decide(FEB)
+        self.execute(FEB, {i: FLAT for i in self.needed() if i != k})
+        doc = self.judged([k])
+        self.assertEqual([doc[x] for x in ("untradeable", "unknown", "net")], [0, 1, None])
+
+
 class Commands(unittest.TestCase):
     def run_it(self, *args):
         out, err = StringIO(), StringIO()

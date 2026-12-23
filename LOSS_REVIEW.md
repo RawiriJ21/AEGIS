@@ -36,7 +36,8 @@ each month would cost about 0.5% a year at 5 bp. Doubled costs make both twice a
 2. Each month, note which of the 100 picks it would skip, after the decision is frozen and before the opening. The paper test still buys all 100.
 3. `judge` shows losses avoided **and gains given up**, as counts and amounts, with the largest gain given up. It also compares the block with skipping as many picks at random. Blocking everything
    avoids every loss and scores zero here.
-4. If no skipped share had a price, there is no estimate. That is not the same as zero. Only months with a measured skip count.
+4. A pick that could not be traded at that opening is left out, on both sides of the comparison. An old holding without a price could not be sold, and a new
+   one was never bought, so a skip changes nothing. They are counted apart. If no skipped share is left with a price, there is no estimate. That is not the same as zero. Only months with a measured skip count.
 5. It stays off until there are 64 such monthly results and a range from the frozen test plan. Then Rawiri decides.
 
 64 months is more than five years. That is the honest price of one result a month. Rules that trade more often can be judged sooner, but trades on
@@ -46,7 +47,7 @@ the same day still count together. So the first blocks worth having are the ones
 
 - It describes one path. It does not say whether the strategy works, or what comes next.
 - The order matters: market first, then sector, then shares. Another order would divide the same total differently.
-- Sectors come from the newest saved label. A missing one shows as "Unknown".
+- Sectors are the ones saved with each decision. A missing one shows as "Unknown".
 - Results are seen at rebalances only. It cannot see a stop, a gap or a fall between them.
 - `judge` trusts the times it is given. A store that proves them, like the paper journal, is not built.
 - What a block would save in trading costs is shown beside the result, for normal and doubled costs, and is not added to it. It is the most possible: each
