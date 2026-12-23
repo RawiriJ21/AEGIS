@@ -12,7 +12,7 @@ workflow working before investing in a dashboard.
 
 **Start here if this is your only file.** Read the handoff and working agreement
 above. Fetch GitHub, check what has changed and pick a ready item. The last
-verified base for this work was `feature/wide-history` at `d04a103`. Check the
+verified base for this work was `feature/wide-history` at `d7ab037`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
 
@@ -20,7 +20,7 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Thena reviews [#61](https://github.com/RawiriJ21/AEGIS/pull/61) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62). Rawiri decides on stage A of the [merge plan](CONSOLIDATION.md#merge-plan) | No new features until the reviewed work is merged. Tests pass after each step |
+| **Now** | Consolidation | Thena rechecks [#65](https://github.com/RawiriJ21/AEGIS/pull/65), [#66](https://github.com/RawiriJ21/AEGIS/pull/66), [#67](https://github.com/RawiriJ21/AEGIS/pull/67) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Stage A of the [merge plan](CONSOLIDATION.md#merge-plan) is merged. [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and [#69](https://github.com/RawiriJ21/AEGIS/pull/69) wait for Rawiri, then stage B | Tests pass after each step |
 | First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
@@ -126,7 +126,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   60-session raw dollar volume and a $5 latest close. Rebalance the equal
   weight top 100 and equal weight 500 at the next regular open.
   Draft 3 is in [#35](https://github.com/RawiriJ21/AEGIS/pull/35). It covers takeovers, halts, new listings and
-  missed months. Draft 4 answers Thena's audit in [#42](https://github.com/RawiriJ21/AEGIS/pull/42), with her later findings fixed in [#45](https://github.com/RawiriJ21/AEGIS/pull/45) and [#61](https://github.com/RawiriJ21/AEGIS/pull/61). **Awaiting Rawiri's decision.** Suggested
+  missed months. Draft 4 answers Thena's audit in [#42](https://github.com/RawiriJ21/AEGIS/pull/42), with her later findings fixed in [#45](https://github.com/RawiriJ21/AEGIS/pull/45), [#61](https://github.com/RawiriJ21/AEGIS/pull/61) and [#66](https://github.com/RawiriJ21/AEGIS/pull/66). **Awaiting Rawiri's decision.** Suggested
   first decision is 1 January 2027 at 11 am to 5 January at 3.30 am NZDT if every
   check passes. Otherwise it is 30 January.
 - [ ] **P2 · Dated inputs.** Preserve roster provenance, stable share-class
@@ -146,7 +146,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   Check sector and issuer concentration before reporting.
   Paper cash, mergers and halts are fixed in [#39](https://github.com/RawiriJ21/AEGIS/pull/39). Spin-offs no longer create cash ([#46](https://github.com/RawiriJ21/AEGIS/pull/46)).
   The account ledger is in [#48](https://github.com/RawiriJ21/AEGIS/pull/48), and [#50](https://github.com/RawiriJ21/AEGIS/pull/50) uses it to work out the paper test a second time.
-  Price moves that no event explains are questioned in [#60](https://github.com/RawiriJ21/AEGIS/pull/60). Funding, turnover and whole statements are checked separately in [#62](https://github.com/RawiriJ21/AEGIS/pull/62).
+  Price moves that no event explains are questioned in [#60](https://github.com/RawiriJ21/AEGIS/pull/60). Funding, turnover and whole statements are checked separately in [#62](https://github.com/RawiriJ21/AEGIS/pull/62). Repeated payouts and the terms of mergers, takeovers and spin-offs are checked in [#65](https://github.com/RawiriJ21/AEGIS/pull/65). [#70](https://github.com/RawiriJ21/AEGIS/pull/70) explains where a result came from.
 - [ ] **P5 · Activate only after approval.** Complete an end-to-end offline
   rehearsal. Record the frozen version and Rawiri's permitted inputs. The
   draft's first possible decision window is 1 January 2027 at 11 am through
@@ -211,9 +211,14 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-YYYYMMDD-01 · Request · Why it matters · Acceptance check · Dependencies · Proposed / approved / deferred · Related task or PR
 ```
 
+**Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 are in [#69](https://github.com/RawiriJ21/AEGIS/pull/69).
+
+- [ ] I-20261223-05 · If AEGIS loses, say why, and block that pathway without hurting its other chances to find trades · A loss without a reason teaches nothing, and a hasty block can cost more than it saves · Every paper result is split into parts that add up. A block is judged only on later months, with the gains it gives up · Stage D · Approved 23 December 2026 · M3, P6 · First part built in [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Open: short trades with entries and exits, results by market condition, and a store that proves when a block was written down
+- [ ] I-20261223-06 · Repeat setups, entries and exits with costs, with confidence · A setup that cannot be repeated cannot be measured · The same inputs give the same trades, and costs are in every result · Thena revises the formula. A changed rule gets a new ID and its own forward test · Proposed 23 December 2026 · M, B4, P
+
 **Proposed by Claude Code, 22 December 2026.** Rawiri approved all six the same day.
 
-- [ ] I-20261222-01 · Run the offline tests on GitHub for every PR · A failing commit was pushed to #26 and nothing stopped it · A PR with a failing test shows a red check · No keys or data needed · Approved 22 December 2026 · All PRs · Built in [#30](https://github.com/RawiriJ21/AEGIS/pull/30). A passing run is shown. Reviewed with no findings. Tick after it is merged and a failing test has shown red
+- [ ] I-20261222-01 · Run the offline tests on GitHub for every PR · A failing commit was pushed to #26 and nothing stopped it · A PR with a failing test shows a red check · No keys or data needed · Approved 22 December 2026 · All PRs · Built in [#30](https://github.com/RawiriJ21/AEGIS/pull/30). A passing run is shown. Reviewed with no findings. Merged 23 December 2026. Tick after a failing test has shown red
 - [x] I-20261222-02 · One status command for data age, last backup and the next paper deadline · Every refresh is manual, so stale data is easy to miss · Reports each source's age offline and flags anything overdue · None · Approved 22 December 2026 · R3, P5 · Built in [#32](https://github.com/RawiriJ21/AEGIS/pull/32)
 - [ ] I-20261222-03 · Backup and tested restore of the private data folder · Only the journal has a backup task today · A restored copy matches every checksum · Rawiri picks an encrypted location · Approved 22 December 2026 · P3 · Built in [#32](https://github.com/RawiriJ21/AEGIS/pull/32). Tick after Rawiri's first real backup to an encrypted drive
 - [x] I-20261222-04 · Journal of Rawiri's own trading decisions, with reasons, costs and skips · It measures the decisions actually made · Entries feed the M1 ledger and are never edited after the outcome · M1 · Approved 22 December 2026 · R1 · Built in [#33](https://github.com/RawiriJ21/AEGIS/pull/33)
