@@ -105,10 +105,10 @@ def download(host, path, *, paper=None, sec_contact=None):
                 raise FeedError("unexpected compression")
             stage = "reading response"
             data = response.read(limit + 1)
+            if response.length and len(data) <= limit:  # First, so an answer cut off before its first byte is not called empty.
+                raise FeedError("truncated response")
             if len(data) > limit or not data:
                 raise FeedError("empty or oversized response")
-            if response.length:
-                raise FeedError("truncated response")
             return data
     except ssl.SSLCertVerificationError as exc:
         code = getattr(exc, "verify_code", None)

@@ -34,13 +34,15 @@ WITHHELD = "opening prices withheld"
 # Why a try at recording opening prices failed. The last one is about our own settings, events or timing, not the prices.
 PROVIDER, MISSING, OURS = "provider", "missing prices", "ours"
 NOT_SENT = "not sent"  # Time ran out before the first request could leave. It says nothing about the prices, so an earlier try still decides.
-UNCLEAR = "unclear"    # The connection ended without an answer, which looks the same from either side. Only another try that shows more can decide.
+UNCLEAR = "unclear"    # The connection ended without a complete answer, which looks the same from either side. Only another try that shows more can decide.
 # What `feeds` or Python says when no answer came. Then the technical reason, most exact first, for the report. It never decides anything.
-NO_ANSWER = re.compile(r"(?:FeedError|ProviderUnavailable): (?:timeout while|connection interrupted|connection refused|TLS error)"
-                       r"|(?:TimeoutError|ConnectionResetError|ConnectionAbortedError|ConnectionRefusedError|BrokenPipeError):")
+NO_ANSWER = re.compile(r"(?:FeedError|ProviderUnavailable): (?:timeout while|connection interrupted|connection refused|TLS error|truncated response|invalid or incomplete HTTP)"
+                       r"|(?:TimeoutError|ConnectionResetError|ConnectionAbortedError|ConnectionRefusedError|BrokenPipeError|IncompleteRead|BadStatusLine|RemoteDisconnected):")
 TECHNICAL = {"connection reset": "ConnectionResetError:", "connection aborted": "ConnectionAbortedError:", "broken pipe": "BrokenPipeError:",
              "closed without an answer": "RemoteDisconnected:", "connection refused": "ConnectionRefusedError:|connection refused",
-             "timeout": "TimeoutError:|timeout while", "TLS error": "TLS error"}
+             "timeout": "TimeoutError:|timeout while", "TLS error": "TLS error",
+             "incomplete read": "IncompleteRead:", "malformed status line": "BadStatusLine:", "truncated response": "truncated response",
+             "malformed answer": "invalid or incomplete HTTP"}
 CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT, UNCLEAR)
 SLACK = timedelta(minutes=5)  # A request sent just before the window closes may still be answered and saved after it.
 MISSES = {False: ("deadline passed", "inputs incomplete", DISCRETIONARY), True: (WITHHELD, DISCRETIONARY)}  # Before and after a decision.
@@ -248,8 +250,8 @@ def attempt(history, day, error, requests, started, now, cause=OURS):
 
 
 def technical(error):
-    """Why no answer came, from the saved words of an error, or None if the error says something else. Kept apart from whose failure it was."""
-    if not NO_ANSWER.match(error):
+    """Why no complete answer came, from the saved words of an error, or None if the error says something else. Kept apart from whose failure it was."""
+    if not NO_ANSWER.match(error) or "CERTIFICATE_VERIFY_FAILED" in error:  # A failed certificate check is a security stop. It is never unclear.
         return None
     return next((name for name, words in TECHNICAL.items() if re.search(words, error)), "connection interrupted")
 
@@ -277,7 +279,7 @@ def miss(history, day, reason, now):
 
     Prices are already known when a decided month is missed. "opening prices withheld" therefore needs a recorded
     attempt, and the latest one that shows whose failure it was must have failed because the prices could not be had. If it
-    failed on our side, the prices were there. A connection that ended without an answer shows nothing. In both cases the
+    failed on our side, the prices were there. A connection that ended without a complete answer shows nothing. In both cases the
     only honest reason is "discretionary", which is counted on its own.
     """
     w, plan, _ = _due(history, day)
@@ -296,7 +298,7 @@ def miss(history, day, reason, now):
     if reason == WITHHELD and not planned:
         shown = [e for e in tries if e["cause"] != UNCLEAR]
         if not shown:
-            raise ValueError(f"Every attempt for {day} ended without an answer, which does not show that the provider failed. Log it as {DISCRETIONARY}")
+            raise ValueError(f"Every attempt for {day} ended without a complete answer, which does not show that the provider failed. Log it as {DISCRETIONARY}")
         if shown[-1]["cause"] == OURS:
             raise ValueError(f"The last attempt for {day} failed on our side, not for want of prices. Log it as {DISCRETIONARY}")
     return dict(rule=RULE, kind="missed", day=str(day), planned=planned, logged=now.isoformat(), decided=plan is not None, attempts=len(tries),

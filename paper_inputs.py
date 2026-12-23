@@ -41,10 +41,10 @@ LOCAL = "|".join(str(getattr(errno, n)) for n in ("EPERM", "ENOENT", "EACCES", "
 OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" + LOCAL + r")\]|(?:PermissionError|FileNotFoundError|IsADirectoryError|NotADirectoryError|gaierror)\b)"
                        r"|denied|Blocked|TLS trust|TLS certificate")
 # The only words that make a failure the provider's. Anything else happened on this computer, or nobody knows, so it is never an excuse.
-# Each one describes an answer that came, such as HTTP 503. A connection that ended without one is in `paper_rules.NO_ANSWER`, because
+# Each one describes a complete answer, such as HTTP 503. A connection that ended without one is in `paper_rules.NO_ANSWER`, because
 # this Mac, its network or a firewall can cause it too. "network error" is in neither. `feeds` says it for whatever it does not recognise.
 SERVICE_FAULT = re.compile(r"(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited"
-                           r"|invalid or incomplete HTTP|unexpected compression|empty or oversized|truncated response|Invalid price response|Invalid page token|Page limit reached)")
+                           r"|unexpected compression|empty or oversized|Invalid price response|Invalid page token|Page limit reached)")
 MORE, DONE, REFUSED, FAILED, UNSENT = "more", "done", "refused", "failed", "unsent"  # How one request ended.
 
 
