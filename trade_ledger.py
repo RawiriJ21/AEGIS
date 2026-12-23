@@ -9,6 +9,7 @@ from aegis import NY
 import sessions
 
 SCHEMA = "aegis.trade-ledger.v1"
+SHADOW_SCHEMA = "aegis.shadow.v1"
 STAGES = ("generated", "inspected", "reserve", "forward")
 SIDES = ("long", "short")
 ACTIONS = ("enter", "abstain", "capacity")
@@ -124,15 +125,16 @@ def check_outcome(o, decision):
 class Ledger:
     """Append only. A decision never changes. Only an unknown outcome can be settled later."""
     def __init__(self, events=()):
-        self._events, self._decisions, self._outcomes = [], {}, {}
+        self._events, self._decisions, self._outcomes, self._shadows = [], {}, {}, {}
         for event in events:
             self._add(event)
 
     def _add(self, event):
         event = json.loads(json.dumps(event, allow_nan=False))
         kind = event.get("event") if isinstance(event, dict) else None
-        _keys(event, ("schema", "event", "id", "body") + (("decision",) if kind == "outcome" else ()), (), "event")
-        if event["schema"] != SCHEMA or kind not in ("decision", "outcome"):
+        _keys(event, ("schema", "event", "id", "body") + (("decision",) if kind in ("outcome", "shadow") else ()), (), "event")
+        schema = SHADOW_SCHEMA if kind == "shadow" else SCHEMA
+        if event["schema"] != schema or kind not in ("decision", "outcome", "shadow"):
             raise ValueError("Unexpected ledger event")
         key, body = event["id"], event["body"]
         if kind == "decision":
@@ -149,16 +151,22 @@ class Ledger:
             decision = self._decisions[key]
             if event["decision"] != _digest(decision):
                 raise ValueError("Outcome refers to a different version of its decision")
-            if decision["action"] != "enter":
-                raise ValueError("Only an attempted entry has an outcome. Shadow results are not supported")
+            if kind == "shadow":
+                if decision["action"] != "abstain":
+                    raise ValueError("Shadow results need an abstention")
+                outcomes = self._shadows
+            else:
+                if decision["action"] != "enter":
+                    raise ValueError("Only an attempted entry has an outcome. Shadow results use shadow()")
+                outcomes = self._outcomes
             check_outcome(body, decision)
-            if key in self._outcomes:
-                before = self._outcomes[key]
+            if key in outcomes:
+                before = outcomes[key]
                 if before["result"] != "unknown":
                     raise ValueError("Final outcome already recorded")
                 if stamp(body["recorded"], "recorded") <= stamp(before["recorded"], "recorded"):
                     raise ValueError("A later outcome needs a later record time")
-            self._outcomes[key] = body
+            outcomes[key] = body
         self._events.append(event)
         return key
 
@@ -169,6 +177,17 @@ class Ledger:
         if key not in self._decisions:
             raise ValueError("Outcome without a decision")
         return self._add(dict(schema=SCHEMA, event="outcome", id=key, decision=_digest(self._decisions[key]), body=facts))
+
+    def shadow(self, key, **facts):
+        """Record a hypothetical replay against the original abstain decision."""
+        if key not in self._decisions:
+            raise ValueError("Shadow without a decision")
+        return self._add(dict(schema=SHADOW_SCHEMA, event="shadow", id=key,
+                              decision=_digest(self._decisions[key]), body=facts))
+
+    def shadows(self):
+        """Separate copy so hypothetical trades never reach rows() or the main result."""
+        return json.loads(json.dumps(self._shadows))
 
     def events(self):
         """A copy of the full history, including outcomes that were settled later."""
