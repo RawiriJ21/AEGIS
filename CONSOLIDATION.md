@@ -19,7 +19,7 @@ Tried in full on a throwaway copy of `feature/wide-history` at `d04a103`, in exa
 
 | Stage | Order | Tests after the stage | Before it starts |
 | --- | --- | --- | --- |
-| **A · Foundations** | #30 → #24 → #25 → #34 | 696 pass | Rawiri's approval. Only #30 changes how anything runs. The others are documents |
+| **A · Foundations** | #30 → #24 → #63 into #25, then #25 → #64 into #34, then #34 | 696 pass | Rawiri's approval. Only #30 changes how anything runs. The others are documents |
 | **B · Standalone** | #20 → #22 → #23 → #15 → #31 → #32 | 780 pass | Rawiri's approval. #31 stays without broker fees |
 | **C · Performance** | #26 → #27 → #28 → #29 → #33 → #43 → #44 → #48 → #49 → #50 → #51 → #52 → #53 → #56 → #58 → #60 → **#62** | 988 pass, 17 skipped until stage D | Reviews of #58, #60 and #62 |
 | **D · Paper** | #21 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #45 → #46 → #47 → #54 → #55 → #57 → #59 → **#61** | **1,200 pass, none skipped** | Reviews of #57, #59 and #61. Merge all of it or none. Merging does not start paper trading |
@@ -29,7 +29,7 @@ Tried in full on a throwaway copy of `feature/wide-history` at `d04a103`, in exa
 **For each pull request**
 
 1. Fetch. Stop if its head is not the version that was reviewed.
-2. Change its target to `feature/wide-history`, unless that is already the target.
+2. Change its target to `feature/wide-history`, unless that is already the target. #63 and #64 are the exception: they go into the branches of #25 and #34.
 3. Use **Create a merge commit**. Squash or rebase would give the commits new IDs, and later pull requests in the stack could then conflict or show old work again.
 4. Run `.venv/bin/python -B -m unittest` on the result. After stages C and D also run `rehearsal.py`, and after D `paper_journal.py --rehearse`.
 5. **Stop on any failure or conflict.** Undo with a new revert commit, never a force push. Do not delete branches until the stage is done.
