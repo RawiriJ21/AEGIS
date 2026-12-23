@@ -469,6 +469,14 @@ class Whose(Tries):
             with self.subTest(error=error):
                 self.assertEqual(pi.blame(pi.told(error)), rules.UNCLEAR)
 
+    def test_a_local_cause_behind_a_service_message_is_ours(self):
+        for said in ("timeout while waiting for headers", "connection interrupted while reading response", "connection refused"):
+            for cause in (OSError(errno.ENETDOWN, "Network is down"), socket.gaierror(8, "not known"), PermissionError("private")):
+                error = feeds.FeedError(said)
+                error.__cause__ = cause
+                with self.subTest(said=said, cause=cause):
+                    self.assertEqual(pi.blame(pi.told(error)), rules.OURS)
+
     def test_errors_of_this_computer_are_ours(self):
         """Each one goes through the real `feeds.download`, so the words are the ones it really uses. No socket is opened."""
         def hidden(cause):
