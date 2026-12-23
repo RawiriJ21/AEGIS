@@ -1,6 +1,6 @@
 # Broker integration: future plan
 
-**Status:** proposal by Claude Code, asked for by Rawiri on 23 December 2026 NZ, revised 24 December after Thena's review (T39). **Nothing here is built or connected.** There is no broker account
+**Status:** proposal by Claude Code, asked for by Rawiri on 23 December 2026 NZ, revised 24 December after Thena's reviews (T39 and T42). She supports the design. Building any of it still needs Rawiri's approval. **Nothing here is built or connected.** There is no broker account
 access, no new key and no order. Each phase below needs its own approval. Merging this file approves none of them.
 
 ## In short
@@ -48,7 +48,18 @@ Alpaca's OAuth guide says that read-only access is assumed when no scope is aske
 
 - **Always send `env=paper`.** If it is left out, the person is asked to allow a live **and** a practice account, and one token can cover both [9]. A missing or
   different value must stop AEGIS before the approval page opens.
-- **Check what came back.** Alpaca's token reply lists the scopes. Refuse and delete the token if it holds `trading` or `account:write`, or if the reply does not say.
+- **Refuse every permission that is unexpected or unknown.** The allowed list is exact: read-only, one practice account, nothing else. AEGIS compares the reply with it.
+
+| The token reply shows | AEGIS |
+| --- | --- |
+| Exactly what a read-only request is documented to return | Accepts it |
+| `trading`, `account:write` or `data` | Refuses |
+| A word it does not know, also a new or misspelt one | Refuses. Unknown is never treated as harmless |
+| No scope at all, an empty reply or one it cannot read | Refuses |
+| A live account, or more than one account | Refuses |
+
+  Refusing means: nothing is read with the token, it is not saved, and Rawiri is told to withdraw it at Alpaca. The same check runs every time a saved token is loaded or renewed. A
+  permission that appears later stops the sync. **Alpaca does not say what the reply looks like when no scope was asked for.** That must be known first. If it says nothing, this route cannot be used.
 - **Practice address only:** `paper-api.alpaca.markets`, with a fixed list of read requests. The live address is not in the program.
 - It needs an app registered in Alpaca's dashboard, a fixed return address, and a client secret as well as the token [9]. Those are two secrets to protect. Rawiri would do this, not AEGIS.
 - An ordinary practice key can place practice orders. So it is the second choice, not the first.
@@ -133,7 +144,7 @@ an outside statement, `trade_journal.py` for Rawiri's reasons, and #51 for the N
 
 1. Save each fill once, under broker, account label and execution ID. The same record twice counts once. The same ID with other facts is a conflict.
 2. A correction is linked to the fill it replaces. Both are kept.
-3. Join fills to the ticket by the order ID that AEGIS made, never by guessing from symbol and time.
+3. Join fills to the ticket by the order ID that AEGIS made, never by guessing from symbol and time. A trade that Rawiri places by hand has no such ID. See "Trades placed by hand".
 4. Rebuild shares and cash from the fills, then compare with the broker's own positions and balance, to the share and the cent.
 5. Each item gets one state:
 
@@ -146,19 +157,65 @@ misread. Other accounts carry on. Reading continues, and the block ends only whe
 | Part filled | Some shares are still open | Blocked for that share |
 | Waiting for cost | Commission has not arrived | Allowed, with the reserve held back. The result is provisional |
 | Missing | We expected a fill, and the broker has none | **Whole account blocked** |
-| Not ours | A fill or position without a ticket, such as a manual trade | **Whole account blocked** until Rawiri labels it |
+| Not linked | A fill or position without a ticket, such as a trade placed by hand | **Whole account blocked** until Rawiri links or labels it |
 | Different | Shares, price, cash, cost or currency disagree | **Whole account blocked** |
 
 Splits, mergers and dividends use the same dated evidence as the ledger. They are not invented to make a total fit.
 
+### Trades placed by hand
+
+In phase 4 Rawiri places the orders, so the link between a recommendation and a trade needs evidence. AEGIS may **suggest** a link. Only a person makes it.
+
+**A link stores:** the ticket and its version, the broker's order and execution IDs, the shares it covers, the evidence, who made it and when.
+
+| Check | If it fails |
+| --- | --- |
+| Same account, share, side and currency | No link is possible |
+| The recommendation was saved before the order was placed | No link is possible. Advice cannot follow the trade |
+| Shares do not exceed what is left on the ticket | The rest is a trade of its own |
+| Each execution is linked at most once | Refused |
+| Price limit and expiry were respected | Linked, but marked "outside the ticket" |
+
+**Evidence, strongest first**
+
+1. The ticket's short code, typed into the broker's order note, where the broker has one and shows it in its report.
+2. The broker's order ID, entered in AEGIS when the order is placed, before the result is known.
+3. A link made later, with a written reason. It is marked **"linked afterwards"** and its results are shown apart, because it is tempting to claim the winners.
+
+- A similar time or price is a reason to suggest a link. It is never evidence by itself.
+- **Every recommendation stays in the list:** carried out, partly carried out, changed, or not carried out, each with its result where one can be known. Otherwise only the good ones would seem to be followed.
+- A trade that belongs to no recommendation is labelled "Rawiri's own". It counts in the account and in no strategy.
+- Links are never edited. A correction is a new entry, and both are kept. Until each trade is linked or labelled, the whole account stays blocked.
+
 ## No duplicate orders
 
-- **One ID for each intention**, made from strategy, version, decision, account, share and side. The same intention always gives the same ID.
+- **One ID for each intention**, made from strategy, version, decision, account, share and side. The same intention always gives the same ID. Each ticket under it adds a number: `…-v1`, `…-v2`.
 - **Saved before sending**, like the note before a paper request. After a crash we can see that something may have left.
 - **No answer means "unknown", never "failed".** Look the order up by its ID. Alpaca's own guidance is not to send again after a timeout [3].
   Until it is found, or Rawiri confirms with the broker that it does not exist, the whole account is blocked.
 - Do not rely on the broker to refuse a repeated ID. We found no page that promises it.
-- Only one program may prepare orders for an account at a time. A replacement for a part-filled order is a new ticket for the remaining shares.
+- Only one program may prepare orders for an account at a time.
+
+### Replacing an order
+
+A new price or size is a **new version under the same intention**, never a new intention. That way the total can never grow by accident. The order of the steps is fixed:
+
+1. Ask the broker to cancel the old version.
+2. **Wait until the broker confirms that it is closed.** "Cancel requested" is not closed. No answer means "unknown", and nothing replaces it.
+3. Collect every fill of the old version and reconcile shares and cash. A cancel and a fill can cross.
+4. Work out what is left: intended shares − all fills under this intention.
+5. Make the next version for at most that number. It needs its own limit checks and its own approval by Rawiri. The old approval is void.
+
+| Example: 100 shares intended | Filled so far | Left | Allowed |
+| --- | ---: | ---: | --- |
+| v1 fills 60, then the cancel is confirmed | 60 | 40 | v2 for up to 40 |
+| A late fill of 10 for v1 arrives before v2 is sent | 70 | 30 | v2 is void. v3 for up to 30 |
+| The cancel is not answered | 60 or more | Unknown | Nothing. The whole account is blocked |
+
+- At most one version may be open. All versions stay on record with what happened to them.
+- A fill for a version that was confirmed closed is an unexplained difference. It blocks the whole account.
+- Brokers may offer to change an open order in one step. AEGIS does not use that, because we have not confirmed what happens to fills in between.
+- If more was bought than intended, AEGIS reports it. It never sells the surplus by itself.
 
 ## Position limits
 
@@ -214,7 +271,7 @@ Checked when the ticket is made, and **again** with fresh figures just before se
 
 Phase 4 may be the best place to stay. It gives checks, records and exact costs, while no program can send an order.
 
-**Tests every phase must pass:** an answer lost after sending, a repeated and a late fill, a correction, a part fill followed by a cancel, a crash at each step, two programs at once, a manual trade, a
+**Tests every phase must pass:** an answer lost after sending, a repeated and a late fill, a correction, a part fill followed by a cancel, a fill that crosses a cancel, two open versions, a link to a later recommendation, one trade linked twice, an unknown permission, a crash at each step, two programs at once, a manual trade, a
 split between two syncs, a missing page, a wrong account, an expired approval, a stop during sending, and clocks that disagree.
 
 ## Long-term portfolio: Sharesies and Tiger
