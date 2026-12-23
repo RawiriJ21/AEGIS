@@ -456,6 +456,7 @@ spent, old prices are marked provisional, and nothing is shown unless the books 
 ```bash
 .venv/bin/python -B book_ledger.py --demo
 .venv/bin/python -B book_returns.py --demo
+.venv/bin/python -B book_match.py --rehearse
 ```
 
 `payoffs.py` turns a ledger into expectancy, average win and loss, win rate beside its break-even rate,
