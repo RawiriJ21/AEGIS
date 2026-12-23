@@ -1,16 +1,16 @@
 # Consolidation, 23 December 2026 NZ
 
 **Stages A and B are merged.** `feature/wide-history` is at `357fe68`. Rawiri did stage A on 23 December, 5.30 to 5.33 pm NZ, then approved [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and stage B the same evening.
-**Stages C and D are not approved.** Rawiri decides each stage.
+**Stage C is ready and Thena recommends it. Stages C and D are not approved.** Rawiri decides each stage.
 
-Thena has checked the corrections four times on 23 December. Those from her review through #56 are in [#61](https://github.com/RawiriJ21/AEGIS/pull/61) (paper) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62) (ledger). Later ones are in [#65](https://github.com/RawiriJ21/AEGIS/pull/65) (ledger), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) (paper),
-[#67](https://github.com/RawiriJ21/AEGIS/pull/67) (backups, merged) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (loss review). Her checks gave 18, 9, 11 and 9 failures. All are fixed. The last nine fixes wait for her check.
+Thena has checked the corrections five times on 23 December. Those from her review through #56 are in [#61](https://github.com/RawiriJ21/AEGIS/pull/61) (paper) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62) (ledger). Later ones are in [#65](https://github.com/RawiriJ21/AEGIS/pull/65) (ledger), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) (paper),
+[#67](https://github.com/RawiriJ21/AEGIS/pull/67) (backups, merged) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (loss review). Her checks gave 18, 9, 11 and 9 failures. All are fixed, and she has confirmed it. One later change in #66 and #70 waits for her as T36.
 
 ## Decisions for Rawiri
 
 | # | Question | Suggested | If nothing is decided |
 | ---: | --- | --- | --- |
-| 1 | Should a timeout or a broken connection also count as unclear, like a refused one? See U49 | Yes, for the same reason: it can start on this side | They keep counting as the provider's failure |
+| 1 | **Approve stage C?** See the [exact sequence](#stage-c-ready-for-rawiris-decision) | Yes. Thena recommends it | Nothing is merged |
 | 1b | Merge [#69](https://github.com/RawiriJ21/AEGIS/pull/69), documents only | Yes. It adds the rule for loss filters | That rule applies only once it is merged |
 | 2 | Evidence for a type may be up to 125 days old, with dated proof that nothing changed | Yes, once a source for that proof exists | The 100-day limit stands in practice, because no source is chosen |
 | 3 | Moves of -40% and +70% need an explanation, also for the total terms of a merger, takeover or spin-off | Yes, Thena recommends it. The two are about equal as growth, 0.60 and 1.70 | They stay a draft |
@@ -25,8 +25,8 @@ Stage A was tried at `d04a103`. Stage B was merged on 23 December and matches th
 | --- | --- | --- | --- |
 | **A · Foundations** | #30 → #24 → #68 into #63, then #63 into #25, then #25 → #64 into #34, then #34 | 696 pass | **Merged.** #68 followed as `95495f8` |
 | **B · Standalone** | #20 → #22 → #23 → #15 → #31 → #32 → **#67** | **795 pass, none skipped** | **Merged** as `357fe68`. #31 stays without broker fees |
-| **C · Performance** | #26 → #27 → #28 → #29 → #33 → #43 → #44 → #48 → #49 → #50 → #51 → #52 → #53 → #56 → #58 → #60 → #62 → **#65** | 1,034 pass, 25 of them skipped until stage D | Thena's re-audit of #65, then Rawiri's approval |
-| **D · Paper** | #21 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #45 → #46 → #47 → #54 → #55 → #57 → #59 → #61 → **#66** → #70 | **1,321 pass, none skipped** | Thena's re-audit of #66 and #70, then Rawiri's approval. Merge all of it or none. Merging does not start paper trading |
+| **C · Performance** | #26 → #27 → #28 → #29 → #33 → #43 → #44 → #48 → #49 → #50 → #51 → #52 → #53 → #56 → #58 → #60 → #62 → **#65** | 1,034 pass, 25 of them skipped until stage D | #65 is checked. **Rawiri's approval** |
+| **D · Paper** | #21 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #45 → #46 → #47 → #54 → #55 → #57 → #59 → #61 → **#66** → #70 | **1,325 pass, none skipped** | Thena checks T36 in #66 and #70, then Rawiri's approval. Merge all of it or none. Merging does not start paper trading |
 
 #7, #8 and `main` are not part of this. `main` is 111 commits behind and needs its own decision.
 
@@ -35,13 +35,44 @@ Stage A was tried at `d04a103`. Stage B was merged on 23 December and matches th
 1. Fetch. Stop if its head is not the version that was reviewed.
 2. Change its target to `feature/wide-history`, unless that is already the target. In stage A, #63 and #64 were the exception.
 3. Use **Create a merge commit**. Squash or rebase would give the commits new IDs, and later pull requests in the stack could then conflict or show old work again.
-4. Run `.venv/bin/python -B -m unittest` on the result. After stages C and D also run `rehearsal.py`, and after D `paper_journal.py --rehearse`.
+4. Run `.venv/bin/python -B -m unittest` on the result. After stage D also run `rehearsal.py` and `paper_journal.py --rehearse`. `rehearsal.py` stops by design until both C and D are in.
 5. **Stop on any failure or conflict.** Undo with a new revert commit, never a force push. Do not delete branches until the stage is done.
 
 **GitHub will not check everything by itself.** #30 runs when a pull request is opened or gets a new commit. It does not run when only the target
 changes, or after a merge. So step 4 is still needed. Closing and reopening a pull request also starts the check. A follow-up could run it on every push to `feature/wide-history`.
 
 **Read #24 with care.** Its block length and profit factor method were replaced by #27.
+
+## Stage C, ready for Rawiri's decision
+
+**Nothing below is merged.** Thena recommends approval. On 23 December all 18 versions on GitHub matched the reviewed ones, `feature/wide-history` was at `357fe68` and `main` at `41497b5`. Each merge was tried in order on a throwaway
+copy, with the full suite after each. No conflicts or failures. The older remarks on #27 and #48 are fixed later in the same stage, by #28 and by #60, #62 and #65. **Merge all 18 or none:** stopping between #48 and #65 leaves known faults in the ledger.
+
+| Step | Pull request | Reviewed version | Files after it (tree) | Tests (skipped) |
+| ---: | --- | --- | --- | ---: |
+| 1 | [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | `f0d7f9d` | `23251fb` | 818 |
+| 2 | [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` | `7b78cf9` | 840 |
+| 3 | [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` | `f39ae2d` | 842 |
+| 4 | [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` | `19ec505` | 862 |
+| 5 | [#33](https://github.com/RawiriJ21/AEGIS/pull/33) | `d00247e` | `02aae02` | 877 |
+| 6 | [#43](https://github.com/RawiriJ21/AEGIS/pull/43) | `d457bc9` | `bb161d2` | 878 |
+| 7 | [#44](https://github.com/RawiriJ21/AEGIS/pull/44) | `3b0f7ff` | `45cc3a4` | 878 |
+| 8 | [#48](https://github.com/RawiriJ21/AEGIS/pull/48) | `b5e9c76` | `9cb4e1f` | 905 |
+| 9 | [#49](https://github.com/RawiriJ21/AEGIS/pull/49) | `cf75ae2` | `3dce556` | 924 |
+| 10 | [#50](https://github.com/RawiriJ21/AEGIS/pull/50) | `1b6f559` | `65a11c6` | 931 (5) |
+| 11 | [#51](https://github.com/RawiriJ21/AEGIS/pull/51) | `a12f898` | `ae90a08` | 942 (5) |
+| 12 | [#52](https://github.com/RawiriJ21/AEGIS/pull/52) | `2bf9282` | `6f08fff` | 950 (5) |
+| 13 | [#53](https://github.com/RawiriJ21/AEGIS/pull/53) | `83965e4` | `e5f203d` | 955 (10) |
+| 14 | [#56](https://github.com/RawiriJ21/AEGIS/pull/56) | `1df9630` | `98ae804` | 968 (10) |
+| 15 | [#58](https://github.com/RawiriJ21/AEGIS/pull/58) | `d1e3d69` | `a815f0a` | 982 (10) |
+| 16 | [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | `b1877ff` | `7ef0d95` | 990 (10) |
+| 17 | [#62](https://github.com/RawiriJ21/AEGIS/pull/62) | `6353d88` | `9971abe` | 1,003 (17) |
+| 18 | [#65](https://github.com/RawiriJ21/AEGIS/pull/65) | `ccc8e49` | `ece5f7d` | 1,034 (25) |
+
+Skipped tests need the paper branches. They run after stage D. All of them pass on the full combined copy.
+
+**For each step, as in stage B:** check the version, the parent and `main`. Point the pull request at `feature/wide-history`, and take it out of draft (all but #26 need the first, and #43 onwards need the second). Merge with a merge commit, only if
+the version is still the one above. Compare the files with the table, then run the full suite. **Stop on any difference, conflict or failure.** Keep every branch.
 
 ## What was corrected
 
@@ -71,6 +102,7 @@ changes, or after a merge. So step 4 is still needed. Closing and reopening a pu
 | #65 | A confirmation covers exactly the prices and events behind the comparison. One that is corrected, or moved to another day or share, is asked again | #65, fourth check |
 | #66 | A refused connection alone is unclear and decides nothing. Unknown network errors are ours. Neither a refusal nor an unsent try hides a crash | #66, fourth check |
 | #70 | A pick that could not be traded at that opening is left out of the estimate and of the random comparison | #70, fourth check |
+| #66 | A timeout, reset, aborted connection, broken pipe or TLS error is unclear. The technical reason is reported apart | #66, #70, decided by Rawiri |
 
 **Found on the way** · #60 stopped the paper comparison whenever a held share really fell 40% between rebalances. Fixed in #62.
 
@@ -108,7 +140,7 @@ changes, or after a merge. So step 4 is still needed. Closing and reopening a pu
 | U21 | In M2, ranges fail when market conditions last many months. With year-long shocks they held the truth about 30% of the time | Never quote a range without this |
 | U22 | `status.py` has its own copy of the first paper deadline | Change it if the start moves to 30 January |
 | U29 | **Resolved in #65.** Cash takeovers use the same limits | None |
-| U30 | **Mostly resolved in #66.** Any error that is not a known failure of the service counts as ours. A refused connection is unclear. A timeout still counts as the provider, see U49 | The exact error is kept. Read it before trusting the reason |
+| U30 | **Mostly resolved in #66.** Any error that is not a known failure of the service counts as ours. A connection that ends without an answer is unclear | The exact error is kept. Read it before trusting the reason |
 | U31 | One real outage early in the window is enough, even if nobody tries again | The number of tries and their times are kept |
 | U32 | In the paper test, a dividend the new company pays after a merger, but before the rebalance, cannot be entered for the old holding | The adjusted-price check has nothing to compare for a merged share. Needs a design |
 | U33 | An unplugged backup drive shows as unknown. File sizes are checked, not contents | `backup.py verify` reads the contents |
@@ -126,8 +158,8 @@ changes, or after a merge. So step 4 is still needed. Closing and reopening a pu
 | U45 | The largest cost saving leaves out skipped shares without a price | Their number is shown beside it |
 | U46 | If a sector has no priced share in the 500, it is compared with the whole market | The review names the sector |
 | U47 | Two sources agreeing on an exchange code does not prove the share trades there. The list of five is provisional | A check when a listing source is chosen |
-| U48 | If the provider itself refuses every connection for the whole window, nothing on record proves it | The month counts as discretionary. The errors are kept |
-| U49 | A timeout or a broken connection still counts as the provider's, although this side can cause it too | A question for Rawiri or Thena. The exact error is kept |
+| U48 | If the provider itself refuses or never answers for the whole window, nothing on record proves it | The month counts as discretionary. The errors are kept |
+| U49 | **Resolved in #66.** Timeouts and broken connections are unclear. An answer that arrives damaged or cut off still counts as the provider's | A question for Thena in T36 |
 | U50 | A correction that changes only the evidence text also asks for a new confirmation | One extra question, never a missing one |
 
 **Evidence and review**
@@ -136,7 +168,7 @@ changes, or after a merge. So step 4 is still needed. Closing and reopening a pu
 | --- | --- | --- |
 | U23 | No figures are recorded for S02 and S03 | A replay from saved data, which needs its own request |
 | U24 | The figures for S04 to S06 come from Rawiri's handoff. Nobody has reproduced them | The same |
-| U25 | #57 to #62 were reviewed by Thena on 23 December, with findings, and the fixes were rechecked three times. The newest fixes in #65, #66 and #70 have no independent review | Thena, T33 to T35 |
+| U25 | #57 to #62 were reviewed by Thena on 23 December, with findings, and all findings are resolved. The newest change in #66 and #70 has no independent review | Thena, T36 |
 | U26 | The separate simulator for the ledger did not cover mergers, spin-offs, corrections or withdrawals | A second simulator |
 | U27 | Every limit is a judgement: 5%, 60, 100 and 125 days, 40%, 70%, 2% | Agreement before the first decision, then no changes |
 | U28 | **No AEGIS strategy has a proven edge.** Momentum passed on published data before costs. Since 2000 its range includes zero | The forward paper test |

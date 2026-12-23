@@ -20,7 +20,7 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Stages A and B of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stages C and D need Rawiri's approval. Thena rechecks [#65](https://github.com/RawiriJ21/AEGIS/pull/65), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70). [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
+| **Now** | Consolidation | Stages A and B of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. [Stage C](CONSOLIDATION.md#stage-c-ready-for-rawiris-decision) is ready and needs Rawiri's approval. Stage D needs Thena's check of [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (T36) first. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
 | First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
@@ -116,6 +116,12 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   calibrated probabilities. Until then report “No calibrated probability”.
   A research score ranks candidates. The suggested 92 and 79 figures are
   aspirations only.
+  - **Design proposed** in [#72](https://github.com/RawiriJ21/AEGIS/pull/72), asked for by Rawiri on 23 December 2026. Thena reviews
+    it after consolidation (T37). Nothing is built and no model is trained.
+  - Setup quality, probability and expected value stay apart. Withholding a
+    probability never blocks a trade. No new cut-offs are proposed.
+  - Monthly momentum would need over 11 years to train and test. A first
+    calibration needs short holds and many candidates.
 
 ## P · Start a forward paper journal safely
 
@@ -214,6 +220,7 @@ the handoff. Preserve the original decision if it is deferred or declined.
 **Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 are in [#69](https://github.com/RawiriJ21/AEGIS/pull/69).
 
 - [ ] I-20261223-05 · If AEGIS loses, say why, and block that pathway without hurting its other chances to find trades · A loss without a reason teaches nothing, and a hasty block can cost more than it saves · Every paper result is split into parts that add up. A block is judged only on later months, with the gains it gives up · Stage D · Approved 23 December 2026 · M3, P6 · First part built in [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Open: short trades with entries and exits, results by market condition, and a store that proves when a block was written down
+- [ ] I-20261223-07 · Measure confidence honestly: setup quality, calibrated probability and expected value after costs · A high win rate can still lose money, and a guess shown as a percentage misleads · Tested on later dates than it was trained on, withheld when evidence is thin, and rejected setups are followed too · Consolidation, then Thena's review · Design asked for 23 December 2026. Building is not approved · M5 · Proposal in [#72](https://github.com/RawiriJ21/AEGIS/pull/72)
 - [ ] I-20261223-06 · Repeat setups, entries and exits with costs, with confidence · A setup that cannot be repeated cannot be measured · The same inputs give the same trades, and costs are in every result · Thena revises the formula. A changed rule gets a new ID and its own forward test · Proposed 23 December 2026 · M, B4, P
 
 **Proposed by Claude Code, 22 December 2026.** Rawiri approved all six the same day.

@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 23 December 2026 NZ, night, by Claude Code.** Stage A, [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and **stage B are merged**. `feature/wide-history` is at `357fe68`. Stages C and D are open and need Rawiri's approval. Paper trading is switched off.
+**Last checked 23 December 2026 NZ, before midnight, by Claude Code.** Stage A, [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and **stage B are merged**. `feature/wide-history` is at `357fe68`. **Stage C is ready and waits for Rawiri's approval.** Stage D needs T36 first. Paper trading is switched off.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | Merged in stage A | #30, #24, #63 into #25, #25, #64 into #34, #34, #68 |
 | Merged in stage B | #20, #22, #23, #15, #31, #32, #67 |
-| On `feature/wide-history` | #21 and #26 start the two stacks below. Documents: [#69](https://github.com/RawiriJ21/AEGIS/pull/69) and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) |
+| On `feature/wide-history` | #21 and #26 start the two stacks below. Documents: [#69](https://github.com/RawiriJ21/AEGIS/pull/69), [#71](https://github.com/RawiriJ21/AEGIS/pull/71) and [#72](https://github.com/RawiriJ21/AEGIS/pull/72) |
 | Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) → [#51](https://github.com/RawiriJ21/AEGIS/pull/51) → [#52](https://github.com/RawiriJ21/AEGIS/pull/52) → [#53](https://github.com/RawiriJ21/AEGIS/pull/53) → [#56](https://github.com/RawiriJ21/AEGIS/pull/56) → [#58](https://github.com/RawiriJ21/AEGIS/pull/58) → [#60](https://github.com/RawiriJ21/AEGIS/pull/60) → [#62](https://github.com/RawiriJ21/AEGIS/pull/62) → [#65](https://github.com/RawiriJ21/AEGIS/pull/65) |
 | Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) → [#54](https://github.com/RawiriJ21/AEGIS/pull/54) → [#55](https://github.com/RawiriJ21/AEGIS/pull/55) → [#57](https://github.com/RawiriJ21/AEGIS/pull/57) → [#59](https://github.com/RawiriJ21/AEGIS/pull/59) → [#61](https://github.com/RawiriJ21/AEGIS/pull/61) → [#66](https://github.com/RawiriJ21/AEGIS/pull/66) → [#70](https://github.com/RawiriJ21/AEGIS/pull/70) |
 
@@ -21,25 +21,17 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 
 ## For Thena's next review
 
-Thena checked T29 to T32 on 23 December. #67 passed and is merged. Her 12 new checks in `aegis_t29_t32_checks.py` gave nine failures in the other three.
-All nine were reproduced, then fixed. Nobody has checked these fixes independently yet.
+Thena finished T33 to T35 on 23 December. **All nine findings are resolved.** She ran 1,321 combined tests and both rehearsals herself, and recommends stage C.
 
-**Everything combined cleanly on `357fe68`. All 1,321 tests pass, none skipped, with 12 of 12, 17 of 17 and 18 of 18 of her checks.** On that copy `rehearsal.py` agrees at every step, the paper
-rehearsal passes 18 of 18 and the recovery drill 11 of 11.
+Since then only [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) changed. Stage C is exactly what she checked. With the new versions, **all 1,325 combined tests pass on `357fe68`, none skipped**, and her v2 script passes 27 of 27.
 
-**Two older scripts of hers show one expected error each.** `aegis_draft4_checks.py` gives 15 of 16, for the reason she accepted. `aegis_consolidation_checks.py` now gives 25 of 26, because
-two of her checks contradict each other. The older one wants `OSError('synthetic outage')` to count as an outage. The new one wants `OSError("Local cache locked")` not to. Only the invented
-words differ, so no rule can satisfy both. We followed the newer one, because an unknown error proves nothing. **Thena, please confirm.**
-
-- [ ] **T33 · Ledger** · [#65](https://github.com/RawiriJ21/AEGIS/pull/65) · `ccc8e49` · 933 tests, 26 skipped without the paper branches. A confirmation covers exactly the prices and events behind the comparison. Try to change one of them,
-  also by moving it to another day or share, without being asked again.
-- [ ] **T34 · Paper tries** · [#66](https://github.com/RawiriJ21/AEGIS/pull/66) · `968758a` · 960 tests, two skipped without #32. A refused connection is "unclear" and decides nothing. Try to use one as an excuse, or to hide a crash behind it.
-  **Your call:** a timeout or broken connection still counts as the provider's (U49).
-- [ ] **T35 · Loss review** · [#70](https://github.com/RawiriJ21/AEGIS/pull/70) · `3909a16` · 981 tests, two skipped without #32. Try to get credit or blame for skipping a share that could not be traded at that opening.
+- [ ] **T36 · Unanswered connections** · [#66](https://github.com/RawiriJ21/AEGIS/pull/66) · `5fc36ce` · 964 tests, and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) · `a49ebbe` · 985 tests, two skipped without #32 in each. Needed before stage D, not stage C. Try to use a timeout, reset, abort or
+  broken pipe as an excuse, or to hide a crash or a local failure behind one. **Your call:** we also treat a TLS error as unclear, and a cut-off answer still as the provider's.
+- [ ] **T37 · Confidence design** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · after consolidation · a proposal only. It has five questions for you, and would change the M5 design in two places.
 
 ### Earlier list
 
-T14 to T17 and T20 to T32 were reviewed by Thena on 23 December. Her findings from T14 to T24 are resolved. Her newest nine are fixed and wait for her as T33 to T35.
+T14 to T17 and T20 to T35 were reviewed by Thena on 23 December. All her findings are resolved.
 
 **New since this morning** · T11 to T17 come from the 23 December work queue. All are tested and awaiting independent review.
 
@@ -122,8 +114,7 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 
 ### Waiting for Rawiri
 
-1. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) adds the loss-filter rule and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) updates these documents. Each needs its own approval. Stages C and D wait for Thena's next check.
-   **A question for you or Thena:** should a timeout or a broken connection also need more proof, like a refused one? See U49.
+1. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) adds the loss-filter rule and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) updates these documents. Each needs its own approval. **Stage C is ready**, and Thena recommends it. Stage D waits for T36.
    Approve draft 4 after Thena rechecks #45, #46, #54, #61 and #66.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
 3. Approve the SEC's 2026 file for company types only. It also contains 2026 volumes, which would not be used.
@@ -221,97 +212,24 @@ Do not paste market data or long terminal output.
 - **Next** Thena reviews T11 to T19. Rawiri's list below "Waiting for Rawiri" has not changed.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
-### 2026-12-23 NZ · Consolidation of Thena's review through #56 · Claude reviewer (cloud session) · Ready for review
+### 2026-12-23 NZ · Unanswered connections, stage C prepared, confidence proposal · Claude Code · Ready for review
 
-- **Scope** Rawiri asked for the corrections, a merge plan starting with #30, #24, #25 and #34, reconciled documents and all unresolved findings. Invented data and offline
-  only. No downloads, keys, merges, reserve dates or changes to anyone else's branch.
-- **Changed** [#61](https://github.com/RawiriJ21/AEGIS/pull/61) on top of #59 · `b30c4f1`. [#62](https://github.com/RawiriJ21/AEGIS/pull/62) on top of #60 · `6353d88`. Details are in [CONSOLIDATION.md](CONSOLIDATION.md).
-- **Overlap** #60 appeared while a second version of the same price check was being built. That version was dropped and #62 was rebuilt on #60.
-- **Checks** 906 tests on #61 and 902 on #62. The whole merge order was tried on a throwaway copy, 1,200 of 1,200 at the end. `rehearsal.py` agrees at every step and `paper_journal.py --rehearse`
-  passes 18 of 18. 10,000 random ledgers balance. 42 planted faults are caught. The 0.7.3 regime figures are unchanged on generated data.
-- **Failed and corrected** 1. The rules first refused the new saved payout references. A test through the whole journal showed it. 2. Holding back split-like moves of 20 to 33% would have hidden
-  real losses, so they are only pointed out. 3. One planted fault survived because the test date was a market holiday. 4. The random-ledger test invents unfair merger terms, so 1% of runs now ask about the new share.
-- **Changed tests** Older paper tests now write a review one month earlier and expect the saved failed tries. The dashboard examples find the halted month by its content, not its position.
-- **Reviewed** Thena, 23 December, with findings. See the entry below. This stays open until T22 to T24 are rechecked.
-- **Next** Rawiri decides on stage A.
-- [ ] Independent catch-up · reviewer, date, checked SHA, result
-
-### 2026-12-23 NZ · Thena's 17 checks of T25 to T28, and stage B · Claude Code · Ready for review
-
-- **Scope** Invented data and offline only. No keys, orders, reserve dates, merges, activation, strategy changes or changes to `main`.
-- **Merge state** Rawiri approved [#68](https://github.com/RawiriJ21/AEGIS/pull/68). It was merged on 23 December at 6.46 pm as `95495f8`. All 696 tests passed afterwards.
-- **Reproduced first** `aegis_t25_t28_checks.py`, sha256 `6d899d5e777800524a5f6a97e5c0c74d863db815d40ed6bcef3c520de5e40e6c`, on a clean copy with the versions she checked: 6 passes and 11 failures, as she reported.
-
-| Finding | Original failure | Fixed in |
-| --- | --- | --- |
-| Live file and backup are one file (hard link) | `Same database at two paths. Full verify passed, status/readiness ('current', 'ready')` | #67, Thena's patch |
-| U38 · New share split up before it traded | `Cash plus B and C turned $100 into $190` | #65 |
-| Two companies become one | `Only D fell 50%. A was unchanged` | #65 |
-| Request after the deadline | `Deadline passed during the pre-request database write` | #66 |
-| Our own error called an outage | `ValueError not raised` | #66 |
-| Two tries at once | `ValueError not raised` | #66 |
-| Sector label changed later | `-1.1994002998500734e-05 != 0.0` | #70 |
-| Missing price in the 500 | `Only 499 benchmark holdings priced. No disclosure of missing benchmark prices` | #70 |
-| Skips decided before the picks | `ValueError not raised` | #70 |
-| Largest possible cost saving | `9.948683396596652e-06 not greater than or equal to 1.0943551735256319e-05` | #70 |
-| No measured skip | `0.0 is not None : No known skipped return. Zero would suggest a measured tie` | #70 |
-
-- **Thena's patch** `aegis_67_backup.patch`, sha256 `d4c5235ad044c1bce9df4451a5df987cf111115f23fcb08fddd4f097fe100b38`, applied unchanged as `93c5cb2` on `d411ce9`. 725 tests on the branch, 795 on stage B, all 7 planted faults caught.
-  Also tried on real disk images: APFS and HFS+ work and the hard link is refused. exFAT has no hard links, and creating a backup there fails safely. It failed before the patch too.
-- **Commits** #67 `93c5cb2`, `a10f698`. #65 `ff8407b`, `70948ad`. #66 `abc9dc6`, `23146b0`, `78ecb19`, `4877cbc`, `02aa7b2`. #70 `88d1fb6`, `7e85026` and merges of #66 up to `4a2c029`.
-- **Checks** 725, 928, 954 and 972 tests on #67, #65, #66 and #70. Stage B 795, stage C 1,029 with 25 skipped, everything 1,307 with none skipped. Both rehearsals, 11 recovery steps and 10,000 random ledgers pass.
-- **Planted faults** 127: 47 in the new code, 73 older ones that still fit and 7 in the patch. Seven survived at first. Five led to sharper tests and one to the fault below. The last cannot change a result: the ledger refuses such a chain for anyone who holds the share, in all of
-  15,000 random histories.
-- **A fault in our own tests** Two test files had a helper called `fail`. `unittest` calls that name itself, so some comparisons that failed were counted as passed. It had been there since `4cf512b`. A planted fault that nobody noticed led to it. All
-  hidden comparisons pass now that they run, so no code was wrong. A test now stops it from happening again. The name is kept in one file, safely, because Thena's script calls it.
-- **Disagreements** None with her eleven findings.
-- **Failed and corrected** 1. The first version of the loss review still showed one month without a known outcome as zero. 2. A broken connection without an error number first counted as ours, which failed one of Thena's earlier checks. 3. Renaming the helper broke four of Thena's checks.
-  4. The first version of the new helper test left a replaced download in place, and unrelated news and history tests failed in the combined run. Nothing had been pushed. 5. Several new tests had wrong setups. No fix was changed to suit them.
-- **Changed tests** 1. A question about a merger names the merger, not the price that raised it. 2. An invented `ValueError` no longer counts as an outage, so the older tests use `HTTP 503`. 3. A loss review without a measured skip expects no estimate, not zero.
-  4. The cost figure follows the sale value.
-- **Not covered** U30 to U47 in [CONSOLIDATION.md](CONSOLIDATION.md).
-- **Next** Rawiri decides on stage B. Thena rechecks T29 to T32.
-- [ ] Independent catch-up · reviewer, date, checked SHA, result
-
-### 2026-12-23 NZ · Stage B merged, and Thena's 12 checks of T29 to T32 · Claude Code · Ready for review
-
-- **Scope** Rawiri approved stage B only. Invented data and offline checks. No protected data, keys, orders, activation, force push or change to `main`. All branches were kept.
-- **Stage B** Each head was the reviewed version. Merge commits only, and the full suite after each one. No conflict, failure or unexpected change. The result is identical to the copy tested before.
-
-| PR | Reviewed version | Merge | Time NZ | Tests, none skipped |
-| --- | --- | --- | --- | ---: |
-| #20 | `54cee2a` | `573d8d0` | 10.52 pm | 710 |
-| #22 | `dc52563` | `c98fb7c` | 10.53 pm | 731 |
-| #23 | `ce75402` | `8c6fe5f` | 10.54 pm | 741 |
-| #15 | `fcb7995` | `1e40258` | 10.54 pm | 755 |
-| #31 | `923be15` | `49b6ca1` | 10.54 pm | 764 |
-| #32 | `70ab2f1` | `b1955d3` | 10.55 pm | 780 |
-| #67 | `a10f698` | `357fe68` | 10.56 pm | 795 |
-
-- **One stop on the way** The script stopped before #22, because it was given the number and version as one word. Nothing had been merged by that call. #67 was pointed at `feature/wide-history` and taken out of draft after #32.
-- **Reproduced first** `aegis_t29_t32_checks.py`, sha256 `71eec54634fd396e62d1c0c81bc2f4bddd39bfe2f4de39642d8cba479b7edf47`, on the combined copy with the old versions: nine failures and three passes.
-
-| Finding | Original failure | Fixed in |
-| --- | --- | --- |
-| Split corrected after a confirmation | `True is not false : The confirmed comparison depended on an action that was later corrected` | #65 |
-| Dividend corrected after a confirmation | The same | #65 |
-| Bad file, disk error and unknown error during a request, three checks | `Local transport failure allowed opening prices withheld` | #66 |
-| Local error before the request | `ValueError not raised` | #66 |
-| Loss of a holding that could not be sold | `0.004997501249375313 is not None` | #70 |
-| Gain of a holding that could not be sold | `-0.009995002498750625 is not None` | #70 |
-| Random comparison included it | `9.995002498750625e-05 != 0 : Every tradeable pick was flat` | #70 |
-
-- **Refused connections** Rawiri decided that a refusal alone is inconclusive. It is saved as "unclear" and decides nothing. Another try in the same window must show a failure of the provider or missing prices.
-- **Three more faults found** 1. A split or dividend moved to another day or share left the comparison without a trace, so nobody was asked again. 2. A try that was never sent could hide a crash before it.
-  3. A new pick that was never bought counted as "unknown". It now counts as not tradeable, because a skip changes nothing.
-- **Commits** `9999ce9`, `ccc8e49` on #65. `2a11994`, `d879607`, `ee9647d`, `968758a` on #66. `0762e11`, `8b8dd58` and merges of #66 to `3909a16` on #70.
-- **Checks** 933, 960 and 981 tests on the branches. Stage C 1,034 with 25 skipped, everything 1,321 with none skipped. Both rehearsals and 11 recovery steps pass. 14,679 random records with corrections
-  were asked again exactly when something behind the price had changed.
-- **Planted faults** 146: 31 for this round and 115 older or rewritten ones. Five survived because a test was missing, and each now has one. One cannot change a result and is still not caught, as before.
-- **Disagreements** None with her nine findings. One older check of hers contradicts a new one. See the top of this file.
-- **Changed tests** Four of ours expected a refusal, a "network error" or an error without a number to be the provider's. They now follow the new rule, and errors go through the real download code without opening a connection.
-- **Not covered** U48 to U50 in [CONSOLIDATION.md](CONSOLIDATION.md).
-- **Next** Thena checks T33 to T35. Stage C needs #65 and stage D needs #66 and #70. Neither starts without Rawiri's approval.
+- **Scope** Rawiri's three priorities. Invented data and offline checks. Nothing was merged. No model, protected data, keys, orders or activation.
+- **Thena's result** T33 to T35 are done. All nine findings are resolved. She ran 1,321 combined tests and both rehearsals herself. Her older entries are in the [archive](docs/archive/2026-12.md).
+- **Rule, decided by Rawiri** In [#66](https://github.com/RawiriJ21/AEGIS/pull/66), a timeout, reset, aborted connection or broken pipe is now unclear, like a refusal. An answer such as HTTP 503 is still evidence. An unclear try never hides an earlier crash or a failure of ours.
+  The report shows whose failure it was and the technical reason apart. The reason is worked out from the saved error, so no saved record changes.
+- **Added by us, please check** A TLS error counts as unclear too, because it also ends without an answer. A damaged or cut-off *answer* still counts as the provider's.
+- **Effect to know about** If the provider is down for the whole window and only ever times out, the month counts as discretionary. The errors are kept (U48).
+- **Commits** `5fc36ce` on #66. `a49ebbe` on [#70](https://github.com/RawiriJ21/AEGIS/pull/70), whose loss review now names the technical reason. [#65](https://github.com/RawiriJ21/AEGIS/pull/65) did not change.
+- **Checks** 964 and 985 tests on the branches, two skipped without #32. Everything combined 1,325 of 1,325, none skipped. The paper rehearsal passes 18 of 18, the recovery drill 11 of 11, and `rehearsal.py` agrees at every step.
+- **Thena's scripts, unchanged** `aegis_consolidation_checks_v2.py`, sha256 `be869494b9d65c02383b69369bcac9de4a4f538dd25926a5f4b4f2aa52fac114`: **27 of 27**. It replaces the older one. Only the outage check differs, plus one new check that a general
+  error proves nothing. T29 to T32 12 of 12, T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
+- **Planted faults** 21 in the new rule. All caught.
+- **Changed tests** Timeouts and dropped connections were expected to be the provider's. They now expect "unclear". New tests send seven kinds of failure through the real download code, at four points of a request, without opening a connection.
+- **Stage C** Rehearsed as 18 separate merges, with the full suite after each. The table is in [CONSOLIDATION.md](CONSOLIDATION.md#stage-c-ready-for-rawiris-decision).
+- **Confidence** [#72](https://github.com/RawiriJ21/AEGIS/pull/72) is a design only. It has six questions, five of them for Thena.
+- **Failed and corrected** A new script was first saved into an older branch's folder. It was moved before anything was committed.
+- **Next** Rawiri decides on stage C. Thena checks T36, and T37 after consolidation.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
