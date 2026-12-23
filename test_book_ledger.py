@@ -1,0 +1,482 @@
+"""P4 acceptance tests from BOOK_DESIGN.md, checked by hand and by a second calculation. Invented data only."""
+from contextlib import redirect_stdout
+import copy
+from fractions import Fraction as F
+from io import StringIO
+import os
+import random
+import unittest
+from unittest import mock
+
+import book_ledger as bl
+
+DAYS = [f"2025-03-{d:02}" for d in (3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28)]
+M = 1_000_000
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.log, self.n = [], 0
+
+    def event(self, kind, day=0, recorded=None, **more):
+        self.n += 1
+        last = day if recorded is None else recorded
+        return dict(dict(id=f"E{self.n:03}", kind=kind, day=DAYS[day], recorded=DAYS[last], evidence="invented"), **more)
+
+    def put(self, kind, day=0, recorded=None, **more):
+        e = self.event(kind, day, recorded, **more)
+        self.log = bl.add(self.log, e)
+        return e["id"]
+
+    def start(self, name="s", cents=1_000_000, reuse=False, day=0):
+        self.put("open", day, strategy=name, reuse_proceeds=reuse)
+        self.put("deposit", day, strategy=name, amount=cents)
+
+    def order(self, day, side, security, shares, price, strategy="s", fee=0, at="09:00", **more):
+        return self.put("order", day, strategy=strategy, security=security, side=side, shares=[shares, 1], price=price*M, fee=fee,
+                        decided=f"{DAYS[day]}T{at}-05:00", settles=DAYS[day+1], **more)
+
+    def close(self, day, recorded=None, **prices):
+        for s, p in prices.items():
+            self.put("price", day, recorded, security=s, price=round(p*M))
+
+    def book(self, day, name="s", **more):
+        return bl.Calculation(self.log, **more).days[DAYS[day]][name]
+
+    def same(self, b, **want):
+        self.assertEqual({k: b[k] for k in want}, want)
+
+
+class Acceptance(Case):
+    def test_1_to_4_cash_sale_dividend_and_split(self):
+        days = bl.Calculation(bl.example()).days
+        b = [days[d]["demo"] for d in DAYS[:6]]
+        self.same(b[0], equity=9999, spendable=4999)
+        self.same(b[1], settled=4999, equity=10199, unrealised=200, fees=1)
+        self.same(b[2], settled=4999, unsettled=2079, equity=10198, realised=80, unrealised=120, fees=2)
+        self.same(b[3], settled=7078, owed=30, equity=10198, dividends=30)
+        self.same(b[4], owed=30, equity=10198)
+        self.assertEqual((b[4]["holdings"]["X"]["shares"], b[4]["holdings"]["X"]["cost"]/60), (60, 50))
+        self.same(b[5], settled=7108, owed=0, equity=10198)
+
+    def merger(self, close=None, each=3*M):
+        self.start()
+        self.order(0, "buy", "OLD", 40, 20)
+        self.close(0, OLD=20)
+        deal = self.put("merger", 1, security="OLD", ratio=[1, 2], into="NEW", each=each)
+        if close:
+            self.close(1, NEW=close)
+        return deal
+
+    def test_5_merger_for_shares_and_cash(self):
+        deal = self.merger(36)
+        b = self.book(1)
+        self.same(b, market=720, owed=120, equity=10000-800+840, complete=True)
+        self.assertEqual(b["realised"], 120-800*F(120, 800))                 # Cash over the old value takes that share of the cost.
+        self.assertEqual(b["holdings"]["NEW"]["cost"], 680)
+        self.assertEqual(b["spendable"], 9200)                               # Not cash until it is paid.
+        self.put("payment", 3, of=deal, each=3*M)
+        self.same(self.book(3), owed=0, spendable=9320)
+
+    def test_6_merger_partner_without_a_price(self):
+        self.merger()
+        b = self.book(1)
+        h = b["holdings"]["NEW"]
+        self.assertEqual((h["price"], h["dated"], h["provisional"]), (34, DAYS[0], True))
+        self.same(b, provisional=680, market=0, owed=120, equity=10000, if_worthless=9320, complete=False)
+
+    def test_14_a_trade_that_does_not_fit_is_capacity(self):
+        self.start(cents=100_000)
+        self.order(0, "buy", "AAA", 80, 10)
+        late = self.order(0, "buy", "BBB", 80, 10)                           # Same time, so the lower ID went first.
+        b = self.book(0)
+        self.assertEqual((list(b["holdings"]), b["capacity"], b["spendable"]), (["AAA"], (late,), 200))
+        self.put("deposit", 0, 5, strategy="s", amount=1_000_000)            # Found out later. The old outcome does not change.
+        self.assertEqual(self.book(0)["capacity"], (late,))
+        with self.assertRaisesRegex(ValueError, "in the order they were decided"):
+            self.order(0, "buy", "CCC", 1, 10, at="08:00")
+
+    def test_14_an_exact_fit_is_filled(self):
+        self.start(cents=80_100)
+        self.order(0, "buy", "AAA", 80, 10, fee=100)
+        self.assertEqual((self.book(0)["capacity"], self.book(0)["spendable"]), ((), 0))
+        self.setUp()
+        self.start(cents=80_099)
+        late = self.order(0, "buy", "AAA", 80, 10, fee=100)
+        self.assertEqual(self.book(0)["capacity"], (late,))
+
+    def test_15_exposure_names_its_denominator(self):
+        for sizes, held, account in (((10_000, 10_000), (1, 1), F(1, 10)), ((10_000, 30_000), (1, 1), F(1, 10)), ((10_000, 30_000), (1, 0), F(1, 40))):
+            with self.subTest(sizes=sizes, held=held):
+                self.setUp()
+                for name, size, on in zip("ab", sizes, held):
+                    self.start(name, size*100)
+                    if on:
+                        self.order(0, "buy", "FIRM."+name.upper(), size//100, 10, strategy=name)
+                self.close(0, **{"FIRM."+n.upper(): 10 for n in "ab"})
+                got = bl.exposure(bl.Calculation(self.log).days[DAYS[0]], {"FIRM.A": "Firm", "FIRM.B": "Firm"})
+                self.assertEqual(got["of_account"], {"Firm": account})
+                self.assertEqual(got["of_strategy"], {n: {"Firm": F(1, 10)} for n, on in zip("ab", held) if on})
+        got = bl.exposure(bl.Calculation(self.log).days[DAYS[0]], {})
+        self.assertEqual(list(got["of_account"]), ["Unknown · FIRM.A"])      # Never shared out among the others.
+
+    def test_16_stale_prices_are_marked_and_dated(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.close(0, AAA=100, OTHER=5)
+        for day in (1, 2, 3):
+            self.close(day, OTHER=5)
+            b = self.book(day)
+            self.same(b, provisional=1000, market=0, equity=10000, if_worthless=9000, complete=False)
+            self.assertEqual(b["holdings"]["AAA"]["dated"], DAYS[0])
+        self.close(4, AAA=90)
+        self.same(self.book(4), provisional=0, market=900, complete=True)
+
+    def test_19_any_change_repeat_or_disorder_is_refused(self):
+        log = bl.example()
+        doc = bl.seal(log)
+        self.assertEqual(bl.unseal(copy.deepcopy(doc)), log)
+        for n, e in enumerate(log):
+            for key in {"amount", "price", "each", "fee"} & set(e):
+                bad = copy.deepcopy(doc)
+                bad["log"][n][key] += 1
+                with self.subTest(n=n, key=key), self.assertRaisesRegex(ValueError, "damaged"):
+                    bl.unseal(bad)
+        with self.assertRaisesRegex(ValueError, "twice"):
+            bl.Calculation([*log, log[-1]])
+        with self.assertRaisesRegex(ValueError, "out of order"):
+            bl.Calculation([*log[:-2], log[-1], log[-2] | dict(recorded="2025-03-07", day="2025-03-07")])
+        blank = copy.deepcopy(log)
+        blank[2]["outcome"] = None
+        with self.assertRaisesRegex(ValueError, "no outcome"):
+            bl.unseal(bl.seal(blank))
+
+
+class SpinOffs(Case):
+    def spin(self):
+        self.start()
+        self.order(0, "buy", "OLD", 10, 100)
+        self.close(0, OLD=100)
+        self.put("spin", 1, security="OLD", ratio=[1, 2], into="NEW")
+
+    def test_no_cash_appears_without_a_payment_or_a_sale(self):
+        self.spin()
+        self.close(1, OLD=80)
+        b = self.book(1)
+        self.same(b, spendable=9000, owed=0, realised=0, equity=10000, provisional=1000, complete=False)       # 800 and an implied 200.
+        with self.assertRaisesRegex(ValueError, "spin-off"):
+            self.order(2, "sell", "OLD", 1, 80)
+        with self.assertRaisesRegex(ValueError, "spin-off"):
+            self.order(2, "sell", "NEW", 5, 40)
+        self.close(2, OLD=80, NEW=48)
+        b = self.book(2)
+        self.same(b, equity=9000+800+240, realised=0, complete=True, spendable=9000)
+        self.assertEqual((b["holdings"]["OLD"]["cost"], b["holdings"]["NEW"]["cost"]), (1000*F(800, 1040), 1000*F(240, 1040)))
+        self.order(3, "sell", "NEW", 5, 48)
+        self.close(3, OLD=80)
+        self.same(self.book(3), unsettled=240, realised=240-1000*F(240, 1040), equity=10040)
+
+    def test_a_halted_parent_is_not_counted_twice(self):
+        self.spin()
+        self.close(1, NEW=40)                                                # Only the new share trades.
+        self.same(self.book(1), equity=10000, complete=False)
+        self.close(2, OLD=80)
+        self.same(self.book(2), equity=10000, complete=False)                # Both have traded, but not both today.
+        self.close(3, OLD=80, NEW=40)
+        self.same(self.book(3), equity=10000, complete=True)
+
+    def test_splits_while_waiting_change_nothing(self):
+        self.spin()
+        self.close(1, OLD=80)
+        self.put("split", 2, security="OLD", ratio=[2, 1])
+        self.put("split", 2, security="NEW", ratio=[5, 1])
+        b = self.book(2)
+        self.same(b, equity=10000)
+        self.assertEqual((b["holdings"]["OLD"]["shares"], b["holdings"]["NEW"]["shares"]), (20, 25))
+        self.close(3, OLD=40, NEW=8)
+        self.same(self.book(3), equity=10000, complete=True)
+        self.assertEqual(self.book(3)["holdings"]["NEW"]["cost"], 200)
+
+    def test_shares_of_a_company_that_already_trades_are_refused(self):
+        self.start()
+        self.order(0, "buy", "OLD", 10, 100)
+        self.close(0, OLD=100, NEW=40)
+        with self.assertRaisesRegex(ValueError, "already has a price"):
+            self.put("spin", 1, security="OLD", ratio=[1, 2], into="NEW")
+
+    def test_later_events_wait_for_real_prices(self):
+        self.spin()
+        for kind, more in (("takeover", dict(each=90*M)), ("spin", dict(ratio=[1, 1], into="NEW2")), ("merger", dict(ratio=[1, 1], into="BUYER", each=0))):
+            for security in ("OLD", "NEW"):
+                with self.subTest(kind=kind, security=security), self.assertRaisesRegex(ValueError, "spin-off"):
+                    self.put(kind, 2, security=security, **more)
+
+
+class Cash(Case):
+    def test_owed_money_cannot_be_spent_and_payments_must_match(self):
+        self.start(cents=100_000)
+        self.order(0, "buy", "AAA", 100, 10)
+        self.close(0, AAA=10)
+        paid = self.put("dividend", 1, security="AAA", each=M)
+        missed = self.order(1, "buy", "BBB", 1, 10)
+        self.same(self.book(1), owed=100, spendable=0, capacity=(missed,))
+        for bad in (dict(of=paid, each=2*M), dict(of="E001", each=M), dict(of="nothing", each=M)):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "does not match"):
+                self.put("payment", 2, **bad)
+        self.put("payment", 2, of=paid, each=M)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.put("payment", 3, of=paid, each=M)                          # Paid once only.
+        self.same(self.book(2), owed=0, spendable=100)
+
+    def test_a_buyer_on_the_ex_date_gets_nothing_and_a_seller_is_still_paid(self):
+        self.start("a")
+        self.start("b")
+        self.order(0, "buy", "AAA", 10, 10, strategy="a")
+        self.close(0, AAA=10)
+        paid = self.put("dividend", 1, security="AAA", each=M)
+        self.order(1, "sell", "AAA", 10, 10, strategy="a")
+        self.order(1, "buy", "AAA", 10, 10, strategy="b")
+        self.put("payment", 5, of=paid, each=M)
+        self.assertEqual([self.book(5, n)["dividends"] for n in "ab"], [10, 0])
+
+    def test_sale_money_settles_first_unless_the_strategy_says_otherwise(self):
+        for reuse in (False, True):
+            with self.subTest(reuse=reuse):
+                self.setUp()
+                self.start(cents=100_000, reuse=reuse)
+                self.order(0, "buy", "AAA", 100, 10)
+                self.order(1, "sell", "AAA", 100, 10)
+                self.order(1, "buy", "BBB", 100, 10, at="09:01")
+                self.assertEqual(len(self.book(1)["capacity"]), 0 if reuse else 1)
+                self.order(2, "buy", "BBB", 1, 1)
+                self.assertEqual(self.book(2)["settled"]-self.book(1)["settled"], 0 if reuse else 1000)
+
+    def test_average_cost_and_separate_strategy_books(self):
+        self.start("a")
+        self.start("b")
+        self.order(0, "buy", "AAA", 10, 10, strategy="a")
+        self.order(1, "buy", "AAA", 30, 20, strategy="a")
+        self.order(1, "buy", "AAA", 10, 30, strategy="b")
+        self.order(2, "sell", "AAA", 20, 25, strategy="a")
+        a, b = self.book(2, "a"), self.book(2, "b")
+        self.assertEqual((a["realised"], a["holdings"]["AAA"]["cost"], b["realised"], b["holdings"]["AAA"]["cost"]), (500-350, 350, 0, 300))
+        with self.assertRaisesRegex(ValueError, "more than the strategy holds"):
+            self.order(3, "sell", "AAA", 11, 25, strategy="b")               # The account has 30, this strategy has 10.
+        total = bl.account(bl.Calculation(self.log).days[DAYS[2]])
+        self.assertEqual(total["equity"], a["equity"]+b["equity"])
+
+    def test_takeover_withdrawal_fee_and_funding(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.put("takeover", 1, security="AAA", each=130*M)
+        self.put("fee", 1, strategy="s", amount=250)
+        self.put("funding", 1, strategy="s", amount=150)
+        self.put("missed", 1, strategy="s", reason="deadline passed")
+        self.same(self.book(1), owed=1300, realised=300, fees=F(5, 2), funding=F(3, 2), equity=10296, holdings={}, missed=(DAYS[1],))
+        with self.assertRaisesRegex(ValueError, "more than the cash"):
+            self.put("withdrawal", 2, strategy="s", amount=1_000_000)
+        self.put("withdrawal", 2, strategy="s", amount=899_600)
+        self.same(self.book(2), settled=0, deposits=10000-8996, equity=1300)
+
+
+class Records(Case):
+    def test_a_correction_replaces_and_history_is_kept(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.close(0, AAA=100)
+        wrong = self.put("dividend", 1, security="AAA", each=M)
+        fixed = self.put("dividend", 1, 3, security="AAA", each=2*M, replaces=wrong)
+        self.same(self.book(1), owed=20)
+        self.same(self.book(1, known_by=DAYS[2]), owed=10)                   # What we knew at the time.
+        for bad in (wrong, "nothing", "E002"):                               # Already replaced, missing, or another kind.
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "latest version"):
+                self.put("dividend", 1, 4, security="AAA", each=3*M, replaces=bad)
+        self.put("payment", 4, of=wrong, each=2*M)                           # Either ID finds the same dividend.
+        self.same(self.book(4), owed=0, dividends=20)
+        self.assertEqual(len([e for e in self.log if e["kind"] == "dividend"]), 2)
+        self.assertNotEqual(wrong, fixed)
+
+    def test_a_correction_that_overdraws_is_shown(self):
+        self.start(cents=100_000)
+        self.order(0, "buy", "AAA", 90, 10)
+        self.assertFalse(self.book(0)["overdrawn"])
+        self.put("deposit", 0, 2, strategy="s", amount=50_000, replaces="E002")
+        self.same(self.book(0), overdrawn=True, spendable=-400)
+
+    def test_bad_events_are_refused(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        good = dict(strategy="s", security="AAA", side="buy", shares=[1, 1], price=M, fee=0, decided=DAYS[1]+"T09:00-05:00", settles=DAYS[2])
+        for kind, more in (("deposit", dict(strategy="s", amount=1.5)), ("deposit", dict(strategy="s", amount=0)), ("deposit", dict(strategy="s", amount=True)),
+                           ("deposit", dict(strategy="z", amount=1)), ("open", dict(strategy="s", reuse_proceeds=False)), ("open", dict(strategy="q", reuse_proceeds=1)),
+                           ("gift", {}), ("deposit", dict(strategy="s", amount=1, extra=1)), ("deposit", dict(strategy="s", amount=1, evidence=" ")),
+                           ("deposit", dict(strategy="s", amount=1, id=" ")),
+                           ("split", dict(security="AAA", ratio=[0, 1])), ("split", dict(security="AAA", ratio=[1.5, 1])), ("spin", dict(security="AAA", ratio=[1, 1], into="AAA")),
+                           ("dividend", dict(security="AAA", each=0)), ("order", dict(good, side="short")), ("order", dict(good, settles=DAYS[0])),
+                           ("order", dict(good, decided=DAYS[2]+"T09:00-05:00")), ("order", dict(good, decided=DAYS[1]+"T09:00")), ("order", dict(good, outcome="filled")),
+                           ("order", dict(good, fee=-1)), ("order", dict(good, shares=[1, 0]))):
+            before = len(self.log)
+            with self.subTest(kind=kind, more=more), self.assertRaises(ValueError):
+                self.put(kind, 1, **more)
+            self.assertEqual(len(self.log), before)
+        for dates in (dict(day="2025-03-08", recorded="2025-03-09"), dict(day=DAYS[1], recorded=DAYS[0]), dict(day="20250304", recorded=DAYS[1])):
+            with self.subTest(dates=dates), self.assertRaises(ValueError):
+                bl.add(self.log, self.event("deposit", strategy="s", amount=1) | dates)
+
+    def test_an_evening_trade_belongs_to_its_new_york_day(self):
+        self.start()
+        self.order(0, "buy", "AAA", 1, 10, at="19:59")
+        self.assertEqual(list(self.book(0)["holdings"]), ["AAA"])
+
+    def test_a_share_that_is_gone_stays_gone(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.put("takeover", 1, security="AAA", each=M)
+        for kind, more in (("price", dict(security="AAA", price=M)), ("dividend", dict(security="AAA", each=M)),
+                           ("merger", dict(security="BBB", ratio=[1, 1], into="AAA", each=0)), ("takeover", dict(security="AAA", each=M))):
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "stopped existing"):
+                self.put(kind, 2, **more)
+        with self.assertRaisesRegex(ValueError, "stopped existing"):
+            self.order(2, "buy", "AAA", 1, 1)
+
+    def test_two_company_events_for_one_share_on_one_day_are_refused(self):
+        """Their order would decide who is paid, and nothing in the record says what it was."""
+        self.start()
+        self.order(0, "buy", "BBB", 10, 100)
+        self.close(0, AAA=50, BBB=100, CCC=50)
+        self.put("merger", 1, security="BBB", ratio=[1, 1], into="CCC", each=0)
+        for kind, more in (("dividend", dict(security="CCC", each=M)), ("split", dict(security="CCC", ratio=[2, 1])),
+                           ("spin", dict(security="AAA", ratio=[1, 1], into="CCC")), ("merger", dict(security="AAA", ratio=[1, 1], into="CCC", each=0))):
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "second company event"):
+                self.put(kind, 1, **more)
+        self.put("dividend", 2, security="CCC", each=M)
+        self.same(self.book(2), owed=10)
+
+    def test_a_book_that_does_not_balance_is_never_shown(self):
+        real = bl.Book.add
+        with mock.patch.object(bl.Book, "add", lambda b, s, n, cost: real(b, s, n, cost+F(1, 100))), self.assertRaisesRegex(ArithmeticError, "does not balance"):
+            bl.Calculation(bl.example())
+
+    def test_demo(self):
+        with redirect_stdout(StringIO()) as out:
+            self.assertEqual(bl.main(["--demo"]), 0)
+        self.assertIn("10,198.00", out.getvalue())
+
+
+def second(log):
+    """Equity worked out another way: money in and out, plus final shares at final prices. No costs or results are used."""
+    cash, shares, owed, last = {}, {}, {}, {}
+    def move(s, f):
+        for k in [k for k in shares if k[1] == s]:
+            f(k)
+    for e in sorted(log, key=bl._place):
+        s, each = e.get("security"), F(e.get("each", 0), M)
+        n, a = e.get("strategy"), F(e.get("amount", 0), 100)
+        if e["kind"] in ("deposit", "withdrawal", "fee", "funding"):
+            cash[n] = cash.get(n, 0)+(a if e["kind"] == "deposit" else -a)
+        elif e["kind"] == "order" and e["outcome"] == "filled":
+            sign = 1 if e["side"] == "buy" else -1
+            shares[n, s] = shares.get((n, s), 0)+sign*F(*e["shares"])
+            cash[n] -= sign*F(*e["shares"])*F(e["price"], M)+F(e["fee"], 100)
+        elif e["kind"] == "price":
+            last[s] = F(e["price"], M)
+        elif e["kind"] == "split":
+            move(s, lambda k: shares.update({k: shares[k]*F(*e["ratio"])}))
+        elif e["kind"] == "spin":
+            move(s, lambda k: shares.update({(k[0], e["into"]): shares.get((k[0], e["into"]), 0)+shares[k]*F(*e["ratio"])}))
+        elif e["kind"] in ("dividend", "merger", "takeover"):
+            for k in [k for k in shares if k[1] == s]:
+                owed[k[0]] = owed.get(k[0], 0)+shares[k]*each          # Paid or not, it belongs to the strategy.
+                if e["kind"] == "merger":
+                    shares[k[0], e["into"]] = shares.get((k[0], e["into"]), 0)+shares[k]*F(*e["ratio"])
+                if e["kind"] != "dividend":
+                    del shares[k]
+    return {n: cash[n]+owed.get(n, 0)+sum(q*last[s] for (m, s), q in shares.items() if m == n and q) for n in cash}
+
+
+def invented(seed):
+    """A random but valid history for two strategies, ending with a real price for everything."""
+    r, log, n = random.Random(seed), [], 0
+    prices, dead, owed, fresh = {s: r.randint(5, 200)*M for s in "ABCD"}, set(), [], 0
+    def put(kind, day, **more):
+        nonlocal log, n
+        n += 1
+        e = dict(id=f"E{n:04}", kind=kind, day=DAYS[day], recorded=DAYS[day], evidence="invented", **more)
+        log = bl.add(log, e)
+        return e["id"]
+    for name in "xy":
+        put("open", 0, strategy=name, reuse_proceeds=r.random() < .5)
+        put("deposit", 0, strategy=name, amount=r.randint(100_000, 5_000_000))
+    for day in range(6):
+        live = sorted(set(prices)-dead)
+        if day:
+            tied = {s for w, (p, *_) in bl.Calculation(log).waiting.items() for s in (w, p)}
+            used = set()
+            for s in r.sample([x for x in live if x not in tied], min(len(live)-len(tied)-1, r.randint(0, 2))) if len(live)-len(tied) > 3 else ():
+                if s in used:                                                # One company event per share per day.
+                    continue
+                used.add(s)
+                kind, ratio = r.choice(("dividend", "split", "spin", "merger", "takeover")), [r.randint(1, 5), r.randint(1, 5)]
+                held = any(s in b.shares for b in bl.Calculation(log).books.values())
+                if kind == "dividend":
+                    each = r.randint(1, 2*M)
+                    key = put(kind, day, security=s, each=each)
+                elif kind == "split":
+                    put(kind, day, security=s, ratio=ratio)
+                    continue
+                elif kind == "spin":
+                    fresh += 1
+                    prices[f"N{fresh}"] = r.randint(1, 50)*M
+                    put(kind, day, security=s, ratio=ratio, into=f"N{fresh}")
+                    continue
+                elif kind == "merger":
+                    into, each = r.choice([x for x in live if x != s and x not in dead | tied | used]), r.choice((0, r.randint(1, 20*M)))
+                    key = put(kind, day, security=s, ratio=ratio, into=into, each=each)
+                    dead.add(s)
+                    used.add(into)
+                else:
+                    each = r.randint(1, 100*M)
+                    key = put(kind, day, security=s, each=each)
+                    dead.add(s)
+                if held and each and r.random() < .7:
+                    owed.append((key, each))
+        if owed and r.random() < .5:
+            key, each = owed.pop(0)
+            put("payment", day, of=key, each=each)
+        for minute in range(r.randint(0, 4)):
+            name, state = r.choice("xy"), bl.Calculation(log)
+            tied = {s for w, (p, *_) in state.waiting.items() for s in (w, p)}
+            held = [s for s in state.books[name].shares if s not in tied]
+            side = r.choice(("buy", "sell")) if held else "buy"
+            pool = held if side == "sell" else [s for s in sorted(set(prices)-dead) if s not in tied]
+            if not pool:
+                continue
+            s = r.choice(pool)
+            q = state.books[name].shares[s]*F(r.randint(1, 4), 4) if side == "sell" else F(r.randint(1, 200), r.randint(1, 3))
+            put("order", day, strategy=name, security=s, side=side, shares=[q.numerator, q.denominator], price=prices[s], fee=r.randint(0, 500),
+                decided=f"{DAYS[day]}T10:{minute:02}-05:00", settles=DAYS[day+1])
+        if r.random() < .3:
+            put(r.choice(("fee", "funding")), day, strategy=r.choice("xy"), amount=r.randint(1, 900))
+        for s in sorted(set(prices)-dead):
+            prices[s] = max(1, prices[s]*r.randint(90, 110)//100)
+            if day == 5 or r.random() < .8:
+                put("price", day, security=s, price=prices[s])
+    return log
+
+
+class RandomBooks(unittest.TestCase):
+    def test_20_random_histories_balance_in_two_calculations(self):
+        """The full 10,000 run with BOOK_RUNS=10000. A fixed sample runs every time."""
+        kinds = set()
+        for seed in range(int(os.environ.get("BOOK_FIRST", 0)), int(os.environ.get("BOOK_FIRST", 0))+int(os.environ.get("BOOK_RUNS", 150))):
+            with self.subTest(seed=seed):
+                log = invented(seed)
+                kinds |= {e["kind"] for e in log} | {e.get("outcome") for e in log}
+                books = bl.Calculation(log).days[DAYS[5]]
+                self.assertTrue(all(b["complete"] for b in books.values()))
+                self.assertEqual({n: b["equity"] for n, b in books.items()}, second(log))
+        self.assertLessEqual({"spin", "merger", "takeover", "split", "dividend", "payment", "CAPACITY", "filled"}, kinds)
+
+
+if __name__ == "__main__":
+    unittest.main()
