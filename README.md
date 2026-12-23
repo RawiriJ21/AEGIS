@@ -565,6 +565,17 @@ removes its own best stock for Ex best. Empty estimates use a dash. Costs
 are in original risk units. The 2× mean doubles spread and slippage together.
 Outcomes on inspected dates cannot validate a new rule independently.
 
+## Audit the breakout arithmetic
+
+```bash
+python -B scripts/breakout_math.py
+```
+
+This offline script runs generated prices through the real breakout engine. It checks that
+no edge appears when none exists, and shows how costs, sample size and indicator noise limit
+the strategy. Findings and the conditions for reopening breakouts are in
+[BREAKOUT_AUDIT.md](BREAKOUT_AUDIT.md). No trading rule or past result changes.
+
 ## 0.6.14 — Does the setup travel to different stocks and dates?
 
 Run the fixed breadth study in Terminal. The first line is an optional offline
