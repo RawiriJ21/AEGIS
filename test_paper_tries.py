@@ -469,7 +469,7 @@ class Whose(Tries):
                 self.assertEqual(pi.blame(pi.told(error)), rules.PROVIDER)
                 self.assertIsNone(rules.technical(pi.told(error)))
         for error in (feeds.ProviderUnavailable("connection refused"), ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"), ConnectionRefusedError(), feeds.FeedError("timeout while waiting for headers"), TimeoutError("timed out"), TimeoutError(),
-                      feeds.FeedError("connection interrupted while reading response"), feeds.FeedError("TLS error while reading response"), feeds.FeedError("truncated response"), feeds.FeedError("invalid or incomplete HTTP response"), http.client.IncompleteRead(b"{", 40), http.client.BadStatusLine("bad"), ConnectionResetError(errno.ECONNRESET, "reset"), ConnectionAbortedError(errno.ECONNABORTED, "aborted"), BrokenPipeError(errno.EPIPE, "pipe")):
+                      feeds.FeedError("connection interrupted while reading response"), feeds.FeedError("TLS error while reading response"), feeds.FeedError("truncated response"), feeds.FeedError("invalid or incomplete HTTP response"), http.client.IncompleteRead(b"{", 40), http.client.BadStatusLine("bad"), http.client.RemoteDisconnected("closed"), ConnectionResetError(errno.ECONNRESET, "reset"), ConnectionAbortedError(errno.ECONNABORTED, "aborted"), BrokenPipeError(errno.EPIPE, "pipe")):
             with self.subTest(error=error):
                 self.assertEqual(pi.blame(pi.told(error)), rules.UNCLEAR)
                 self.assertTrue(rules.technical(pi.told(error)))
