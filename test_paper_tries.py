@@ -1,0 +1,358 @@
+"""Thena's second check of 23 December 2026. Failed tries at opening prices, exchanges and restated payouts. Invented data only."""
+from contextlib import closing
+import copy
+from datetime import date, timedelta
+import errno
+import json
+import socket
+import sqlite3
+import unittest
+
+import feeds
+import forward_paper as v1
+import paper_inputs as pi
+import paper_journal as pj
+import paper_rules as rules
+import stock_list as sl
+from paper_fakes import Market
+from test_paper_consolidation import AS_OF, EVENT, FACTS, LISTING, W, listed, proof
+from test_paper_findings import Case, FIRST, SECOND
+
+START, END = rules.marks_window(W)
+LATE = END+rules.SLACK
+SECONDS = lambda n: timedelta(seconds=n)
+
+
+class Tries(Case):
+    def setUp(self):
+        super().setUp()
+        self.take(FIRST)
+        self.now, self.market.today = START, W["opening"].date()
+
+    def fail(self, send, error=(ValueError, OSError), **more):
+        with self.assertRaises(error):
+            pj.take_opening(self.j, FIRST, send, source="invented", **more)
+
+    def down(self, *_):
+        raise feeds.FeedError("HTTP 503")
+
+    def causes(self):
+        return [e["cause"] for e in self.j.history() if e["kind"] == "attempt"]
+
+
+class Open(Tries):
+    """A month cannot be closed while a try has not said how it ended."""
+    def test_no_reason_is_accepted_while_a_request_is_out(self):
+        self.fail(self.down)
+        self.now, refused = END-SECONDS(1), []
+        def retry(*_):
+            for t in (END+SECONDS(1), LATE):
+                self.now = t
+                for reason in (rules.WITHHELD, rules.DISCRETIONARY):
+                    with self.assertRaisesRegex(ValueError, "has not finished yet"):
+                        self.j.miss(FIRST, reason)
+                    refused.append(reason)
+            raise feeds.FeedError("HTTP 502")
+        self.fail(retry)
+        self.assertEqual((len(refused), self.causes()), (4, [rules.PROVIDER]*2))
+        self.j.miss(FIRST, rules.WITHHELD)                             # Both have ended, so the latest one decides at once.
+        self.assertEqual(self.j.verify(), dict(records=4, receipt=self.j.records()[-1]["digest"], unaudited=0))
+
+    def crash(self):
+        def stop(*_):
+            raise KeyError("the program stopped")                      # Not an error we save, like a crash or a closed laptop.
+        self.fail(stop, KeyError)
+
+    def test_a_crash_never_becomes_a_provider_failure(self):
+        self.fail(self.down)
+        self.crash()
+        self.assertEqual(self.causes(), [rules.PROVIDER])              # The crash left only the note made before it.
+        for now, text in ((END+SECONDS(1), "has not finished yet"), (LATE, "has not finished yet"), (LATE+SECONDS(1), "never said how it ended")):
+            self.now = now
+            with self.subTest(now=now), self.assertRaisesRegex(ValueError, text):
+                self.j.miss(FIRST, rules.WITHHELD)
+        self.j.miss(FIRST, rules.DISCRETIONARY)
+        self.assertEqual(self.j.verify()["records"], 3)
+
+    def test_a_finished_try_after_a_crash_decides(self):
+        self.crash()
+        self.fail(self.down)
+        self.now = LATE+SECONDS(1)
+        self.j.miss(FIRST, rules.WITHHELD)
+        self.assertEqual(self.j.verify()["records"], 3)
+
+    def test_a_crash_does_not_stop_the_month(self):
+        self.crash()
+        self.open(FIRST)
+        self.take(SECOND)
+        self.assertEqual([e["kind"] for e in self.j.history()], ["decision", "rebalance", "decision"])
+        self.assertEqual(self.j.verify()["unaudited"], 0)
+
+    def test_the_five_minutes_are_only_for_saving(self):
+        def slow(*_):
+            self.now = LATE
+            return self.down()
+        self.now = END-SECONDS(1)
+        self.fail(slow)
+        self.assertEqual(self.causes(), [rules.PROVIDER])
+        for now in (END, END+SECONDS(1), LATE):
+            self.now, log = now, len(self.market.log)
+            self.fail(self.market)
+            self.assertEqual((len(self.market.log), len(self.j.records())), (log, 2))
+        self.now = END-SECONDS(1)
+        def answered(*args):
+            self.now = END+SECONDS(1)                                  # Good prices, but the next request would be too late.
+            return self.market(*args)
+        with self.assertRaisesRegex(ValueError, "clock has moved back|No further request|could not be saved") as got:
+            pj.take_opening(self.j, FIRST, answered, source="invented")
+        self.assertNotIn("rebalance", [e["kind"] for e in self.j.history()], got)
+
+    def test_a_removed_or_changed_note_is_noticed(self):
+        self.fail(self.down)
+        good = self.j.path.read_bytes()
+        for change in ("DELETE FROM sent", "UPDATE sent SET payload=replace(payload,'raw','all')", "DROP TABLE sent"):
+            with closing(sqlite3.connect(self.j.path)) as db, db:
+                if "DROP" not in change:
+                    db.execute("DROP TRIGGER sent_update")
+                    db.execute("DROP TRIGGER sent_delete")
+                db.execute(change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "removed or replaced|damaged or edited"):
+                self.j.verify()
+            self.j.path.write_bytes(good)
+        with closing(sqlite3.connect(self.j.path)) as db, db, self.assertRaisesRegex(sqlite3.IntegrityError, "append only"):
+            db.execute("DELETE FROM sent")
+
+
+class Made(Tries):
+    """A failed try has to follow, request by request, from the frozen decision."""
+    def real(self):
+        self.fail(self.down)
+        record = self.j.records()[-1]
+        return record["event"], self.j.audit(record["digest"])
+
+    def test_a_try_typed_in_by_hand_is_refused(self):
+        event, audit = self.real()
+        key = next(iter(self.j.records()[-1]["sent"]))
+        self.assertEqual(audit["asked"][0][:3], ["raw", str(W["opening"].date())]+[str(W["opening"].date())])
+        put = lambda sent, **change: self.j.attempt(FIRST, "FeedError: HTTP 503", 1, START, cause=rules.PROVIDER, audit=dict(audit, **change), sent=sent)
+        for sent, text in ((None, "A person cannot add one"), ("0"*64, "never started"), (key, "already recorded")):
+            with self.subTest(sent=sent), self.assertRaisesRegex(ValueError, text):
+                put(sent)
+        first = audit["asked"][0][:-1]
+        for bad in (first[:3]+[0, "", first[5]], first[:3]+[50, "ZZZ", first[5]], first[:3]+[51, first[4], first[5]]):   # Even with a note made by hand.
+            sent = self.j.begin(FIRST, START, bad)
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "do not follow from the frozen decision"):
+                put(sent, asked=[[*bad, "failed"]])
+        self.assertEqual(self.causes(), [rules.PROVIDER])
+
+    def test_a_note_cannot_be_made_outside_the_window(self):
+        first = ["raw", "x", "x", 1, "AAA"]
+        for started, sent in ((START-SECONDS(1), START), (START, END), (START+SECONDS(5), START), (END, END+SECONDS(1))):
+            with self.subTest(started=started, sent=sent), self.assertRaisesRegex(ValueError, "Outside the window"):
+                self.j.begin(FIRST, started, [*first, sent.isoformat()])
+        with self.assertRaisesRegex(ValueError, "next month"):
+            self.j.begin(SECOND, START, [*first, START.isoformat()])
+
+    def test_every_change_to_the_requests_is_caught(self):
+        n = 0
+        def third(request, symbols, token):
+            nonlocal n
+            n += 1
+            self.now += SECONDS(1)
+            return self.market(request, symbols, token) if n < 6 else self.down()
+        self.fail(third)
+        record = self.j.records()[-1]
+        event, audit, past = record["event"], self.j.audit(record["digest"]), self.j.history()[:1]
+        self.assertEqual([a[-1] for a in audit["asked"]], ["more", "done", "more", "done", "more", "failed"])
+        pj.check_audit(past, event, None, audit)
+        def change(f):
+            doc = copy.deepcopy(audit)
+            f(doc)
+            return doc
+        asked = lambda i, j, value: change(lambda d: d["asked"][i].__setitem__(j, value))
+        swap = lambda d: d["asked"].__setitem__(slice(0, 4), d["asked"][2:4]+d["asked"][:2])
+        for name, bad in dict(kind=asked(0, 0, "all"), day=asked(1, 1, "2026-12-31"), count=asked(2, 3, 49), symbol=asked(2, 4, "ZZZ"), early=asked(0, 5, (START-SECONDS(1)).isoformat()), order=asked(3, 5, END.isoformat()),
+                              late=change(lambda d: (d["asked"][-1].__setitem__(5, END.isoformat()), d.update(finished=END.isoformat()))), answer=asked(5, 6, "done"), refused=asked(0, 6, "refused"), stopped=asked(1, 6, "failed"), odd=asked(1, 6, "fine"),
+                              swapped=change(swap), short=change(lambda d: d["asked"].pop(0)), names=change(lambda d: d["fetches"][0][3].pop()), other=change(lambda d: d["fetches"][0][3].__setitem__(0, "ZZZ")), none=change(lambda d: d.update(fetches=[])),
+                              more=change(lambda d: d["fetches"].append(["all", "2026-12-30", "2026-12-30", ["AAA"]])), hidden=change(lambda d: d.update(refused=["AAA"])), renamed=change(lambda d: d.update(renamed={self.j.history()[0]["ranking"][0][0]: "ZZZ"})),
+                              ours=change(lambda d: d.update(fault=rules.OURS)), prices=change(lambda d: d.update(missing=True)), ended=change(lambda d: d.update(finished=START.isoformat()))).items():
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                pj.check_audit(past, event, None, bad)
+        for bad in (dict(event, requests=5), dict(event, error="FeedError: HTTP 401"), dict(event, cause=rules.OURS), dict(event, cause=rules.MISSING), dict(event, started=END.isoformat())):
+            with self.subTest(bad=bad["error"]), self.assertRaises(ValueError):
+                pj.check_audit(past, bad, None, audit)
+
+    def test_a_rebalance_needs_its_own_note_and_every_answer(self):
+        self.open(FIRST)
+        record, past = self.j.records()[-1], self.j.records()[:1]
+        audit = self.j.audit(record["digest"])
+        with self.j._read() as db:
+            notes = self.j._sent(db)
+        check = lambda audit, key=record["try"]: pj.check_try(past, notes, record["event"], key, audit, self.now)
+        check(audit)
+        for bad, key, text in ((audit, None, "noted before its first request"), (dict(audit, asked=audit["asked"][:-1]), record["try"], "before every request was answered"), (dict(audit, fetches=audit["fetches"][:2], asked=[a for a in audit["asked"] if a[0] != "all"]), record["try"], "before every request was answered")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, text):
+                check(bad, key)
+
+    def test_later_months_ask_for_the_old_prices_too(self):
+        self.open(FIRST)
+        self.take(SECOND)
+        self.open(SECOND)
+        self.assertEqual(self.j.verify()["records"], 4)
+        audit, past = self.j.audit(self.j.records()[-1]["digest"]), self.j.history()[:3]
+        self.assertEqual([f[0] for f in audit["fetches"]], ["raw", "split", "all"]*2)
+        self.assertEqual(pi.replay(SECOND, past, audit), ([], True))
+        for n, f in enumerate((lambda f: f[3].pop(), lambda f: f.__setitem__(1, "2027-01-05"), lambda f: f.__setitem__(0, "all"), lambda f: f[3].reverse(), lambda f: f[3].append("ZZZ"))):
+            bad = copy.deepcopy(audit)
+            f(bad["fetches"][3])
+            with self.subTest(n=n), self.assertRaises(ValueError):
+                pi.replay(SECOND, past, bad)
+
+    def test_events_must_be_plain_before_anything_is_asked(self):
+        key = self.j.history()[0]["ranking"][0][0]
+        for bad in ({key: [dict(ex=date(2027, 1, 4))]}, {key: {1, 2}}):
+            with self.assertRaisesRegex(ValueError, "No request was made"):
+                pj.take_opening(self.j, FIRST, self.market, source="invented", events=bad)
+        self.assertEqual(len(self.j.records()), 1)
+
+
+class Whose(Tries):
+    """A refused request or a local failure is not a missing price."""
+    def names(self, n, start=0):
+        plan = self.j.history()[0]
+        return [plan["symbols"][k] for k, _ in plan["ranking"][start:start+n]]
+
+    def run_with(self, refused, halted):
+        self.market.halted = {s: {W["opening"].date()} for s in halted}
+        def vendor(request, symbols, token):
+            if set(refused) & set(symbols):
+                raise feeds.FeedError("HTTP 400")
+            return self.market(request, symbols, token)
+        self.fail(vendor)
+        return self.causes()[-1]
+
+    def test_refused_symbols_are_never_counted_as_missing_prices(self):
+        a, b = self.names(12), self.names(12, 200)
+        for refused, halted, want in ((a[:6], [], rules.OURS), (b[:6], [], rules.OURS), ([], a[:6], rules.MISSING), ([], b[:6], rules.MISSING), (a[:1], a[1:6], rules.OURS), (a[:1], a[1:7], rules.MISSING), (a[:6], b[:6], rules.MISSING), (a[:3], b[:3], rules.OURS)):
+            with self.subTest(refused=len(refused), halted=len(halted)):
+                self.assertEqual(self.run_with(refused, halted), want)
+        self.assertEqual(self.j.verify()["unaudited"], 0)
+        self.now = END+SECONDS(1)
+        with self.assertRaisesRegex(ValueError, "failed on our side"):
+            self.j.miss(FIRST, rules.WITHHELD)
+
+    def test_the_weight_limit_sets_refused_symbols_aside_too(self):
+        parts = [[0.03, ["A"]], [0.02, ["B", "C"]], [0.01, ["D"]]]
+        for ours, want in (((), True), (("A",), False), (("B",), True), (("B", "C"), False), (("D",), False)):
+            self.assertEqual(rules.lacking(parts, 0.05+1e-9, ours), want, ours)
+
+    def test_the_saved_shortage_is_worked_out_again(self):
+        self.assertEqual(self.run_with([], self.names(6)), rules.MISSING)
+        record = self.j.records()[-1]
+        event, audit, past = record["event"], self.j.audit(record["digest"]), self.j.history()[:1]
+        pj.check_audit(past, event, None, audit)
+        short, some = audit["short"], next(iter(audit["opens"]))
+        less = {k: v for k, v in audit["opens"].items() if k != some}
+        for bad in (dict(short=dict(short, limit=4)), dict(short=dict(short, parts=short["parts"][:-1])), dict(short=None), dict(opens=less), dict(opens={**audit["opens"], **{k: 10_000_000 for _, names in short["parts"] for k in names}}, short=dict(short, parts=short["parts"][:-1]))):
+            with self.subTest(bad=list(bad)), self.assertRaises(ValueError):
+                pj.check_audit(past, event, None, dict(audit, **bad))
+
+    def test_an_adjusted_price_that_is_missing_or_refused(self):
+        self.open(FIRST)
+        self.take(SECOND)
+        w = v1.schedule(SECOND)
+        self.now, self.market.today = rules.marks_window(w)[0], w["opening"].date()
+        one, two = self.names(2)
+        def vendor(refused, gone):
+            def send(request, symbols, token):
+                if request.adjustment == "all" and refused in symbols:
+                    raise feeds.FeedError("HTTP 400")
+                doc = json.loads(self.market(request, symbols, token))
+                if request.adjustment == "all":
+                    doc["bars"].pop(gone, None)
+                return json.dumps(doc).encode()
+            return send
+        for refused, gone, want in ((None, two, rules.MISSING), (one, None, rules.OURS), (one, two, rules.MISSING)):
+            with self.subTest(refused=refused, gone=gone), self.assertRaisesRegex(rules.Withheld, f"No adjusted price for {two if gone else one}"):
+                pj.take_opening(self.j, SECOND, vendor(refused, gone), source="invented")
+            self.assertEqual(self.causes()[-1], want)
+        self.assertEqual(self.j.verify()["unaudited"], 0)
+
+    def test_errors_of_this_computer_are_ours(self):
+        def hidden(cause):
+            def send(*_):
+                raise feeds.FeedError("network error while connecting or sending request") from cause
+            return send
+        def plain(error):
+            def send(*_):
+                raise error
+            return send
+        offline = socket.gaierror(8, "nodename nor servname provided, or not known")
+        for send, want in ((hidden(offline), rules.OURS), (hidden(OSError(errno.ENETUNREACH, "Network is unreachable")), rules.OURS), (hidden(OSError(errno.ENETDOWN, "Network is down")), rules.OURS), (hidden(None), rules.PROVIDER),
+                           (hidden(ConnectionResetError(errno.ECONNRESET, "reset")), rules.PROVIDER), (hidden(ConnectionRefusedError(errno.ECONNREFUSED, "refused")), rules.PROVIDER), (plain(OSError(errno.ENOSPC, "No space left on device")), rules.OURS),
+                           (plain(PermissionError("Local file inaccessible")), rules.OURS), (plain(TimeoutError("timed out")), rules.PROVIDER), (plain(feeds.FeedError("HTTP 404")), rules.OURS), (plain(feeds.FeedError("HTTP 503")), rules.PROVIDER)):
+            self.fail(send)
+            with self.subTest(error=self.j.history()[-1]["error"]):
+                self.assertEqual(self.causes()[-1], want)
+        self.assertIn("gaierror", self.j.history()[1]["error"])        # The real reason is kept in words.
+        self.assertEqual(self.j.verify()["records"], 12)
+
+
+class Venues(unittest.TestCase):
+    """Two sources can repeat the same mistake, so the exchange itself must be one we know."""
+    def why(self, code, **listing):
+        facts = dict(FACTS, exchange=code)
+        row = {k: v for k, v in listed(110, listing=dict(LISTING, **facts, **listing)).items() if k != "exchange"}
+        item = proof(110, was=facts, now=facts)
+        said = sl.supported(row, FIRST, AS_OF, item)
+        self.assertEqual(pi.proven(row, AS_OF, FIRST, item), "unknown" if said else "common")
+        return said
+
+    def test_only_known_exchange_codes_count(self):
+        for code in sl.VENUES:
+            self.assertEqual(self.why(code), "", code)
+        for code in ("NOT-AN-EXCHANGE", "NYSE", "Nasdaq", "xnys", "XNY", "XLON", "XTSE", "OTCM", "XOTC", "None"):
+            with self.subTest(code=code):
+                self.assertIn("not an exchange we support", self.why(code))
+
+    def test_a_known_code_still_needs_the_second_source(self):
+        facts = dict(FACTS, exchange="XNAS")
+        row = {k: v for k, v in listed(110).items() if k != "exchange"}                          # The listing record says XNYS.
+        self.assertIn("disagree on exchange", sl.supported(row, FIRST, AS_OF, proof(110, was=facts, now=facts)))
+
+
+class Restated(unittest.TestCase):
+    """USD 1 on one share and USD 0.50 on each of two shares are the same money."""
+    DAYS, OPENING = {k: date(2027, 2, 1) for k in "AB"}, date(2027, 3, 1)
+    SPLIT = staticmethod(lambda ex, *ratio: dict(ex=ex, kind="split", cash=0, into=None, ratio=list(ratio), evidence="Invented split"))
+    MERGER = staticmethod(lambda *ratio: dict(ex="2027-02-12", kind="merger", cash=0, into="B", ratio=list(ratio), evidence="Invented terms"))
+
+    def test_a_split_does_not_make_it_a_new_payout(self):
+        own = lambda cash, ref=None: dict(EVENT("2027-02-11", cash, ref), evidence="Second notice")
+        for ratio, same, other in (((2, 1), (500_000, 1_000_000), (250_000, 2_000_000)), ((1, 5), (5_000_000,), (4_900_000,)), ((3, 1), (333_333, 330_000), (340_000, 333_334))):
+            for cash in (*same, *other):
+                items = lambda ref=None, again=None: [EVENT("2027-02-08", 1_000_000, ref), self.SPLIT("2027-02-09", *ratio), own(cash, again)]
+                with self.subTest(ratio=ratio, cash=cash):
+                    if cash in same:
+                        for refs in ((), ("D-1",), (None, "D-2")):
+                            with self.assertRaisesRegex(ValueError, "same payout twice"):
+                                pi.compose("A", items(*refs), self.DAYS["A"], self.OPENING)
+                    got = pi.compose("A", items("D-1", "D-2") if cash in same else items(), self.DAYS["A"], self.OPENING)
+                    self.assertEqual(got["cash"], round(1_000_000+cash*v1.Fraction(*ratio)))
+
+    def test_a_merger_does_not_make_it_a_new_payout(self):
+        def both(ratio, cash, *splits, ex="2027-02-15", refs=(None, None)):
+            a = [EVENT("2027-02-10", 1_000_000, refs[0]), self.MERGER(*ratio)]
+            b = [*splits, dict(EVENT(ex, cash, refs[1]), evidence="B's own notice")]
+            return pi.actions_from({}, dict(A=a, B=b), self.DAYS, self.OPENING, {}, {})
+        for ratio, cash, *splits in (((2, 1), 500_000), ((2, 1), 1_000_000), ((3, 1), 330_000), ((1, 4), 4_000_000), ((2, 1), 125_000, self.SPLIT("2027-02-16", 4, 1))):
+            ex = "2027-02-17" if splits else "2027-02-16"
+            with self.subTest(ratio=ratio, cash=cash):
+                with self.assertRaisesRegex(ValueError, "same payout"):
+                    both(ratio, cash, *splits, ex=ex)
+                both(ratio, cash, *splits, ex=ex, refs=("D-1", "D-2"))
+        both((2, 1), 400_000, ex="2027-02-16")
+
+
+if __name__ == "__main__":
+    unittest.main()

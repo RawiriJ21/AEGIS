@@ -5,6 +5,7 @@ The real provider is locked. Everything here is tested with invented responses.
 import argparse
 from collections import Counter
 from datetime import date
+import errno
 from fractions import Fraction
 import re
 import sys
@@ -35,8 +36,25 @@ NOTICE = {"kind", "source", "published"}
 NO_TRADING = ("full-day halt", "no trading")  # A halt for part of a day proves nothing about the rest of it.
 
 
-# Provider errors that come from our own keys, request or computer. Everything else means the prices could not be had.
-OWN_FAULT = re.compile(r"HTTP 4(?!08|29)\d\d|.*(denied|Blocked|TLS trust|TLS certificate)")
+# Errors that come from our own keys, request, computer or internet connection. Everything else means the prices could not be had.
+LOCAL = "|".join(str(getattr(errno, n)) for n in ("EPERM", "ENOENT", "EACCES", "ENOMEM", "ENFILE", "EMFILE", "ENOSPC", "EROFS", "EDQUOT", "EADDRNOTAVAIL", "ENETDOWN", "ENETUNREACH", "EHOSTUNREACH"))
+OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" + LOCAL + r")\]|(?:PermissionError|FileNotFoundError|IsADirectoryError|NotADirectoryError|gaierror)\b)"
+                       r"|denied|Blocked|TLS trust|TLS certificate")
+MORE, DONE, REFUSED, FAILED = "more", "done", "refused", "failed"  # How one request ended.
+
+
+def told(exc):
+    """An error in the words that are saved, with whatever caused it. A provider error can hide that this computer was offline."""
+    parts = []
+    while exc is not None and len(parts) < 4:
+        parts.append(f"{type(exc).__name__}: {exc}")
+        exc = exc.__cause__
+    return " · ".join(parts)[:500]
+
+
+def blame(error):
+    """Whose failure a saved error describes. It is worked out again from the same words when the journal is checked."""
+    return rules.OURS if OWN_FAULT.search(error) else rules.PROVIDER
 
 
 class Request(NamedTuple):
@@ -73,9 +91,10 @@ def opening_plan(day, marked):
 
 class Reader:
     """`send(request, symbols, token)` returns one raw page. Requests outside `allowed` never reach it."""
-    def __init__(self, allowed, send, ready, clock, until=None):
+    def __init__(self, allowed, send, ready, clock, until=None, announce=None):
         self.allowed, self.send, self.ready, self.clock, self.until = frozenset(map(_safe, allowed)), send, ready, clock, until
-        self.asked = []  # Every group sent, kept for the audit trail.
+        self.announce = announce  # Told about the first request just before it is sent.
+        self.asked, self.fetches = [], []  # Every group sent, with its time and how it ended, and what each group was part of. See `replay`.
         self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
         self.fault = None  # Why the last request failed, in the words of `paper_rules.CAUSES`.
         self.idle = set()  # (symbol, session) the provider reports with no trading at all.
@@ -89,6 +108,7 @@ class Reader:
         symbols = sorted(symbols)
         if len(set(symbols)) != len(symbols):
             raise ValueError("Duplicate symbols")
+        self.fetches.append([request.adjustment, str(request.first), str(request.last), symbols])
         found, size = {}, BATCH[request.adjustment]
         for i in range(0, len(symbols), size):
             self._batch(request, symbols[i:i+size], found)
@@ -96,22 +116,28 @@ class Reader:
 
     def _failed(self, exc, cause=rules.PROVIDER):
         self.fault = cause
+        if cause == rules.PROVIDER:
+            self.asked[-1][-1] = FAILED
         return exc
 
     def _batch(self, request, symbols, found):
         token, seen = None, set()
         for _ in range(PAGES):
-            if self.until is not None and v1.check_time(self.clock()) >= self.until:
+            now = v1.check_time(self.clock())
+            if self.until is not None and now >= self.until:
                 raise ValueError("The deadline has passed. No further request was made")
-            self.asked.append([request.adjustment, str(request.first), str(request.last), len(symbols), symbols[0]])
+            line = [request.adjustment, str(request.first), str(request.last), len(symbols), symbols[0], now.isoformat(), FAILED]
+            if self.announce and not self.asked:
+                self.announce(line[:-1])
+            self.asked.append(line)
             try:
                 raw = self.send(request, symbols, token)
             except (ValueError, OSError) as exc:
                 refused = isinstance(exc, feeds.FeedError)
                 if refused and token is None and str(exc).startswith("HTTP 400"):
+                    line[-1] = REFUSED
                     return self._split(request, symbols, found)
-                own = OWN_FAULT.match(str(exc)) or isinstance(exc, (PermissionError, FileNotFoundError))
-                self._failed(exc, rules.OURS if own else rules.PROVIDER)
+                self._failed(exc, blame(told(exc)))
                 raise
             self.pages += 1
             try:
@@ -125,6 +151,7 @@ class Reader:
                 token = data.get("next_page_token")
             except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
                 raise self._failed(feeds.FeedError("Invalid price response. Nothing was kept")) from None
+            line[-1] = DONE if token is None else MORE
             if token is None:
                 return
             if not isinstance(token, str) or not 1 <= len(token) <= 2048 or not token.isprintable() or token in seen:
@@ -291,6 +318,12 @@ def mark_days(history):
     return {k: date.fromisoformat(done[-1]["marked"][k]) for k in sorted(held)}
 
 
+def restated(cash, amount):
+    """Whether `cash`, a payout in whole USD millionths, could be `amount` written in today's share units. A notice may round it, to whole cents at most."""
+    unit = next(u for u in (10_000, 1000, 100, 10, 1) if cash % u == 0)
+    return abs(cash-amount) <= Fraction(unit, 2)
+
+
 def compose(key, events, after, until):
     """What one old share became, from dated events in order. Payouts stay in cash until the rebalance.
 
@@ -298,7 +331,7 @@ def compose(key, events, after, until):
     `into` for each share held, plus any cash actually paid for fractions. Its shares are never treated as cash.
 
     A dividend may carry `ref`, the reference its source gives that one payout. Two payouts on one day, or two equal
-    payouts close together, are only accepted when both have a reference and separate evidence. Otherwise they may be
+    payouts close together, also when a split between them only changed the share units, are only accepted when both have a reference and separate evidence. Otherwise they may be
     one payout recorded twice, and a person must decide.
     """
     shares, cash, into, seen, spun, refs = Fraction(1), Fraction(0), key, {}, {}, {}
@@ -318,11 +351,12 @@ def compose(key, events, after, until):
                 raise ValueError(f"{key} has the payout {e['ref']} {'twice' if same else 'in two versions that disagree'}")
             refs[ref] = {k: e[k] for k in ("ex", "cash")}
         distinct = lambda other: "ref" in e and "ref" in other and e["evidence"].strip() != other["evidence"].strip()
-        if any(not distinct(old) for old in seen.get(day, ())):
+        if any(not distinct(old) for old, _ in seen.get(day, ())):
             raise ValueError(f"{key} has two events on {day}. One may be recorded twice. Combine them, or give each dividend its own reference and evidence")
-        if kind == "dividend" and any(e["cash"] == old["cash"] and DAYS.index(day)-DAYS.index(d) < REPEAT and not distinct(old) for d, group in seen.items() for old in group):
+        same = lambda old, held: e["cash"] == old["cash"] or held != shares and restated(e["cash"], held*old["cash"]/shares)
+        if kind == "dividend" and any(same(old, held) and DAYS.index(day)-DAYS.index(d) < REPEAT and not distinct(old) for d, group in seen.items() for old, held in group):
             raise ValueError(f"{key} has the same payout twice within {REPEAT} sessions. Check whether it was recorded twice")
-        seen.setdefault(day, []).append(e)
+        seen.setdefault(day, []).append((e, shares))
         top, bottom = e["ratio"]
         if type(top) is not int or type(bottom) is not int or bottom < 1 or type(e["cash"]) is not int or e["cash"] < 0:
             raise ValueError(f"Invalid ratio or cash for {key}")
@@ -379,6 +413,22 @@ def _explained(key, action, p, opens):
         raise ValueError(f"The dated {'spin-off' if action.get('spun') else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size")
 
 
+def _units(items, day):
+    """Shares on `day` for each one held at the start, from splits alone."""
+    ratio = Fraction(1)
+    for e in items:
+        if e["kind"] == "split" and e["ex"] <= day:
+            ratio *= Fraction(*e["ratio"])
+    return ratio
+
+
+def _alike(x, y, old, new):
+    """Whether payout `y` on the new share could be payout `x` on the old one, after a merger recorded in `old` and the splits of either."""
+    deal = next(e for e in old if e["kind"] == "merger")
+    each = x["cash"]*_units(old, x["ex"])/_units(old, deal["ex"])/Fraction(*deal["ratio"])
+    return x["cash"] == y["cash"] or any(restated(y["cash"], a) for a in (each, each*_units(new, deal["ex"])/_units(new, y["ex"])))
+
+
 def actions_from(prices, events, days, opening, opens=None, used=None):
     """Corporate actions from saved prices and dated events. Repeating it later gives the same answer.
 
@@ -400,7 +450,7 @@ def actions_from(prices, events, days, opening, opens=None, used=None):
         for x in paid.get(k, ()) if a["into"] != k else ():
             for y in paid.get(a["into"], ()):
                 near = abs(DAYS.index(date.fromisoformat(x["ex"]))-DAYS.index(date.fromisoformat(y["ex"]))) < REPEAT
-                if near and x["cash"] == y["cash"] and not ("ref" in x and "ref" in y and x["evidence"].strip() != y["evidence"].strip()):
+                if near and _alike(x, y, events[k], events[a["into"]]) and not ("ref" in x and "ref" in y and x["evidence"].strip() != y["evidence"].strip()):
                     problems.append(f"{k} became {a['into']}, and both have the same payout. Give each its own reference and evidence")
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
@@ -421,12 +471,9 @@ def one_each(ids, symbols):
             raise ValueError(f"{used[symbols[k]]} and {k} both point to {symbols[k]}. Settle which security it is")
 
 
-def opening_rows(day, history, reader, events=None, renamed=None):
-    """Opening prices, corporate actions from dated events, and the facts needed to repeat the calculation.
-
-    `events` maps a holding to its dated events since it last had a real price.
-    """
-    plan, days, events = rules._state(history)[1], mark_days(history), dict(events or {})
+def wanted(day, history, events=None, renamed=None):
+    """What a rebalance must ask for: (symbol by ID, needed IDs, holdings that were replaced). It follows from the frozen decision alone."""
+    plan, days, events = rules._state(history)[1], mark_days(history), events or {}
     if plan is None:
         raise ValueError("No frozen decision")
     symbols = {**rules._labels(history, "symbols"), **(renamed or {})}
@@ -438,24 +485,104 @@ def opening_rows(day, history, reader, events=None, renamed=None):
     # A name can be ranked before the open and gone by it. It then has no price, and the rules handle that.
     if missing := sorted(ids-set(symbols)):
         raise ValueError("No symbol for "+", ".join(missing[:5]))
-    names = {symbols[k] for k in ids}
     one_each(ids, symbols)
+    return symbols, ids, replaced
+
+
+def opening_rows(day, history, reader, events=None, renamed=None):
+    """Opening prices, corporate actions from dated events, and the facts needed to repeat the calculation.
+
+    `events` maps a holding to its dated events since it last had a real price.
+    """
+    symbols, ids, replaced = wanted(day, history, events, renamed)
+    days, events, opening = mark_days(history), dict(events or {}), v1.schedule(day)["opening"].date()
+    names = {symbols[k] for k in ids}
     now = {kind: reader.fetch(Request(kind, opening, opening), names) for kind in BATCH}
     opens = {k: now["raw"][symbols[k]][opening][0] for k in sorted(ids) if opening in now["raw"].get(symbols[k], {})}
     prices, revised, last = {}, {}, [e for e in history if e["kind"] == "rebalance"][-1:]
     for past in sorted(set(days.values())):
         group = {k for k, d in days.items() if d == past and k in opens and k not in replaced}
         old = {kind: reader.fetch(Request(kind, past, past), {symbols[k] for k in group}) for kind in BATCH} if group else {}
+        gaps = [k for k in sorted(group) if any(d not in got[kind].get(symbols[k], {}) for got, d in ((old, past), (now, opening)) for kind in BATCH)]
+        if gaps:
+            named = next((k for k in gaps if symbols[k] not in reader.refused), gaps[0])
+            raise rules.Withheld(f"No adjusted price for {symbols[named]}. The month cannot be checked", [[1, [k]] for k in gaps], 0)
         for k in sorted(group):
             s = symbols[k]
-            try:
-                prices[k] = {kind: [old[kind][s][past][0], now[kind][s][opening][0]] for kind in BATCH}
-            except KeyError:
-                raise rules.Withheld(f"No adjusted price for {s}. The month cannot be checked") from None
+            prices[k] = {kind: [old[kind][s][past][0], now[kind][s][opening][0]] for kind in BATCH}
             if prices[k]["raw"][0] != last[0]["marks"][k]:
                 revised[k] = dict(session=str(past), frozen=last[0]["marks"][k], now=prices[k]["raw"][0])
     actions = actions_from(prices, events, days, opening, opens, rules.counted(history))
     return opens, actions, dict(prices=prices, events=events, renamed=dict(renamed or {}), revised=revised, unchecked=unchecked(days, opens, actions))
+
+
+def replay(day, history, audit):
+    """Follow a saved try request by request. Returns the symbols that were refused.
+
+    Which requests are sent, in what order and in what groups follows from the frozen decision, the dated events and each answer.
+    So a list that was typed in, or shortened, does not fit. It cannot prove that a well-made copy was really sent.
+    """
+    bad = ValueError("The saved requests do not follow from the frozen decision")
+    symbols, ids, replaced = wanted(day, history, audit["events"], audit["renamed"])
+    days, opening = mark_days(history), str(v1.schedule(day)["opening"].date())
+    names, fetches, asked, refused, at = sorted({symbols[k] for k in ids}), audit["fetches"], audit["asked"], [], 0
+    held = {str(d): {symbols[k] for k in days if days[k] == d and k not in replaced} for d in set(days.values())}
+    past, kinds = fetches[3:], list(BATCH)
+    if not fetches or not asked or fetches[:3] != [[kind, opening, opening, names] for kind in kinds][:len(fetches)]:
+        raise bad
+    for n, (kind, first, last, group) in enumerate(past):
+        if n % 3 == 0 and (n and first <= past[n-1][1] or not group or group != sorted(set(group)) or not set(group) <= held.get(first, set())):
+            raise bad
+        if kind != kinds[n % 3] or first != last or [first, group] != past[n-n % 3][1::2]:
+            raise bad
+
+    def follow(line, group):
+        """False once the list ends. Only the very last request may be unfinished."""
+        nonlocal at
+        for _ in range(PAGES):
+            if at == len(asked):
+                return False
+            *said, _, answer = asked[at]
+            at += 1
+            if said != [*line, len(group), group[0]] or answer not in (MORE, DONE, REFUSED, FAILED) or answer == FAILED and at != len(asked):
+                raise bad
+            if answer == REFUSED:
+                if len(group) == 1:
+                    refused.append(group[0])
+                    return True
+                half = len(group)//2
+                return follow(line, group[:half]) and follow(line, group[half:])
+            if answer != MORE:
+                return answer == DONE
+        return False
+
+    whole = all(follow([kind, first, last], group[i:i+BATCH[kind]]) for kind, first, last, group in fetches for i in range(0, len(group), BATCH[kind]))
+    times = [v1.check_time(v1.datetime.fromisoformat(t)) for t in (audit["started"], *(a[5] for a in asked), audit["finished"])]
+    if at != len(asked) or times != sorted(times) or times[-2] >= rules.marks_window(v1.schedule(day))[1] or sorted(refused) != audit["refused"]:
+        raise bad
+    return refused, whole and (not past or len(past) % 3 == 0) and len(fetches) >= 3
+
+
+def cause(day, history, error, audit):
+    """Why a saved try failed, worked out again from its requests, their answers and the saved error."""
+    refused, whole = replay(day, history, audit)
+    fault = blame(error) if audit["asked"][-1][-1] == FAILED else rules.OURS if len(refused) > REFUSALS else None
+    if audit["fault"] != fault or audit["missing"] != (audit["short"] is not None):
+        raise ValueError("The saved reason for the failure does not follow from the requests")
+    if fault:
+        return fault
+    if not whole or not audit["short"]:
+        return rules.OURS                                    # Stopped by the clock, or by our own events or settings.
+    parts, limit = audit["short"]["parts"], audit["short"]["limit"]
+    if audit["opens"] is not None:                           # The rebalance itself found too few prices. It must find the same again.
+        try:
+            rules.execute(history, day, audit["opens"], audit["actions"], observed=v1.datetime.fromisoformat(audit["started"]), source="check")
+        except rules.Withheld as again:
+            parts, limit = again.parts, again.limit
+    if v1.encode([parts, limit]) != v1.encode([audit["short"][k] for k in ("parts", "limit")]):
+        raise ValueError("The saved shortage of prices does not follow from the saved prices")
+    symbols = wanted(day, history, audit["events"], audit["renamed"])[0]
+    return rules.MISSING if rules.lacking(parts, limit, [k for _, names in parts for k in names if symbols[k] in refused]) else rules.OURS
 
 
 def main(argv=None):

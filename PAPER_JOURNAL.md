@@ -32,10 +32,18 @@ undoes the half-saved one by itself, or run `paper_journal.py --recover`.
 
 The clock is checked before the first request, before every later request and again just before saving. If time runs out, nothing is
 completed and the month is logged as missed. If requests were sent for opening prices, the failed try is saved at once. One saved more
-than five minutes after the window is refused, and so is one without its requests. `--verify` checks that the requests were in the plan.
+than five minutes after the window is refused, and so is one without its requests.
 
-A try counts as withheld prices only when the provider failed or too few prices came back. A computer without internet looks like a
-failed provider and also counts. The error is kept, so that can be seen.
+**Each try is noted before its first request leaves.** The note names the frozen decision and that request. It cannot be changed or
+removed, and the next record lists it. So a crash leaves a trace, and a month cannot be closed while a try is still open.
+
+**Each saved try is followed again.** Which requests are sent, in what order and in what groups follows from the frozen decision, the
+dated events and each answer. `--verify` repeats those steps, works out the cause from the answers and the saved error, and finds the
+same shortage of prices again. A list that was typed in or shortened does not fit. Someone who can run the code could still build a
+perfect copy without sending anything. Only a record held by the provider could show that.
+
+A try counts as withheld prices only when the provider failed or too few prices came back. Refused symbols, no internet and problems on
+this Mac are our side. A timeout still counts as the provider, because it looks the same from here. The error is kept, with its cause.
 
 ## Why a receipt must leave this Mac
 

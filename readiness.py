@@ -95,7 +95,7 @@ def backup_facts(root, now, saved=None):
         return _item("Backup", UNKNOWN, "The backup was not looked at. Its drive is not connected, or the folder was moved", "Connect the drive and run this again")
     if (saved or journal.exists()) and journal.relative_to(root).as_posix() not in doc["files"]:
         return _item("Backup", BLOCKED, "The last backup does not hold the paper journal", "Run backup.py create again")
-    return _item("Backup", READY, f"Made {made.astimezone(NZ):%d %b %Y %H:%M} NZ, after the newest record")
+    return _item("Backup", READY, f"Made {made.astimezone(NZ):%d %b %Y %H:%M} NZ, after the newest record. Names and sizes only. Run backup.py verify to read every record")
 
 
 def build(facts, now, *, saved, coverage=None, rehearsal=None, invented=False):

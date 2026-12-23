@@ -10,6 +10,7 @@ RECENT = 100   # Days a type's evidence counts on its own.
 MAX_AGE = 125  # Days it can still count, but only with proof that nothing about the share has changed since.
 SAME = ("ticker", "issuer", "company_id", "security_id", "share_class", "exchange")
 UNCHANGED = {"was", "now", "start", "end", "published", "source"}
+VENUES = {"XNYS": "NYSE", "XNAS": "Nasdaq", "XASE": "NYSE American", "ARCX": "NYSE Arca", "BATS": "Cboe BZX"}  # ISO 10383 codes of the exchanges that list US common stock here.
 LISTING = {*SAME, "source", "checked"}  # Today's record of one share, from a source other than the continuity record's.
 ORDINARY = re.compile(r"COMMON(-[A-Z])?")
 NOTE = {"kind", "listed", "evidence", "checked", "name", "id"}
@@ -194,10 +195,12 @@ def changed(item, row, checked, session, as_of):
 def unconfirmed(item, row, session, as_of):
     """Why the six facts are not confirmed by a second source, or "" if they are.
 
-    A continuity record that is wrong on both dates agrees with itself. So `row["listing"]` must give the same six facts at the
+    The exchange must be one of VENUES. A continuity record that is wrong on both dates agrees with itself. So `row["listing"]` must give the same six facts at the
     decision, from another source. A share ID must also name its own company and class, and a common stock needs a common class.
     """
     listing, plain = row.get("listing"), lambda text: " ".join(text.casefold().split())
+    if item["now"]["exchange"] not in VENUES:                # Two sources can repeat the same mistake.
+        return f"{item['now']['exchange']} is not an exchange we support: "+", ".join(VENUES)
     if not isinstance(listing, dict) or set(listing) != LISTING or not all(isinstance(v, str) and v.strip() == v != "" for v in listing.values()):
         return "there is no listing record from a second source, with "+", ".join(SAME)
     if plain(listing["source"]) == plain(item["source"]):

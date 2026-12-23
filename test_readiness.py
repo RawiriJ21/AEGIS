@@ -1,9 +1,11 @@
 """The readiness report, its limits and the recovery drill. Invented data and temporary folders only."""
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import date, timedelta, timezone
 from io import StringIO
 import json
 from pathlib import Path
+import shutil
+import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -216,13 +218,18 @@ class Backups(Offline):
         self.root.mkdir(mode=0o700)
         self.assertEqual(rd.backup_facts(self.root, W["ready"])["state"], rd.BLOCKED)
         now, path, drive, name = W["ready"], self.root/rd.backup.RECEIPT, self.root.parent/"drive", Journal(self.root).path.relative_to(self.root).as_posix()
+        drive.mkdir()
         def write(made, names=(name,)):
-            """A receipt and the backup folder it names."""
+            """A receipt and the backup folder it names, with real but empty databases."""
             folder, stamp = drive/f"AEGIS-backup-{made.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}", made.isoformat()
+            shutil.rmtree(folder, ignore_errors=True)
+            folder.mkdir(mode=0o700)
             for n in names:
-                (folder/n).parent.mkdir(parents=True, exist_ok=True)
-                (folder/n).write_text("invented")
-            (folder/rd.backup.MANIFEST).write_text(json.dumps(dict(schema=rd.backup.SCHEMA, created=stamp, files={n: dict(bytes=8) for n in names})))
+                (folder/n).parent.mkdir(exist_ok=True)
+                with closing(sqlite3.connect(folder/n)) as db, db:
+                    db.execute("CREATE TABLE runs(id INTEGER)")
+            facts = {n: dict(rows=0, bytes=(folder/n).stat().st_size, sha256="0"*64) for n in names}
+            (folder/rd.backup.MANIFEST).write_text(json.dumps(dict(schema=rd.backup.SCHEMA, created=stamp, files=facts)))
             path.write_text(json.dumps(dict(schema=rd.backup.SCHEMA, created=stamp, folder=str(folder), files=len(names))))
         for made, saved, want in ((now, None, rd.READY), (now-timedelta(days=7), None, rd.READY), (now-timedelta(days=7, seconds=1), None, rd.BLOCKED),
                                   (now-timedelta(days=1), now, rd.BLOCKED), (now, now, rd.READY), (now+timedelta(seconds=1), None, rd.UNKNOWN), (now.replace(tzinfo=None), None, rd.UNKNOWN)):
@@ -236,6 +243,16 @@ class Backups(Offline):
             path.write_text(bad)
             with self.subTest(bad=bad):
                 self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.UNKNOWN)
+        write(now)                                                 # Thena's second check: links, and empty files whose sizes agree.
+        folder = Path(good["folder"])
+        ready = rd.backup_facts(self.root, now)
+        self.assertEqual((ready["state"], "backup.py verify" in ready["reason"]), (rd.READY, True))
+        moved = (folder/name).rename(self.root.parent/"moved")
+        (folder/name).symlink_to(moved)
+        self.assertIn("Links are not a backup", rd.backup_facts(self.root, now)["reason"])
+        (folder/name).unlink()
+        (folder/name).write_bytes(b"")
+        self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.UNKNOWN)
         write(now-timedelta(hours=1), ["daily.sqlite3"])
         self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.READY)                       # No paper journal exists yet.
         journal = Journal(self.root, lambda: now)

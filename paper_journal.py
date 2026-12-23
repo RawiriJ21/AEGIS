@@ -86,51 +86,94 @@ class Journal:
             return self._load(db)[0]
 
     @staticmethod
+    def _sent(db):
+        """{digest: note} for every try at opening prices, in order. Each note was saved just before the first request left."""
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='sent'").fetchone():
+            return {}
+        found = {}
+        for number, (seq, payload, digest) in enumerate(db.execute("SELECT seq, payload, digest FROM sent ORDER BY seq"), 1):
+            if seq != number or sha256(payload.encode()).hexdigest() != digest:
+                raise ValueError("The paper journal is damaged or edited. Stop and restore a backup")
+            found[digest] = json.loads(payload)
+        return found
+
+    @staticmethod
     def _history(records):
         return [r["event"] for r in records if r["event"]["kind"] != "note"]
 
     def history(self):
         return self._history(self.records())
 
-    def _append(self, make, saved_inputs=None, late=None, audit=None):
-        """Work out the record while holding the only write lock. `late(time)` is checked again just before saving."""
+    @contextmanager
+    def _write(self):
+        """The only write lock. Everything inside is saved together or not at all."""
         with snapshots.database(self.folder, True) as db:
             db.isolation_level = None
             db.execute("PRAGMA synchronous=FULL")
-            db.execute("CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL, digest TEXT NOT NULL UNIQUE)")
+            for table in ("events", "sent"):
+                db.execute(f"CREATE TABLE IF NOT EXISTS {table}(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL, digest TEXT NOT NULL UNIQUE)")
             db.execute("CREATE TABLE IF NOT EXISTS inputs(content TEXT PRIMARY KEY, payload BLOB NOT NULL, digest TEXT NOT NULL)")
-            for table in ("events", "inputs"):
+            for table in ("events", "inputs", "sent"):
                 for action in ("UPDATE", "DELETE"):
                     db.execute(f"""CREATE TRIGGER IF NOT EXISTS {table}_{action.lower()} BEFORE {action} ON {table}
                                    BEGIN SELECT RAISE(ABORT, 'The paper journal is append only'); END""")
             db.execute("BEGIN IMMEDIATE")
             try:
-                records, previous = self._load(db)
-                now = v1.check_time(self.clock())
-                if records and now < datetime.fromisoformat(records[-1]["saved"]):
-                    raise ValueError("The computer's clock has moved back. Fix it before saving")
-                history = self._history(records)
-                event = make(history, now)
-                if audit is not None:  # An incomplete trail is never saved.
-                    check_audit(history, event, *(json.loads(v1.encode(x)) for x in (saved_inputs, audit)))
-                content = {"inputs": None, "audit": None}
-                for name, value in (("inputs", saved_inputs), ("audit", audit)):
-                    if value is not None:
-                        raw = v1.encode(value).encode()
-                        content[name], packed = sha256(raw).hexdigest(), zlib.compress(raw, 9)
-                        db.execute("INSERT OR IGNORE INTO inputs VALUES (?,?,?)", (content[name], packed, sha256(packed).hexdigest()))
-                body = dict(event=event, **content, previous=previous, saved=now.isoformat())
-                if event["kind"] == "decision":
-                    body["regime"] = regime_note(datetime.fromisoformat(event["day"]).date())
-                payload = v1.encode(body)
-                digest = sha256(payload.encode()).hexdigest()
-                db.execute("INSERT INTO events VALUES (?,?,?)", (len(records)+1, payload, digest))
-                if late is not None and late(v1.check_time(self.clock())):
-                    raise ValueError("The deadline passed before the record was saved. Nothing was saved")
+                yield db
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
+
+    def begin(self, day, started, first):
+        """Note a try at opening prices just before its first request leaves, so an unfinished one is never forgotten.
+
+        Used by `take_opening`. `first` is that request, with its time. The note names the frozen decision it is for.
+        """
+        with self._write() as db:
+            records, sent = self._load(db)[0], self._sent(db)
+            w, plan, _ = rules._due(self._history(records), day)
+            if plan is None:
+                raise ValueError("No frozen decision")
+            if not rules.marks_window(w)[0] <= started <= v1.check_time(datetime.fromisoformat(first[-1])) < rules.marks_window(w)[1]:
+                raise ValueError("Outside the window for recording opening prices. No request was made")
+            payload = v1.encode(dict(number=len(sent)+1, day=str(day), decision=decided(records, str(day)), started=started.isoformat(), first=first))
+            digest = sha256(payload.encode()).hexdigest()
+            db.execute("INSERT INTO sent VALUES (?,?,?)", (len(sent)+1, payload, digest))
+        return digest
+
+    def _append(self, make, saved_inputs=None, late=None, audit=None, sent=None):
+        """Work out the record while holding the only write lock. `late(time)` is checked again just before saving.
+
+        `sent` is the note `begin` made for this try. New notes are listed in the next record, so a missing one is noticed.
+        """
+        with self._write() as db:
+            records, previous = self._load(db)
+            notes = self._sent(db)
+            now = v1.check_time(self.clock())
+            if records and now < datetime.fromisoformat(records[-1]["saved"]):
+                raise ValueError("The computer's clock has moved back. Fix it before saving")
+            history = self._history(records)
+            event = make(history, now)
+            check_try(records, notes, event, sent, audit, now)
+            if audit is not None:  # An incomplete trail is never saved.
+                check_audit(history, event, *(json.loads(v1.encode(x)) for x in (saved_inputs, audit)))
+            content = {"inputs": None, "audit": None}
+            for name, value in (("inputs", saved_inputs), ("audit", audit)):
+                if value is not None:
+                    raw = v1.encode(value).encode()
+                    content[name], packed = sha256(raw).hexdigest(), zlib.compress(raw, 9)
+                    db.execute("INSERT OR IGNORE INTO inputs VALUES (?,?,?)", (content[name], packed, sha256(packed).hexdigest()))
+            body = dict(event=event, **content, previous=previous, saved=now.isoformat())
+            listed = {d for r in records for d in r.get("sent", ())}
+            body.update({k: v for k, v in (("sent", [d for d in notes if d not in listed]), ("try", sent)) if v})
+            if event["kind"] == "decision":
+                body["regime"] = regime_note(datetime.fromisoformat(event["day"]).date())
+            payload = v1.encode(body)
+            digest = sha256(payload.encode()).hexdigest()
+            db.execute("INSERT INTO events VALUES (?,?,?)", (len(records)+1, payload, digest))
+            if late is not None and late(v1.check_time(self.clock())):
+                raise ValueError("The deadline passed before the record was saved. Nothing was saved")
         return digest
 
     def decide(self, day, rows, *, source, captured, audit=None):
@@ -138,22 +181,23 @@ class Journal:
         return self._append(lambda h, now: rules.decide(h, day, rows, source=source, captured=captured, now=now), rows,
                             lambda t: t >= opening, audit)
 
-    def execute(self, day, opens, actions, *, source, audit=None):
+    def execute(self, day, opens, actions, *, source, audit=None, sent=None):
         final = rules.marks_window(v1.schedule(day))[1]
         return self._append(lambda h, now: rules.execute(h, day, opens, actions, observed=now, source=source),
-                            dict(opens=opens, actions=actions), lambda t: t > final, audit)
+                            dict(opens=opens, actions=actions), lambda t: t > final, audit, sent)
 
     def miss(self, day, reason):
+        """Close a month without a rebalance. Refused while a try at opening prices is still open. See `check_try`."""
         return self._append(lambda h, now: rules.miss(h, day, reason, now))
 
-    def attempt(self, day, error, requests, started, *, cause=rules.OURS, audit=None):
+    def attempt(self, day, error, requests, started, *, cause=rules.OURS, audit=None, sent=None):
         """Used by `take_opening`, which passes what was really asked for. Nobody can enter one by hand."""
         def make(h, now):
             event = rules.attempt(h, day, error, requests, started, now, cause)
-            if audit is None:
+            if audit is None or sent is None:
                 raise ValueError("Only a real try at opening prices is recorded, with what was asked for. A person cannot add one")
             return event
-        return self._append(make, audit=audit)
+        return self._append(make, audit=audit, sent=sent)
 
     def review(self, holding, finding, evidence):
         """Required before a decision when a holding has had no real price for more than 60 days."""
@@ -196,9 +240,13 @@ class Journal:
         if not records:
             return dict(records=0, receipt=None)
         with self._read() as db:
-            stored = self._stored(db)
-        past, unaudited = [], 0
-        for r in records:
+            stored, notes = self._stored(db), self._sent(db)
+        past, unaudited, known = [], 0, {}
+        for n, r in enumerate(records):
+            for digest in r.get("sent", ()):
+                if digest not in notes or notes[digest]["number"] != len(known)+1:
+                    raise ValueError("The note of a try at opening prices was removed or replaced")
+                known[digest] = notes[digest]
             e, day = r["event"], None
             if e["kind"] == "note":
                 continue
@@ -218,6 +266,7 @@ class Journal:
                 again = rules.miss(past, day, e["reason"], now)
             if v1.encode(again) != v1.encode(e):
                 raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
+            check_try(records[:n], known, e, r.get("try"), json.loads(stored[r["audit"]]) if r["audit"] else None, now)
             if r["audit"]:
                 check_audit(past, e, data, json.loads(stored[r["audit"]]))
             elif e["kind"] in ("decision", "rebalance", "attempt"):
@@ -226,14 +275,45 @@ class Journal:
         return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
 
 
+def decided(records, day):
+    """The digest of the frozen decision for one month."""
+    return next((r["digest"] for r in reversed(records) if r["event"]["kind"] == "decision" and r["event"]["day"] == day), None)
+
+
+def check_try(records, notes, event, key, audit, now):
+    """One record against the notes made before each first request. `records` are the earlier ones and `notes` those known by then.
+
+    A result needs its own unused note, made for the same frozen decision. A month cannot be closed while a try is open. After the last
+    moment a result could be saved, an open try is a crash or a stopped program. If it was the latest one, it counts as our failure.
+    """
+    if event["kind"] not in ("attempt", "rebalance", "missed"):
+        return
+    day, used = event["day"], {r["try"] for r in records if "try" in r}
+    if key is not None:
+        note = notes.get(key)
+        if (note is None or key in used or note["day"] != day or note["decision"] != decided(records, day) or audit is None
+                or note["started"] != audit["started"] or note["first"] != audit["asked"][0][:-1]):
+            raise ValueError("That try at opening prices was never started, or is already recorded")
+        if event["kind"] == "rebalance" and not inputs.replay(datetime.fromisoformat(day).date(), Journal._history(records), audit)[1]:
+            raise ValueError("The rebalance was saved before every request was answered")
+    elif event["kind"] == "attempt" or event["kind"] == "rebalance" and audit is not None:
+        raise ValueError("Only a try that was noted before its first request can be recorded")
+    if event["kind"] != "missed" or event["planned"]:
+        return
+    mine = [d for d, note in notes.items() if note["day"] == day]
+    until = rules.marks_window(v1.schedule(datetime.fromisoformat(day).date()))[1]+rules.SLACK
+    if (left := [d for d in mine if d not in used]) and now <= until:
+        raise ValueError(f"A try at opening prices has not finished yet. Wait for it, or until {until.astimezone(NZ):%d %b %Y %H:%M} NZ")
+    if left and left[-1] == mine[-1] and event["reason"] == rules.WITHHELD:
+        raise ValueError(f"The last try for {day} never said how it ended, so it counts as a failure on our side. Log it as {rules.DISCRETIONARY}")
+
+
 def check_audit(past, event, data, audit):
     """The saved evidence must lead to the saved inputs. `past` is the history before this event."""
     day = datetime.fromisoformat(event["day"]).date()
     if event["kind"] == "attempt":
-        plan = {(r.adjustment, str(r.first), str(r.last)) for r in inputs.opening_plan(day, inputs.mark_days(past).values())}
-        same = (len(audit["asked"]) == event["requests"] and all(tuple(a[:3]) in plan for a in audit["asked"]) and audit["started"] == event["started"]
-                and event["cause"] == (audit["fault"] or (rules.MISSING if audit["missing"] else rules.OURS))
-                and datetime.fromisoformat(audit["started"]) <= datetime.fromisoformat(audit["finished"]) <= datetime.fromisoformat(event["logged"]))
+        same = (len(audit["asked"]) == event["requests"] and audit["started"] == event["started"] and datetime.fromisoformat(audit["finished"]) <= datetime.fromisoformat(event["logged"])
+                and event["cause"] == inputs.cause(day, past, event["error"], audit))
     elif event["kind"] == "decision":
         listed = {r["id"]: r for r in inputs.roster(audit["roster"], day, datetime.fromisoformat(event["captured"]))}
         same = len(listed) == len(data) and all(
@@ -280,6 +360,10 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None):
     """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window."""
     if not isinstance(source, str) or not source.strip():  # Our own settings come first. A mistake here is not a failed try.
         raise ValueError("Missing source. No request was made")
+    try:                                                     # So the saved try can be followed again from exactly these.
+        events, renamed = json.loads(v1.encode([events or {}, renamed or {}]))
+    except (TypeError, ValueError):
+        raise ValueError("Events and renames must be plain text and whole numbers. No request was made") from None
     journal.recover()
     history, started = journal.history(), v1.check_time(journal.clock())
     first, final = rules.marks_window(v1.schedule(day))
@@ -287,19 +371,25 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None):
         raise ValueError("No frozen decision")
     if not first <= started <= final:
         raise ValueError("Outside the window for recording opening prices. No request was made")
-    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, first, journal.clock, final)
+    sent, opens, actions = None, None, None
+
+    def announce(request):
+        nonlocal sent
+        sent = journal.begin(day, started, request)
+
+    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, first, journal.clock, final, announce)
     try:
         opens, actions, found = inputs.opening_rows(day, history, reader, events, renamed)
-        audit = dict(reader.facts(), **found, started=started.isoformat(), finished=journal.clock().isoformat())
-        return journal.execute(day, opens, actions, source=source, audit=audit), found["revised"]
+        audit = dict(reader.facts(), **found, fetches=reader.fetches, started=started.isoformat(), finished=journal.clock().isoformat())
+        return journal.execute(day, opens, actions, source=source, audit=audit, sent=sent), found["revised"]
     except (ValueError, OSError) as exc:  # Kept whether or not it is retried. The month stays open.
         if reader.asked:
-            missing = isinstance(exc, rules.Withheld)
-            cause = reader.fault or (rules.MISSING if missing else rules.OURS)
-            audit = dict(reader.facts(), fault=reader.fault, missing=missing, given=repr(dict(events=events, renamed=renamed))[:20_000],
+            short = dict(parts=exc.parts, limit=exc.limit) if isinstance(exc, rules.Withheld) else None
+            audit = dict(reader.facts(), fetches=reader.fetches, fault=reader.fault, missing=short is not None, short=short, opens=opens, actions=actions, events=events, renamed=renamed,
                          started=started.isoformat(), finished=journal.clock().isoformat())
             try:
-                journal.attempt(day, f"{type(exc).__name__}: {exc}", len(reader.asked), started, cause=cause, audit=audit)
+                audit, error = json.loads(v1.encode(audit)), inputs.told(exc)
+                journal.attempt(day, error, len(reader.asked), started, cause=inputs.cause(day, history, error, audit), audit=audit, sent=sent)
             except (ValueError, OSError, sqlite3.Error) as second:
                 exc.add_note(f"The failed attempt could not be saved either: {second}")
         raise
