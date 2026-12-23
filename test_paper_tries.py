@@ -495,6 +495,7 @@ class Words(unittest.TestCase):
 
     def test_a_failed_comparison_is_never_swallowed(self):
         case = Clock("test_the_clock_is_read_again_after_the_note")
+        self.addCleanup(case.doCleanups)                                     # It replaces `feeds.download`, which other tests need.
         case.setUp()
         for check in (lambda: case.assertEqual((1, 2), (1, 3)), lambda: case.assertEqual([1], []), lambda: case.assertEqual({1: 1}, {}), lambda: case.assertEqual("a", "b"), lambda: case.assertIn(1, []), lambda: case.fail("x"), lambda: case.fail()):
             with self.assertRaises(AssertionError):
