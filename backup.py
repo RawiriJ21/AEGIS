@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import sqlite3
+import stat
 import sys
 
 import snapshots
@@ -92,8 +93,16 @@ def inventory(folder):
     It cannot see a change inside a file of the same size. `verify` starts here and then reads everything.
     """
     _private(folder)
-    if links := sorted(p.name for p in folder.rglob("*") if p.is_symlink()):   # A link can point at anything, even the original.
-        raise ValueError(f"Links are not a backup · {links[0]}")
+    # A hard link can alias the live database even when its name, contents and size all check out.
+    # Inspect the manifest and all other entries before opening anything, including a possible FIFO.
+    for path in folder.rglob("*"):
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            continue
+        if stat.S_ISLNK(info.st_mode) or info.st_nlink != 1:
+            raise ValueError(f"Links are not a backup · {path.name}")
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"Expected a regular file · {path.name}")
     try:
         doc = json.loads((folder/MANIFEST).read_text())
         files = doc["files"]

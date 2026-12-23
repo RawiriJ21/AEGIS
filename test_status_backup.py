@@ -121,6 +121,25 @@ class QuickLook(Folder):
         got = status.backups(self.root, NOW)
         self.assertEqual((got["state"], got["detail"]), ("current", "Names and sizes only. backup.py verify reads every record"))
 
+    def test_backup_files_must_be_independent(self):
+        for original in (self.folder/self.names[0], self.manifest):
+            with self.subTest(path=original.name):
+                other = self.base/"outside"
+                os.link(original, other)
+                try:
+                    self.refused("Links are not a backup")
+                finally:
+                    other.unlink()
+        backup.verify(self.folder)
+
+    def test_special_files_are_refused_before_reading(self):
+        path = self.folder/self.names[0]
+        path.unlink()
+        os.mkfifo(path, 0o600)
+        with patch.object(Path, "open", side_effect=AssertionError("Should refuse before opening any files")):
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                backup.verify(self.folder)
+
     def test_links_are_refused_wherever_they_are(self):
         name = "pairs-v1/history.sqlite3"
         self.assertIn(name, self.names)
