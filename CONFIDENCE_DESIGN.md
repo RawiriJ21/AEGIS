@@ -137,8 +137,8 @@ These are for the test period alone. Training needs its own.
 
 **What that means now**
 
-- **Monthly momentum:** training plus testing takes over 11 years. Do not calibrate it. Keep its ranking and measure its results. All 500
-  scores and prices are already frozen each month, so nothing is lost by waiting.
+- **Monthly momentum:** training plus testing takes over 11 years. Do not calibrate it. Keep its ranking and measure its results. The paper
+  design already keeps the score and price of all 500 each month, so nothing would be lost by waiting.
 - **Breakouts:** still parked. The recorded study had 53 trades in 60 sessions. At that pace, 785 test forecasts take about 3.5 years and
   3,140 about 14. A wider list would be faster, but is a new study.
 - **Rawiri's own trades:** too few and too varied. Use the journal for reasons and costs.
