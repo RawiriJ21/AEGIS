@@ -70,10 +70,13 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Missed rebalance | Holdings carry on. The holding period gets longer. It is one result, not two |
 | Shorts | Out of scope until borrow costs have a dated source |
 
-**Known limits of the price check.** A spin-off is judged once both shares have traded, by their value together. How the old value divides
-between them is not on record, so one wrong price can hide behind the other. Terms of a merger are no longer followed if the new share is
-itself split up in a spin-off before it ever traded. A share nobody holds is not checked either.
-A buyer that already has a price is judged at that last price, however old it is.
+**How terms are followed.** A merger, takeover or spin-off turns one old share into cash and shares. All of it is followed through every later
+split, dividend, merger and spin-off, in any order, until each part has a real price. Then the total is compared with the old price. The question
+names the company event and the old share, and reaches only the strategies that held that share. So two companies that become one are judged apart.
+A confirmation covers what was on record when it was given. If a price or an event behind it is corrected later, it is asked again.
+
+**Known limits of the price check.** How the value divides between the parts is not on record, so one wrong price can hide behind another.
+A share nobody holds is not checked. A buyer that already has a price is judged at its latest one, however old it is.
 
 **Relation to the paper rules.** `paper_rules.py` stays the frozen calculation for the monthly experiment. P4 recalculates both of its
 books independently from the journal's saved prices and events. Any difference above 0.0000001% stops the report.
