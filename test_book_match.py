@@ -204,6 +204,20 @@ class Matches(unittest.TestCase):
                 self.assertLess(got["worst"], bm.TOLERANCE)
                 self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
 
+    def test_a_spin_off_the_paper_record_used_is_listed_too(self):
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        for into, cash, new, listed in (("0", 0, 32_000_000, []), ("0", 0, 2_000_000, [("0", F(-3, 4))]), (None, 8_000_000, 8_000_000, []), (None, 1_000_000, 2_000_000, [("0", F(-17, 20))])):
+            opens = make.opens(**{"0": 2_000_000, "SPUN": new})
+            if into is None:
+                opens.pop("0")
+            action = dict(into=into, ratio=[1 if into else 0, 1], cash=cash, spun={"SPUN": [1, 4]}, evidence="invented")
+            history = [*h, make.execute(h, SECOND, opens, {"0": action})]
+            with self.subTest(into=into, cash=cash):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+
     def test_a_cash_takeover_the_paper_record_used_is_listed_too(self):
         make = test_paper_spinoffs.Books()
         h = make.decided(SECOND)
