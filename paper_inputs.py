@@ -40,7 +40,13 @@ NO_TRADING = ("full-day halt", "no trading")  # A halt for part of a day proves 
 LOCAL = "|".join(str(getattr(errno, n)) for n in ("EPERM", "ENOENT", "EACCES", "ENOMEM", "ENFILE", "EMFILE", "ENOSPC", "EROFS", "EDQUOT", "EADDRNOTAVAIL", "ENETDOWN", "ENETUNREACH", "EHOSTUNREACH"))
 OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" + LOCAL + r")\]|(?:PermissionError|FileNotFoundError|IsADirectoryError|NotADirectoryError|gaierror)\b)"
                        r"|denied|Blocked|TLS trust|TLS certificate")
-MORE, DONE, REFUSED, FAILED = "more", "done", "refused", "failed"  # How one request ended.
+# The only words that make a failure the provider's. Anything else happened on this computer, or nobody knows, so it is never an excuse.
+# The first part is `feeds` and `Reader` describing the answer, or the lack of one. The second is a connection that broke. A fault of this
+# Mac, such as a full disk, always comes with an error number, so an OSError with one is not enough.
+SERVICE_FAULT = re.compile(r"(?:(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited|timeout while|connection interrupted|connection refused|network error|TLS error"
+                           r"|invalid or incomplete HTTP|unexpected compression|empty or oversized|truncated response|Invalid price response|Invalid page token|Page limit reached)"
+                           r"|(?:TimeoutError|ConnectionResetError|ConnectionRefusedError|ConnectionAbortedError|BrokenPipeError)\b|OSError: (?!\[Errno))")
+MORE, DONE, REFUSED, FAILED, UNSENT = "more", "done", "refused", "failed", "unsent"  # How one request ended.
 
 
 def told(exc):
@@ -54,7 +60,7 @@ def told(exc):
 
 def blame(error):
     """Whose failure a saved error describes. It is worked out again from the same words when the journal is checked."""
-    return rules.OURS if OWN_FAULT.search(error) else rules.PROVIDER
+    return rules.PROVIDER if SERVICE_FAULT.match(error) and not OWN_FAULT.search(error) else rules.OURS
 
 
 class Request(NamedTuple):
@@ -114,6 +120,9 @@ class Reader:
             self._batch(request, symbols[i:i+size], found)
         return found
 
+    def _late(self, now):
+        return self.until is not None and now >= self.until
+
     def _failed(self, exc, cause=rules.PROVIDER):
         self.fault = cause
         if cause == rules.PROVIDER:
@@ -123,12 +132,17 @@ class Reader:
     def _batch(self, request, symbols, found):
         token, seen = None, set()
         for _ in range(PAGES):
+            if pace := getattr(self.send, "pace", None):     # Any waiting comes before the clock is read, never between that and the request.
+                pace()
             now = v1.check_time(self.clock())
-            if self.until is not None and now >= self.until:
+            if self._late(now):
                 raise ValueError("The deadline has passed. No further request was made")
             line = [request.adjustment, str(request.first), str(request.last), len(symbols), symbols[0], now.isoformat(), FAILED]
             if self.announce and not self.asked:
-                self.announce(line[:-1])
+                self.announce(line[:-1])                     # Saving the note can be slow, so the clock is read again.
+                if self._late(v1.check_time(self.clock())):
+                    self.asked.append([*line[:-1], UNSENT])
+                    raise ValueError("The deadline passed while the try was being noted. No request was made")
             self.asked.append(line)
             try:
                 raw = self.send(request, symbols, token)
@@ -216,12 +230,15 @@ class Alpaca:
             raise ValueError("Paper credentials are needed")
         self.paper, self.pause = paper, pause
 
+    def pace(self):
+        """Wait between requests. `Reader` calls this before it reads the clock."""
+        self.pause(PAUSE)
+
     def __call__(self, request, symbols, token):
         query = dict(symbols=",".join(symbols), timeframe="1Day", feed="sip", adjustment=request.adjustment,
                      start=f"{request.first}T00:00:00Z", end=close(request.last).strftime("%Y-%m-%dT%H:%M:%SZ"), sort="asc", limit=3000)
         if token:
             query["page_token"] = token
-        self.pause(PAUSE)
         return feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?"+urlencode(query), paper=self.paper)
 
 
@@ -544,7 +561,7 @@ def replay(day, history, audit):
                 return False
             *said, _, answer = asked[at]
             at += 1
-            if said != [*line, len(group), group[0]] or answer not in (MORE, DONE, REFUSED, FAILED):
+            if said != [*line, len(group), group[0]] or answer not in (MORE, DONE, REFUSED, FAILED, UNSENT) or answer == UNSENT and len(asked) != 1:
                 raise bad
             if answer == REFUSED:
                 if len(group) == 1:
@@ -566,11 +583,14 @@ def replay(day, history, audit):
 def cause(day, history, error, audit):
     """Why a saved try failed, worked out again from its requests, their answers and the saved error."""
     refused, whole = replay(day, history, audit)
+    unsent = audit["asked"][-1][-1] == UNSENT
+    if unsent and v1.datetime.fromisoformat(audit["finished"]) < rules.marks_window(v1.schedule(day))[1]:
+        raise ValueError("A request that was held back needs a deadline that had passed")
     fault = blame(error) if audit["asked"][-1][-1] == FAILED else rules.OURS if len(refused) > REFUSALS else None
     if audit["fault"] != fault or audit["missing"] != (audit["short"] is not None):
         raise ValueError("The saved reason for the failure does not follow from the requests")
-    if fault:
-        return fault
+    if fault or unsent:
+        return fault or rules.NOT_SENT
     if not whole or not audit["short"]:
         return rules.OURS                                    # Stopped by the clock, or by our own events or settings.
     parts, limit = audit["short"]["parts"], audit["short"]["limit"]

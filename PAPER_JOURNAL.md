@@ -37,13 +37,16 @@ than five minutes after the window is refused, and so is one without its request
 **Each try is noted before its first request leaves.** The note names the frozen decision and that request. It cannot be changed or
 removed, and the next record lists it. So a crash leaves a trace, and a month cannot be closed while a try is still open.
 
+**Only one try runs at a time.** A second one is refused before it asks for anything. The Mac frees the lock by itself if the program crashes. The
+clock is read again after the note is saved. If the window has closed by then, the request never leaves.
+
 **Each saved try is followed again.** Which requests are sent, in what order and in what groups follows from the frozen decision, the
 dated events and each answer. `--verify` repeats those steps, works out the cause from the answers and the saved error, and finds the
 same shortage of prices again. A list that was typed in or shortened does not fit. Someone who can run the code could still build a
 perfect copy without sending anything. Only a record held by the provider could show that.
 
 A try counts as withheld prices only when the provider failed or too few prices came back. Refused symbols, no internet and problems on
-this Mac are our side. A timeout still counts as the provider, because it looks the same from here. The error is kept, with its cause.
+this Mac are our side. So is any error that is not on the list of known service failures. A timeout still counts as the provider, because it looks the same from here. The error is kept, with its cause.
 
 ## Why a receipt must leave this Mac
 

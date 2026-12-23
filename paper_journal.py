@@ -2,8 +2,10 @@
 import argparse
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
+import fcntl
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -125,6 +127,22 @@ class Journal:
                 db.execute("ROLLBACK")
                 raise
 
+    @contextmanager
+    def alone(self):
+        """Only one try at opening prices may run at a time. The system lets go of the lock by itself if the program stops or crashes."""
+        if not self.folder.exists():                         # No journal yet, so there is nothing to protect.
+            yield
+            return
+        handle = os.open(self.folder/"opening.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("Another try at opening prices is still running. Wait for it to finish. No request was made") from None
+            yield
+        finally:
+            os.close(handle)
+
     def begin(self, day, started, first):
         """Note a try at opening prices just before its first request leaves, so an unfinished one is never forgotten.
 
@@ -137,6 +155,8 @@ class Journal:
                 raise ValueError("No frozen decision")
             if not rules.marks_window(w)[0] <= started <= v1.check_time(datetime.fromisoformat(first[-1])) < rules.marks_window(w)[1]:
                 raise ValueError("Outside the window for recording opening prices. No request was made")
+            if any(started < datetime.fromisoformat(n["started"]) for n in sent.values()):
+                raise ValueError("The computer's clock has moved back. Fix it before trying again. No request was made")
             payload = v1.encode(dict(number=len(sent)+1, day=str(day), decision=decided(records, str(day)), started=started.isoformat(), first=first))
             digest = sha256(payload.encode()).hexdigest()
             db.execute("INSERT INTO sent VALUES (?,?,?)", (len(sent)+1, payload, digest))
@@ -312,7 +332,7 @@ def check_audit(past, event, data, audit):
     """The saved evidence must lead to the saved inputs. `past` is the history before this event."""
     day = datetime.fromisoformat(event["day"]).date()
     if event["kind"] == "attempt":
-        same = (len(audit["asked"]) == event["requests"] and audit["started"] == event["started"] and datetime.fromisoformat(audit["finished"]) <= datetime.fromisoformat(event["logged"])
+        same = (sum(a[-1] != inputs.UNSENT for a in audit["asked"]) == event["requests"] and audit["started"] == event["started"] and datetime.fromisoformat(audit["finished"]) <= datetime.fromisoformat(event["logged"])
                 and event["cause"] == inputs.cause(day, past, event["error"], audit))
     elif event["kind"] == "decision":
         listed = {r["id"]: r for r in inputs.roster(audit["roster"], day, datetime.fromisoformat(event["captured"]))}
@@ -357,13 +377,18 @@ def take_decision(journal, day, stock_list, send, halts=None):
 
 
 def take_opening(journal, day, send, *, source, events=None, renamed=None):
-    """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window."""
+    """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window, and only one try runs at a time."""
     if not isinstance(source, str) or not source.strip():  # Our own settings come first. A mistake here is not a failed try.
         raise ValueError("Missing source. No request was made")
     try:                                                     # So the saved try can be followed again from exactly these.
         events, renamed = json.loads(v1.encode([events or {}, renamed or {}]))
     except (TypeError, ValueError):
         raise ValueError("Events and renames must be plain text and whole numbers. No request was made") from None
+    with journal.alone():
+        return _take_opening(journal, day, send, source, events, renamed)
+
+
+def _take_opening(journal, day, send, source, events, renamed):
     journal.recover()
     history, started = journal.history(), v1.check_time(journal.clock())
     first, final = rules.marks_window(v1.schedule(day))
@@ -389,7 +414,7 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None):
                          started=started.isoformat(), finished=journal.clock().isoformat())
             try:
                 audit, error = json.loads(v1.encode(audit)), inputs.told(exc)
-                journal.attempt(day, error, len(reader.asked), started, cause=inputs.cause(day, history, error, audit), audit=audit, sent=sent)
+                journal.attempt(day, error, sum(a[-1] != inputs.UNSENT for a in reader.asked), started, cause=inputs.cause(day, history, error, audit), audit=audit, sent=sent)
             except (ValueError, OSError, sqlite3.Error) as second:
                 exc.add_note(f"The failed attempt could not be saved either: {second}")
         raise
