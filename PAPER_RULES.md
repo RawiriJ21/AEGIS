@@ -91,8 +91,12 @@ experiment ID, a pass mark set first and unseen dates.
 | Full-day halt | It counts as a day of zero volume, not as missing, with a provider record of no volume or a notice. The notice must say full-day halt or no trading, name its source and give the exact time it was published, before the inputs were captured. A halt for part of a day proves nothing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
 | Deadline missed | Log it and carry the holdings. Never backfill |
-| Decided, but opening prices could not be recorded | A failed try is saved by itself with its exact error. Only then may the miss be logged as "opening prices withheld" |
+| Decided, but opening prices could not be recorded | A failed try is saved by itself, with its exact error, its cause and every request. Nobody can add one by hand or after the window has closed. The miss may be logged as "opening prices withheld" only if the **latest** try failed because the provider failed or too few prices came back |
+| The last failed try was our own fault | Wrong keys, a refused request, the deadline, a missing company event or a wrong setting. The prices could have been had, so the only reason accepted is "discretionary" |
 | Decided, and no failed try is on record | The only reason accepted is "discretionary". Prices were already known by then, so these misses are counted and shown on their own |
+| One payout reference for two holdings in a month | Refused, also after a merger. Two holdings that were each paid need the reference each payout has of its own |
+| A merged share and its new share have the same payout within 10 sessions | Refused unless each has its own reference and evidence |
+| A payout reference with spaces or hidden characters | Refused. Capitals make no difference |
 | The same payout reference in a later month | Refused, for every holding and every date. A holding that was still waiting for a price has had nothing added, so its events are entered again |
 | A newer close exists for a carried share | Show it beside the paper value with its own date. The paper value, its date and its zero-value case stay on the last real rebalance price |
 | Ranking needs an April 2026 price | Skip the month. Known in advance for 30 April 2027 |
@@ -148,7 +152,9 @@ The 5%, 60 days, 100 days and 125 days are judgement calls, not results from dat
 then carry a `continuity` record for a symbol. It holds the six facts on two dates: one no later than the type evidence, one no
 earlier than the decision. Both must be the same and match the listing, with a source and an exact publication time before the
 list was made. Two dates cannot show a change that was reversed in between, so the source should report changes and not only
-two snapshots. Company matching itself keeps the 100-day limit. No source for these records has been chosen yet.
+two snapshots. A record that is wrong on both dates also agrees with itself. So the row needs a `listing` record too: the same six
+facts, checked from the decision date on, from a **different source**. The security ID must name that company and class, and a common
+stock needs a common class. Without all of this the type stays unknown. Company matching itself keeps the 100-day limit. No source for these records has been chosen yet.
 
 **Two dividends close together.** A regular and a special dividend can share a day. Both are paid only when each has its own
 reference from the source and its own evidence. Without that they may be one payout recorded twice, so the month stops. The same

@@ -146,8 +146,14 @@ class Journal:
     def miss(self, day, reason):
         return self._append(lambda h, now: rules.miss(h, day, reason, now))
 
-    def attempt(self, day, error, requests, started):
-        return self._append(lambda h, now: rules.attempt(h, day, error, requests, started, now))
+    def attempt(self, day, error, requests, started, *, cause=rules.OURS, audit=None):
+        """Used by `take_opening`, which passes what was really asked for. Nobody can enter one by hand."""
+        def make(h, now):
+            event = rules.attempt(h, day, error, requests, started, now, cause)
+            if audit is None:
+                raise ValueError("Only a real try at opening prices is recorded, with what was asked for. A person cannot add one")
+            return event
+        return self._append(make, audit=audit)
 
     def review(self, holding, finding, evidence):
         """Required before a decision when a holding has had no real price for more than 60 days."""
@@ -205,7 +211,7 @@ class Journal:
             elif e["kind"] == "rebalance":
                 again = rules.execute(past, day, data["opens"], data["actions"], observed=now, source=e["source"])
             elif e["kind"] == "attempt":
-                again = rules.attempt(past, day, e["error"], e["requests"], datetime.fromisoformat(e["started"]), now)
+                again = rules.attempt(past, day, e["error"], e["requests"], datetime.fromisoformat(e["started"]), now, e["cause"])
             elif e["kind"] == "review":
                 again = rules.review(past, e["about"], e["finding"], e["evidence"], now)
             else:
@@ -214,7 +220,7 @@ class Journal:
                 raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
             if r["audit"]:
                 check_audit(past, e, data, json.loads(stored[r["audit"]]))
-            elif e["kind"] in ("decision", "rebalance"):
+            elif e["kind"] in ("decision", "rebalance", "attempt"):
                 unaudited += 1
             past.append(e)
         return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
@@ -223,7 +229,12 @@ class Journal:
 def check_audit(past, event, data, audit):
     """The saved evidence must lead to the saved inputs. `past` is the history before this event."""
     day = datetime.fromisoformat(event["day"]).date()
-    if event["kind"] == "decision":
+    if event["kind"] == "attempt":
+        plan = {(r.adjustment, str(r.first), str(r.last)) for r in inputs.opening_plan(day, inputs.mark_days(past).values())}
+        same = (len(audit["asked"]) == event["requests"] and all(tuple(a[:3]) in plan for a in audit["asked"]) and audit["started"] == event["started"]
+                and event["cause"] == (audit["fault"] or (rules.MISSING if audit["missing"] else rules.OURS))
+                and datetime.fromisoformat(audit["started"]) <= datetime.fromisoformat(audit["finished"]) <= datetime.fromisoformat(event["logged"]))
+    elif event["kind"] == "decision":
         listed = {r["id"]: r for r in inputs.roster(audit["roster"], day, datetime.fromisoformat(event["captured"]))}
         same = len(listed) == len(data) and all(
             r["id"] in listed and all(r[k] == listed[r["id"]][k] for k in ("symbol", "issuer", "sector", "kind", "listed")) for r in data)
@@ -267,6 +278,8 @@ def take_decision(journal, day, stock_list, send, halts=None):
 
 def take_opening(journal, day, send, *, source, events=None, renamed=None):
     """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window."""
+    if not isinstance(source, str) or not source.strip():  # Our own settings come first. A mistake here is not a failed try.
+        raise ValueError("Missing source. No request was made")
     journal.recover()
     history, started = journal.history(), v1.check_time(journal.clock())
     first, final = rules.marks_window(v1.schedule(day))
@@ -281,8 +294,12 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None):
         return journal.execute(day, opens, actions, source=source, audit=audit), found["revised"]
     except (ValueError, OSError) as exc:  # Kept whether or not it is retried. The month stays open.
         if reader.asked:
+            missing = isinstance(exc, rules.Withheld)
+            cause = reader.fault or (rules.MISSING if missing else rules.OURS)
+            audit = dict(reader.facts(), fault=reader.fault, missing=missing, given=repr(dict(events=events, renamed=renamed))[:20_000],
+                         started=started.isoformat(), finished=journal.clock().isoformat())
             try:
-                journal.attempt(day, f"{type(exc).__name__}: {exc}", len(reader.asked), started)
+                journal.attempt(day, f"{type(exc).__name__}: {exc}", len(reader.asked), started, cause=cause, audit=audit)
             except (ValueError, OSError, sqlite3.Error) as second:
                 exc.add_note(f"The failed attempt could not be saved either: {second}")
         raise

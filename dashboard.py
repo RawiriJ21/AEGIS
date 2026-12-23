@@ -8,7 +8,9 @@ from datetime import date, timedelta
 from hashlib import sha256
 from html import escape
 import json
+from math import isfinite
 from pathlib import Path
+import re
 import sys
 
 import forward_paper as v1
@@ -21,6 +23,8 @@ LABEL = "SIMULATION · INVENTED DATA"
 NAMES = {"momentum": "Top 100", "benchmark": "All 500"}
 CASES = {"original": "5 bp a trade, 5% a year to borrow", "doubled": "Both costs doubled", "unborrowed": "5 bp a trade, nothing borrowed"}
 KEYS = {"schema", "state", "invented", "made", "rule", "ready", "deadline", "requirements", "blocked", "metrics", "gaps", "path", "stale", "issues", "withheld", "rehearsal"}
+METRICS = ("Value of 1.00 invested", "Worst fall, at rebalances only", "Traded at the last rebalance", "Trading fees so far", "In cash", "If old prices are worth nothing")
+WITHHELD = ("Range for the difference", "Daily volatility", "Sharpe ratio")
 NONE_YET = "No rebalance has been recorded yet"
 
 
@@ -34,10 +38,9 @@ def report(history, checked):
     for case in CASES:
         for book in NAMES:
             b = doc.get("books", {}).get(f"{book}.{case}")
-            metrics[f"{book}.{case}"] = [(name, text, None if text else NONE_YET) for name, text in (
-                ("Value of 1.00 invested", b and f"{b['value']:.4f}"), ("Worst fall, at rebalances only", b and f"{b['worst_fall']:.1%}"),
-                ("Traded at the last rebalance", b and f"{b['traded']:.0%}"), ("Trading fees so far", b and f"{b['fees']:.5f}"),
-                ("In cash", b and f"{b['cash']:.1%}".replace("-0.0%", "0.0%")), ("If old prices are worth nothing", b and f"{b['if_unpriced_worthless']:.4f}"))]
+            metrics[f"{book}.{case}"] = [(name, text, None if text else NONE_YET) for name, text in zip(METRICS, (
+                b and f"{b['value']:.4f}", b and f"{b['worst_fall']:.1%}", b and f"{b['traded']:.0%}", b and f"{b['fees']:.5f}",
+                b and f"{b['cash']:.1%}".replace("-0.0%", "0.0%"), b and f"{b['if_unpriced_worthless']:.4f}"), strict=True)]
     due = checked["deadline"]
     window = f"{readiness._nz(due['opens'])} to {readiness._nz(due['closes'])} NZ" if "opens" in due else ""
     rehearsal = checked["rehearsal"]
@@ -50,19 +53,46 @@ def report(history, checked):
         path=[dict(day=e["session"], **{f"{b}.{c}": round(e["books"][f"{b}.{c}"]["value"], 6) for b in NAMES for c in CASES}) for e in done],
         stale=[dict(symbol=s["symbol"], since=s["last_price"], **{b: f"{s['weight'][b]:.2%}" for b in NAMES}) for s in checked["stale"]],
         issues=[*doc.get("warnings", ()), *map(rules.missed, doc.get("missed", ()))],
-        withheld=[("Range for the difference", doc["range"]["withheld"] if done else NONE_YET), ("Daily volatility", "Needs daily closing prices, which are not approved"),
-                  ("Sharpe ratio", "Needs Treasury bill returns, which are not approved")],
+        withheld=list(zip(WITHHELD, (doc["range"]["withheld"] if done else NONE_YET, "Needs daily closing prices, which are not approved",
+                                     "Needs Treasury bill returns, which are not approved"), strict=True)),
         rehearsal=rehearsal and f"{rehearsal['passed']} of {rehearsal['total']} rehearsal checks passed in an invented market. This approves nothing.")
 
 
+def _said(text, form=r".*\S.*"):
+    return isinstance(text, str) and re.fullmatch(form, text, re.S) is not None
+
+
 def check(doc):
-    """Only a complete, invented report of this version is ever shown."""
+    """Only a complete, invented report of this version is ever shown. Every expected figure is there, or says why it is not."""
     if not isinstance(doc, dict) or set(doc) != KEYS or doc["schema"] != SCHEMA or doc["state"] not in STATES:
         raise ValueError("This is not a dashboard report of the expected version")
     if doc["invented"] is not True:
         raise ValueError("The dashboard is a prototype for invented data only")
-    if set(doc["metrics"]) != {f"{b}.{c}" for b in NAMES for c in CASES} or any(not text and not why for rows in doc["metrics"].values() for _, text, why in rows):
+    books, path, metrics, gaps = {f"{b}.{c}" for b in NAMES for c in CASES}, doc["path"], doc["metrics"], doc["gaps"]
+    for title, rows in (("rebalances", path), ("holdings at old prices", doc["stale"]), ("blocked stocks", doc["blocked"]), ("requirements", doc["requirements"])):
+        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+            raise ValueError(f"The list of {title} is damaged")
+    if any(set(p) != books | {"day"} or not all(type(p[k]) in (int, float) and isfinite(p[k]) and p[k] > 0 for k in books) for p in path):
+        raise ValueError("A rebalance is missing the value of a book")
+    if [p["day"] for p in path] != sorted({str(date.fromisoformat(p["day"])) for p in path}):
+        raise ValueError("The rebalances are out of order")
+    if not isinstance(metrics, dict) or set(metrics) != books or not isinstance(gaps, dict) or set(gaps) != set(CASES):
         raise ValueError("A figure is missing without a reason")
+    for name, rows in metrics.items():
+        if not isinstance(rows, (list, tuple)) or any(not isinstance(r, (list, tuple)) or len(r) != 3 for r in rows) or tuple(r[0] for r in rows) != METRICS:
+            raise ValueError(f"A figure for {name} is missing without a reason")
+        for title, text, why in rows:
+            if not (_said(text, r"-?\d+(\.\d+)?%?") and why is None if path else text is None and _said(why)):
+                raise ValueError(f"{title} for {name} is missing without a reason, or does not fit the rebalances")
+        if path and abs(float(rows[0][1])-path[-1][name]) > .0000511:  # Rounded to four places, from a value rounded to six.
+            raise ValueError(f"The value of {name} differs from its last rebalance")
+    for case, gap in gaps.items():
+        if not (_said(gap, r"[+-]\d+ bp") if path else gap is None):
+            raise ValueError(f"The difference for {case} is missing without a reason")
+    if [w[0] for w in doc["withheld"]] != list(WITHHELD) or not all(len(w) == 2 and _said(w[1]) for w in doc["withheld"]):
+        raise ValueError("A withheld figure is missing, or withheld without a reason")
+    if doc["state"] != ("blocked" if doc["blocked"] else "empty" if not path else "provisional" if doc["stale"] else "reconciled"):
+        raise ValueError("The state does not fit the rest of the report")
     return doc
 
 

@@ -1,6 +1,6 @@
 """The readiness report, its limits and the recovery drill. Invented data and temporary folders only."""
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from io import StringIO
 import json
 from pathlib import Path
@@ -215,15 +215,41 @@ class Backups(Offline):
     def test_age_order_and_damage(self):
         self.root.mkdir(mode=0o700)
         self.assertEqual(rd.backup_facts(self.root, W["ready"])["state"], rd.BLOCKED)
-        now, path = W["ready"], self.root/rd.backup.RECEIPT
+        now, path, drive, name = W["ready"], self.root/rd.backup.RECEIPT, self.root.parent/"drive", "paper-v2/daily.sqlite3"
+        def write(made, names=(name,)):
+            """A receipt and the backup folder it names."""
+            folder, stamp = drive/f"AEGIS-backup-{made.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}", made.isoformat()
+            for n in names:
+                (folder/n).parent.mkdir(parents=True, exist_ok=True)
+                (folder/n).write_text("invented")
+            (folder/rd.backup.MANIFEST).write_text(json.dumps(dict(schema=rd.backup.SCHEMA, created=stamp, files={n: dict(bytes=8) for n in names})))
+            path.write_text(json.dumps(dict(schema=rd.backup.SCHEMA, created=stamp, folder=str(folder), files=len(names))))
         for made, saved, want in ((now, None, rd.READY), (now-timedelta(days=7), None, rd.READY), (now-timedelta(days=7, seconds=1), None, rd.BLOCKED),
                                   (now-timedelta(days=1), now, rd.BLOCKED), (now, now, rd.READY), (now+timedelta(seconds=1), None, rd.UNKNOWN), (now.replace(tzinfo=None), None, rd.UNKNOWN)):
-            path.write_text(json.dumps(dict(schema=rd.backup.SCHEMA, created=made.isoformat())))
+            write(made)
             with self.subTest(made=made, saved=saved):
                 self.assertEqual(rd.backup_facts(self.root, now, saved)["state"], want)
-        for bad in ("", "[]", "{}", json.dumps(dict(schema="other", created=now.isoformat()))):
+        write(now)
+        good = json.loads(path.read_text())
+        # Thena's check of 23 December. The first two have a good time and version, and used to be enough.
+        for bad in (json.dumps({k: good[k] for k in ("schema", "created")}), json.dumps(dict(good, files=0, folder="")), json.dumps(dict(good, files=2)), "", "[]", "{}", json.dumps(dict(good, schema="other"))):
             path.write_text(bad)
-            self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.UNKNOWN)
+            with self.subTest(bad=bad):
+                self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.UNKNOWN)
+        write(now-timedelta(hours=1), ["daily.sqlite3"])
+        self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.READY)                       # No paper journal exists yet.
+        journal = Journal(self.root, lambda: now)
+        journal.decide(DEC, rules.fixtures(DEC), source="invented", captured=now)
+        self.assertEqual(journal.path.relative_to(self.root).as_posix(), name)
+        self.assertIn("does not hold the paper journal", rd.backup_facts(self.root, now)["reason"])
+        write(now)
+        self.assertEqual(rd.backup_facts(self.root, now, now)["state"], rd.READY)
+        drive.rename(self.root.parent/"unplugged")
+        away = rd.backup_facts(self.root, now, now)
+        self.assertEqual((away["state"], away["action"]), (rd.UNKNOWN, "Connect the drive and run this again"))
+        with patch.object(rd.backup, "receipt", None, create=True):
+            del rd.backup.receipt
+            self.assertIn("too old", rd.backup_facts(self.root, now)["reason"])
 
     @unittest.skipUnless(rd.backup, "backup.py is on the status branch")
     def test_the_recovery_drill(self):

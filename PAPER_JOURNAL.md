@@ -14,7 +14,7 @@ Private, on Rawiri's Mac, append only. **Not switched on.** It stores decisions 
 | --- | --- | --- |
 | Decision | Every row the ranking used | The full stock list with its source, capture time and evidence, halts, requests made, refused symbols and rejected bars |
 | Opening prices | Opening prices and corporate actions | Raw, split and fully adjusted prices, dated events with evidence, changed past prices, requests, refusals and rejected bars |
-| Failed try at opening prices | None | The exact error, how many requests were sent and when. The month stays open |
+| Failed try at opening prices | None | The exact error, every request that was sent, when, and whether the provider, the prices or our own side failed. The month stays open |
 | Missed month | None | The reason, whether a decision existed, how many tries failed and whether it was a choice |
 
 `--verify` recalculates every record from its inputs, then checks that the audit trail leads to those same inputs. Records without a
@@ -31,7 +31,11 @@ If the computer stops while a record is being saved, the journal says so. Comple
 undoes the half-saved one by itself, or run `paper_journal.py --recover`.
 
 The clock is checked before the first request, before every later request and again just before saving. If time runs out, nothing is
-completed and the month is logged as missed. If requests were sent for opening prices, the failed try is saved.
+completed and the month is logged as missed. If requests were sent for opening prices, the failed try is saved at once. One saved more
+than five minutes after the window is refused, and so is one without its requests. `--verify` checks that the requests were in the plan.
+
+A try counts as withheld prices only when the provider failed or too few prices came back. A computer without internet looks like a
+failed provider and also counts. The error is kept, so that can be seen.
 
 ## Why a receipt must leave this Mac
 

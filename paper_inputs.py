@@ -6,6 +6,7 @@ import argparse
 from collections import Counter
 from datetime import date
 from fractions import Fraction
+import re
 import sys
 import time
 from typing import NamedTuple
@@ -32,6 +33,10 @@ ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence", "che
 REPEAT = 10  # Sessions. Two equal payouts closer than this are one payout recorded twice, unless each has its own reference.
 NOTICE = {"kind", "source", "published"}
 NO_TRADING = ("full-day halt", "no trading")  # A halt for part of a day proves nothing about the rest of it.
+
+
+# Provider errors that come from our own keys, request or computer. Everything else means the prices could not be had.
+OWN_FAULT = re.compile(r"HTTP 4(?!08|29)\d\d|.*(denied|Blocked|TLS trust|TLS certificate)")
 
 
 class Request(NamedTuple):
@@ -72,6 +77,7 @@ class Reader:
         self.allowed, self.send, self.ready, self.clock, self.until = frozenset(map(_safe, allowed)), send, ready, clock, until
         self.asked = []  # Every group sent, kept for the audit trail.
         self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
+        self.fault = None  # Why the last request failed, in the words of `paper_rules.CAUSES`.
         self.idle = set()  # (symbol, session) the provider reports with no trading at all.
 
     def fetch(self, request, symbols):
@@ -88,6 +94,10 @@ class Reader:
             self._batch(request, symbols[i:i+size], found)
         return found
 
+    def _failed(self, exc, cause=rules.PROVIDER):
+        self.fault = cause
+        return exc
+
     def _batch(self, request, symbols, found):
         token, seen = None, set()
         for _ in range(PAGES):
@@ -96,10 +106,13 @@ class Reader:
             self.asked.append([request.adjustment, str(request.first), str(request.last), len(symbols), symbols[0]])
             try:
                 raw = self.send(request, symbols, token)
-            except feeds.FeedError as exc:
-                if token is not None or not str(exc).startswith("HTTP 400"):
-                    raise
-                return self._split(request, symbols, found)
+            except (ValueError, OSError) as exc:
+                refused = isinstance(exc, feeds.FeedError)
+                if refused and token is None and str(exc).startswith("HTTP 400"):
+                    return self._split(request, symbols, found)
+                own = OWN_FAULT.match(str(exc)) or isinstance(exc, (PermissionError, FileNotFoundError))
+                self._failed(exc, rules.OURS if own else rules.PROVIDER)
+                raise
             self.pages += 1
             try:
                 data = feeds.decode(raw)
@@ -111,13 +124,13 @@ class Reader:
                         self._bar(request, symbol, bar, found)
                 token = data.get("next_page_token")
             except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
-                raise feeds.FeedError("Invalid price response. Nothing was kept") from None
+                raise self._failed(feeds.FeedError("Invalid price response. Nothing was kept")) from None
             if token is None:
                 return
             if not isinstance(token, str) or not 1 <= len(token) <= 2048 or not token.isprintable() or token in seen:
-                raise feeds.FeedError("Invalid page token")
+                raise self._failed(feeds.FeedError("Invalid page token"))
             seen.add(token)
-        raise feeds.FeedError("Page limit reached")
+        raise self._failed(feeds.FeedError("Page limit reached"))
 
     def _split(self, request, symbols, found):
         """The provider refuses a whole group over one symbol it does not know. Find it and leave it out, visibly."""
@@ -128,7 +141,7 @@ class Reader:
             return
         self.refused.append(symbols[0])
         if len(self.refused) > REFUSALS:
-            raise feeds.FeedError("The provider refused too many symbols. Nothing was kept")
+            raise self._failed(feeds.FeedError("The provider refused too many symbols. Nothing was kept"), rules.OURS)
 
     def _bar(self, request, symbol, bar, found):
         stamp = v1.datetime.fromisoformat(bar["t"])
@@ -196,7 +209,8 @@ def roster(doc, day, now):
     """A dated stock list with a reason for every classification.
 
     Old evidence, or a common stock known only by its symbol, is treated as an unknown type. Symbols get reused.
-    `continuity` is optional: {symbol: proof that the share is unchanged since evidence that is 101 to 125 days old}.
+    `continuity` is optional: {symbol: proof that the share is unchanged since evidence that is 101 to 125 days old}. Such a
+    row also needs `listing`, today's record of the same share from another source. See `stock_list.LISTING`.
     """
     w = v1.schedule(day)
     if not isinstance(doc, dict) or set(doc)-{"continuity"} != {"schema", "source", "captured", "rows"} or not isinstance(doc.get("continuity", {}), dict) or doc["schema"] != 1:
@@ -206,7 +220,7 @@ def roster(doc, day, now):
     if not w["ready"] <= v1.check_time(v1.datetime.fromisoformat(doc["captured"])) <= v1.check_time(now) < w["opening"]:
         raise ValueError("The stock list was not captured inside the decision window")
     for row in doc["rows"]:
-        if set(row) != ROSTER or row["kind"] not in rules.KINDS:
+        if set(row)-{"listing"} != ROSTER or row["kind"] not in rules.KINDS:
             raise ValueError("Unexpected stock list row")
         if row["kind"] != "unknown" and (not isinstance(row["evidence"], str) or not row["evidence"].strip()):
             raise ValueError(f"No evidence for the type of {row['symbol']}")
@@ -297,12 +311,12 @@ def compose(key, events, after, until):
         if into != key:
             raise ValueError(f"{key} has an event after its shares were replaced")
         if "ref" in e:
-            if kind != "dividend" or not isinstance(e["ref"], str) or not e["ref"].strip():
-                raise ValueError(f"Only a dividend can carry a reference, and it cannot be blank · {key}")
-            if e["ref"] in refs:
-                same = refs[e["ref"]] == {k: e[k] for k in ("ex", "cash")}
+            if kind != "dividend" or not isinstance(e["ref"], str) or not rules.REFERENCE.fullmatch(e["ref"]):
+                raise ValueError(f"Only a dividend can carry a reference, and it cannot be blank or contain spaces · {key}")
+            if (ref := rules.reference(e["ref"])) in refs:
+                same = refs[ref] == {k: e[k] for k in ("ex", "cash")}
                 raise ValueError(f"{key} has the payout {e['ref']} {'twice' if same else 'in two versions that disagree'}")
-            refs[e["ref"]] = {k: e[k] for k in ("ex", "cash")}
+            refs[ref] = {k: e[k] for k in ("ex", "cash")}
         distinct = lambda other: "ref" in e and "ref" in other and e["evidence"].strip() != other["evidence"].strip()
         if any(not distinct(old) for old in seen.get(day, ())):
             raise ValueError(f"{key} has two events on {day}. One may be recorded twice. Combine them, or give each dividend its own reference and evidence")
@@ -369,13 +383,25 @@ def actions_from(prices, events, days, opening, opens=None, used=None):
     """Corporate actions from saved prices and dated events. Repeating it later gives the same answer.
 
     `used` comes from `paper_rules.counted`. A reference stands for one payout, so it can never be counted in a second month, even
-    with another date or amount, or under the new ID of a merged share.
+    with another date or amount, or under the new ID of a merged share. Nor can it be counted for two holdings in one month. Two
+    holdings that were each paid need the reference each payout has of its own.
     """
     if odd := sorted(set(events)-set(days)):
         raise ValueError("Events for names that are not held · "+", ".join(odd[:5]))
     actions = {k: compose(k, items, days[k], opening) for k, items in events.items() if items}
     problems = [f"{k} has the payout {ref} dated {ex}, already counted for {used[ref][0]} on {used[ref][2]} with the date {used[ref][1]}"
                 for k, a in sorted(actions.items()) for ref, ex in a.get("refs", {}).items() if ref in (used or {})]
+    held, paid = {}, {k: [e for e in items if e["kind"] == "dividend"] for k, items in events.items()}
+    for k, a in sorted(actions.items()):
+        for ref in a.get("refs", {}):
+            if held.setdefault(ref, k) != k:
+                problems.append(f"{held[ref]} and {k} both have the payout {ref}. One reference is one payout")
+        # A merged share has no opening price, so nothing else would show its payout entered again under the new name.
+        for x in paid.get(k, ()) if a["into"] != k else ():
+            for y in paid.get(a["into"], ()):
+                near = abs(DAYS.index(date.fromisoformat(x["ex"]))-DAYS.index(date.fromisoformat(y["ex"]))) < REPEAT
+                if near and x["cash"] == y["cash"] and not ("ref" in x and "ref" in y and x["evidence"].strip() != y["evidence"].strip()):
+                    problems.append(f"{k} became {a['into']}, and both have the same payout. Give each its own reference and evidence")
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
         try:
@@ -425,7 +451,7 @@ def opening_rows(day, history, reader, events=None, renamed=None):
             try:
                 prices[k] = {kind: [old[kind][s][past][0], now[kind][s][opening][0]] for kind in BATCH}
             except KeyError:
-                raise ValueError(f"No adjusted price for {s}. The month cannot be checked") from None
+                raise rules.Withheld(f"No adjusted price for {s}. The month cannot be checked") from None
             if prices[k]["raw"][0] != last[0]["marks"][k]:
                 revised[k] = dict(session=str(past), frozen=last[0]["marks"][k], now=prices[k]["raw"][0])
     actions = actions_from(prices, events, days, opening, opens, rules.counted(history))
