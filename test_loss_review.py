@@ -87,6 +87,19 @@ class Explain(Month):
         self.assertEqual(doc["process"], ["2027-02-01 · the 500 had prices for 498 of 500, 99.6% of their value. The market and sector lines use only those"])
         self.assertAlmostEqual(p["parts"]["market"], 0.1/498*2000/2001, 12)
 
+    def test_coverage_is_by_value_as_well_as_by_count(self):
+        ranked, picks = self.books()
+        self.after({picks[0]: 0.1})
+        before, checked = self.h[1], lr._checked
+        def heavy(a, b, name, case):                                                                          # One priced share is worth three of the others.
+            moves, *more = checked(a, b, name, case)
+            keys = sorted(moves)[:4]
+            return ({k: (0.5 if k == keys[0] else 1/6, None if k == keys[1] else 0.0) for k in keys} if name == "benchmark" else moves, *more)
+        with patch.object(lr, "_checked", heavy):
+            p = lr._period(before, copy.deepcopy(self.h[3]), "original", self.h[0]["sectors"])
+        got = p["coverage"]["benchmark"]
+        self.assertEqual((got["priced"], got["held"], round(got["value"], 12)), (3, 4, round(5/6, 12)))
+
     def test_a_sector_with_no_priced_share_in_the_500_is_named(self):
         """It cannot happen while the 100 are among the 500. A carried share could still end up there, so it is shown and never guessed."""
         ranked, picks = self.books()
