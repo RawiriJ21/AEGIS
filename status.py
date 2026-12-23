@@ -73,16 +73,24 @@ def source(label, name, folder, rule, root, now):
 
 def backups(root, now):
     try:
-        doc = json.loads((root/backup.RECEIPT).read_text())
-        made = datetime.fromisoformat(doc["created"])
-        changed = sum((root/name).stat().st_mtime > made.timestamp() for name in backup.stores(root))
+        doc = backup.receipt(root, now)
+        made = doc["made"]
+        live = backup.stores(root)
+        changed = sum((root/name).stat().st_mtime > made.timestamp() for name in live)
+        absent = len(set(live)-set(doc["files"])) if doc["files"] else 0
     except FileNotFoundError:
         return dict(updated=None, state="NEVER", detail="No backup recorded. See backup.py create")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return dict(updated=None, state="CHECK", detail=str(exc))
     old = now-made > timedelta(days=BACKUP_DAYS)
-    return dict(updated=made.isoformat(), state="OLD" if old or changed else "current",
-                detail=f"{changed} database{'s' * (changed != 1)} changed since" if changed else "")
+    notes = [f"{changed} database{'s' * (changed != 1)} changed since"] if changed else []
+    if absent:                                               # A database can be copied in with an old date.
+        notes.append(f"{absent} database{'s' * (absent != 1)} not in the backup")
+    if doc["files"] is None:
+        notes.append("Not looked at. Its drive is not connected, or the folder was moved")
+    if not (notes or old):
+        notes.append("Names and sizes only. backup.py verify reads every record")
+    return dict(updated=made.isoformat(), state="OLD" if old or changed or absent else "current" if doc["files"] else "CHECK", detail=". ".join(notes))
 
 
 def paper(now):
