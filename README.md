@@ -22,7 +22,7 @@ AEGIS uses the standard library. Only the optional Alpaca network commands need 
 
 ## Get daily data
 
-Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh**, **pairs.py --refresh** and **wide_history.py --probe** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
+Only **refresh**, **premarket-refresh**, **intraday-refresh**, **intraday-range-refresh**, **history-refresh**, **splits-refresh**, **news-refresh**, **sec-refresh**, **verify**, **doctor**, **breadth.py --refresh**, **pairs.py --refresh**, **long_history.py --refresh** and **wide_history.py --probe** connect to providers. Start small to check your connection. A refresh stores a new local snapshot and prints its scan. The next command prints all 21 daily bars for one name from the stored snapshot, offline.
 
 ```bash
 python -B market.py refresh --symbols AAPL,SPY
@@ -114,6 +114,29 @@ This offline check reads two public SEC files you have downloaded and saves noth
 measures which stocks were listed and traded, how many can be tied to one company, and which
 unresolved names could still change a top-500 list. `--cutoff YYYY-MM-DD` ignores later facts.
 Results and rules are in [UNIVERSE_FEASIBILITY.md](UNIVERSE_FEASIBILITY.md).
+
+### Test the momentum idea on a long history
+
+```bash
+python -B long_history.py --refresh
+python -B long_history.py
+```
+
+This is Step A in [WIDE_SAMPLE.md](WIDE_SAMPLE.md). The first command downloads two public
+files from the [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
+once, without keys. It keeps only the needed columns up to December 2025, with checksums
+of the original files, in `long-history-v1` inside the private AEGIS data folder. A second
+refresh never replaces them. The library does not allow its data to be redistributed, so keep it out of Git.
+
+The second command is offline. It compares the highest momentum group with the US market
+from 1927 to 2025, and gives a 95% range that counts each calendar year as one observation.
+
+- **Pass mark:** the full-period range is above zero and the average since 1994 is positive.
+- **Percent a year** is the average monthly difference times 12, before all costs.
+- **Worst year** is the calendar year with the largest compounded shortfall against the market.
+- **Worst fall** runs from a month-end peak to a later month-end low.
+- **Market state** uses the total-return market index at the prior month-end. Falling means below its
+  10-month average while that average is lower than a month earlier. Rising is the reverse. Other months are mixed.
 
 ## 0.7.3 — What happens when SPY falls?
 
@@ -309,6 +332,22 @@ One stock cannot separate sector from its own habits, and dates within a stock
 are not independent. The audit locates the mismatch. It cannot say which open
 is right. That needs the individual opening trades. Use `--format json` for
 each stock-date.
+
+## What does a trade really cost in New Zealand dollars?
+
+AEGIS research assumes 10 basis points of spread and slippage per round trip. An account held in NZD can
+also pay for commission and currency conversion, and the exchange rate moves the result.
+
+```bash
+.venv/bin/python -B account_costs.py --demo
+.venv/bin/python -B account_costs.py --template
+.venv/bin/python -B account_costs.py --fees my-fees.json --rate YOUR-RATE
+```
+
+The demo uses invented fees. For your own account, save the template outside this repository, fill it in from
+your broker's fee page and record the date you read it. You supply the exchange rate, as USD for one NZD.
+Small positions suffer most from minimum commissions. The model covers long trades only and leaves out
+tax, margin and dividends.
 
 ## 0.7.1 — Check market coverage and reliance on a few stocks
 
@@ -542,6 +581,17 @@ removes its own best stock for Ex best. Empty estimates use a dash. Costs
 are in original risk units. The 2× mean doubles spread and slippage together.
 Outcomes on inspected dates cannot validate a new rule independently.
 
+## Audit the breakout arithmetic
+
+```bash
+python -B scripts/breakout_math.py
+```
+
+This offline script runs generated prices through the real breakout engine. It checks that
+no edge appears when none exists, and shows how costs, sample size and indicator noise limit
+the strategy. Findings and the conditions for reopening breakouts are in
+[BREAKOUT_AUDIT.md](BREAKOUT_AUDIT.md). No trading rule or past result changes.
+
 ## 0.6.14 — Does the setup travel to different stocks and dates?
 
 Run the fixed breadth study in Terminal. The first line is an optional offline
@@ -618,6 +668,24 @@ mismatched selections and failed integrity checks. A missing required snapshot
 stops offline replay. A completed report returns success even when marked
 PARTIAL. Historical symbol permissions expand only for archives. The daily
 watchlist stays unchanged. AEGIS places no orders.
+
+### Check entry status and a one-cent spread
+
+```bash
+python -B breadth.py --measure
+```
+
+This offline option reads the same discovery windows and leaves every other report
+unchanged. It prints two corrections beside the baseline:
+
+- **Corrected status.** The model enters one minute after the break. If the break minute also
+  reaches the stop, no order of events allows an entry, so it counts as no entry. The baseline
+  still calls it unknown. Double touches after an entry, missing minutes and conflicting prices
+  stay unknown.
+- **One-cent spread stress.** Each leg pays half of the larger of 4 bp and one cent, on its own
+  price. Slippage stays at 3 bp a side. This is a stress case. It does not measure real spreads.
+
+No trade is added or removed. Mean results are shown in R and in basis points of the entry price.
 
 ## 0.6.13 — How sensitive are the 30-minute results to stop distance?
 
@@ -2176,6 +2244,38 @@ Strategy research also needs evidence from dates kept separate from development.
 - **Additional markets.** Options remain a separate research project.
   Reassess FX and crypto after the stock beta, each with its own data,
   trading hours, costs, risk controls and validation.
+
+## Check status and back up
+
+```bash
+.venv/bin/python -B status.py
+.venv/bin/python -B backup.py create --to /Volumes/YOUR-DRIVE/AEGIS-backups
+```
+
+`status.py` shows how old each saved source is, the last backup and the next paper trading deadline in
+New Zealand time. It works offline and changes nothing. News is dated by the end of the period it covers.
+Fixed study inputs are marked pinned, because refreshing them would change a past study.
+
+`backup.py create` copies every private database into a new dated folder and checks each stored record.
+Create the destination folder first. It refuses Git folders and the common cloud folders. AEGIS does not
+encrypt the copy, so use an encrypted drive. A copy on the same disk will not help if the Mac fails.
+
+In Disk Utility, format the drive as **APFS (Encrypted)**. An exFAT drive does not work: macOS adds hidden `._` files there, so the backup
+stops with an error and keeps nothing. `verify` also refuses a file that is the same file as another one under a second name (a hard link),
+because that is not a separate copy.
+
+`status.py` takes a quick look at the last backup: the right files are there, none is a link or empty, and their sizes agree with the
+list made at the time. It does not read their contents. `backup.py verify` does, down to every record. Run it after each backup and
+before relying on one. Both refuse a backup with anything added, and opening the folder in Finder can add a hidden `.DS_Store` file.
+
+To check a backup, or to restore one into a new folder:
+
+```bash
+.venv/bin/python -B backup.py verify /Volumes/YOUR-DRIVE/AEGIS-backups/AEGIS-backup-DATE
+.venv/bin/python -B backup.py restore /Volumes/YOUR-DRIVE/AEGIS-backups/AEGIS-backup-DATE --into ~/AEGIS-restored
+```
+
+Restore never replaces live data. Compare the restored folder first, then move it into place yourself.
 
 ## Privacy and maintenance
 

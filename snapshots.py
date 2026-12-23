@@ -59,6 +59,20 @@ def save(record, root=ROOT):
                           (record["source"], raw, digest)).lastrowid
 
 
+def save_once(record, root):
+    """Save only if this source has no copy yet, checked and written in one transaction. None if it has."""
+    raw = json.dumps(record, allow_nan=False, separators=(",", ":")).encode()
+    flags, limit = _storage(record["source"])
+    if len(raw) > limit:
+        raise ValueError("Snapshot exceeds limit")
+    with database(root, True, **flags) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM runs WHERE source=? LIMIT 1", (record["source"],)).fetchone():
+            return None
+        return db.execute("INSERT INTO runs(source,payload,digest) VALUES (?,?,?)",
+                          (record["source"], raw, hashlib.sha256(raw).hexdigest())).lastrowid
+
+
 def load(source, run_id=None, root=ROOT):
     flags, limit = _storage(source)
     with database(root, False, **flags) as db:
