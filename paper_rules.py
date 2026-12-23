@@ -34,7 +34,13 @@ WITHHELD = "opening prices withheld"
 # Why a try at recording opening prices failed. The last one is about our own settings, events or timing, not the prices.
 PROVIDER, MISSING, OURS = "provider", "missing prices", "ours"
 NOT_SENT = "not sent"  # Time ran out before the first request could leave. It says nothing about the prices, so an earlier try still decides.
-UNCLEAR = "unclear"    # The connection was refused, which looks the same from either side. Only another try that shows more can decide.
+UNCLEAR = "unclear"    # The connection ended without an answer, which looks the same from either side. Only another try that shows more can decide.
+# What `feeds` or Python says when no answer came. Then the technical reason, most exact first, for the report. It never decides anything.
+NO_ANSWER = re.compile(r"(?:FeedError|ProviderUnavailable): (?:timeout while|connection interrupted|connection refused|TLS error)"
+                       r"|(?:TimeoutError|ConnectionResetError|ConnectionAbortedError|ConnectionRefusedError|BrokenPipeError):")
+TECHNICAL = {"connection reset": "ConnectionResetError:", "connection aborted": "ConnectionAbortedError:", "broken pipe": "BrokenPipeError:",
+             "closed without an answer": "RemoteDisconnected:", "connection refused": "ConnectionRefusedError:|connection refused",
+             "timeout": "TimeoutError:|timeout while", "TLS error": "TLS error"}
 CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT, UNCLEAR)
 SLACK = timedelta(minutes=5)  # A request sent just before the window closes may still be answered and saved after it.
 MISSES = {False: ("deadline passed", "inputs incomplete", DISCRETIONARY), True: (WITHHELD, DISCRETIONARY)}  # Before and after a decision.
@@ -241,6 +247,13 @@ def attempt(history, day, error, requests, started, now, cause=OURS):
     return dict(rule=RULE, kind="attempt", day=str(day), error=error[:500], cause=cause, requests=requests, started=started.isoformat(), logged=now.isoformat())
 
 
+def technical(error):
+    """Why no answer came, from the saved words of an error, or None if the error says something else. Kept apart from whose failure it was."""
+    if not NO_ANSWER.match(error):
+        return None
+    return next((name for name, words in TECHNICAL.items() if re.search(words, error)), "connection interrupted")
+
+
 def _tried(history, day):
     """The failed attempts for one month, by when they started. Every part of each one is checked again, so a made-up entry never counts.
 
@@ -264,8 +277,8 @@ def miss(history, day, reason, now):
 
     Prices are already known when a decided month is missed. "opening prices withheld" therefore needs a recorded
     attempt, and the latest one that shows whose failure it was must have failed because the prices could not be had. If it
-    failed on our side, the prices were there. A refused connection alone shows nothing. In both cases the only honest
-    reason is "discretionary", which is counted on its own.
+    failed on our side, the prices were there. A connection that ended without an answer shows nothing. In both cases the
+    only honest reason is "discretionary", which is counted on its own.
     """
     w, plan, _ = _due(history, day)
     planned = v1.protected(w)
@@ -283,7 +296,7 @@ def miss(history, day, reason, now):
     if reason == WITHHELD and not planned:
         shown = [e for e in tries if e["cause"] != UNCLEAR]
         if not shown:
-            raise ValueError(f"Every attempt for {day} was refused a connection, which does not show that the provider failed. Log it as {DISCRETIONARY}")
+            raise ValueError(f"Every attempt for {day} ended without an answer, which does not show that the provider failed. Log it as {DISCRETIONARY}")
         if shown[-1]["cause"] == OURS:
             raise ValueError(f"The last attempt for {day} failed on our side, not for want of prices. Log it as {DISCRETIONARY}")
     return dict(rule=RULE, kind="missed", day=str(day), planned=planned, logged=now.isoformat(), decided=plan is not None, attempts=len(tries),
@@ -491,7 +504,7 @@ def report(history):
     missed = [e for e in history if e["kind"] == "missed"]
     doc = dict(schema="aegis.paper-report.v2", rule=RULE, next=str(due), awaiting_open=plan is not None, rebalances=len(done),
                missed=[{k: e[k] for k in ("day", "reason", "planned", "discretionary", "decided", "attempts")} for e in missed], warnings=[], books={},
-               attempts=[{k: e[k] for k in ("day", "error", "cause", "requests", "started")} for e in history if e["kind"] == "attempt"])
+               attempts=[dict({k: e[k] for k in ("day", "error", "cause", "requests", "started")}, technical=technical(e["error"])) for e in history if e["kind"] == "attempt"])
     doc["discretionary"] = sum(e["discretionary"] for e in missed)
     if doc["discretionary"]:
         doc["warnings"].append(f"{doc['discretionary']} discretionary misses. Results after them depend partly on a choice")
@@ -559,6 +572,12 @@ def missed(m):
     return f"{'DISCRETIONARY MISS' if m['discretionary'] else 'Missed'} {m['day']} · {m['reason']}{' · planned' if m['planned'] else ''}{tries} · holdings carried"
 
 
+def tried(a):
+    """One failed try in words: whose failure it was, then the technical reason or the error."""
+    whose = {PROVIDER: "the provider failed", MISSING: "too few prices", OURS: "our side", NOT_SENT: "never sent", UNCLEAR: "unclear whose failure"}[a["cause"]]
+    return f"Failed try {a['day']} · {whose} · {a['technical'] or a['error']}"
+
+
 def terminal(history, symbols=8, newer=()):
     doc, latest = report(history), orders(history)
     print(f"AEGIS · Monthly momentum paper test · {RULE}")
@@ -583,6 +602,8 @@ def terminal(history, symbols=8, newer=()):
         print(f"Process check after 3 months: {doc['gates']['first_3']} · after 12: {doc['gates']['first_12']}")
     for m in doc["missed"]:
         print(missed(m))
+    for a in doc["attempts"]:
+        print(tried(a))
     for r in newer:  # From `newer_closes`.
         seen = f"{r['newer_price']/1e6:,.2f} on {r['newer_date']}, {r['move']:+.1%}" if r["move"] is not None else r["note"]
         print(f"Newer close, not used · {r['symbol']} · paper {r['paper_price']/1e6:,.2f} from {r['paper_date']} · {seen}")

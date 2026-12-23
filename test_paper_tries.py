@@ -1,14 +1,17 @@
 """Thena's second check of 23 December 2026. Failed tries at opening prices, exchanges and restated payouts. Invented data only."""
-from contextlib import closing
+from contextlib import closing, redirect_stdout
 import copy
 from datetime import date, timedelta
 import errno
 import ast
+import http.client
+import io
 import json
 from pathlib import Path
 import re
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import unittest
@@ -459,18 +462,20 @@ class Whose(Tries):
                       OSError(errno.EIO, "Input/output error"), OSError(errno.EBADF, "Bad file descriptor"), OSError("Local cache locked"), feeds.FeedError("network error while reading response"), feeds.FeedError("network error while connecting or sending request"), UnicodeError("x"), RuntimeError("timeout while waiting")):
             with self.subTest(error=error):
                 self.assertEqual(pi.blame(pi.told(error)), rules.OURS)
-        for error in (feeds.FeedError("HTTP 500"), feeds.FeedError("HTTP 302"), feeds.FeedError("HTTP 429"), feeds.FeedError("HTTP 408"), feeds.RateLimit("rate limited; try later"), feeds.FeedError("timeout while waiting for headers"),
-                      feeds.FeedError("connection interrupted while reading response"), feeds.FeedError("TLS error while reading response"),
+        for error in (feeds.FeedError("HTTP 500"), feeds.FeedError("HTTP 302"), feeds.FeedError("HTTP 429"), feeds.FeedError("HTTP 408"), feeds.RateLimit("rate limited; try later"), feeds.FeedError("HTTP 504"),
                       feeds.FeedError("invalid or incomplete HTTP response"), feeds.FeedError("unexpected compression"), feeds.FeedError("empty or oversized response"), feeds.FeedError("truncated response"), feeds.FeedError("Invalid price response. Nothing was kept"),
-                      feeds.FeedError("Invalid page token"), feeds.FeedError("Page limit reached"), TimeoutError("timed out"), ConnectionResetError(errno.ECONNRESET, "reset"), BrokenPipeError(errno.EPIPE, "pipe")):
+                      feeds.FeedError("Invalid page token"), feeds.FeedError("Page limit reached")):
             with self.subTest(error=error):
                 self.assertEqual(pi.blame(pi.told(error)), rules.PROVIDER)
-        for error in (feeds.ProviderUnavailable("connection refused"), ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"), ConnectionRefusedError()):
+                self.assertIsNone(rules.technical(pi.told(error)))
+        for error in (feeds.ProviderUnavailable("connection refused"), ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"), ConnectionRefusedError(), feeds.FeedError("timeout while waiting for headers"), TimeoutError("timed out"), TimeoutError(),
+                      feeds.FeedError("connection interrupted while reading response"), feeds.FeedError("TLS error while reading response"), ConnectionResetError(errno.ECONNRESET, "reset"), ConnectionAbortedError(errno.ECONNABORTED, "aborted"), BrokenPipeError(errno.EPIPE, "pipe")):
             with self.subTest(error=error):
                 self.assertEqual(pi.blame(pi.told(error)), rules.UNCLEAR)
+                self.assertTrue(rules.technical(pi.told(error)))
 
     def test_a_local_cause_behind_a_service_message_is_ours(self):
-        for said in ("timeout while waiting for headers", "connection interrupted while reading response", "connection refused"):
+        for said in ("timeout while waiting for headers", "connection interrupted while reading response", "connection refused", "TLS error while reading response", "HTTP 503"):
             local = [OSError(getattr(errno, n), "private") for n in ("ENOENT", "EACCES", "ENOMEM", "EMFILE", "ENOSPC", "EROFS", "EADDRNOTAVAIL", "ENETDOWN", "ENETUNREACH", "EHOSTUNREACH")]
             for cause in (*local, socket.gaierror(8, "not known"), PermissionError("private")):
                 error = feeds.FeedError(said)
@@ -493,9 +498,9 @@ class Whose(Tries):
                 raise error
             return send
         offline = socket.gaierror(8, "nodename nor servname provided, or not known")
-        for send, want in ((hidden(offline), rules.OURS), (hidden(OSError(errno.ENETUNREACH, "Network is unreachable")), rules.OURS), (hidden(OSError(errno.ENETDOWN, "Network is down")), rules.OURS), (hidden(OSError(errno.EIO, "Input/output error")), rules.OURS), (hidden(OSError(errno.EBADF, "Bad file descriptor")), rules.OURS), (hidden(OSError("Local cache locked")), rules.OURS), (hidden(TimeoutError("timed out")), rules.PROVIDER),
-                           (hidden(ConnectionResetError(errno.ECONNRESET, "reset")), rules.PROVIDER), (hidden(ConnectionRefusedError(errno.ECONNREFUSED, "refused")), rules.UNCLEAR), (plain(OSError("Local cache locked")), rules.OURS), (plain(OSError(errno.ENOSPC, "No space left on device")), rules.OURS),
-                           (plain(PermissionError("Local file inaccessible")), rules.OURS), (plain(TimeoutError("timed out")), rules.PROVIDER), (plain(feeds.FeedError("HTTP 404")), rules.OURS), (plain(feeds.FeedError("HTTP 503")), rules.PROVIDER)):
+        for send, want in ((hidden(offline), rules.OURS), (hidden(OSError(errno.ENETUNREACH, "Network is unreachable")), rules.OURS), (hidden(OSError(errno.ENETDOWN, "Network is down")), rules.OURS), (hidden(OSError(errno.EIO, "Input/output error")), rules.OURS), (hidden(OSError(errno.EBADF, "Bad file descriptor")), rules.OURS), (hidden(OSError("Local cache locked")), rules.OURS), (hidden(TimeoutError("timed out")), rules.UNCLEAR),
+                           (hidden(ConnectionResetError(errno.ECONNRESET, "reset")), rules.UNCLEAR), (hidden(ConnectionRefusedError(errno.ECONNREFUSED, "refused")), rules.UNCLEAR), (plain(OSError("Local cache locked")), rules.OURS), (plain(OSError(errno.ENOSPC, "No space left on device")), rules.OURS),
+                           (plain(PermissionError("Local file inaccessible")), rules.OURS), (plain(TimeoutError("timed out")), rules.UNCLEAR), (plain(feeds.FeedError("HTTP 404")), rules.OURS), (plain(feeds.FeedError("HTTP 503")), rules.PROVIDER)):
             self.broken_try(send)
             with self.subTest(error=self.j.history()[-1]["error"]):
                 self.assertEqual(self.causes()[-1], want)
@@ -503,8 +508,29 @@ class Whose(Tries):
         self.assertEqual(self.j.verify()["records"], 16)
 
 
+# Every way a connection can end without an answer, with the technical reason that is reported.
+SILENT = {"connection refused": ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"), "timeout": TimeoutError("timed out"), "connection reset": ConnectionResetError(errno.ECONNRESET, "Connection reset by peer"),
+          "connection aborted": ConnectionAbortedError(errno.ECONNABORTED, "Software caused connection abort"), "broken pipe": BrokenPipeError(errno.EPIPE, "Broken pipe"),
+          "closed without an answer": http.client.RemoteDisconnected("Remote end closed connection without response"), "TLS error": ssl.SSLEOFError(8, "EOF occurred in violation of protocol")}
+
+
 class Refused(Tries):
-    """A refused connection looks the same whether this side or the provider refused it. Alone it is no excuse for missing prices."""
+    """A connection that ends without an answer looks the same whichever side caused it. Alone it is no excuse for missing prices."""
+    def silent(self, error, stage="connect"):
+        """Through the real `feeds.download`, at any point of the request. No socket is opened."""
+        def send(*_):
+            conn = mock.Mock()
+            step = dict(send=conn.request, headers=conn.getresponse, read=conn.getresponse.return_value.read).get(stage)
+            conn.getresponse.return_value.configure_mock(status=200, length=0, getheader=lambda *_: "identity")
+            if step:
+                step.side_effect = error
+            with mock.patch("feeds.http.client.HTTPSConnection", **(dict(return_value=conn) if step else dict(side_effect=error))):
+                return DOWNLOAD("offline.invalid", "/")
+        return send
+
+    def local(self, *_):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
     def refuse(self, *_):
         with mock.patch("feeds.http.client.HTTPSConnection", side_effect=ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")):
             return DOWNLOAD("offline.invalid", "/")
@@ -549,6 +575,52 @@ class Refused(Tries):
             with self.subTest(sends=len(sends)):
                 self.assertIn("does not show that the provider failed", self.closed(*sends))
                 self.assertEqual((self.causes(), self.j.history()[-1]["attempts"]), ([rules.UNCLEAR]*len(sends), len(sends)))
+
+    def test_no_silent_ending_is_an_excuse_or_hides_anything(self):
+        for name, error in SILENT.items():
+            send = self.silent(error)
+            for sends, want in (((send,), "does not show that the provider failed"), ((self.down, send), rules.WITHHELD), ((send, self.down), rules.WITHHELD),
+                                ((self.down, self.local, send, send), "failed on our side"), ((self.down, self.crash, send, send), "never said how it ended")):
+                with self.subTest(name=name, before=len(sends)):
+                    self.assertIn(want, self.closed(*sends))
+                    self.assertIn(rules.UNCLEAR, self.causes())
+
+    def test_the_stage_makes_no_difference(self):
+        for name, error in SILENT.items():
+            for stage in ("send", "headers", "read"):
+                with self.subTest(name=name, stage=stage):
+                    try:
+                        self.silent(error, stage)()
+                    except ValueError as exc:
+                        said = pi.told(exc)
+                    self.assertEqual((pi.blame(said), rules.technical(said)), (rules.UNCLEAR, name))
+
+    def test_an_answer_is_still_evidence(self):
+        """The provider's own HTTP 503 counts, through the same code."""
+        def send(*_):
+            conn = mock.Mock()
+            conn.getresponse.return_value.configure_mock(status=503)
+            with mock.patch("feeds.http.client.HTTPSConnection", return_value=conn):
+                return DOWNLOAD("offline.invalid", "/")
+        self.assertEqual(self.closed(send), rules.WITHHELD)
+        self.assertEqual(self.causes(), [rules.PROVIDER])
+
+    def test_the_report_keeps_the_technical_reason_apart(self):
+        for n, (name, error) in enumerate(SILENT.items()):
+            self.now += SECONDS(1)
+            self.broken_try(self.silent(error))
+        for send in (self.down, self.denied):
+            self.now += SECONDS(1)
+            self.broken_try(send)
+        doc = rules.report(self.j.history())["attempts"]
+        self.assertEqual([(a["cause"], a["technical"]) for a in doc], [(rules.UNCLEAR, name) for name in SILENT]+[(rules.PROVIDER, None), (rules.OURS, None)])
+        self.assertIn("Remote end closed", doc[5]["error"])                   # The exact words stay on the record.
+        self.assertNotIn("technical", self.j.history()[-1])                   # Worked out for the report, never saved as a fact.
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rules.terminal(self.j.history())
+        for text in ("unclear whose failure · broken pipe", "unclear whose failure · timeout", "the provider failed · FeedError: HTTP 503", "our side · FeedError: HTTP 401"):
+            self.assertIn(text, out.getvalue())
 
     def test_another_try_can_show_whose_failure_it_was(self):
         for sends in ((self.down, self.refuse), (self.refuse, self.down), (self.short, self.refuse), (self.denied, self.down, self.refuse)):
@@ -613,10 +685,10 @@ class Words(unittest.TestCase):
         said = set(re.findall(r'raise \w+\(f?"([^"{]+)', source))
         owner = {s: pi.blame("FeedError: "+s+("503" if s == "HTTP " else "")) for s in said}
         ours = {s for s, whose in owner.items() if whose == rules.OURS}
-        self.assertEqual([s for s, whose in owner.items() if whose == rules.UNCLEAR], ["connection refused"])
+        self.assertEqual({s for s, whose in owner.items() if whose == rules.UNCLEAR}, {"connection refused", "connection interrupted while ", "timeout while ", "TLS error while "})
         self.assertIn("network error while ", ours)                          # `feeds` says it for everything it does not recognise.
-        self.assertEqual({s for s, whose in owner.items() if whose == rules.PROVIDER}, {"HTTP ", "TLS error while ", "connection interrupted while ", "empty or oversized response", "invalid or incomplete HTTP response",
-                                     "rate limited; try later", "timeout while ", "truncated response", "unexpected compression"})
+        self.assertEqual({s for s, whose in owner.items() if whose == rules.PROVIDER}, {"HTTP ", "empty or oversized response", "invalid or incomplete HTTP response",
+                                     "rate limited; try later", "truncated response", "unexpected compression"})
         self.assertGreater(len(ours), 5)
 
 
