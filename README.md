@@ -272,6 +272,32 @@ parked. A pass would still require independent data. The signal-year table
 shows concentration. Use `--format json` for the dates, scores, selections,
 exclusion reasons and per-name results of scored comparisons.
 
+## Keep a journal of your own trades and skips
+
+Log the decision and your reason **before** you trade, then add the result. AEGIS measures your own choices
+with the same rules as its strategies. It places no orders and stores the journal privately on this Mac.
+
+```bash
+.venv/bin/python -B trade_journal.py start --longest-hold 10
+.venv/bin/python -B trade_journal.py enter AAPL --side long --reason "Why I am taking it"
+.venv/bin/python -B trade_journal.py skip MSFT --side long --reason "Why I am passing"
+.venv/bin/python -B trade_journal.py list
+.venv/bin/python -B trade_journal.py report
+```
+
+When a trade closes, copy its ID from the list. Times are New Zealand time.
+
+```bash
+.venv/bin/python -B trade_journal.py result ID --entry 100 --exit 102 --entered "2026-12-24 03:45" --exited "2026-12-24 05:00" --shares 10 --fees-usd 2
+```
+
+- Use `result` on a skip too, with the prices you would have had. That shows what skipping saved or cost.
+- Use `no-entry` if the order never filled, and `unknown` if you cannot establish the result.
+- The computer's clock dates each decision. Add `--late "TIME"` if you forgot. Late entries are kept apart,
+  because hindsight can creep in.
+- Saved records cannot be changed. An edited or missing record is noticed the next time the journal is read.
+- Pick the longest hold carefully. It is fixed, and a trade held longer withholds the 95% range.
+
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 
 ```bash
@@ -415,6 +441,71 @@ break minute by weighting each minute's (high + low + close) / 3 by volume.
 It evaluates a shadow filter with same-clock relative volume. The strict
 breakout replay does not apply that filter. The pairs study uses its own
 spread and SPY rules. Sharing code across strategies never retrains them.
+
+### Measure results the same way for every strategy
+
+`trade_ledger.py` keeps one row for every candidate a rule looks at. The decision is frozen when it is
+made, and the outcome is added later. Each row ends as traded, abstained, no entry, unknown or
+capacity. Repeated or conflicting candidates are refused.
+
+To check everything at once, run the full rehearsal. It takes an invented market from the monthly ranking to a report in NZD, and
+stops at the first step that does not agree. It needs both the paper and the ledger branches.
+
+```bash
+.venv/bin/python -B rehearsal.py
+```
+
+`book_ledger.py` keeps cash, holdings and results for several strategies, recalculated from one list of events. Money owed cannot be
+spent, old prices are marked provisional, and nothing is shown unless the books balance exactly. Invented data only.
+`book_returns.py` adds returns, falls and turnover. Days without real prices are left out, never counted as 0%.
+`book_account.py` shows the whole account in NZD, split into trading, currency and conversion, with simple stress cases.
+`book_risk.py` shows exposure, concentration, gap and liquidity stress, and a draft position size with no approved limits.
+`book_trades.py` adds your own closed trades from the trade journal, and counts anything it cannot prove.
+[BOOK_DESIGN.md](BOOK_DESIGN.md) has the rules.
+
+```bash
+.venv/bin/python -B book_ledger.py --demo
+.venv/bin/python -B book_returns.py --demo
+.venv/bin/python -B book_statement.py --demo
+.venv/bin/python -B book_risk.py --demo
+.venv/bin/python -B book_match.py --rehearse
+.venv/bin/python -B book_account.py --demo
+```
+
+`payoffs.py` turns a ledger into expectancy, average win and loss, win rate beside its break-even rate,
+and profit factor. Each date with a scored trade counts once, and trades on that date share its weight.
+The plain per-trade average is shown next to it.
+
+```sh
+.venv/bin/python payoffs.py --demo
+```
+
+The demo uses ten made-up trades. Every table repeats the same trades at normal and doubled costs, and
+with at least a one-cent spread on each leg. Unknown results are never counted as zero. A best and worst
+case appears only when every unknown has limits with a stated reason.
+
+No strategy or archive is connected yet, and nothing is saved. Existing reports are unchanged.
+
+### How sure are we about a result?
+
+`confidence.py` adds 95% ranges to expectancy and profit factor. Results close together in time are not
+independent, so a block of sessions counts as one observation. A plan fixes the start date, longest
+hold, block length and random seed first. Each block is at least 20 sessions and at least eight times
+the longest hold.
+
+```sh
+.venv/bin/python confidence.py --demo
+.venv/bin/python confidence_check.py
+```
+
+- Expectancy needs eight blocks with trades. Profit factor needs 20. Below that the range is withheld.
+- The estimate itself still gives every scored date equal weight.
+- Unknown results are counted but are not inside the range.
+
+The second command takes about a minute. It generates results with a known answer and checks that the
+ranges contain it 93% to 97% of the time. **They do not work when market conditions persist for many
+months.** With year-long shocks the ranges hold the truth only about 30% of the time. A narrow range from
+one kind of market is not proof about another.
 
 ## 0.7.0 — Do related stocks converge after a divergence?
 
