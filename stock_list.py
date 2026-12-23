@@ -188,6 +188,8 @@ def apply_notes(listings, notes, as_of=None):
             problems.append(f"the note for {symbol} is out of date")
         elif against := ({row["kind"]} | ({classify(row["name"], False)[0]}-{"common"}))-{"unknown", note["kind"]}:  # "Common" in a name is a guess.
             problems.append(f"the note for {symbol} says {note['kind']}, but the listing says {', '.join(sorted(against))}")
+        elif note["id"] and row["id"].startswith("CIK-") and note["id"] != row["id"]:
+            problems.append(f"the note for {symbol} gives {note['id']}, but the company list gives {row['id']}")
         else:
             row.update({k: note[k] for k in ("kind", "listed", "evidence", "checked")}, likely=note["kind"], id=note["id"] or row["id"])
             continue
