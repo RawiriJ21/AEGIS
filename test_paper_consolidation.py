@@ -208,7 +208,7 @@ class Tries(Case):
             with self.subTest(requests=requests), self.assertRaises(ValueError):
                 self.j.attempt(FIRST, error, requests, started)
 
-    def fail(self, error=None, send=None, **more):
+    def broken_try(self, error=None, send=None, **more):
         """One real try that fails. Returns its saved cause, or None if nothing was saved."""
         self.now, self.market.today = rules.marks_window(W)[0], W["opening"].date()
         before, send = len(self.j.records()), send or self.market
@@ -232,17 +232,17 @@ class Tries(Case):
         """Thena's check of 23 December. A blank source of our own counted as prices withheld."""
         self.take(FIRST)
         for blank in ("", "  ", None):
-            self.assertIsNone(self.fail(source=blank))
+            self.assertIsNone(self.broken_try(source=blank))
         for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.PROVIDER), (TimeoutError(), rules.PROVIDER), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
                              (feeds.FeedError("HTTP 408"), rules.PROVIDER), (feeds.FeedError("timeout while reading"), rules.PROVIDER), (feeds.FeedError("HTTP 401"), rules.OURS), (feeds.FeedError("HTTP 403"), rules.OURS),
                              (feeds.FeedError("HTTP 400"), rules.OURS), (feeds.FeedError("HTTP 422"), rules.OURS), (ValueError("Alpaca paper credentials denied"), rules.OURS), (PermissionError("keys"), rules.OURS), (FileNotFoundError("keys"), rules.OURS)):
             with self.subTest(error=error):
-                self.assertEqual(self.fail(error), cause)
+                self.assertEqual(self.broken_try(error), cause)
                 self.assertEqual(self.withheld(), cause != rules.OURS)   # The latest try decides, whatever came before.
         for bad in ({"bars": 3}, {"bars": {"NOPE": []}}, {"bars": {}, "next_page_token": 5}):
             with self.subTest(bad=bad):
-                self.assertEqual(self.fail(send=lambda *_: json.dumps(bad).encode()), rules.PROVIDER)
-        self.assertEqual(self.fail(events={"NOPE": []}), rules.OURS)     # Prices arrived. Our own event list was wrong.
+                self.assertEqual(self.broken_try(send=lambda *_: json.dumps(bad).encode()), rules.PROVIDER)
+        self.assertEqual(self.broken_try(events={"NOPE": []}), rules.OURS)     # Prices arrived. Our own event list was wrong.
         self.assertFalse(self.withheld())
         self.assertEqual(self.j.verify()["records"], len(self.j.records()))
         self.assertEqual(self.j.verify().get("unaudited", 0), 0)
@@ -252,7 +252,7 @@ class Tries(Case):
         day = W["opening"].date()
         for s in (Market.symbol(i) for i in range(20)):
             self.market.halted[s] = {day}
-        self.assertEqual(self.fail(), rules.MISSING)
+        self.assertEqual(self.broken_try(), rules.MISSING)
         self.assertTrue(self.withheld())
 
     def test_nobody_can_enter_a_try_by_hand_or_afterwards(self):
