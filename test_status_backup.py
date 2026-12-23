@@ -45,6 +45,56 @@ class Folder(unittest.TestCase):
         return result
 
 
+class Receipts(Folder):
+    """Thena's check of 23 December. A receipt for no files in no folder counted as a good backup."""
+    def setUp(self):
+        super().setUp()
+        self.folder = self.make()
+        self.path = self.root/backup.RECEIPT
+        self.good = json.loads(self.path.read_text())
+
+    def look(self, now=NOW, **change):
+        self.path.write_text(json.dumps({k: v for k, v in dict(self.good, **change).items() if v != "gone"}))
+        return backup.receipt(self.root, now)
+
+    def test_a_good_receipt_names_what_was_saved(self):
+        self.assertEqual(self.look(), dict(made=NOW, folder=self.folder, files=backup.stores(self.root)))
+        self.path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            backup.receipt(self.root, NOW)
+
+    def test_every_field_is_checked(self):
+        inside = str(self.root/self.folder.name)
+        for change in (dict(files=0), dict(files=-1), dict(files=True), dict(files=3.0), dict(files="3"), dict(files=None), dict(files=3), dict(files="gone"), dict(more=1), dict(schema="other"),
+                       dict(folder=""), dict(folder=None), dict(folder=self.folder.name), dict(folder=str(self.out)), dict(folder=inside), dict(folder="gone"),
+                       dict(created=None), dict(created="soon"), dict(created="2026-12-22"), dict(created="2026-12-22T14:00:00"), dict(created="2026-12-22T14:00:01+00:00"), dict(created="2026-12-21T14:00:00+00:00")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.look(**change)
+        self.out.rename(self.base/"unplugged")                     # The receipt is still checked when its drive is away.
+        self.assertIsNone(self.look()["files"])
+        for change in (dict(files=0), dict(files=-1), dict(folder=str(self.out)), dict(folder=str(self.out/"AEGIS-backup-20261221T140000Z"))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.look(**change)
+        for text in ("", "[]", "{}", "null", "3"):
+            self.path.write_text(text)
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                backup.receipt(self.root, NOW)
+
+    def test_the_backup_itself_is_looked_at(self):
+        manifest, name = self.folder/backup.MANIFEST, backup.stores(self.root)[0]
+        whole, saved = manifest.read_text(), (self.folder/name).read_bytes()
+        for damage in (lambda: manifest.write_text("{}"), lambda: manifest.write_text(whole.replace(NOW.isoformat(), "2026-12-22T13:00:00+00:00")),
+                       lambda: (self.folder/name).write_bytes(saved[:-1]), lambda: (self.folder/name).unlink(), lambda: manifest.unlink()):
+            damage()
+            with self.assertRaisesRegex(ValueError, "does not match its receipt"):
+                self.look()
+            manifest.write_text(whole)
+            (self.folder/name).write_bytes(saved)
+        self.assertEqual(self.look()["files"], backup.stores(self.root))
+        self.out.rename(self.base/"unplugged")
+        self.assertIsNone(self.look()["files"])                    # Not connected is said, and is not the same as good.
+
+
 class Backups(Folder):
     def test_round_trip_keeps_every_record_and_leaves_live_data_alone(self):
         before = {n: (self.root/n).read_bytes() for n in backup.stores(self.root)}
@@ -178,10 +228,16 @@ class Status(Folder):
     def test_backup_state(self):
         self.assertEqual(status.report(self.root, NOW)["backup"]["state"], "NEVER")
         real = datetime.now(UTC)
-        self.make(real+timedelta(seconds=5))
+        self.make(real+timedelta(seconds=5))                    # After the files were written.
+        self.assertEqual(status.backups(self.root, real)["state"], "CHECK")   # Not made yet at that time.
+        real += timedelta(seconds=5)
         self.assertEqual(status.backups(self.root, real)["state"], "current")
         self.assertEqual(status.backups(self.root, real+timedelta(days=8))["state"], "OLD")
         later = real.timestamp()+60
+        moved = self.out.rename(self.base/"unplugged")
+        away = status.backups(self.root, real)
+        self.assertEqual((away["state"], away["detail"]), ("CHECK", "Not looked at. Its drive is not connected, or the folder was moved"))
+        moved.rename(self.out)
         os.utime(self.root/"daily.sqlite3", (later, later))
         changed = status.backups(self.root, real)
         self.assertEqual((changed["state"], changed["detail"]), ("OLD", "1 database changed since"))

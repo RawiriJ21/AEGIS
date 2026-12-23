@@ -14,6 +14,7 @@ import snapshots
 
 SCHEMA = "aegis.backup.v1"
 RECEIPT, MANIFEST = "last-backup.json", "manifest.json"
+FIELDS = {"schema", "created", "folder", "files"}
 SYNCED = ("mobile documents", "cloudstorage", "dropbox", "google drive", "onedrive")
 
 
@@ -70,6 +71,41 @@ def _write(path, doc):
         json.dump(doc, f, indent=1, sort_keys=True)
 
 
+def _name(now):
+    return f"AEGIS-backup-{now.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}"
+
+
+def receipt(root, now):
+    """What the last backup says it saved: {made, folder, files}, with `files` None if its drive is not connected.
+
+    A receipt is only a note, so it is compared with the backup itself when that can be seen. This does not read the copied
+    databases again. `verify` does. FileNotFoundError means no backup has been recorded.
+    """
+    doc = json.loads((root/RECEIPT).read_text())
+    if not isinstance(doc, dict) or set(doc) != FIELDS or doc["schema"] != SCHEMA:
+        raise ValueError("The backup receipt is damaged")
+    made = datetime.fromisoformat(doc["created"]) if isinstance(doc["created"], str) else None
+    if made is None or made.utcoffset() is None or made > now:
+        raise ValueError("The backup receipt has no exact time, or is dated in the future")
+    if type(doc["files"]) is not int or doc["files"] < 1:
+        raise ValueError("The backup receipt says nothing was saved")
+    folder = Path(doc["folder"]) if isinstance(doc["folder"], str) else Path()
+    if not folder.is_absolute() or folder.name != _name(made) or root.resolve() in folder.parents:
+        raise ValueError("The backup receipt does not name a backup folder made at that time")
+    if not folder.is_dir():
+        return dict(made=made, folder=folder, files=None)
+    try:
+        saved = json.loads((folder/MANIFEST).read_text())
+        files = saved["files"]
+        good = saved["schema"] == SCHEMA and saved["created"] == doc["created"] and isinstance(files, dict) and len(files) == doc["files"]
+        good = good and all((folder/name).is_file() and (folder/name).stat().st_size == facts["bytes"] for name, facts in files.items())
+    except (OSError, ValueError, KeyError, TypeError):
+        good = False
+    if not good:
+        raise ValueError("The backup does not match its receipt. Run backup.py verify on it")
+    return dict(made=made, folder=folder, files=sorted(files))
+
+
 def _destination(folder, root):
     folder = folder.expanduser()
     if not folder.is_dir():
@@ -87,7 +123,7 @@ def _destination(folder, root):
 def create(to, root=snapshots.ROOT, now=None):
     now = now or datetime.now(timezone.utc)
     names, to = stores(root), _destination(Path(to), root)
-    final = to/f"AEGIS-backup-{now.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}"
+    final = to/_name(now)
     partial = to/(final.name+".partial")
     if final.exists() or partial.exists():
         raise ValueError("A backup with this time already exists")
@@ -109,11 +145,10 @@ def create(to, root=snapshots.ROOT, now=None):
     except BaseException:
         shutil.rmtree(partial, ignore_errors=True)  # Only the unfinished folder made above.
         raise
-    receipt = root/RECEIPT
     fresh = root/(RECEIPT+".new")
     fresh.unlink(missing_ok=True)
     _write(fresh, dict(schema=SCHEMA, created=now.isoformat(), folder=str(final), files=len(files)))
-    fresh.replace(receipt)
+    fresh.replace(root/RECEIPT)
     return final, files
 
 
