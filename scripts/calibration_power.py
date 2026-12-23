@@ -3,7 +3,7 @@
 The forecasts are given, not fitted, so nothing is trained. No price, archive or key is read.
 Run from the repo root: python3.13 -B scripts/calibration_power.py
 """
-from math import sqrt
+from math import ceil, sqrt
 from multiprocessing import Pool
 from pathlib import Path
 import random
@@ -11,6 +11,7 @@ from statistics import NormalDist, fmean
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import confidence as m2
 from regimes import BLOCK, MIN_BLOCKS, estimate
 
 NORMAL, BASE = NormalDist(), 0.5
@@ -37,7 +38,20 @@ def day(rng, gap, per, common, together):
     return fmean(gains)
 
 
+def dates(case):
+    return round(needed(case[0])/case[1])
+
+
 def found(job):
+    """One date per session, in M2's own blocks. The last block may be partly filled, and no date is left out."""
+    seed, case = job
+    rng, count, size = random.Random(seed), dates(case), max(BLOCK, PER_HOLD)
+    days = [(i, day(rng, *case), 0.0) for i in range(count)]
+    return m2.expectancy(m2.grouped(days, size, ceil(count/size)))["low"] > 0
+
+
+def found_first(job):
+    """The first version, kept to show what changed. It cut every test to 20 equal blocks, so it used fewer forecasts than it said."""
     seed, case = job
     rng, count = random.Random(seed), round(needed(case[0])/case[1])
     size = max(1, count//DRAW_BLOCKS)
@@ -59,9 +73,12 @@ def main():
         print(f"Chance that a 95% range shows real skill · {RUNS} runs each")
         for n, case in enumerate(CASES):
             gap, per, common, together = case
-            rate = fmean(pool.imap_unordered(found, [(SEED+10**6*n+i, case) for i in range(RUNS)], 50))
-            print(f"  forecasts {gap:.0%} from the base rate · {needed(gap):,.0f} forecasts · {per} a day"
-                  f"{f', related {common}' if common else ''}{', all leaning one way' if together else ''} · {rate:.0%}")
+            jobs = [(SEED+10**6*n+i, case) for i in range(RUNS)]
+            rate, first = (fmean(pool.imap_unordered(f, jobs, 50)) for f in (found, found_first))
+            count = dates(case)
+            print(f"  forecasts {gap:.0%} from the base rate · {per} a day"
+                  f"{f', related {common}' if common else ''}{', all leaning one way' if together else ''} · {count*per:,} forecasts on "
+                  f"{count:,} dates, {ceil(count/max(BLOCK, PER_HOLD))} blocks · {rate:.2%} · first version {max(1, count//DRAW_BLOCKS)*DRAW_BLOCKS*per:,} forecasts, {first:.2%}")
         once, ever = zip(*pool.imap_unordered(looks, range(SEED, SEED+NOISE_RUNS), 100))
         print(f"No skill, but found anyway · one look {fmean(once):.1%} · a look after every block {fmean(ever):.1%}")
     print(f"20 versions without skill, at least one found · {1-0.975**20:.0%}")
