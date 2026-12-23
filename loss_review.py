@@ -104,6 +104,7 @@ def _process(history, periods):
     found = [f"{m['day']} missed · {m['reason']} · the old holdings were kept, and what new ones would have done is not known"
              for m in history if m["kind"] == "missed" and not m["planned"]]
     found += [f"{e['day']} opening prices failed · {e['error']}" for e in history if e["kind"] == "attempt" and e["cause"] == rules.OURS]
+    found += [f"{e['day']} connection refused, and nothing shows by whom. Check the firewall, VPN and proxy on this side first" for e in history if e["kind"] == "attempt" and e["cause"] == rules.UNCLEAR]
     for p in periods:
         if p["benchmark_unpriced"]:
             c = p["coverage"][AGAINST]

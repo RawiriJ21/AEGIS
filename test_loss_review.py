@@ -188,6 +188,10 @@ class Explain(Month):
         self.assertNotIn("2027-04-30", " ".join(doc["process"]))                                                 # The planned April gap is not a fault.
         with self.assertRaisesRegex(ValueError, "No rebalance"):
             lr.explain([])
+        n = next(n for n, e in enumerate(history) if e["kind"] == "attempt" and e["cause"] == rules.OURS)
+        for cause, said in ((rules.UNCLEAR, "connection refused, and nothing shows by whom"), (rules.PROVIDER, None)):
+            told = [t for t in lr.explain([*history[:n], dict(history[n], cause=cause), *history[n+1:]])["process"] if "refused" in t or "opening prices failed" in t]
+            self.assertEqual([said in t for t in told], [True] if said else [])
 
 
 class Judge(Month):
