@@ -471,7 +471,8 @@ class Whose(Tries):
 
     def test_a_local_cause_behind_a_service_message_is_ours(self):
         for said in ("timeout while waiting for headers", "connection interrupted while reading response", "connection refused"):
-            for cause in (OSError(errno.ENETDOWN, "Network is down"), socket.gaierror(8, "not known"), PermissionError("private")):
+            local = [OSError(getattr(errno, n), "private") for n in ("ENOENT", "EACCES", "ENOMEM", "EMFILE", "ENOSPC", "EROFS", "EADDRNOTAVAIL", "ENETDOWN", "ENETUNREACH", "EHOSTUNREACH")]
+            for cause in (*local, socket.gaierror(8, "not known"), PermissionError("private")):
                 error = feeds.FeedError(said)
                 error.__cause__ = cause
                 with self.subTest(said=said, cause=cause):
