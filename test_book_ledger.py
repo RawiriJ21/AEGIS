@@ -572,6 +572,20 @@ class Records(Case):
         self.assertEqual(after(first, lambda d: self.put("takeover", d, security="BBB", each=40*M)), [])
         self.assertEqual(after(first, lambda d: self.put("takeover", d, security="BBB", each=4*M)), [("AAA", 100, 28)])
 
+    def test_a_corrected_event_behind_the_sum_is_asked_again(self):
+        """A split after the merger is part of the sum too. So is the latest confirmation, whatever day it is for."""
+        self.hold(100)
+        deal = self.put("merger", 1, security="AAA", into="BBB", ratio=[1, 1], each=0)
+        split = self.put("split", 2, security="BBB", ratio=[2, 1])
+        self.close(3, BBB=10)
+        self.assertEqual(self.book(3)["doubts"][0]["after"], 20)
+        self.put("confirm", 3, 4, security="AAA", of=deal)
+        self.same(self.book(3), complete=True, doubts=())
+        self.put("split", 2, 5, security="BBB", ratio=[3, 1], replaces=split)
+        self.assertEqual(self.book(3)["doubts"][0]["after"], 30)
+        self.put("confirm", 2, 6, security="AAA", of=deal)                                                     # An earlier day, but the newest word on it.
+        self.same(self.book(3), complete=True, doubts=())
+
     def test_a_new_share_that_is_split_up_before_it_trades(self):
         """U38, from Thena's third check of 23 December. USD 100 and two shares worth 90 passed without a word."""
         for each, b, c, worth, asked in ((100, 50, 40, 190, True), (10, 50, 40, 100, False), (0, 10, 40, 50, True), (100, 1, 1, 102, False), (0, 90, 80, 170, True)):

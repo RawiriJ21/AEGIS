@@ -290,6 +290,20 @@ class Matches(unittest.TestCase):
         got = bm.match(history, ["momentum.unborrowed"], 10**7, 1e-5, {"0": real}, close)
         self.assertEqual((got["accepted"], bm.match(history)["accepted"]), ([], []))
 
+    def test_a_crash_the_paper_record_never_priced_is_not_accepted_for_it(self):
+        """The share stopped trading before the rebalance, so the paper record carried its old price. Nobody accepted the crash."""
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        history = [*h, make.execute(h, SECOND, {k: v for k, v in make.opens().items() if k != "0"}, {})]
+        self.assertLess(history[-1]["marked"]["0"], history[-1]["session"])
+        end = bm.DAYS.index(date.fromisoformat(history[-1]["session"]))
+        def close(s, day):
+            return 10_000_000 if s != "0" or day < bm.DAYS[end-8] else 3_000_000 if day < bm.DAYS[end-3] else None
+        got = bm.match(history, ["momentum.unborrowed"], 10**7, 1e-5, closes=close)
+        self.assertEqual(got["accepted"], [])
+        doubts, = (b["doubts"] for b in bm.Calculation(got["log"]).days[history[-1]["session"]].values())
+        self.assertEqual([(d["security"], d["day"]) for d in doubts], [("0", str(bm.DAYS[end-8]))])
+
     def test_a_crash_between_rebalances_is_accepted_with_daily_closes(self):
         make = test_paper_spinoffs.Books()
         h = make.decided(SECOND)
