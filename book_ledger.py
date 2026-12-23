@@ -93,6 +93,12 @@ def check(e):
     return e
 
 
+def restated(each, amount):
+    """Whether `each`, a payout in whole USD millionths, could be `amount` written in today's share units. A notice may round it, to whole cents at most."""
+    unit = next(u for u in (10_000, 1000, 100, 10, 1) if each % u == 0)
+    return abs(each-amount) <= Fraction(unit, 2)
+
+
 def like_split(change, within):
     """The nearest common split, either way, if `change` (new price over old) is close to it. Only ever words for a person."""
     if Fraction(85, 100) < change < Fraction(120, 100):      # No common split is this small.
@@ -152,9 +158,10 @@ class Calculation:
         self.events, self.root = arrange(log, known_by)
         self.books, self.last, self.closed, self.waiting = {}, {}, {}, {}
         self.days, self.each = {}, {}                        # `each` is what one share is owed, to check payments.
-        self.acted, self.paid = set(), {}                    # (share, day) pairs that already had a company event, and dividends by share.
+        self.acted, self.paid = set(), {}                    # (share, day) pairs that already had a company event, and payouts by share.
         self.refs = {}                                       # Each payout reference, whichever share it was for. A merger does not make it new.
         self.base, self.doubts = {}, {}                      # The price each share should be near, and moves nobody has explained.
+        self.terms = {}                                      # For a new share with no price yet, what each old share was worth and became.
         self.checks = {}                                     # Smaller moves that look like a split. Their prices count.
         self.confirmed = self._confirmations(log)
         self.gone = {}                                       # Shares that were replaced or bought out, and when.
@@ -171,11 +178,11 @@ class Calculation:
 
     def _confirmations(self, log):
         """IDs of prices and merger terms a person has checked. A corrected one is a new fact and needs its own check."""
-        prices, found = {e["id"]: e for e in log if e["kind"] in ("price", "order", "merger")}, set()
+        prices, found = {e["id"]: e for e in log if e["kind"] in ("price", "order", "merger", "takeover")}, set()
         for _, e in self.events:
             if e["kind"] == "confirm":
                 if e["of"] not in prices or prices[e["of"]]["security"] != e["security"]:
-                    raise ValueError(f"Event {e['id']} confirms a price or merger that is not in the record")
+                    raise ValueError(f"Event {e['id']} confirms a price or company event that is not in the record")
                 found.add(e["of"])
         return found
 
@@ -186,15 +193,19 @@ class Calculation:
         Everyone who held the share is affected, even after selling. A smaller move close to a split ratio, such as -33% for
         3-for-2, is only pointed out. Real moves of that size are far more common than those splits. Dividends can still slip through.
         """
+        for t in self.terms.pop(e["security"], ()):
+            self._compare(e, t["base"], t["cash"]+t["ratio"]*price, t["old"], e["security"])
         self._compare(e, self.base.get(e["security"]), price)
         self.base[e["security"]] = price
 
-    def _compare(self, e, base, worth, into=None):
-        """What one share was worth against what it is worth now, for everyone who holds it. `into` is set for a merger."""
-        s = e["security"]
-        holders = [n for n, b in self.books.items() if b.shares.get(s)]
-        if base and holders and e["id"] not in self.confirmed:
-            found = dict(security=s, into=into, day=e["day"], before=base, after=worth, books=holders, move=worth/base-1)
+    def _compare(self, e, base, worth, old=None, into=None):
+        """What one share was worth against all it is worth now, for everyone who holds it.
+
+        In a merger `old` became `into`, and `worth` is the cash plus every new share. `about` is the share a confirmation must name.
+        """
+        holders = [n for n, b in self.books.items() if b.shares.get(e["security"])]
+        if base and holders and e["id"] not in self.confirmed and e["id"] not in self.doubts:
+            found = dict(security=old or e["security"], into=into, day=e["day"], before=base, after=worth, books=holders, move=worth/base-1, kind=e["kind"], about=e["security"])
             if not base*DOWN < worth < base*UP:
                 self.doubts[e["id"]] = dict(found, hint=like_split(worth/base, LARGE))
             elif hint := like_split(worth/base, SMALL):
@@ -246,12 +257,10 @@ class Calculation:
                 raise ValueError(f"Event {e['id']} is a second company event for the same share on {e['day']}. Their order would change the result")
             self.acted |= touched
             if kind == "dividend":
-                self.paid.setdefault(e["security"], []).append(e)
+                self.paid.setdefault(e["security"], []).append((e, (Fraction(e["each"]),)))
         if kind in ("merger", "takeover"):
             self._free(e["security"])
             self.gone[e["security"]] = e["day"]
-            if kind == "merger":                             # The new share inherits these, so a payout is not paid again under its name.
-                self.paid.setdefault(e["into"], []).extend(self.paid.get(e["security"], ()))
         if kind == "open":
             if e["strategy"] in self.books:
                 raise ValueError(f"Strategy {e['strategy']} is already open")
@@ -296,14 +305,36 @@ class Calculation:
     def _distinct(self, e):
         """A regular and a special dividend can share a day. Both count only with separate references and evidence."""
         security, day, earlier = e["security"], e["day"], self.paid.get(e["security"], [])
-        twins = [old for old in earlier if old["day"] == day]
+        twins = [old for old, _ in earlier if old["day"] == day]
         if (security, day) in self.acted and not twins:
             raise ValueError(f"Event {e['id']} is a second company event for the same share on {day}. Their order would change the result")
         if "ref" in e and (old := self.refs.setdefault(e["ref"].upper(), e)) is not e:
             raise ValueError(f"Dividend {e['id']} repeats the reference {old['ref']}, already used for {old['security']} on {old['day']}. Correct the earlier record, or use the reference for this share's own payout")
-        near = [old for old in earlier if old["each"] == e["each"] and DAYS.index(date.fromisoformat(day))-DAYS.index(date.fromisoformat(old["day"])) < REPEAT]
+        near = [old for old, (first, *later) in earlier if (first == e["each"] or any(restated(e["each"], x) for x in later))
+                and DAYS.index(date.fromisoformat(day))-DAYS.index(date.fromisoformat(old["day"])) < REPEAT]
         if any("ref" not in e or "ref" not in old or old["evidence"] == e["evidence"] for old in twins+near):
             raise ValueError(f"Dividend {e['id']} may be the same payout recorded twice. Give each its own reference and evidence")
+
+    def _carry(self, e, each):
+        """Carry what is known about the old share through a company event: past payouts per share, and the terms of a merger still to be checked.
+
+        10 shares paid $1 each and 20 shares paid $0.50 each are the same money, so a payout is remembered in the new share units too.
+        """
+        kind, old, into = e["kind"], e["security"], e.get("into")
+        ratio = _ratio(e["ratio"]) if "ratio" in e else Fraction(1)
+        if kind in ("split", "merger"):
+            moved = [(past, (*amounts, amounts[-1]/ratio)) for past, amounts in self.paid.get(old, ())]
+            self.paid[into or old] = moved+(self.paid.get(into, []) if into else [])
+        known = [dict(t, cash=t["cash"]+t["ratio"]*each, ratio=t["ratio"]*(ratio if kind != "spin" else 1)) for t in self.terms.pop(old, ())]
+        if kind in ("merger", "takeover") and self.base.get(old):
+            known.append(dict(old=old, base=self.base[old], cash=each, ratio=ratio))
+        if kind in ("split", "dividend"):
+            self.terms[old] = known
+        elif kind == "takeover" or kind == "merger" and self.base.get(into):   # All of it can be valued now.
+            for t in known:
+                self._compare(e, t["base"], t["cash"]+(t["ratio"]*self.base[into] if into else 0), t["old"], into)
+        elif kind == "merger":                               # Checked at the new share's first price instead.
+            self.terms[into] = self.terms.get(into, [])+known
 
     def _order(self, book, e):
         security, shares = e["security"], Fraction(*e["shares"])
@@ -338,11 +369,7 @@ class Calculation:
     def _action(self, first, e):
         """Applied to every strategy that held the share overnight."""
         kind, old, each = e["kind"], e["security"], Fraction(e.get("each", 0), 1_000_000)
-        if kind == "merger" and self.base.get(old):          # The new shares and cash should be worth about what the old share was.
-            if self.base.get(e["into"]):
-                self._compare(e, self.base[old], each+_ratio(e["ratio"])*self.base[e["into"]], e["into"])
-            else:                                            # Checked at the new share's first price instead.
-                self.base[e["into"]] = max(self.base[old]-each, Fraction(0))/_ratio(e["ratio"])
+        self._carry(e, each)
         if self.base.get(old):                               # What the event itself does to the price is expected.
             self.base[old] = self.base[old]/_ratio(e["ratio"]) if kind == "split" else max(self.base[old]-each, Fraction(0)) if kind == "dividend" else None
         ratio, holders = _ratio(e["ratio"]) if "ratio" in e else None, self._holders(old)
@@ -429,7 +456,7 @@ MONEY = ("cash", "incoming", "liabilities", "settled", "unsettled", "owed", "mar
 
 def question(d):
     """One unexplained move in plain words."""
-    what = f"{d['security']} became {d['into']} and" if d["into"] else d["security"]
+    what = f"{d['security']} became {d['into']} and" if d["into"] else f"{d['security']} was bought for cash and" if d["kind"] == "takeover" else d["security"]
     return f"{what} went from {float(d['before']):,.2f} to {float(d['after']):,.2f} on {d['day']} ({float(d['move']):+.1%})"+(f". That is close to a {d['hint']}" if d["hint"] else "")
 
 

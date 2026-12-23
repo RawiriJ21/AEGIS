@@ -500,9 +500,144 @@ class Records(Case):
             with self.subTest(after=after):
                 self.setUp()
                 self.hold(100)
-                self.put("merger", 1, security="AAA", ratio=[1, 2], into="BBB", each=20*M)                     # (100 - 20) for half a share.
+                self.put("merger", 1, security="AAA", ratio=[1, 2], into="BBB", each=20*M)                     # USD 20 and half a share.
                 self.close(1, BBB=after)
-                self.assertEqual([(d["security"], d["before"]) for d in self.book(1)["doubts"]], [("BBB", 160)] if asked else [])
+                self.assertEqual([(d["security"], d["into"], d["before"], d["after"]) for d in self.book(1)["doubts"]], [("AAA", "BBB", 100, 28)] if asked else [])
+
+    def test_the_first_price_of_a_new_share_is_judged_with_the_cash(self):
+        """Thena's second check of 23 December. USD 99 and a share worth USD 10 was compared as USD 10 against USD 1."""
+        for each, ratio, price, worth, asked, noted in ((99, [1, 1], 10, 109, False, False), (100, [1, 1], 90, 190, True, False), (99, [1, 1], 1, 100, False, False), (0, [1, 1], 100, 100, False, False),
+                                                        (50, [1, 1], 10, 60, True, False), (50, [1, 1], 11, 61, False, True), (0, [2, 1], 85, 170, True, False), (0, [13, 10], 130, 169, False, True),
+                                                        (150, [1, 1], 19, 169, False, True), (150, [1, 1], 20, 170, True, False), (25, [1, 2], 100, 75, False, True), (0, [1, 10], 100, 10, True, False)):
+            with self.subTest(each=each, ratio=ratio, price=price):
+                self.setUp()
+                self.hold(100)
+                self.put("merger", 1, security="AAA", into="BBB", ratio=ratio, each=each*M)
+                self.close(1, BBB=price)
+                b = self.book(1)
+                self.assertEqual((bool(b["doubts"]), bool(b["checks"]), b["complete"]), (asked, noted, not asked))
+                self.assertEqual([(d["security"], d["into"], d["before"], d["after"]) for d in (*b["doubts"], *b["checks"])], [("AAA", "BBB", 100, worth)] if asked or noted else [])
+                self.close(2, BBB=price)                                                                       # From now on the new share has its own past.
+                self.assertEqual(self.book(2)["checks"], ())
+
+    def test_a_confirmation_names_the_share_that_was_priced(self):
+        self.hold(100)
+        self.put("merger", 1, security="AAA", into="BBB", ratio=[1, 1], each=100*M)
+        self.close(1, BBB=90)
+        d, = self.book(1)["doubts"]
+        price = self.log[-1]["id"]
+        self.assertEqual((d["id"], d["about"], d["move"]), (price, "BBB", F(9, 10)))
+        self.assertIn("AAA became BBB and went from 100.00 to 190.00", bl.question(d))
+        with self.assertRaisesRegex(ValueError, "not in the record"):
+            self.put("confirm", 1, 2, security="AAA", of=price)
+        self.put("confirm", 1, 2, security=d["about"], of=price)
+        self.same(self.book(1), complete=True, doubts=())
+        self.put("price", 1, 3, security="BBB", price=95*M, replaces=price)                                    # A new price needs its own check.
+        self.assertEqual(self.book(1)["doubts"][0]["after"], 195)
+
+    def test_terms_wait_through_every_event_until_there_is_a_price(self):
+        """One AAA worth 100 is followed through payouts, splits and more mergers of shares that never traded."""
+        merge = lambda day, old, new, ratio, each=0: self.put("merger", day, security=old, into=new, ratio=ratio, each=each*M)
+        def after(*steps, **price):
+            self.setUp()
+            self.hold(100)
+            for n, step in enumerate(steps, 1):
+                step(n)
+            self.close(len(steps)+1, **(price or dict(ZZZ=1)))
+            return [(d["security"], d["into"], d["before"], d["after"]) for d in self.book(len(steps)+1)["doubts"]]
+        first = lambda d: merge(d, "AAA", "BBB", [2, 1], 20)                                                   # 20 and two shares worth 40 each.
+        split, pay = lambda d: self.put("split", d, security="BBB", ratio=[4, 1]), lambda d: self.put("dividend", d, security="BBB", each=5*M)
+        again = lambda d: merge(d, "BBB", "CCC", [1, 2], 15)
+        for steps, price, worth in (((first,), dict(BBB=40), 100), ((first, split), dict(BBB=10), 100), ((first, pay), dict(BBB=35), 100), ((first, split, pay), dict(BBB=5), 100), ((first, again), dict(CCC=50), 100)):
+            s, p = next(iter(price.items()))
+            with self.subTest(steps=len(steps), price=price):
+                self.assertEqual(after(*steps, **price), [])
+                shares = (worth-dict(BBB=20, CCC=50)[s]-(10 if pay in steps and split not in steps else 40 if pay in steps else 0))/p
+                self.assertEqual(after(*steps, **{s: p*20}), [("AAA", s, 100, worth+shares*p*19)])             # Twenty times too much is noticed.
+        # A buyer that already trades gives an answer at once, and so does cash.
+        def known(d):
+            self.start("other", day=d)
+            self.order(d, "buy", "CCC", 1, 1, "other")
+        self.assertEqual(after(known, first, lambda d: merge(d, "BBB", "CCC", [1, 1]), CCC=1), [("AAA", "CCC", 100, 22)])
+        self.assertEqual(after(first, lambda d: self.put("takeover", d, security="BBB", each=40*M)), [])
+        self.assertEqual(after(first, lambda d: self.put("takeover", d, security="BBB", each=4*M)), [("AAA", None, 100, 28)])
+
+    def test_two_shares_that_became_one_are_both_checked(self):
+        for each, asked in ((0, []), (200, ["CCC"])):
+            with self.subTest(each=each):
+                self.setUp()
+                self.start()
+                self.order(0, "buy", "AAA", 10, 100)
+                self.order(0, "buy", "CCC", 10, 100, at="09:01")
+                self.put("merger", 1, security="AAA", into="BBB", ratio=[1, 1], each=0)
+                self.put("merger", 2, security="CCC", into="BBB", ratio=[1, 1], each=each*M)
+                self.close(3, BBB=100)
+                self.assertEqual([d["security"] for d in self.book(3)["doubts"]], asked)
+
+    def test_cash_takeovers_use_the_same_limits(self):
+        """Thena's second check of 23 December. A takeover far below the last price was never questioned."""
+        for each, asked, noted in ((0, True, False), (1, True, False), (60, True, False), (61, False, True), (100, False, False), (130, False, False), (169, False, True), (170, True, False), (300, True, False)):
+            with self.subTest(each=each):
+                self.setUp()
+                self.hold(100)
+                deal = self.put("takeover", 1, security="AAA", each=each*M)
+                b = self.book(1)
+                self.assertEqual((bool(b["doubts"]), bool(b["checks"]), b["complete"], b["holdings"]), (asked, noted, not asked, {}))
+                self.same(b, equity=5000+50*each)                                                              # Shown, never changed.
+                if asked:
+                    d, = b["doubts"]
+                    self.assertEqual((d["id"], d["about"], d["before"], d["after"], d["into"]), (deal, "AAA", 100, each, None))
+                    self.assertIn(f"AAA was bought for cash and went from 100.00 to {each:.2f}", bl.question(d))
+                    self.put("confirm", 1, 2, security="AAA", of=deal)
+                    self.same(self.book(1), complete=True, doubts=())
+                    self.put("takeover", 1, 3, security="AAA", each=59*M, replaces=deal)
+                    self.assertFalse(self.book(1)["complete"])                                                 # New terms, new check.
+
+    def test_the_same_money_in_new_share_units_is_not_paid_again(self):
+        """Thena's second check of 23 December. USD 1 on 10 shares came back as USD 0.50 on 20 shares."""
+        def held(*steps, each=M, **more):
+            self.setUp()
+            self.start()
+            self.order(0, "buy", "AAA", 10, 100)
+            self.close(0, AAA=100)
+            self.log = bl.add(self.log, dict(self.event("dividend", 1, security="AAA", each=each, **more), evidence="first notice"))
+            for n, (kind, terms) in enumerate(steps, 2):
+                self.put(kind, n, **terms)
+        split = lambda s, *r: ("split", dict(security=s, ratio=list(r)))
+        merge = lambda a, b, *r: ("merger", dict(security=a, into=b, ratio=list(r), each=0))
+        for steps, name, same, other in (((split("AAA", 2, 1),), "AAA", (M//2, M), (M//4, 2*M)), ((split("AAA", 1, 5),), "AAA", (5*M, M), (4_990_000,)), ((merge("AAA", "BBB", 2, 1), merge("BBB", "CCC", 1, 1)), "CCC", (M//2, M), (M//4,)),
+                                         ((merge("AAA", "BBB", 2, 1), split("BBB", 3, 1), merge("BBB", "CCC", 1, 4)), "CCC", (M, M//2, 166_667, 170_000, 666_667, 666_700, 670_000), (660_000, 666_000, 680_000)),
+                                         ((merge("AAA", "BBB", 3, 1),), "BBB", (333_333, 333_300, 333_000, 330_000), (333_334, 334_000, 340_000, 332_000))):
+            for each in (*same, *other):
+                with self.subTest(steps=len(steps), name=name, each=each):
+                    held(*steps)
+                    again = lambda **more: self.put("dividend", 6, security=name, each=each, **more)
+                    if each in same:
+                        with self.assertRaisesRegex(ValueError, "recorded twice"):
+                            again()
+                        with self.assertRaisesRegex(ValueError, "recorded twice"):
+                            again(ref="TWO")                                                                   # The first one has no reference.
+                        held(*steps, ref="ONE")
+                        with self.assertRaisesRegex(ValueError, "recorded twice"):
+                            again()
+                        again(ref="TWO")                                                                       # Two references and two notices are two payouts.
+                    else:
+                        again()
+                    shares = self.book(6)["holdings"][name]["shares"]
+                    self.assertEqual(self.book(6)["dividends"], 10+shares*F(each, M))
+
+    def test_restating_a_payout_never_changes_the_window_or_the_share(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.order(0, "buy", "ZZZ", 10, 50, at="09:01")
+        self.close(0, AAA=100, ZZZ=50)
+        self.put("dividend", 1, security="AAA", each=M)
+        self.put("split", 2, security="AAA", ratio=[2, 1])
+        self.put("dividend", 3, security="ZZZ", each=M//2)                                                     # Another company.
+        with self.assertRaisesRegex(ValueError, "recorded twice"):
+            self.put("dividend", 10, security="AAA", each=M//2)
+        self.put("dividend", 11, security="AAA", each=M//2)                                                    # Ten sessions on.
+        self.assertEqual(self.book(11)["dividends"], 25)
 
     def merged(self, ratio, each=0, into=10):
         """One AAA worth 100 becomes `ratio` BBB, which already trades at `into`."""
@@ -723,10 +858,10 @@ class RandomBooks(unittest.TestCase):
                 log = invented(seed)
                 kinds |= {e["kind"] for e in log} | {e.get("outcome") for e in log}
                 books = bl.Calculation(log).days[DAYS[5]]
-                # The generator does not make merger terms fair, so the terms or a new partner's first price can be questioned. Nothing else is.
+                # The generator does not make merger terms fair, so any of them can be questioned. Nothing else is.
                 for d in {d["id"]: d for b in books.values() for d in b["doubts"]}.values():
-                    self.assertIn(d["security"], {e["security"] if d["into"] else e["into"] for e in log if e["kind"] == "merger"})
-                    log = bl.add(log, dict(id="C-"+d["id"], kind="confirm", day=d["day"], recorded=DAYS[5], evidence="invented check", security=d["security"], of=d["id"]))
+                    self.assertIn(d["security"], {e["security"] for e in log if e["kind"] in ("merger", "takeover")})
+                    log = bl.add(log, dict(id="C-"+d["id"], kind="confirm", day=d["day"], recorded=DAYS[5], evidence="invented check", security=d["about"], of=d["id"]))
                 books = bl.Calculation(log).days[DAYS[5]]
                 self.assertTrue(all(b["complete"] for b in books.values()))
                 self.assertEqual({n: b["equity"] for n, b in books.items()}, second(log))

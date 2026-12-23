@@ -94,7 +94,7 @@ class Match:
         for d in large:
             if daily and any(x["security"] == d["security"] and x["basis"] == REBUILT and last["session"] < x["day"] for x in self.dated):
                 raise ValueError(f"{d['security']} moved {float(d['move']):+.0%} on {d['day']} and its company event has a reconstructed date. Supply the documented date")
-            self.put("confirm", d["day"], security=d["security"], of=d["id"])
+            self.put("confirm", d["day"], security=d["about"], of=d["id"])
 
     def rebalance(self, plan, done, last, calc):
         session, opens = date.fromisoformat(done["session"]), {k: p for k, p in done["marks"].items() if done["marked"][k] == done["session"]}
@@ -217,7 +217,7 @@ def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None,
         m.rebalance(plan, e, last, calc)
         calc = m.calc()
         # The paper record accepted these opening prices, so its result is what must be matched. They are listed, not hidden.
-        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if e["marked"].get(d["into"] or d["security"]) == e["session"]}:
+        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if d["kind"] == "takeover" or e["marked"].get(d["into"] or d["security"]) == e["session"]}:
             m.accept(large.values(), last, bool(closes))
             accepted += [{k: d[k] for k in ("security", "day", "move", "hint")} for d in large.values()]
             calc = m.calc()

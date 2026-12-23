@@ -59,9 +59,10 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value. Shares of a company that already trades are refused for now |
 | No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
 | Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two dividends are the exception, because their order does not matter. Both count only with separate references and separate evidence |
-| Equal dividends within ten sessions | Refused unless both have a reference and separate evidence. They may be one payout recorded twice. The dividends of a merged share count as the new share's too |
+| Equal dividends within ten sessions | Refused unless both have a reference and separate evidence. They may be one payout recorded twice. Equal means the same money: USD 1 on 10 shares and USD 0.50 on 20 shares are equal after a 2-for-1 split or merger, also through several of them and when the new amount is rounded, to whole cents at most |
 | One payout reference used twice | Refused, for any share and any date, also after a merger. Capitals make no difference. Spaces and hidden characters are refused. A correction keeps its reference |
-| Merger terms into a share that already has a price | The new shares and cash are compared with the old share's last price, with the same limits. Terms that lose 40% or gain 70% stay provisional until someone confirms the merger |
+| Merger terms | All of it together, the cash plus the new shares at their price, is compared with the old share's last price. A buyer that already has a price is checked at once. Otherwise the terms wait for its first price, through any split, dividend or further merger. A total that loses 40% or gains 70% stays provisional until someone confirms it |
+| Takeover for cash only | The cash is compared with the last price, with the same limits. The amounts are shown but the days are left out until someone confirms the takeover |
 | A price 40% down or 70% up with no event to explain it | Provisional, and the share is named, until someone confirms that price or adds the missing event. The days are left out. This also holds after the shares are sold. The limits are a judgement call. The nearest common split ratio is named, either way, but only as words. The ledger never creates a company event. A confirmed crash keeps its whole loss |
 | A smaller move within 2% of a split ratio, such as 3-for-2 or its reverse | The price counts, and the move is pointed out on its day. Real moves of that size are far more common than those splits. A missed dividend can still slip through |
 | Return before costs | Each period's own fees and funding are added back. It is the return on the money actually invested, not what a free account would have earned |
@@ -69,8 +70,8 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Shorts | Out of scope until borrow costs have a dated source |
 
 **Known limits of the price check.** The first price after a spin-off is not checked, because nothing on record says how the old value
-divides. A share nobody holds is not checked either. Nor is a takeover for cash only, because the cash is the whole payment and there is no
-second price to compare it with.
+divides. The same goes for a merger whose new share was split up that way before it ever traded. A share nobody holds is not checked either.
+A buyer that already has a price is judged at that last price, however old it is.
 
 **Relation to the paper rules.** `paper_rules.py` stays the frozen calculation for the monthly experiment. P4 recalculates both of its
 books independently from the journal's saved prices and events. Any difference above 0.0000001% stops the report.
