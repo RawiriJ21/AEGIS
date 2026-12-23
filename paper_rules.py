@@ -25,7 +25,7 @@ GAPS = 5
 BLOCK_MONTHS, BLOCKS = 8, 8  # A 95% range needs eight blocks of eight one-month holds.
 REVIEW = -0.30
 FIELDS = {"id", "symbol", "issuer", "sector", "kind", "listed", "raw", "adjusted"}
-KINDS = ("common", "fund", "preferred", "reit", "depositary", "foreign", "unit", "unknown")
+KINDS = ("common", "fund", "preferred", "reit", "depositary", "foreign", "unit", "other", "unknown")
 MISSES = ("deadline passed", "inputs incomplete", "opening prices withheld")
 
 

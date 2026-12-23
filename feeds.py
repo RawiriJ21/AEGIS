@@ -44,6 +44,11 @@ ASSETS_PATH = "/v2/assets?status=inactive&asset_class=us_equity"
 ASSETS_BYTES = 32 * 1024 * 1024
 
 
+# Public lists of today's US listings. Two exact files, never sent with credentials.
+LISTING_HOST = "www.nasdaqtrader.com"
+LISTING_PATHS = tuple(f"/dynamic/SymDir/{name}.txt" for name in ("nasdaqlisted", "otherlisted"))
+LISTING_BYTES = 4 * 1024 * 1024
+
 SEC_HOST = "data.sec.gov"
 SEC_PATH = re.compile(r"/(?:submissions|api/xbrl/companyfacts)/CIK[0-9]{10}\.json")
 CONTACT = re.compile(r"[a-zA-Z0-9._%+~-]{1,64}@[a-zA-Z0-9.-]{1,180}\.[a-zA-Z]{2,24}")
@@ -53,6 +58,10 @@ def download(host, path, *, paper=None, sec_contact=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
     headers = {"User-Agent": "AEGIS/0.7.3", "Accept-Encoding": "identity"}
     limit = MAX_BYTES
+    if host == LISTING_HOST:
+        if path not in LISTING_PATHS or paper is not None or sec_contact is not None:
+            raise ProviderUnavailable("Blocked unexpected listing request")
+        limit = LISTING_BYTES
     if sec_contact is not None or host == SEC_HOST:
         if (host != SEC_HOST or not SEC_PATH.fullmatch(path) or paper is not None
                 or not CONTACT.fullmatch(sec_contact or "") or os.environ.get("SSLKEYLOGFILE")):

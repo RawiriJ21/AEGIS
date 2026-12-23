@@ -1,0 +1,147 @@
+{
+ "AGNC": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "Annual report 2025 says it elected to be taxed as a REIT. https://ir.agnc.com/static-files/63cfbb60-f7fa-4792-a415-293f188fad1a Checked 2026-12-22."
+ },
+ "BMNR": {
+  "kind": "common",
+  "listed": "2025-06-05",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. Announced to start on NYSE American on or about 5 June 2025. It traded over the counter before that. https://www.nasdaq.com/press-release/bitmine-immersion-technologies-inc-announces-uplist-nyse-american-stock-exchange-2025 Checked 2026-12-22."
+ },
+ "BNY": {
+  "kind": "common",
+  "listed": null,
+  "evidence": "The SEC's 2025 Q4 list has it as a US common stock under its old symbol BK. Renamed 21 May 2026. https://www.bny.com/corporate/global/en/about-us/newsroom/press-release/bny-announces-planned-change-of-stock-ticker-symbol-to-bny-130465.html Checked 2026-12-22."
+ },
+ "BP": {
+  "kind": "depositary",
+  "listed": null,
+  "evidence": "Its New York listing is of American Depositary Shares. https://www.sec.gov/Archives/edgar/data/313807/000031380726000006/a31122025bpxex2descripti.htm Checked 2026-12-22."
+ },
+ "BTI": {
+  "kind": "depositary",
+  "listed": null,
+  "evidence": "Its New York listing is of American Depositary Shares. https://www.sec.gov/Archives/edgar/data/1303523/000130352326000017/ex234_descriptionofsecur.htm Checked 2026-12-22."
+ },
+ "CCI": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "10-K for 2025 says it operates as a REIT. https://www.sec.gov/Archives/edgar/data/1051470/000105147026000016/cci-20251231.htm Checked 2026-12-22."
+ },
+ "CCJ": {
+  "kind": "foreign",
+  "listed": null,
+  "evidence": "Form 40-F for 2025 gives Canada as its jurisdiction. https://www.sec.gov/Archives/edgar/data/1009001/000119312526116229/d34605d40f.htm Checked 2026-12-22."
+ },
+ "CLS": {
+  "kind": "foreign",
+  "listed": null,
+  "evidence": "10-K for 2025 says it is incorporated in Ontario, Canada. https://www.sec.gov/Archives/edgar/data/1030894/000103089426000011/cls-20251231.htm Checked 2026-12-22."
+ },
+ "CRCL": {
+  "kind": "common",
+  "listed": "2025-06-05",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. First traded on the NYSE on 5 June 2025. https://massive.com/quote/crcl/ipo Checked 2026-12-22."
+ },
+ "CRWV": {
+  "kind": "common",
+  "listed": "2025-03-28",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. First traded on Nasdaq on 28 March 2025. https://www.lw.com/en/news/2025/03/latham-watkins-advises-on-coreweave-us1-5-billion-ipo Checked 2026-12-22."
+ },
+ "CVE": {
+  "kind": "foreign",
+  "listed": null,
+  "evidence": "Annual report 2024 says it is incorporated under the Canada Business Corporations Act. https://www.sec.gov/Archives/edgar/data/1475260/000119312525072474/d939877dex991.pdf Checked 2026-12-22."
+ },
+ "ECHO": {
+  "kind": "common",
+  "listed": null,
+  "evidence": "The SEC's 2025 Q4 list has it as a US common stock under its old symbol SATS. Renamed 24 June 2026. https://ir.echostar.com/node/33601 Checked 2026-12-22."
+ },
+ "ENB": {
+  "kind": "foreign",
+  "listed": null,
+  "evidence": "10-K for 2025 gives Canada as its jurisdiction. https://www.sec.gov/Archives/edgar/data/895728/000119312526049810/enb-20251231.htm Checked 2026-12-22."
+ },
+ "EQIX": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "10-K for 2025 says it has been taxed as a REIT since 2015. https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm Checked 2026-12-22."
+ },
+ "GLXY": {
+  "kind": "common",
+  "listed": "2025-05-16",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. First traded on Nasdaq on 16 May 2025. It traded in Toronto before that. https://nasdaqtrader.com/TraderNews.aspx?id=ECA2025-246 Checked 2026-12-22."
+ },
+ "KGC": {
+  "kind": "foreign",
+  "listed": null,
+  "evidence": "Files Form 40-F, which is for Canadian companies. https://www.sec.gov/Archives/edgar/data/701818/000110465926035268/kgc-20251231x40f.htm Checked 2026-12-22."
+ },
+ "MDLN": {
+  "kind": "common",
+  "listed": "2025-12-17",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. First traded on Nasdaq on 17 December 2025, the first day in the SEC's file. https://newsroom.medline.com/releases/medline-announces-pricing-upsized-ipo/ Checked 2026-12-22."
+ },
+ "MRSH": {
+  "kind": "common",
+  "listed": null,
+  "evidence": "The SEC's 2025 Q4 list has it as a US common stock under its old symbol MMC. Renamed 14 January 2026. https://www.corporate.marsh.com/news-events/2025/december/marsh-mclennan-to-change-nyse-symbol-to-mrsh.html Checked 2026-12-22."
+ },
+ "NVO": {
+  "kind": "depositary",
+  "listed": null,
+  "evidence": "Its New York listing is of American Depositary Receipts. https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/nvo-20251231.htm Checked 2026-12-22."
+ },
+ "P": {
+  "kind": "common",
+  "listed": null,
+  "evidence": "The SEC's 2025 Q4 list has it as a US common stock under its old symbol PSTG. Renamed 17 April 2026. https://www.nasdaq.com/press-release/everpure-change-ticker-symbol-p-2026-04-07 Checked 2026-12-22."
+ },
+ "PAAS": {
+  "kind": "foreign",
+  "listed": null,
+  "evidence": "Files Form 40-F, which is for Canadian companies. https://www.sec.gov/Archives/edgar/data/771992/000077199226000007/form6k2026-01x20x2025prodn.htm Checked 2026-12-22."
+ },
+ "PLD": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "10-K for 2025 says it elected to be taxed as a REIT. https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm Checked 2026-12-22."
+ },
+ "PSA": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "Annual report 2024 says it expects to continue to qualify as a REIT. https://www.sec.gov/Archives/edgar/data/1393311/000119312525067069/d873875dars.pdf Checked 2026-12-22."
+ },
+ "Q": {
+  "kind": "common",
+  "listed": "2025-11-03",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. Normal trading on the NYSE began on 3 November 2025, the first day in the SEC's file. https://www.sec.gov/Archives/edgar/data/1666700/000119312525261601/d70409dex991.htm Checked 2026-12-22."
+ },
+ "SBAC": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "10-K for 2025 says it has been taxed as a REIT since 2016. https://www.sec.gov/Archives/edgar/data/1034054/000103405426000002/sbac-20251231x10k.htm Checked 2026-12-22."
+ },
+ "SNDK": {
+  "kind": "common",
+  "listed": "2025-02-24",
+  "evidence": "On the SEC's 2025 Q4 list of US common stocks. First normal trading on Nasdaq was 24 February 2025. https://www.businesswire.com/news/home/20250224078777/en Checked 2026-12-22."
+ },
+ "USAR": {
+  "kind": "common",
+  "listed": "2025-03-14",
+  "evidence": "Delaware corporation since 12 March 2025, first traded as USAR on 14 March 2025. Absent from the SEC's 2025 Q4 list, reason not known. https://www.sec.gov/Archives/edgar/data/0001970622/000121390025025163/ea0234737-8k_usarare.htm and https://investors.usare.com/node/6581/pdf Checked 2026-12-22."
+ },
+ "VTR": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "Company releases and its 10-K for 2025 describe it as a REIT. https://www.sec.gov/Archives/edgar/data/740260/000074026026000006/vtr-20251231.htm Checked 2026-12-22."
+ },
+ "WELL": {
+  "kind": "reit",
+  "listed": null,
+  "evidence": "10-K for 2025 describes it as a REIT. https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm Checked 2026-12-22."
+ }
+}

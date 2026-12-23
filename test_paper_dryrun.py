@@ -1,0 +1,254 @@
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import feeds
+import paper_dryrun as dry
+import paper_inputs as inputs
+from paper_fakes import Market
+
+import stock_list
+
+NOW = dry.datetime(2026, 12, 23, tzinfo=dry.timezone.utc)
+KEYS = ("made-up", "made-up")
+
+
+class Types(unittest.TestCase):
+    def test_names(self):
+        for name, kind in (
+                ("Example, Inc. - Common Stock", "common"), ("Example Corp. Class A Common Stock", "common"),
+                ("Example Inc. Common Stock with Preferred Share Purchase Rights", "common"),
+                ("Unit Corporation Common Stock", "unknown"), ("Example Rights Management, Inc. Common Stock", "unknown"),
+                ("Example Acquisition - Units, each consisting of one share of Class A Common Stock and one warrant", "unit"),
+                ("Example - Warrants, each exercisable for one share of Common Stock", "other"),
+                ("Example 5.25% Notes due 2031", "other"), ("Example 6% Series B Preferred Stock", "preferred"),
+                ("Example Depositary Shares each representing 1/1000 of a share of Preferred Stock", "preferred"),
+                ("Example Holdings American Depositary Shares, each representing two Common Shares", "depositary"),
+                ("Example plc - Ordinary Shares", "foreign"), ("Example N.V. Common Stock", "unknown"), ("Example Subordinate Voting Shares", "foreign"),
+                ("Example REIT, Inc. Common Stock", "reit"), ("Example Realty Corp. Common Stock", "unknown"),
+                ("Example Properties, Inc. Common Stock", "unknown"), ("Example Trust Common Shares of Beneficial Interest", "unknown"),
+                ("Example Ltd. Common Shares", "unknown"), ("Example Partners L.P. Common Stock", "unknown"),
+                ("Example Income Fund", "fund"), ("Example Growth Fund, Inc. Common Stock", "unknown"), ("Example", "unknown")):
+            with self.subTest(name=name):
+                got, evidence = stock_list.classify(name, False)
+                self.assertEqual(got, kind)
+                self.assertEqual(bool(evidence), kind != "unknown")
+        self.assertEqual(stock_list.classify("Example Common Stock", True)[0], "fund")
+
+    def test_both_files_are_joined(self):
+        _, one, two = dry.fake()
+        rows, info = stock_list.build(one, two)
+        self.assertEqual((len(rows), info["tests"], str(info["created"])), (520, 1, "2026-12-22 03:01:00-05:00"))
+        self.assertTrue(all(r["listed"] is None and set(r) == inputs.ROSTER | {"name"} for r in rows))
+        self.assertEqual({r["kind"] for r in rows[3:7]}, {"fund", "reit", "unknown", "foreign"})
+        odd = two.replace(b"AMA|", b"AM$A|", 1)
+        self.assertEqual([r["kind"] for r in stock_list.build(one, odd)[0] if "$" in r["symbol"]], ["preferred"])
+        odd = two.replace(b"AMA|", b"AM=A|", 1)
+        self.assertEqual([r["kind"] for r in stock_list.build(one, odd)[0] if "=" in r["symbol"]], ["unknown"])
+
+    def test_damaged_files_are_refused(self):
+        _, one, two = dry.fake()
+        lines = one.split(b"\n")
+        for bad in (b"", b"\xff\xfe"*9, one.replace(b"Test Issue", b"Testing"), b"\n".join(lines[:-2]), one.replace(b"|Q|N|", b"|Q|", 1),
+                    one.replace(b"|Q|N|", b"|Q|?|", 1), one.replace(b"1222202603:01", b"1219202603:01"), one.replace(b"\nAAB|", b"\nAAA|")):
+            with self.subTest(bad=bad[:30]), self.assertRaises(ValueError):
+                stock_list.build(bad, two)
+
+
+def sec_file(folder, rows, days=("2025-10-01", "2025-12-31"), name="midas.zip"):
+    path = Path(folder)/name
+    body = "Date,Security,Ticker,TradeVolForOddLots(\'000)\n"+"".join(f"{d},{kind},{s},5\n" for d in days for s, kind in rows)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("data.csv", body)
+    return path
+
+
+class Settling(unittest.TestCase):
+    def listing(self, symbol, kind, name):
+        return dict(id=symbol, symbol=symbol, name=name, issuer=symbol, sector="x", kind=kind, listed=None, evidence="" if kind == "unknown" else "e")
+
+    def test_two_sources_decide(self):
+        day = date(2025, 12, 31)
+        midas = {s: {day: (kind, 1.0)} for s, kind in dict(AAA="Stock", BBB="Stock", CCC="ETF", DDD="Stock").items()}
+        cases = (("AAA", "common", "A Inc. Common Stock", "common"), ("BBB", "unknown", "B Trust Corp", "common"), ("CCC", "common", "C Common Stock", "fund"),
+                 ("DDD", "foreign", "D Ordinary Shares", "unknown"),            # The sources disagree.
+                 ("EEE", "common", "E Inc. Common Stock", "unknown"),            # Absent, but nothing else says why.
+                 ("FFF", "unknown", "F Realty Trust", "other"), ("GGG", "unknown", "G Holdings", "unknown"),
+                 ("HHH", "foreign", "H Ordinary Shares", "foreign"), ("AAA.WS", "other", "A Warrants", "other"))
+        got = stock_list.settle([self.listing(s, k, n) for s, k, n, _ in cases], midas)
+        for row, (symbol, _, _, kind) in zip(got, cases, strict=True):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(row["kind"], kind)
+                self.assertEqual(bool(row["evidence"]), kind != "unknown")
+
+    def test_notes_need_evidence_and_a_known_symbol(self):
+        rows = [self.listing("AAA", "unknown", "A")]
+        good = dict(kind="common", listed="2025-02-13", evidence="invented filing")
+        self.assertEqual(stock_list.apply_notes(rows, {"AAA": good})[0], dict(rows[0], **good))
+        for bad in ({"AAA": dict(good, evidence=" ")}, {"AAA": dict(good, listed="soon")}, {"AAA": {"kind": "common"}}, {"ZZZ": good}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                stock_list.apply_notes(rows, bad)
+
+    def test_only_the_right_sec_file_is_accepted_before_keys_are_asked_for(self):
+        with TemporaryDirectory() as folder:
+            old = sec_file(folder, [("AAA", "Stock")], ("2025-07-01", "2025-09-30"))
+            new = sec_file(folder, [("AAA", "Stock")], ("2025-12-31", "2026-01-02"), "new.zip")
+            for path, message in ((old, "Expected the SEC file"), (new, "2026 data stays closed"), (Path(folder)/"none.zip", "cannot read")):
+                with patch("market.paper_credentials", side_effect=AssertionError("asked for keys")), redirect_stderr(StringIO()) as err:
+                    self.assertEqual(dry.main(["--run", "--midas", str(path)]), 1)
+                self.assertIn(message, err.getvalue())
+
+    def test_a_settled_market_ranks_in_full(self):
+        world, _, _ = dry.fake()
+        with TemporaryDirectory() as folder:
+            path = sec_file(folder, [(world.symbol(i), "Stock") for i in range(520) if i not in (3, 4, 5, 6)])
+            notes = Path(folder)/"notes.json"
+            notes.write_text(json.dumps({world.symbol(5): dict(kind="foreign", listed=None, evidence="invented"),
+                                         world.symbol(7): dict(kind="common", listed="2025-06-05", evidence="invented")}))
+            with redirect_stdout(StringIO()) as out:
+                self.assertEqual(dry.main(["--demo", "--midas", str(path), "--notes", str(notes)]), 0)
+        self.assertIn("Ranking with everything · worked", out.getvalue())
+        self.assertIn("confirmed by the SEC file", out.getvalue())
+        self.assertIn(f"left out by the rules · 1 · {world.symbol(7)}", out.getvalue())
+
+    def test_the_real_notes_are_complete(self):
+        notes = json.loads(Path(dry.__file__).with_name("paper_notes.json").read_text())
+        rows = stock_list.apply_notes([self.listing(s, "unknown", s) for s in notes], notes)
+        self.assertEqual(len(rows), 29)
+        for row in rows:
+            with self.subTest(symbol=row["symbol"]):
+                self.assertIn(row["kind"], ("common", "reit", "depositary", "foreign"))
+                self.assertRegex(row["evidence"], r"https://\S+.* Checked 2026-12-22\.$")
+                self.assertTrue(row["listed"] is None or "2025-01-01" < row["listed"] <= "2025-12-31")
+
+
+class Limits(unittest.TestCase):
+    def test_every_date_is_in_2024_or_2025(self):
+        self.assertEqual([(r.adjustment, str(r.first), str(r.last)) for r in dry.plan()],
+                         [("raw", "2025-10-07", "2025-12-31"), ("all", "2024-12-27", "2024-12-27"), ("all", "2025-12-01", "2025-12-01")])
+
+    def test_a_2026_request_never_leaves(self):
+        with patch("feeds.download", side_effect=AssertionError("network")):
+            send = dry.PastOnly(KEYS, pause=lambda s: None)
+            for day in (date(2026, 1, 2), date(2026, 4, 29), date(2026, 12, 1)):
+                with self.assertRaisesRegex(ValueError, "2026"):
+                    send(inputs.Request("raw", dry.DAY, day), ["AAA"], None)
+            self.assertEqual(send.calls, 0)
+            self.assertFalse(inputs.ACTIVE)
+            with self.assertRaisesRegex(ValueError, "Locked"):
+                inputs.Alpaca(KEYS)
+            with self.assertRaises(ValueError):
+                dry.PastOnly(None)
+
+    def test_temporary_problems_are_tried_again_but_refusals_are_not(self):
+        waits = []
+        for errors, calls, ok in (([feeds.FeedError("timeout"), feeds.RateLimit("rate limited"), b"{}"], 3, True), ([feeds.FeedError("timeout")]*3, 3, False),
+                                  ([feeds.FeedError("HTTP 400")], 1, False), ([feeds.ProviderUnavailable("denied")], 1, False)):
+            send = dry.PastOnly(KEYS, pause=waits.append)
+            with self.subTest(errors=errors), patch("feeds.download", side_effect=errors):
+                if ok:
+                    self.assertEqual(send(dry.plan()[0], ["AAA"], None), b"{}")
+                else:
+                    with self.assertRaises(feeds.FeedError):
+                        send(dry.plan()[0], ["AAA"], None)
+                self.assertEqual(send.calls, calls)
+        self.assertIn(65, waits)
+
+    def test_listing_download_is_limited_to_two_files_without_keys(self):
+        for path, keys in (("/dynamic/SymDir/other.txt", None), (feeds.LISTING_PATHS[0], KEYS), (feeds.LISTING_PATHS[0]+"?x=1", None)):
+            with patch("http.client.HTTPSConnection", side_effect=AssertionError("network")), self.assertRaises(feeds.ProviderUnavailable):
+                feeds.download(feeds.LISTING_HOST, path, paper=keys)
+        with patch("http.client.HTTPSConnection") as conn:
+            response = conn.return_value.getresponse.return_value
+            response.status, response.length = 200, 0
+            response.getheader.return_value = "identity"
+            response.read.return_value = b"x"*600_000
+            self.assertEqual(len(feeds.download(feeds.LISTING_HOST, feeds.LISTING_PATHS[1])), 600_000)
+            headers = conn.return_value.request.call_args.kwargs["headers"]
+            self.assertEqual(set(headers), {"User-Agent", "Accept-Encoding"})
+
+
+class Runs(unittest.TestCase):
+    def setUp(self):
+        self.world, one, two = dry.fake()
+        self.listed, _ = stock_list.build(one, two)
+
+    def run_it(self):
+        return dry.run(self.world, self.listed, lambda: NOW)
+
+    def test_clean_market(self):
+        doc = self.run_it()
+        self.assertEqual((doc["asked"], doc["answered"], doc["complete"], doc["gaps"], doc["untyped"]), (517, 517, 517, [], ["AAF"]))
+        self.assertIn("unknown type", doc["blocked"])
+        self.assertEqual((doc["ranked"], doc["ranked_without"]), (0, 500))
+        for r in self.listed:
+            if r["symbol"] == "AAF":
+                r.update(kind="common")
+        doc = self.run_it()
+        self.assertEqual((doc["ranked"], doc["blocked"]), (500, None))
+
+    def test_gaps_new_listings_and_silence_are_told_apart(self):
+        busy = max((r["symbol"] for r in self.listed if r["kind"] == "common"), key=lambda s: 7*sum(map(ord, s))*ord(s[-1])+self.world.value(s, dry.DAY)*10**7)
+        self.world.halted[busy] = {dry.window()["liquid"][9]}
+        quiet = next(r["symbol"] for r in self.listed[200:] if r["kind"] == "common" and r["symbol"] != busy)
+        self.world.gone[quiet] = date(2024, 1, 2)
+        doc = self.run_it()
+        self.assertEqual((doc["gaps"], doc["no_prices"], doc["answered"]), ([busy], [quiet], 516))
+
+    def test_output_has_no_scores_or_picks(self):
+        for args, text in ((["--demo"], "INVENTED MARKET"), (["--plan"], "Nothing was requested")):
+            with patch("socket.socket", side_effect=AssertionError("network")), redirect_stdout(StringIO()) as out:
+                self.assertEqual(dry.main(args), 0)
+            self.assertIn(text, out.getvalue())
+            self.assertNotIn("%", out.getvalue())
+
+    def test_real_run_from_start_to_finish_with_fake_answers(self):
+        _, one, two = dry.fake()
+        def answer(host, path, paper=None):
+            if host == feeds.LISTING_HOST:
+                self.assertIsNone(paper)
+                return one if path == feeds.LISTING_PATHS[0] else two
+            query = dict(p.split("=") for p in path.split("?")[1].split("&"))
+            first, last = (date.fromisoformat(query[k][:10]) for k in ("start", "end"))
+            self.assertLess(last, date(2026, 1, 1))
+            return self.world(inputs.Request(query["adjustment"], first, last), query["symbols"].split("%2C"), query.get("page_token"))
+        with patch("feeds.download", side_effect=answer), patch("market.paper_credentials", return_value=KEYS), patch("time.sleep"), \
+                patch.object(dry.PastOnly.__init__, "__defaults__", (lambda s: None,)), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()):
+            self.assertEqual(dry.main(["--run"]), 0)
+        self.assertIn("Dry run as if on 2025-12-31", out.getvalue())
+        self.assertNotIn("made-up", out.getvalue())
+        with patch("feeds.download", side_effect=feeds.ProviderUnavailable("denied")), patch("market.paper_credentials", return_value=KEYS), \
+                redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
+            self.assertEqual(dry.main(["--run"]), 1)
+        self.assertIn("Nothing was saved", err.getvalue())
+
+    def test_bad_bars_are_explained(self):
+        faults = iter((dict(v=0), dict(h=0.02), dict(o="x"), dict(v=1.5)))
+        def edit(doc):
+            for bars in doc["bars"].values():
+                for b in bars:
+                    b.update(next(faults, {}))
+        self.world.edit = edit
+        self.assertEqual(self.run_it()["why"], {"no volume": 1, "open or close outside the day's range": 1, "invalid number": 1,
+                                                "fractional volume": 1})
+
+    def test_adjusted_volume_may_be_fractional_but_raw_may_not(self):
+        world = Market(dry.DAY)
+        def edit(doc):
+            for bars in doc["bars"].values():
+                for b in bars:
+                    b["v"] = 10.5
+        world.edit = edit
+        for request, size in ((dry.plan()[0], 0), (dry.plan()[1], 1)):
+            reader = inputs.Reader(dry.plan(), world, dry.window()["ready"], lambda: NOW)
+            self.assertEqual(len(reader.fetch(request, {"AAB"})["AAB"]), size)
+
+
+if __name__ == "__main__":
+    unittest.main()

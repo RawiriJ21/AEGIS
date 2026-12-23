@@ -3,6 +3,7 @@
 The real provider is locked. Everything here is tested with invented responses.
 """
 import argparse
+from collections import Counter
 from datetime import date
 from fractions import Fraction
 import sys
@@ -22,6 +23,7 @@ ACTIVE = False
 RESERVE = (2026, 4)
 BATCH = {"raw": 50, "all": 200}
 PAGES, PAUSE = 60, 0.35
+REFUSALS = 25  # More than this suggests a fault in the request, not odd symbols.
 ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence"}
 
 
@@ -61,7 +63,7 @@ class Reader:
     """`send(request, symbols, token)` returns one raw page. Requests outside `allowed` never reach it."""
     def __init__(self, allowed, send, ready, clock):
         self.allowed, self.send, self.ready, self.clock = frozenset(map(_safe, allowed)), send, ready, clock
-        self.rejected, self.pages = [], 0
+        self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
 
     def fetch(self, request, symbols):
         """{symbol: {session: (open, close, volume)}} in USD millionths. Missing stays missing."""
@@ -80,7 +82,12 @@ class Reader:
     def _batch(self, request, symbols, found):
         token, seen = None, set()
         for _ in range(PAGES):
-            raw = self.send(request, symbols, token)
+            try:
+                raw = self.send(request, symbols, token)
+            except feeds.FeedError as exc:
+                if token is not None or not str(exc).startswith("HTTP 400"):
+                    raise
+                return self._split(request, symbols, found)
             self.pages += 1
             try:
                 data = feeds.decode(raw)
@@ -100,6 +107,17 @@ class Reader:
             seen.add(token)
         raise feeds.FeedError("Page limit reached")
 
+    def _split(self, request, symbols, found):
+        """The provider refuses a whole group over one symbol it does not know. Find it and leave it out, visibly."""
+        if len(symbols) > 1:
+            half = len(symbols)//2
+            self._batch(request, symbols[:half], found)
+            self._batch(request, symbols[half:], found)
+            return
+        self.refused.append(symbols[0])
+        if len(self.refused) > REFUSALS:
+            raise feeds.FeedError("The provider refused too many symbols. Nothing was kept")
+
     def _bar(self, request, symbol, bar, found):
         stamp = v1.datetime.fromisoformat(bar["t"])
         if stamp.utcoffset() is None:
@@ -111,12 +129,17 @@ class Reader:
             raise ValueError
         try:
             opening, high, low, last, volume = (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
-            if not (0 < low <= opening <= high and low <= last <= high and volume > 0 and volume == int(volume)):
-                raise feeds.FeedError("inconsistent")
+            # Adjusted volume is never used, and a split can leave it with a fraction.
+            sound = request.adjustment == "all" or (volume > 0 and volume == int(volume))
+            if not sound:
+                raise feeds.FeedError("no volume" if volume == 0 else "fractional volume")
+            if not (0 < low <= opening <= high and low <= last <= high):
+                raise feeds.FeedError("open or close outside the day's range")
             values = tuple(int((x*1_000_000).to_integral_value()) for x in (opening, last))
             if min(values) < 1:
-                raise feeds.FeedError("too small")
-        except (KeyError, feeds.FeedError):
+                raise feeds.FeedError("price too small")
+        except (KeyError, feeds.FeedError) as exc:
+            self.why["missing field" if isinstance(exc, KeyError) else str(exc)] += 1
             # Kept visible and treated as missing. Never repaired.
             self.rejected.append((symbol, str(day), request.adjustment))
             return
@@ -160,13 +183,13 @@ def roster(doc, day, now):
     return doc["rows"]
 
 
-def ranking_rows(day, listings, reader):
+def ranking_rows(day, listings, reader, plan=None):
     """Join the stock list and prices into the exact rows `paper_rules.decide` freezes."""
-    raw_plan, start, end = ranking_plan(day)
+    raw_plan, start, end = plan or ranking_plan(day)
     wanted = {r["symbol"] for r in listings if r["kind"] in ("common", "unknown")}
     raw = reader.fetch(raw_plan, wanted)
-    # Anything already below $5 is excluded, so its older prices are not requested.
-    keep = {s for s in wanted if raw.get(s, {}).get(day, (0, 5_000_000))[1] >= 5_000_000}
+    # Nothing more is needed for a stock with no prices, or one already excluded for closing below $5.
+    keep = {s for s in wanted if raw.get(s) and raw[s].get(day, (0, 5_000_000))[1] >= 5_000_000}
     ends = {r.first: reader.fetch(r, keep) for r in (start, end)}
     rows = []
     for item in listings:
