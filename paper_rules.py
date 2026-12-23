@@ -36,12 +36,12 @@ PROVIDER, MISSING, OURS = "provider", "missing prices", "ours"
 NOT_SENT = "not sent"  # Time ran out before the first request could leave. It says nothing about the prices, so an earlier try still decides.
 UNCLEAR = "unclear"    # The connection ended without a complete answer, which looks the same from either side. Only another try that shows more can decide.
 # What `feeds` or Python says when no answer came. Then the technical reason, most exact first, for the report. It never decides anything.
-NO_ANSWER = re.compile(r"(?:FeedError|ProviderUnavailable): (?:timeout while|connection interrupted|connection refused|TLS error|truncated response|invalid or incomplete HTTP)"
+NO_ANSWER = re.compile(r"(?:FeedError|ProviderUnavailable|RateLimit): (?:timeout while|connection interrupted|connection refused|TLS error|truncated response|unverified end|invalid or incomplete HTTP)"
                        r"|(?:TimeoutError|ConnectionResetError|ConnectionAbortedError|ConnectionRefusedError|BrokenPipeError|IncompleteRead|BadStatusLine|RemoteDisconnected):")
 TECHNICAL = {"connection reset": "ConnectionResetError:", "connection aborted": "ConnectionAbortedError:", "broken pipe": "BrokenPipeError:",
              "closed without an answer": "RemoteDisconnected:", "connection refused": "ConnectionRefusedError:|connection refused",
              "timeout": "TimeoutError:|timeout while", "TLS error": "TLS error",
-             "incomplete read": "IncompleteRead:", "malformed status line": "BadStatusLine:", "truncated response": "truncated response",
+             "incomplete read": "IncompleteRead:", "malformed status line": "BadStatusLine:", "truncated response": "truncated response", "end not verifiable": "unverified end",
              "malformed answer": "invalid or incomplete HTTP"}
 CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT, UNCLEAR)
 SLACK = timedelta(minutes=5)  # A request sent just before the window closes may still be answered and saved after it.

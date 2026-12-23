@@ -41,7 +41,7 @@ LOCAL = "|".join(str(getattr(errno, n)) for n in ("EPERM", "ENOENT", "EACCES", "
 OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" + LOCAL + r")\]|(?:PermissionError|FileNotFoundError|IsADirectoryError|NotADirectoryError|gaierror)\b)"
                        r"|denied|Blocked|TLS trust|TLS certificate")
 # The only words that make a failure the provider's. Anything else happened on this computer, or nobody knows, so it is never an excuse.
-# Each one describes a complete answer, such as HTTP 503. A connection that ended without one is in `paper_rules.NO_ANSWER`, because
+# Each one describes a complete answer, such as HTTP 503. `feeds` checks that its headers, and any end it declared, really arrived. A connection that ended without one is in `paper_rules.NO_ANSWER`, because
 # this Mac, its network or a firewall can cause it too. "network error" is in neither. `feeds` says it for whatever it does not recognise.
 SERVICE_FAULT = re.compile(r"(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited"
                            r"|unexpected compression|empty or oversized|Invalid price response|Invalid page token|Page limit reached)")
@@ -50,11 +50,12 @@ MORE, DONE, REFUSED, FAILED, UNSENT = "more", "done", "refused", "failed", "unse
 
 def told(exc):
     """An error in the words that are saved, with whatever caused it. A provider error can hide that this computer was offline."""
-    parts = []
+    parts, bad = [], feeds.untrusted(exc)
     while exc is not None and len(parts) < 4:
         parts.append(f"{type(exc).__name__}: {exc}")
         exc = exc.__cause__
-    return " · ".join(parts)[:500]
+    said = " · ".join(parts)
+    return (said if bad is None or "TLS certificate" in said[:500] else "TLS certificate verification failed · "+said)[:500]
 
 
 def blame(error):
@@ -126,9 +127,15 @@ class Reader:
 
     def _failed(self, exc, cause=rules.PROVIDER):
         self.fault = cause
-        if cause == rules.PROVIDER:
+        if cause != rules.OURS:
             self.asked[-1][-1] = FAILED
         return exc
+
+    def _unusable(self, raw, said):
+        """The provider's fault only if the whole answer is known to be here. Thena decided this on 24 December 2026 (U49)."""
+        if isinstance(raw, feeds.Unframed):
+            return self._failed(feeds.FeedError("unverified end of the response. "+said), rules.UNCLEAR)
+        return self._failed(feeds.FeedError(said))
 
     def _batch(self, request, symbols, found):
         token, seen = None, set()
@@ -165,12 +172,12 @@ class Reader:
                         self._bar(request, symbol, bar, found)
                 token = data.get("next_page_token")
             except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
-                raise self._failed(feeds.FeedError("Invalid price response. Nothing was kept")) from None
+                raise self._unusable(raw, "Invalid price response. Nothing was kept") from None
             line[-1] = DONE if token is None else MORE
             if token is None:
                 return
             if not isinstance(token, str) or not 1 <= len(token) <= 2048 or not token.isprintable() or token in seen:
-                raise self._failed(feeds.FeedError("Invalid page token"))
+                raise self._unusable(raw, "Invalid page token")
             seen.add(token)
         raise self._failed(feeds.FeedError("Page limit reached"))
 
