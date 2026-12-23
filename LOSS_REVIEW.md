@@ -31,7 +31,7 @@ each month would cost about 0.5% a year at 5 bp. Doubled costs make both twice a
 1. Write the block down first: its name, reason and the time it was frozen. Months decided before that time never count, so it cannot be
    tested on the losses that suggested it.
 2. Each month, note which of the 100 picks it would skip, before the opening. The paper test still buys all 100.
-3. `judge` shows losses avoided **and gains given up**. It also compares the block with skipping as many picks at random. Blocking everything
+3. `judge` shows losses avoided **and gains given up**, as counts and amounts, with the largest gain given up. It also compares the block with skipping as many picks at random. Blocking everything
    avoids every loss and scores zero here.
 4. It stays off until there are 64 monthly results and a range from the frozen test plan. Then Rawiri decides.
 
@@ -45,5 +45,8 @@ the same day still count together. So the first blocks worth having are the ones
 - Sectors come from the newest saved label. A missing one shows as "Unknown".
 - Results are seen at rebalances only. It cannot see a stop, a gap or a fall between them.
 - `judge` trusts the times it is given. A store that proves them, like the paper journal, is not built.
-- What a block would save in trading costs is not counted. At 5 bp a side that is at most 10 bp of the amount skipped.
+- What a block would save in trading costs is shown beside the result as a most, for normal and doubled costs, and is not added to it. A holding that
+  stays from month to month costs less to trade than that.
+- Skipped money stays in cash here. If a block would buy something else instead, compare the two whole books.
+- [#69](https://github.com/RawiriJ21/AEGIS/pull/69) proposes a rule for judging every loss filter. Results by market condition and a range are the parts not built here.
 - It covers the monthly paper test. Entries and exits of short trades are in the performance ledger, and are not joined yet.

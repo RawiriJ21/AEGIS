@@ -133,6 +133,8 @@ def judge(history, block):
     decisions = {e["day"]: e for e in history if e["kind"] == "decision"}
     if odd := sorted(set(block["skips"])-set(decisions)):
         raise ValueError("No decision for "+", ".join(odd))
+    held = {e["day"]: e["books"][f"{BOOK}.{rules.MAIN}"]["holdings"] for e in history if e["kind"] == "rebalance"}
+    symbols, best = rules._labels(history, "symbols"), None
     rows, early, nothing, absent = [], [], [], []
     for day, plan in decisions.items():
         w = v1.schedule(date.fromisoformat(day))
@@ -153,13 +155,18 @@ def judge(history, block):
                 continue
             gains = periods[day]["gains"]
             known, mean = [gains[k] for k in ids if k in gains], fsum(gains[k] for k in picks if k in gains)/max(1, sum(k in gains for k in picks))
-            rows.append(dict(day=day, skipped=len(ids), unknown=len(ids)-len(known), avoided=-fsum(g for g in known if g < 0), missed=fsum(g for g in known if g > 0),
+            if known and max(known) > (best["gain"] if best else 0):
+                key = max((k for k in ids if k in gains), key=gains.get)
+                best = dict(id=key, symbol=symbols.get(key, key), day=day, gain=gains[key])
+            rows.append(dict(day=day, skipped=len(ids), unknown=len(ids)-len(known), losses=sum(g < 0 for g in known), wins=sum(g > 0 for g in known), flat=known.count(0),
+                             traded=2*fsum(held[day][k] for k in ids if k in gains), avoided=-fsum(g for g in known if g < 0), missed=fsum(g for g in known if g > 0),
                              net=-fsum(known), random=-len(known)*mean))
     if absent:
         raise ValueError("Every month after freezing needs its skips, even if there are none · "+", ".join(absent))
     add = lambda key: fsum(r[key] for r in rows)
     return dict(name=block["name"], reason=block["reason"], frozen=block["frozen"], months=rows, before_it=early, no_result=nothing,
-                **{k: add(k) for k in ("avoided", "missed", "net", "random")}, better_than_random=add("net")-add("random"),
+                **{k: add(k) for k in ("avoided", "missed", "net", "random")}, better_than_random=add("net")-add("random"), **{k: sum(r[k] for r in rows) for k in ("skipped", "unknown", "losses", "wins", "flat")},
+                largest_missed=best, costs_saved_at_most={c: add("traded")*rules.CASES[c][0]/10_000 for c in ("original", "doubled")},
                 enough=len(rows) >= NEEDED, evidence=f"{len(rows)} of {NEEDED} monthly results")
 
 
@@ -194,10 +201,13 @@ def terminal(doc, show=5):
 
 def verdict(doc):
     print(f"\nProposed block · {doc['name']} · {doc['reason']}")
-    print(f"Losses avoided {_bp(doc['avoided'])} · gains given up {_bp(-doc['missed'])} · net {_bp(doc['net'])} bp, before costs")
+    print(f"Losses avoided {doc['losses']}, {_bp(doc['avoided'])} bp · gains given up {doc['wins']}, {_bp(-doc['missed'])} bp · flat {doc['flat']} · net {_bp(doc['net'])} bp, before costs")
+    if best := doc["largest_missed"]:
+        print(f"Largest gain given up · {best['symbol']} {_bp(best['gain'])} bp, decided {best['day']}")
+    print(f"Trading costs saved, at most · {_bp(doc['costs_saved_at_most']['original'])} bp · doubled {_bp(doc['costs_saved_at_most']['doubled'])} bp")
     print(f"Skipping as many at random {_bp(doc['random'])} · better than random by {_bp(doc['better_than_random'])} bp")
-    if unknown := sum(r["unknown"] for r in doc["months"]):
-        print(f"Skipped, but without a price, so not counted · {unknown}")
+    if doc["unknown"]:
+        print(f"Skipped, but without a price, so not counted · {doc['unknown']}")
     if doc["before_it"]:
         print(f"Left out, because they were decided before the block was written down · {', '.join(doc['before_it'])}")
     if doc["no_result"]:

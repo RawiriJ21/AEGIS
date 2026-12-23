@@ -152,6 +152,12 @@ class Judge(Month):
         for key, moved in dict(avoided=0.6, missed=0.2, net=0.4, random=4*0.4/100, better_than_random=0.4*0.96).items():
             self.assertAlmostEqual(doc[key], self.unit*moved, 12, key)
         self.assertEqual((doc["before_it"], doc["no_result"], doc["enough"], doc["evidence"]), ([str(DEC)], [str(FEB)], False, "1 of 64 monthly results"))
+        self.assertEqual([doc[k] for k in ("skipped", "unknown", "losses", "wins", "flat")], [4, 0, 2, 1, 1])
+        self.assertEqual((doc["largest_missed"]["id"], doc["largest_missed"]["day"]), (self.picks[1], str(JAN)))
+        self.assertAlmostEqual(doc["largest_missed"]["gain"], 0.2*self.unit, 12)
+        for case, bp in (("original", 10), ("doubled", 20)):                                                       # A buy and a sale of four holdings.
+            self.assertAlmostEqual(doc["costs_saved_at_most"][case], 4*self.unit*bp/10_000, 12)
+        self.assertIsNone(lr.judge(self.h, self.block(self.picks[:1]))["largest_missed"])
         self.assertAlmostEqual(lr.judge(self.h, self.block(self.picks))["better_than_random"], 0, 12)               # Blocking everything shows no skill.
         self.assertAlmostEqual(lr.judge(self.h, self.block([self.picks[1]]))["net"], -0.2*self.unit, 12)
 
@@ -184,7 +190,7 @@ class Commands(unittest.TestCase):
     def test_demo_says_what_it_is(self):
         code, out, _ = self.run_it("--demo")
         self.assertEqual(code, 0)
-        for text in ("MADE-UP PRICES", "4 of 64 monthly results", "Not enough to turn it on", "not whether the strategy works", "Where it came from"):
+        for text in ("MADE-UP PRICES", "4 of 64 monthly results", "Not enough to turn it on", "Largest gain given up", "not whether the strategy works", "Where it came from"):
             self.assertIn(text, out)
         self.assertNotIn("nan", out)
         doc = json.loads(self.run_it("--demo", "--json")[1])
