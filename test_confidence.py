@@ -55,6 +55,15 @@ class Plans(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 c.plan(*bad)
 
+    def test_unscheduled_or_out_of_calendar_fills_are_refused(self):
+        for first, last in (("2023-03-04", "2023-03-04"), ("2023-03-04", "2023-03-06"),
+                            ("2023-03-03", "2023-03-05"), ("2029-05-21", "2029-05-21")):
+            ledger = Ledger()
+            key = ledger.decide(**facts("2023-03-03"))
+            ledger.resolve(key, **done(first, exited=f"{last}T10:31:00-05:00", recorded=f"{last}T17:00:00-05:00"))
+            with self.subTest(first=first, last=last), self.assertRaisesRegex(ValueError, "scheduled"):
+                c.report(ledger, PLAN)
+
     def test_longer_holds_than_planned_are_refused(self):
         # Friday to Monday touches two sessions.
         ledger = Ledger()
@@ -161,6 +170,14 @@ class ProfitFactor(unittest.TestCase):
         same = c.profit_factor([[2, 10.0, 5.0]]*25, 1)
         self.assertIn("No usable spread", same["withheld"])
         self.assertEqual(c.profit_factor([[0, 0.0, 0.0]]*25, 1)["withheld"], "No scored trade")
+
+    def test_decimal_ratios_with_no_spread_do_not_create_precision(self):
+        for blocks in ([[1, 3.2, 5.3]]*24, [[1, 3.2*i, 5.3*i] for i in range(1, 25)]):
+            result = c.profit_factor(blocks, 1)
+            self.assertAlmostEqual(result["value"], 3.2/5.3)
+            self.assertEqual(result["withheld"], "No usable spread between blocks")
+            self.assertIsNone(result["low"])
+            self.assertIsNone(result["high"])
 
     def test_swapping_gains_and_losses_mirrors_the_range(self):
         rows = random_blocks(random.Random(8), 40)

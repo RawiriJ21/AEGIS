@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import date
 import hashlib
 import json
-from math import exp, fsum, log, sqrt
+from math import exp, fsum, log, sqrt, ulp
 import random
 import sys
 
@@ -79,8 +79,13 @@ def _log_ratio(n, gain, loss, gg, gl, ll):
     """log(gain/loss) and its block standard error, from sums over blocks. None when undefined."""
     if n < 2 or gain <= 0 or loss <= 0:
         return None
-    spread = gg/gain**2 - 2*gl/(gain*loss) + ll/loss**2
-    return (log(gain/loss), sqrt(n/(n-1)*spread)) if spread > 1e-18 else None
+    terms = (gg/gain**2, -2*gl/(gain*loss), ll/loss**2)
+    spread = fsum(terms)
+    # Subtracting nearly equal moments can leave a rounding residue for
+    # identical ratios. Withhold the interval at floating-point resolution.
+    if spread <= max(1e-18, 16*ulp(max(map(abs, terms)))):
+        return None
+    return log(gain/loss), sqrt(n/(n-1)*spread)
 
 
 def profit_factor(blocks, seed):
@@ -115,6 +120,8 @@ def profit_factor(blocks, seed):
 def _span(outcome):
     """Sessions a trade touches, from its entry date to its exit date."""
     first, last = (stamp(outcome[k], k).astimezone(NY).date() for k in ("entered", "exited"))
+    if first not in sessions.DAY_SET or last not in sessions.DAY_SET:
+        raise ValueError("Entry and exit must fall on scheduled US sessions")
     return bisect_right(sessions.DAYS, last)-bisect_left(sessions.DAYS, first)
 
 
@@ -171,6 +178,7 @@ def terminal(doc):
         print(f"{name} range withheld {n} times · {reason}")
     if shown:
         print(f"{shown} ranges shown. Even a perfect 95% method misses about 1 time in 20.")
+    print("Persistent market shocks can make these intervals much too narrow.")
     print("Ranges cover scored trades only. They do not cover unknown results or a market unlike the sample.")
 
 
