@@ -34,7 +34,8 @@ WITHHELD = "opening prices withheld"
 # Why a try at recording opening prices failed. The last one is about our own settings, events or timing, not the prices.
 PROVIDER, MISSING, OURS = "provider", "missing prices", "ours"
 NOT_SENT = "not sent"  # Time ran out before the first request could leave. It says nothing about the prices, so an earlier try still decides.
-CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT)
+UNCLEAR = "unclear"    # The connection was refused, which looks the same from either side. Only another try that shows more can decide.
+CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT, UNCLEAR)
 SLACK = timedelta(minutes=5)  # A request sent just before the window closes may still be answered and saved after it.
 MISSES = {False: ("deadline passed", "inputs incomplete", DISCRETIONARY), True: (WITHHELD, DISCRETIONARY)}  # Before and after a decision.
 
@@ -262,8 +263,9 @@ def miss(history, day, reason, now):
     """Log a month without a rebalance. Holdings carry on unchanged. It cannot be used to dodge a decision.
 
     Prices are already known when a decided month is missed. "opening prices withheld" therefore needs a recorded
-    attempt, and the latest one must have failed because the prices could not be had. If it failed on our side, the prices
-    were there. Then the only honest reason is "discretionary", which is counted on its own.
+    attempt, and the latest one that shows whose failure it was must have failed because the prices could not be had. If it
+    failed on our side, the prices were there. A refused connection alone shows nothing. In both cases the only honest
+    reason is "discretionary", which is counted on its own.
     """
     w, plan, _ = _due(history, day)
     planned = v1.protected(w)
@@ -278,8 +280,12 @@ def miss(history, day, reason, now):
         raise ValueError("Expected one of: " + ", ".join(allowed))
     if reason == WITHHELD and not planned and not tries:
         raise ValueError(f"No failed attempt to record opening prices is saved for {day}. Log it as {DISCRETIONARY}")
-    if reason == WITHHELD and not planned and tries[-1]["cause"] == OURS:
-        raise ValueError(f"The last attempt for {day} failed on our side, not for want of prices. Log it as {DISCRETIONARY}")
+    if reason == WITHHELD and not planned:
+        shown = [e for e in tries if e["cause"] != UNCLEAR]
+        if not shown:
+            raise ValueError(f"Every attempt for {day} was refused a connection, which does not show that the provider failed. Log it as {DISCRETIONARY}")
+        if shown[-1]["cause"] == OURS:
+            raise ValueError(f"The last attempt for {day} failed on our side, not for want of prices. Log it as {DISCRETIONARY}")
     return dict(rule=RULE, kind="missed", day=str(day), planned=planned, logged=now.isoformat(), decided=plan is not None, attempts=len(tries),
                 discretionary=not planned and reason == DISCRETIONARY, reason="protected April input" if planned else reason)
 

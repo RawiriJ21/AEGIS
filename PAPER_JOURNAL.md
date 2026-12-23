@@ -14,7 +14,7 @@ Private, on Rawiri's Mac, append only. **Not switched on.** It stores decisions 
 | --- | --- | --- |
 | Decision | Every row the ranking used | The full stock list with its source, capture time and evidence, halts, requests made, refused symbols and rejected bars |
 | Opening prices | Opening prices and corporate actions | Raw, split and fully adjusted prices, dated events with evidence, changed past prices, requests, refusals and rejected bars |
-| Failed try at opening prices | None | The exact error, every request that was sent, when, and whether the provider, the prices or our own side failed. The month stays open |
+| Failed try at opening prices | None | The exact error, every request that was sent, when, and whether the provider, the prices or our own side failed, or that it is unclear. The month stays open |
 | Missed month | None | The reason, whether a decision existed, how many tries failed and whether it was a choice |
 
 `--verify` recalculates every record from its inputs, then checks that the audit trail leads to those same inputs. Records without a
@@ -46,7 +46,8 @@ same shortage of prices again. A list that was typed in or shortened does not fi
 perfect copy without sending anything. Only a record held by the provider could show that.
 
 A try counts as withheld prices only when the provider failed or too few prices came back. Refused symbols, no internet and problems on
-this Mac are our side. So is any error that is not on the list of known service failures. A timeout still counts as the provider, because it looks the same from here. The error is kept, with its cause.
+this Mac are our side. So is any error that is not on the list of known service failures, and "network error", which only means an error nobody recognised. A refused
+connection is kept as unclear: this side or the provider could have refused it, so it takes another try to show which. A timeout still counts as the provider, because it looks the same from here. The error is kept, with its cause.
 
 ## Why a receipt must leave this Mac
 
