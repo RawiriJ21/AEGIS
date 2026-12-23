@@ -504,6 +504,79 @@ class Records(Case):
                 self.close(1, BBB=after)
                 self.assertEqual([(d["security"], d["before"]) for d in self.book(1)["doubts"]], [("BBB", 160)] if asked else [])
 
+    def merged(self, ratio, each=0, into=10):
+        """One AAA worth 100 becomes `ratio` BBB, which already trades at `into`."""
+        self.setUp()
+        self.start("other")
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.order(0, "buy", "BBB", 10, into, "other")
+        self.close(0, AAA=100, BBB=into)
+        deal = self.put("merger", 1, security="AAA", into="BBB", ratio=ratio, each=each)
+        self.close(1, BBB=into)
+        return deal
+
+    def test_merger_terms_are_checked_when_the_new_share_already_has_a_price(self):
+        """Thena's check of 23 December. One for one into a share worth a tenth showed a clean 90% loss."""
+        deal = self.merged([1, 1])
+        b = self.book(1)
+        d, = b["doubts"]
+        self.assertEqual((d["id"], d["security"], d["into"], d["before"], d["after"], d["hint"]), (deal, "AAA", "BBB", 100, 10, "10-for-1 split"))
+        self.same(b, complete=False, market=0, provisional=100, equity=9100)
+        self.assertIn("AAA became BBB and went from 100.00 to 10.00", bl.question(d))
+        self.assertTrue(self.book(1, "other")["complete"])                                                     # It held BBB all along.
+        self.put("confirm", 1, 2, security="AAA", of=deal)
+        self.same(self.book(1), complete=True, doubts=(), equity=9100)
+        self.put("merger", 1, 3, security="AAA", into="BBB", ratio=[2, 1], each=0, replaces=deal)              # New terms need their own check.
+        self.assertEqual(self.book(1)["doubts"][0]["after"], 20)
+
+    def test_fair_merger_terms_pass_and_the_limits_are_the_same(self):
+        for ratio, each, worth, asked, noted in (([10, 1], 0, 100, False, False), ([5, 1], 50*M, 100, False, False), ([1, 1], 90*M, 100, False, False), ([13, 1], 0, 130, False, False),
+                                                 ([6, 1], 0, 60, True, False), ([1, 1], 50*M, 60, True, False), ([17, 1], 0, 170, True, False),
+                                                 ([6, 1], M, 61, False, True), ([169, 10], 0, 169, False, True)):       # Just inside, and near a split, so only pointed out.
+            with self.subTest(ratio=ratio, each=each):
+                self.merged(ratio, each)
+                b = self.book(1)
+                self.assertEqual((bool(b["doubts"]), bool(b["checks"]), b["complete"]), (asked, noted, not asked))
+                self.assertEqual([d["after"] for d in (*b["doubts"], *b["checks"])], [worth] if asked or noted else [])
+
+    def test_a_payout_reference_counts_once_for_every_share_and_spelling(self):
+        self.merged([10, 1])
+        paid = self.put("dividend", 2, security="BBB", each=M, ref="PAY-1")
+        for security, ref, text in (("BBB", "PAY-1", "repeats the reference"), ("CCC", "PAY-1", "repeats the reference"), ("BBB", "pay-1", "repeats the reference"),
+                                    ("BBB", "PAY-1 ", "missing a name"), ("BBB", "PAY 1", "no spaces"), ("BBB", "PAY-1\u200b", "no spaces"), ("BBB", "", "missing a name")):
+            with self.subTest(security=security, ref=ref), self.assertRaisesRegex(ValueError, text):
+                self.put("dividend", 3, security=security, each=2*M, ref=ref)
+        self.put("dividend", 3, security="CCC", each=M, ref="PAY-2")                                           # Another share's own payout.
+        self.log = bl.add(self.log, dict(self.event("dividend", 3, security="BBB", each=M, ref="PAY-3"), evidence="its own notice"))
+        self.assertEqual(self.book(3)["dividends"], 200)
+        self.put("dividend", 2, 4, security="BBB", each=3*M, ref="PAY-1", replaces=paid)                       # A correction keeps its reference.
+        self.assertEqual(self.book(3)["dividends"], 400)
+
+    def test_a_payout_is_not_paid_again_under_the_new_name(self):
+        def held(**more):
+            self.setUp()
+            self.start()
+            self.order(0, "buy", "AAA", 10, 100)
+            self.close(0, AAA=100)
+            self.log = bl.add(self.log, dict(self.event("dividend", 1, security="AAA", each=M, **more), evidence="first notice"))
+            self.put("merger", 2, security="AAA", into="BBB", ratio=[1, 1], each=0)
+            self.put("merger", 3, security="BBB", into="CCC", ratio=[1, 1], each=0)
+        again = lambda day=4, **more: self.put("dividend", day, security="CCC", **dict(dict(each=M), **more))
+        held(ref="ONE")
+        with self.assertRaisesRegex(ValueError, "already used for AAA"):
+            again(ref="one")
+        with self.assertRaisesRegex(ValueError, "recorded twice"):                                             # No reference, so it may be the same one.
+            again()
+        again(ref="TWO")
+        self.assertEqual(self.book(4)["dividends"], 20)                                                        # A real second payout still counts.
+        held()
+        with self.assertRaisesRegex(ValueError, "recorded twice"):
+            again(ref="TWO")                                                                                   # The first one has no reference to compare.
+        again(each=2*M)
+        held()
+        again(day=11)                                                                                          # Ten sessions on.
+
     def test_the_first_price_after_a_spin_off_is_not_checked(self):
         """A known limit. How the old value divides is not on record, so there is nothing to compare with."""
         self.hold(100)
@@ -650,9 +723,9 @@ class RandomBooks(unittest.TestCase):
                 log = invented(seed)
                 kinds |= {e["kind"] for e in log} | {e.get("outcome") for e in log}
                 books = bl.Calculation(log).days[DAYS[5]]
-                # The generator does not make merger terms fair, so the first price of a new partner can be questioned. Nothing else is.
+                # The generator does not make merger terms fair, so the terms or a new partner's first price can be questioned. Nothing else is.
                 for d in {d["id"]: d for b in books.values() for d in b["doubts"]}.values():
-                    self.assertIn(d["security"], {e["into"] for e in log if e["kind"] == "merger"})
+                    self.assertIn(d["security"], {e["security"] if d["into"] else e["into"] for e in log if e["kind"] == "merger"})
                     log = bl.add(log, dict(id="C-"+d["id"], kind="confirm", day=d["day"], recorded=DAYS[5], evidence="invented check", security=d["security"], of=d["id"]))
                 books = bl.Calculation(log).days[DAYS[5]]
                 self.assertTrue(all(b["complete"] for b in books.values()))

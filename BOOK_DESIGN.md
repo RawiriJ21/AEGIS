@@ -59,7 +59,9 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Spin-off | New shares, never cash. Cash appears only from a recorded payment or a simulated sale at a real price. Until the new shares have a price, both holdings together stay at the last value before the split, marked provisional, and the old shares cannot be traded. Cost is then shared by value. Shares of a company that already trades are refused for now |
 | No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
 | Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two dividends are the exception, because their order does not matter. Both count only with separate references and separate evidence |
-| Equal dividends within ten sessions | Refused unless both have a reference and separate evidence. They may be one payout recorded twice |
+| Equal dividends within ten sessions | Refused unless both have a reference and separate evidence. They may be one payout recorded twice. The dividends of a merged share count as the new share's too |
+| One payout reference used twice | Refused, for any share and any date, also after a merger. Capitals make no difference. Spaces and hidden characters are refused. A correction keeps its reference |
+| Merger terms into a share that already has a price | The new shares and cash are compared with the old share's last price, with the same limits. Terms that lose 40% or gain 70% stay provisional until someone confirms the merger |
 | A price 40% down or 70% up with no event to explain it | Provisional, and the share is named, until someone confirms that price or adds the missing event. The days are left out. This also holds after the shares are sold. The limits are a judgement call. The nearest common split ratio is named, either way, but only as words. The ledger never creates a company event. A confirmed crash keeps its whole loss |
 | A smaller move within 2% of a split ratio, such as 3-for-2 or its reverse | The price counts, and the move is pointed out on its day. Real moves of that size are far more common than those splits. A missed dividend can still slip through |
 | Return before costs | Each period's own fees and funding are added back. It is the return on the money actually invested, not what a free account would have earned |
@@ -67,7 +69,8 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | Shorts | Out of scope until borrow costs have a dated source |
 
 **Known limits of the price check.** The first price after a spin-off is not checked, because nothing on record says how the old value
-divides. A share nobody holds is not checked either.
+divides. A share nobody holds is not checked either. Nor is a takeover for cash only, because the cash is the whole payment and there is no
+second price to compare it with.
 
 **Relation to the paper rules.** `paper_rules.py` stays the frozen calculation for the monthly experiment. P4 recalculates both of its
 books independently from the journal's saved prices and events. Any difference above 0.0000001% stops the report.
@@ -171,9 +174,11 @@ Write these first. Each has an answer that can be checked by hand, and each need
 1. P4 ledger and checks, tests 1-6, 14-15 and 19-20. **Built with invented data** in `book_ledger.py`.
 2. Independent match with the paper rehearsal, tests 17-18. **Built** in `book_match.py`. It needs the paper branches, and is skipped without them.
    Every amount in the invented rehearsal matches within 0.0000001%: value, value before trading, amount traded, funding, cash, fees and each
-   holding. An empty comparison is refused. Each comparison left out is listed with its reason. Dates of company events are marked as
+   holding. An empty comparison is refused, and so are an amount that is not a real number and a book that is not expected. If only
+   some books are asked for, the others are named as not checked. Funding is charged on the value at the rebalance, so daily closing
+   prices never change it. With closes, a total that holds a halted share is shown as partly compared. Each comparison left out is listed with its reason. Dates of company events are marked as
    documented or reconstructed, because the results of the paper record do not hold them. Payment and spin-off dates are always reconstructed.
-   Large moves are taken from the paper record and listed. With daily closes and a reconstructed date the match stops instead, because a
+   Large moves and merger terms are taken from the paper record and listed. With daily closes and a reconstructed date the match stops instead, because a
    split on the wrong day looks the same.
    One known difference: the paper rule carries a halted share at its last rebalance price. A daily ledger has a newer closing price for it.
 3. Returns, drawdown and turnover, tests 7-11 and 16. **Built with invented data** in `book_returns.py`.

@@ -47,6 +47,8 @@ def reconcile(books, reported):
     Returns (state, differences). `reconciled` needs every figure to agree and every holding to have a real close. When a
     holding has an old price, equity cannot be compared fairly. That is said, and never called a match or a difference.
     """
+    if not books and not reported:
+        raise ValueError("There are no books and no outside statement. Nothing was compared")
     skipped = []
     found = [f"{name} · no outside statement" for name in sorted(set(books)-set(reported))]
     found += [f"{name} · not in the ledger" for name in sorted(set(reported)-set(books))]
@@ -56,6 +58,8 @@ def reconcile(books, reported):
             raise ValueError(f"The outside statement for {name} needs {', '.join(OUTSIDE)} in whole cents, and shares")
         if r["cash"] < 0 or r["liabilities"] < 0:
             raise ValueError(f"The outside statement for {name} must show an overdraft as a liability, not as negative cash")
+        if not isinstance(r["shares"], dict) or not all(isinstance(q, (list, tuple)) and len(q) == 2 and all(type(n) is int for n in q) and q[0] >= 0 < q[1] for q in r["shares"].values()):
+            raise ValueError(f"The outside statement for {name} needs shares as two whole numbers, such as [50, 1]")
         lines(b)                                             # Refuses a book that does not add up exactly.
         for label in OUTSIDE:
             ours = cents(b[label])

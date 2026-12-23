@@ -121,6 +121,78 @@ class Matches(unittest.TestCase):
         got = bm.match(self.history[:2])
         self.assertEqual([(x["what"], x["book"]) for x in got["excluded"]], [("funding", "all")])
 
+    def test_a_number_that_is_not_real_stops_the_match(self):
+        """Thena's check of 23 December. A difference from "not a number" is never larger than the tolerance."""
+        name = "momentum.original"
+        for bad in (float("nan"), float("inf"), None, True, "1"):
+            for key in ("value", "before", "traded", "cash", "fees", "holdings"):
+                history = copy.deepcopy(self.history[:2])
+                book = history[1]["books"][name]
+                if key == "holdings":
+                    book[key][min(book[key])] = bad
+                else:
+                    book[key] = bad
+                with self.subTest(key=key, bad=bad), self.assertRaisesRegex(ValueError, "missing or impossible amount.*"+name):
+                    bm.match(history)
+        for key, bad in (("value", 0), ("value", -1.0), ("before", 0)):          # A negative book would turn every difference negative.
+            history = copy.deepcopy(self.history[:2])
+            history[1]["books"][name][key] = bad
+            with self.subTest(key=key, bad=bad), self.assertRaisesRegex(ValueError, "impossible amount"):
+                bm.match(history)
+        for more in (dict(tolerance=float("nan")), dict(tolerance=float("inf")), dict(tolerance=0), dict(capital=float("nan"))):
+            with self.subTest(more=more), self.assertRaisesRegex(ValueError, "positive numbers"):
+                bm.match(self.history[:2], **more)
+
+    def test_every_book_is_checked_or_named(self):
+        history = copy.deepcopy(self.history[:2])
+        got = bm.match(history)
+        self.assertEqual((len(got["books"]), got["unmatched"], dict(bm.summary(got))["Books"]), (6, [], "6 checked"))
+        history[1]["books"]["extra.original"] = dict(history[1]["books"]["momentum.original"])
+        with self.assertRaisesRegex(ValueError, "unexpected extra.original"):
+            bm.match(history)
+        got = bm.match(history, ["momentum.original"])
+        self.assertEqual(got["unmatched"], sorted(set(history[1]["books"])-{"momentum.original"}))
+        self.assertIn("1 checked · NOT CHECKED: benchmark.doubled", dict(bm.summary(got))["Books"])
+        self.assertIn("extra.original", dict(bm.summary(got))["Books"])
+
+    def moving(self):
+        """(closing prices, carried shares) for the rehearsal. Every close differs from the opens, and halted shares move most."""
+        done, marks = [e for e in self.history if e["kind"] == "rebalance"], {}
+        for e in done:
+            marks[e["session"]] = {k: p for k, p in e["marks"].items() if e["marked"][k] == e["session"]}
+        def close(security, day):
+            if any(security in e["actions"] for e in done):
+                return None
+            found = [m[security] for s, m in sorted(marks.items()) if s <= str(day) and security in m]
+            return found[-1]*(100+day.day % 7+(9 if any(security in e["carried"] for e in done) else 0))//100 if found else None
+        return close, {k for e in done for k in e["carried"]}
+
+    def test_daily_closes_never_change_the_funding(self):
+        """Thena's check of 23 December. Funding is charged on the value at the rebalance, in all six books."""
+        close, carried = self.moving()
+        self.assertTrue(carried)
+        plain, daily = bm.match(self.history), bm.match(self.history, closes=close)
+        self.assertLess(daily["worst"], bm.TOLERANCE)
+        self.assertEqual((daily["counts"]["funding"], len(daily["books"])), (18, 6))
+        charged = lambda got: [(e["day"], e["strategy"], e["amount"]) for e in got["log"] if e["kind"] == "funding"]
+        self.assertEqual(charged(daily), charged(plain))
+        self.assertGreater(sum(e["kind"] == "price" for e in daily["log"]), 20*sum(e["kind"] == "price" for e in plain["log"]))
+        text = dict(bm.summary(daily))["Partly compared"]
+        self.assertRegex(text, "before on .*value on .*without the carried shares")
+        self.assertNotIn("Partly compared", dict(bm.summary(plain)))
+
+    def test_merger_terms_the_paper_record_used_are_accepted_and_listed(self):
+        act = lambda ratio: {"1": dict(into="2", ratio=ratio, cash=0, evidence="invented")}
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        opens = {k: v for k, v in make.opens().items() if k != "1"}
+        for ratio, listed in (([1, 1], []), ([1, 10], [("1", F(-9, 10))])):
+            history = [*h, make.execute(h, SECOND, opens, act(ratio))]
+            with self.subTest(ratio=ratio):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+
     def test_event_dates_say_where_they_came_from(self):
         got = bm.match(self.history)
         self.assertEqual({d["basis"] for d in got["dated"]}, {bm.REBUILT})

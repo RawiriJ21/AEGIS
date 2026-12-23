@@ -115,8 +115,31 @@ class Sizing(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.size(**change)
         for name in ("loss", "position", "gross", "volume", "distance"):
-            with self.subTest(name=name), self.assertRaises(ValueError):
-                self.size(replace(LIMITS, **{name: F(0)}))
+            for bad in (F(0), F(-1), float("nan"), .1, None, True):
+                with self.subTest(name=name, bad=bad), self.assertRaises(ValueError):
+                    self.size(replace(LIMITS, **{name: bad}))
+        for name, bad in (("loss", F(101, 100)), ("volume", F(101, 100)), ("distance", F(1)), ("approved", "yes")):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "parts of a whole"):
+                self.size(replace(LIMITS, **{name: bad}))
+
+    def test_a_negative_volume_or_an_inexact_amount_stops(self):
+        """Thena's check of 23 December. A volume below zero gave a size of -20 shares."""
+        for bad in (F(-1000), F(-1, 10**9), -1):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "Volume cannot be negative"):
+                self.size(volume=bad)
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "Volume cannot be negative"):
+                r.liquidity(held(("A", 10)), {"A": bad}, F(1, 10), 5)
+        self.assertEqual((self.size(volume=F(0))["shares"], self.size(volume=F(0))["by"]), (0, "volume"))      # A stock that did not trade.
+        for name in ("equity", "cash", "exposed", "entry", "exit", "costs", "volume"):
+            for bad in (float("nan"), float("inf"), 1.5, True, "5"):
+                with self.subTest(name=name, bad=bad), self.assertRaisesRegex(ValueError, "exact number"):
+                    self.size(**{name: bad})
+        nan = float("nan")
+        for call in (lambda: r.exposure(held(("A", 1)), nan), lambda: r.exposure([r.Position("A", nan)], F(1)), lambda: r.gap(held(("A", 1)), F(1), {"A": nan}),
+                     lambda: r.gap(held(("A", 1)), F(1), {"A": F(0)}, {"A": nan}), lambda: r.liquidity(held(("A", 1)), {"A": nan}, F(1, 10), 5),
+                     lambda: r.allocate([("A", nan)], F(5)), lambda: r.allocate([("A", F(1))], nan)):
+            with self.assertRaisesRegex(ValueError, "exact number"):
+                call()
 
     def test_no_random_size_breaks_a_limit_and_one_more_share_always_would(self):
         rng = random.Random(6)
