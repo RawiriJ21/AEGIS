@@ -70,8 +70,9 @@ for your Alpaca **paper** keys at hidden prompts and saves nothing.
 .venv/bin/python -B paper_dryrun.py --run
 ```
 
-It exits with 0 only if the strict ranking is complete, 2 if unresolved listings block it and 1 for a technical error. The
-"diagnostic only" line is not a usable ranking.
+The strict result accepts only recent proof of each company's type. The diagnostic trusts names and older lists to show whether
+the steps work. It exits with 0 only if the strict ranking is complete, 2 if unresolved listings block it and 1 for a
+technical error. Today's stock list is a year newer than these prices, so expect 2.
 
 To settle which companies are US common stocks, download "2025 Q4" from the SEC's
 [individual security page](https://www.sec.gov/data-research/sec-markets-data/marketstructuredata-security) and add it. Files

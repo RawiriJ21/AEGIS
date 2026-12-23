@@ -84,7 +84,7 @@ class Market:
 
     def listings(self):
         rows = [dict(id=f"ID{i:04}", symbol=self.symbol(i), issuer=f"C{i:04}", sector=f"Sector {i % 11}", kind="common",
-                     listed="2015-01-02", evidence="invented") for i in range(COUNT)]
+                     listed="2015-01-02", evidence="invented", checked=str(self.today)) for i in range(COUNT)]
         for i, kind in ((3, "fund"), (4, "reit"), (5, "depositary")):
             rows[i]["kind"] = kind
         return [r for r in rows if r["symbol"] not in self.gone or self.today < self.gone[r["symbol"]]]

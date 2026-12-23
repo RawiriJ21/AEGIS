@@ -1,11 +1,14 @@
 """Sort today's US listings into types, using only Nasdaq's public files. Offline. Never guesses in favour of a stock."""
+from bisect import bisect_left
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 import re
 
 from aegis import NY
 
-# Names are the only evidence here, so "common" stays provisional and any conflict becomes "unknown".
+MAX_AGE = 100  # Days.
+NOTE = {"kind", "listed", "evidence", "checked", "name", "id"}
+# Names are the only evidence here, so "common" is only ever a guess and any conflict becomes "unknown".
 RULES = (
     ("preferred", r"\bpreferred\b|\bpreference\b|\bpfd\b"),
     ("depositary", r"\bdepositary\b|\bdepository\b|\badss?\b|\badrs?\b"),
@@ -17,7 +20,10 @@ CERTAIN = (
     ("reit", r"\breit\b|\breal estate investment trust\b"),
     ("foreign", r"\bordinary shares?\b|\bsubordinate voting\b|\bregistered shares?\b|\bnew york registry\b"),
 )
-COMMON = re.compile(r"\bcommon (?:stock|shares?)\b|\bclass [a-z]\b.*\b(?:stock|shares)\b|\bcapital stock\b")
+# "Class A" alone says nothing about the type. It can be preferred stock, a warrant or a unit.
+COMMON = re.compile(r"\bcommon (?:stock|shares?)\b|\bcapital stock\b|\bclass [a-z] (?:(?:non-?)?voting )?stock\b")
+# "Common Stock Purchase Warrants" is a warrant. "Common Stock with Preferred Share Purchase Rights" is still common.
+ATTACHED = re.compile(r"\W*(?:with|including|and)(?: the)?(?: (?:associated|attached|related|accompanying))?(?: preferred(?: shares?| stock)?)?(?: purchase)?\W*rights?\W*(?:attached)?\W*$")
 # "Units, each consisting of one share of common stock" is a unit. "Unit Corporation Common Stock" is not.
 JOIN = re.compile(r"\beach\b|\brepresent|\bconsist|\bexercisable\b|\bto purchase\b|\bconvertible\b|\bto receive\b")
 # Often a property trust, fund, partnership or foreign company behind an ordinary-looking name.
@@ -36,13 +42,23 @@ def classify(name, fund):
         if found := re.search(pattern, text):
             return kind, f"Nasdaq name says '{found[0]}'"
     common = COMMON.search(text)
-    for kind, pattern in RULES:
-        found = re.search(pattern, text)
-        if not found or (common and common.start() < found.start()):
-            continue  # "Common Stock with purchase rights" is still common stock.
-        if common and not JOIN.search(text[found.end():common.start()]):
+    hits = [(found, kind) for kind, pattern in RULES if (found := re.search(pattern, text))]
+    if common and hits and not ATTACHED.fullmatch(text[common.end():]):
+        # The first instrument named is the listing itself, if the words between show how the two are joined.
+        hits = [min(hits, key=lambda h: h[0].start())]
+        found = hits[0][0]
+        if found.start() < common.start():
+            joined = JOIN.search(text[found.end():common.start()])
+        else:
+            joined = re.fullmatch(r"\W*(?:purchase )?", text[common.end():found.start()])
+        if not joined:
             return "unknown", ""
-        return kind, f"Nasdaq name says '{found[0]}'"
+    elif common:
+        hits = [h for h in hits if h[0].start() < common.start()]
+        if hits:
+            return "unknown", ""
+    if hits:
+        return hits[0][1], f"Nasdaq name says '{hits[0][0][0]}'"
     if common and not DOUBT.search(text):
         return "common", "Nasdaq name says common stock. Property trust and foreign status not checked"
     return "unknown", ""
@@ -93,7 +109,10 @@ def build(nasdaq, other):
             kind, evidence = "preferred", "Nasdaq writes preferred share symbols with a $"
         elif kind in ("common", "unknown") and not SYMBOL.fullmatch(symbol):
             kind, evidence = "unknown", ""
-        listings.append(dict(id="SYMBOL-"+symbol, symbol=symbol, name=name, issuer=CLASS.sub("", name).strip() or symbol, sector="Not checked",
+        likely = kind
+        if kind == "common":
+            kind, evidence = "unknown", ""  # A name cannot prove it.
+        listings.append(dict(id="SYMBOL-"+symbol, symbol=symbol, name=name, likely=likely, checked=str(made_first.date()) if evidence else None, issuer=CLASS.sub("", name).strip() or symbol, sector="Not checked",
                              kind=kind, listed=None, evidence=evidence))
     seen = Counter(r["symbol"] for r in listings)
     if twice := sorted(s for s, n in seen.items() if n > 1):
@@ -101,47 +120,67 @@ def build(nasdaq, other):
     return listings, dict(created=min(made_first, made_second), tests=tests)
 
 
-def settle(listings, midas):
+def fresh(day, as_of):
+    """Evidence must be no more than about a quarter older than the stock list it is used with."""
+    return as_of is not None and -2 <= (as_of-day).days <= MAX_AGE  # New Zealand can be a day ahead of New York.
+
+
+def settle(listings, midas, as_of=None):
     """Check types against the SEC's quarterly list, which holds US common stocks and funds only.
 
-    It leaves out property trusts, foreign companies and depositary receipts. A missing ticker could also be a new or
-    renamed company, so absence alone never decides. It needs a warning sign in the name as well.
+    The file has tickers but no company names, so it cannot show that a ticker still belongs to the same company.
+    It counts as proof only when it is recent, one type throughout, and the ticker traded in it without a break to its
+    last day. Anything weaker, and any absence, leaves the type unknown. `likely` keeps the best guess for diagnostics.
     """
-    days = {d for seen in midas.values() for d in seen}
-    first, last = min(days), max(days)
-    period = f"{first} to {last}"
-    result = []
+    days = sorted({d for seen in midas.values() for d in seen})
+    period, recent, result = f"{days[0]} to {days[-1]}", fresh(days[-1], as_of), []
     for row in listings:
-        row = dict(row)
-        found = {kind for kind, _ in midas.get(row["symbol"], {}).values()}
-        if row["kind"] in ("common", "unknown", "foreign", "reit") and SYMBOL.fullmatch(row["symbol"]):
-            if found == {"Stock"} and row["kind"] in ("common", "unknown"):
-                row.update(kind="common", evidence=f"The SEC lists it as a US common stock, {period}")
+        row, guess = dict(row), row.get("likely", row["kind"])
+        seen = midas.get(row["symbol"], {})
+        found = {kind for kind, _ in seen.values()}
+        named = guess in ("foreign", "reit")  # Today's name says so. Only a contradiction matters.
+        if (guess in ("common", "unknown") or (named and found)) and SYMBOL.fullmatch(row["symbol"]):
+            unbroken = bool(seen) and sorted(seen) == days[bisect_left(days, min(seen)):]
+            proof = recent and unbroken and len(found) == 1
+            row.update(kind="unknown", evidence="", checked=None, likely="unknown")
+            if found == {"Stock"} and guess in ("common", "unknown"):
+                row["likely"] = "common"
+                if proof:
+                    row.update(kind="common", evidence=f"The SEC lists it as a US common stock, {period}", checked=str(days[-1]))
             elif found == {"ETF"}:
-                row.update(kind="fund", evidence=f"The SEC lists it as a fund, {period}")
-            elif found:
-                row.update(kind="unknown", evidence="")  # The two sources disagree.
-            elif row["kind"] == "unknown" and DOUBT.search(row["name"].lower()):
-                row.update(kind="other", evidence=f"Not among the SEC's US common stocks, {period}, and the name suggests a trust or foreign company")
-            elif row["kind"] == "common":
-                row.update(kind="unknown", evidence="")
+                row["likely"] = "fund"
+                if proof:
+                    row.update(kind="fund", evidence=f"The SEC lists it as a fund, {period}", checked=str(days[-1]))
+            elif not found and guess == "unknown" and DOUBT.search(row["name"].lower()):
+                row["likely"] = "other"  # Absent, and named like a trust or foreign company.
         result.append(row)
     return result
 
 
-def apply_notes(listings, notes):
-    """Types and first trading dates settled by a person. Each needs evidence."""
-    left = dict(notes)
-    result = []
-    for row in listings:
-        note = left.pop(row["symbol"], None)
-        if note is not None:
-            if set(note) != {"kind", "listed", "evidence"} or not isinstance(note["evidence"], str) or not note["evidence"].strip():
-                raise ValueError(f"The note for {row['symbol']} needs kind, listed and evidence")
-            if note["listed"]:
-                datetime.strptime(note["listed"], "%Y-%m-%d")
-            row = dict(row, **note)
-        result.append(row)
-    if left:
-        raise ValueError("Notes for symbols that are not listed · "+", ".join(sorted(left)[:5]))
-    return result
+def apply_notes(listings, notes, as_of=None):
+    """Types, identities and first trading dates settled by a person. Returns (listings, problems).
+
+    A note describes one company. If the ticker now belongs to another name, or the note is old, it is not used and the
+    type is unknown.
+    """
+    rows, problems = [dict(r) for r in listings], []
+    at = {r["symbol"]: r for r in rows}
+    for symbol, note in sorted(notes.items()):
+        if set(note) != NOTE or not all(isinstance(note[k], str) and note[k].strip() for k in ("kind", "evidence", "name", "checked")):
+            raise ValueError(f"The note for {symbol} needs {', '.join(sorted(NOTE))}")
+        checked = date.fromisoformat(note["checked"])
+        if note["listed"]:
+            date.fromisoformat(note["listed"])
+        row = at.get(symbol)
+        if row is None:
+            problems.append(f"{symbol} is no longer listed")
+            continue
+        if note["name"].lower() not in row["name"].lower():
+            problems.append(f"{symbol} now belongs to another name")
+        elif not fresh(checked, as_of):
+            problems.append(f"the note for {symbol} is out of date")
+        else:
+            row.update({k: note[k] for k in ("kind", "listed", "evidence", "checked")}, likely=note["kind"], id=note["id"] or row["id"])
+            continue
+        row.update(kind="unknown", evidence="", checked=None, likely="unknown")
+    return rows, problems

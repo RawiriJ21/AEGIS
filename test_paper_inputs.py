@@ -162,6 +162,13 @@ class Listings(Case):
         rows = self.market.listings()
         rows[0].update(kind="unknown", evidence="")
         pi.roster(self.doc(rows=rows), DEC, self.now)
+        # Old evidence or no stable identity makes the type unknown. The original list is not changed.
+        for change, kind in ((dict(checked="2026-09-20"), "unknown"), (dict(checked="2026-09-30"), "common"), (dict(checked=None), "unknown"),
+                             (dict(checked="2027-01-05"), "unknown"), (dict(id="SYMBOL-AAA"), "unknown"), (dict(id="AAA"), "unknown")):
+            doc = self.doc()
+            doc["rows"][0].update(change)
+            with self.subTest(change=change):
+                self.assertEqual((pi.roster(doc, DEC, self.now)[0]["kind"], doc["rows"][0]["kind"]), (kind, "common"))
         with self.assertRaisesRegex(ValueError, "window"):
             pi.roster(self.doc(), DEC, v1.schedule(DEC)["opening"])
 
