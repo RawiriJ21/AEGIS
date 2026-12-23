@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date, datetime
 import re
 
-from aegis import NY
+from aegis import NY, NZ
 
 MAX_AGE = 100  # Days.
 NOTE = {"kind", "listed", "evidence", "checked", "name", "id"}
@@ -121,8 +121,14 @@ def build(nasdaq, other):
 
 
 def fresh(day, as_of):
-    """Evidence must be no more than about a quarter older than the stock list it is used with."""
-    return as_of is not None and -2 <= (as_of-day).days <= MAX_AGE  # New Zealand can be a day ahead of New York.
+    """Evidence must be no more than about a quarter older than the stock list it is used with, and never from its future.
+
+    `as_of` is best given as the exact time the list was made. New Zealand can then be a calendar day ahead of New York.
+    """
+    if as_of is None:
+        return False
+    today, latest = (as_of.astimezone(NY).date(), as_of.astimezone(NZ).date()) if isinstance(as_of, datetime) else (as_of, as_of)
+    return day <= latest and (today-day).days <= MAX_AGE
 
 
 def settle(listings, midas, as_of=None):
@@ -160,8 +166,9 @@ def settle(listings, midas, as_of=None):
 def apply_notes(listings, notes, as_of=None):
     """Types, identities and first trading dates settled by a person. Returns (listings, problems).
 
-    A note describes one company. If the ticker now belongs to another name, or the note is old, it is not used and the
-    type is unknown.
+    A note describes one company. If the ticker now belongs to another name, the note is old, or the listing itself says
+    it is another type of security, the note is not used and the type is unknown. A company name cannot settle which of
+    its securities this is.
     """
     rows, problems = [dict(r) for r in listings], []
     at = {r["symbol"]: r for r in rows}
@@ -179,6 +186,8 @@ def apply_notes(listings, notes, as_of=None):
             problems.append(f"{symbol} now belongs to another name")
         elif not fresh(checked, as_of):
             problems.append(f"the note for {symbol} is out of date")
+        elif against := ({row["kind"]} | ({classify(row["name"], False)[0]}-{"common"}))-{"unknown", note["kind"]}:  # "Common" in a name is a guess.
+            problems.append(f"the note for {symbol} says {note['kind']}, but the listing says {', '.join(sorted(against))}")
         else:
             row.update({k: note[k] for k in ("kind", "listed", "evidence", "checked")}, likely=note["kind"], id=note["id"] or row["id"])
             continue

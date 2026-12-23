@@ -296,8 +296,11 @@ class Accounts(Case):
             self.assertEqual(got["books"]["momentum.unborrowed"]["holdings"][key], unit)
         self.assertTrue(any("two rebalances running" in x for x in p.report(self.h)["warnings"]))
         self.h.append(p.miss(self.h, APR, "", v1.schedule(APR)["ready"]))
+        before = self.h[-2]["books"]["momentum.unborrowed"]["value"]
+        with self.assertRaisesRegex(ValueError, "Write a review first"):
+            self.decide(MAY, gone(MAY))
+        self.h.append(p.review(self.h, key, "Merged. The new shares have not traded yet", "Invented merger notice", v1.schedule(MAY)["ready"]))
         self.decide(MAY, gone(MAY))
-        before = self.h[-3]["books"]["momentum.unborrowed"]["value"]
         got = self.execute(MAY, {k: 10_000_000 for k in self.needed()-{key}} | {"NEWCO": 30_000_000}, deal)
         # Half a share at 30 plus 1 in cash, from 10.
         self.assertAlmostEqual(got["books"]["momentum.unborrowed"]["before"], before+unit*(1.6-1))

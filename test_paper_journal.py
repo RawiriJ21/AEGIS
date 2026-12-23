@@ -214,7 +214,7 @@ class Trail(Case):
         mark = past[1]["marks"][key]
         event = dict(kind="rebalance", day=str(JAN))
         flat = dict(raw=[mark, mark], split=[mark, mark], all=[mark, mark])
-        good = dict(prices={key: flat}, events={}, revised={})
+        good = dict(prices={key: flat}, events={}, revised={}, renamed={})
         pj.check_audit(past, event, dict(opens={key: mark}, actions={}), good)
         for data, bad in ((dict(opens={key: mark+1}, actions={}), good), (dict(opens={key: mark}, actions={key: {}}), good),
                           (dict(opens={key: mark}, actions={}), dict(good, revised={key: {}})),

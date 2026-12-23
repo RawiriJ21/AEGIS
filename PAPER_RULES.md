@@ -81,11 +81,13 @@ experiment ID, a pass mark set first and unseen dates.
 | Dividend or spin-off | Hold it as cash from its date and reinvest at the next rebalance. Needs a dated record that agrees with the provider's adjusted prices |
 | Provider shows a split or payout with no dated record | Stop. Find the record within the five sessions, or log a miss |
 | Held stock has no opening price | Carry it at its last real price, with that date, age and weight shown. Do not trade it. Also show both books and the gap between them if it is worth nothing |
-| Carried for more than 60 days | Warn, and write a review note before the next decision |
+| Carried for more than 60 days at the latest scheduled rebalance | The next decision is **blocked** until a written review is saved. It counts for one decision and changes no value |
+| The same payout recorded twice | Refused. One event a day for each share, and equal payouts must be at least 10 sessions apart |
+| Two securities pointing to one ticker | Refused until the old holder has a dated rename or event |
 | New pick has no opening price | Its 1% waits in cash. No replacement |
 | More than five names unpriced, or more than 5% of either book | Treat it as a data fault. Withhold both books |
 | Any stock with missing data that could reach the 500 | Do not rank until it is settled |
-| Full-day halt | With evidence, or a provider record of no volume, it counts as a day of zero volume, not as missing |
+| Full-day halt | With a written notice, or a provider record of no volume, it counts as a day of zero volume, not as missing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
 | Deadline missed | Log it and carry the holdings. Never backfill |
 | Ranking needs an April 2026 price | Skip the month. Known in advance for 30 April 2027 |
@@ -132,7 +134,7 @@ The formula, the 500, the 100, equal weights, monthly timing and costs are uncha
 | 4 | A spin-off is valued as cash on its date | The new shares may not trade yet. A simplification | Not stated |
 | 5 | An unpriced merger partner keeps the last real price and date | The date used to move forward without a new price | Date was reset |
 | 6 | At most 5% of either book may be unpriced, as well as five names | Five names can be more than 5% once prices move | Five names only |
-| 7 | Holdings carried over 60 days need a review note | A halt can hide a total loss | Warned after two rebalances |
+| 7 | Holdings carried over 60 days block the next decision until reviewed | A halt can hide a total loss | Warned after two rebalances |
 | 8 | A type needs evidence from the last 100 days and a company ID | Symbols get reused | A name was enough |
 
 The 5%, 60 days and 100 days are judgement calls, not results from data. They should be agreed before the first decision.
