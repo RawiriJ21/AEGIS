@@ -178,6 +178,11 @@ class Made(Tries):
                               ours=change(lambda d: d.update(fault=rules.OURS)), prices=change(lambda d: d.update(missing=True)), ended=change(lambda d: d.update(finished=START.isoformat()))).items():
             with self.subTest(name=name), self.assertRaises(ValueError):
                 pj.check_audit(past, event, None, bad)
+        late = change(lambda d: (d["asked"][-1].__setitem__(5, END.isoformat()), d.update(finished=END.isoformat())))
+        with self.assertRaisesRegex(ValueError, "do not follow"):      # Also when it was saved late enough.
+            pi.replay(FIRST, past, late)
+        with self.assertRaisesRegex(ValueError, "do not follow"):
+            pi.replay(FIRST, past, asked(-1, 6, "fine"))
         for bad in (dict(event, requests=5), dict(event, error="FeedError: HTTP 401"), dict(event, cause=rules.OURS), dict(event, cause=rules.MISSING), dict(event, started=END.isoformat())):
             with self.subTest(bad=bad["error"]), self.assertRaises(ValueError):
                 pj.check_audit(past, bad, None, audit)
@@ -190,6 +195,10 @@ class Made(Tries):
             notes = self.j._sent(db)
         check = lambda audit, key=record["try"]: pj.check_try(past, notes, record["event"], key, audit, self.now)
         check(audit)
+        note = notes[record["try"]]
+        for change in (dict(day=str(SECOND)), dict(decision="0"*64), dict(started=END.isoformat()), dict(first=audit["asked"][2][:-1])):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "never started"):
+                pj.check_try(past, {record["try"]: dict(note, **change)}, record["event"], record["try"], audit, self.now)
         for bad, key, text in ((audit, None, "noted before its first request"), (dict(audit, asked=audit["asked"][:-1]), record["try"], "before every request was answered"), (dict(audit, fetches=audit["fetches"][:2], asked=[a for a in audit["asked"] if a[0] != "all"]), record["try"], "before every request was answered")):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, text):
                 check(bad, key)
@@ -202,6 +211,11 @@ class Made(Tries):
         audit, past = self.j.audit(self.j.records()[-1]["digest"]), self.j.history()[:3]
         self.assertEqual([f[0] for f in audit["fetches"]], ["raw", "split", "all"]*2)
         self.assertEqual(pi.replay(SECOND, past, audit), ([], True))
+        other = copy.deepcopy(audit)
+        for f in other["fetches"][3:]:
+            f[3][5] += "A"                                             # Same size, order and first name, but not a holding.
+        with self.assertRaisesRegex(ValueError, "do not follow"):
+            pi.replay(SECOND, past, other)
         for n, f in enumerate((lambda f: f[3].pop(), lambda f: f.__setitem__(1, "2027-01-05"), lambda f: f.__setitem__(0, "all"), lambda f: f[3].reverse(), lambda f: f[3].append("ZZZ"))):
             bad = copy.deepcopy(audit)
             f(bad["fetches"][3])
@@ -309,6 +323,7 @@ class Venues(unittest.TestCase):
         return said
 
     def test_only_known_exchange_codes_count(self):
+        self.assertEqual(sorted(sl.VENUES), ["ARCX", "BATS", "XASE", "XNAS", "XNYS"])
         for code in sl.VENUES:
             self.assertEqual(self.why(code), "", code)
         for code in ("NOT-AN-EXCHANGE", "NYSE", "Nasdaq", "xnys", "XNY", "XLON", "XTSE", "OTCM", "XOTC", "None"):
@@ -339,6 +354,10 @@ class Restated(unittest.TestCase):
                                 pi.compose("A", items(*refs), self.DAYS["A"], self.OPENING)
                     got = pi.compose("A", items("D-1", "D-2") if cash in same else items(), self.DAYS["A"], self.OPENING)
                     self.assertEqual(got["cash"], round(1_000_000+cash*v1.Fraction(*ratio)))
+
+    def test_rounding_goes_to_whole_cents_and_no_further(self):
+        for cash, amount, same in ((333_333, v1.Fraction(1_000_000, 3), True), (330_000, v1.Fraction(1_000_000, 3), True), (300_000, v1.Fraction(1_000_000, 3), False), (1_000_000, v1.Fraction(4_000_000, 3), False)):
+            self.assertEqual(pi.restated(cash, amount), same, cash)
 
     def test_a_merger_does_not_make_it_a_new_payout(self):
         def both(ratio, cash, *splits, ex="2027-02-15", refs=(None, None)):

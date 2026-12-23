@@ -537,14 +537,14 @@ def replay(day, history, audit):
             raise bad
 
     def follow(line, group):
-        """False once the list ends. Only the very last request may be unfinished."""
+        """False once the list ends or a request failed. Nothing may come after that, which is checked below."""
         nonlocal at
         for _ in range(PAGES):
             if at == len(asked):
                 return False
             *said, _, answer = asked[at]
             at += 1
-            if said != [*line, len(group), group[0]] or answer not in (MORE, DONE, REFUSED, FAILED) or answer == FAILED and at != len(asked):
+            if said != [*line, len(group), group[0]] or answer not in (MORE, DONE, REFUSED, FAILED):
                 raise bad
             if answer == REFUSED:
                 if len(group) == 1:
