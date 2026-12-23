@@ -47,6 +47,15 @@ python -B market.py scan --source ibm-demo --details
 
 Data sources can change, lag or rate-limit requests. Compare data from the same source and session. Different sources may count different trades. To verify the setup, compare closing price and volume from a detail row with the corresponding source record. Record mismatches before relying on results.
 
+## Paper trading rules
+
+[PAPER_RULES.md](PAPER_RULES.md) sets out the monthly momentum formula, the evidence behind it and what happens when
+something goes wrong. It is a draft that uses invented prices. It places no orders.
+
+```bash
+.venv/bin/python -B paper_rules.py --demo
+```
+
 ## Optional Alpaca paper account check
 
 Use [Alpaca paper trading](https://docs.alpaca.markets/us/docs/paper-trading) for a separate IEX daily snapshot.
