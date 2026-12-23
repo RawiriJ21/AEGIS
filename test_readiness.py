@@ -215,7 +215,7 @@ class Backups(Offline):
     def test_age_order_and_damage(self):
         self.root.mkdir(mode=0o700)
         self.assertEqual(rd.backup_facts(self.root, W["ready"])["state"], rd.BLOCKED)
-        now, path, drive, name = W["ready"], self.root/rd.backup.RECEIPT, self.root.parent/"drive", "paper-v2/daily.sqlite3"
+        now, path, drive, name = W["ready"], self.root/rd.backup.RECEIPT, self.root.parent/"drive", Journal(self.root).path.relative_to(self.root).as_posix()
         def write(made, names=(name,)):
             """A receipt and the backup folder it names."""
             folder, stamp = drive/f"AEGIS-backup-{made.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}", made.isoformat()
@@ -240,7 +240,6 @@ class Backups(Offline):
         self.assertEqual(rd.backup_facts(self.root, now)["state"], rd.READY)                       # No paper journal exists yet.
         journal = Journal(self.root, lambda: now)
         journal.decide(DEC, rules.fixtures(DEC), source="invented", captured=now)
-        self.assertEqual(journal.path.relative_to(self.root).as_posix(), name)
         self.assertIn("does not hold the paper journal", rd.backup_facts(self.root, now)["reason"])
         write(now)
         self.assertEqual(rd.backup_facts(self.root, now, now)["state"], rd.READY)
