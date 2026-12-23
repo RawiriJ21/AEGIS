@@ -29,7 +29,9 @@ TICK = Fraction(100)  # Allow for prices rounded to USD 0.0001.
 PAGES, PAUSE = 60, 0.35
 REFUSALS = 25  # More than this suggests a fault in the request, not odd symbols.
 ROSTER = {"id", "symbol", "issuer", "sector", "kind", "listed", "evidence", "checked"}
-REPEAT = 10  # Sessions. Two equal payouts closer than this are one payout recorded twice.
+REPEAT = 10  # Sessions. Two equal payouts closer than this are one payout recorded twice, unless each has its own reference.
+NOTICE = {"kind", "source", "published"}
+NO_TRADING = ("full-day halt", "no trading")  # A halt for part of a day proves nothing about the rest of it.
 
 
 class Request(NamedTuple):
@@ -185,7 +187,7 @@ class Alpaca:
 
 def proven(row, captured):
     """The type, or unknown if its evidence is old, missing or from after the list was made, or if a common stock is known only by its symbol."""
-    recent = bool(row["checked"]) and stock_list.fresh(date.fromisoformat(row["checked"]), captured)
+    recent = bool(row["checked"]) and stock_list.fresh(stock_list.moment(row["checked"]), captured)
     nameless = row["kind"] == "common" and row["id"] in (row["symbol"], "SYMBOL-"+row["symbol"])
     return "unknown" if not recent or nameless else row["kind"]
 
@@ -213,12 +215,35 @@ def roster(doc, day, now):
     return [dict(row, kind=proven(row, captured)) for row in doc["rows"]]
 
 
+def notice(item, clock):
+    """Proof that a stock did not trade for a whole session, and that it was public when the inputs were captured. `clock` gives that time."""
+    if not isinstance(item, dict) or set(item) != NOTICE or item["kind"] not in NO_TRADING or not isinstance(item["source"], str) or not item["source"].strip():
+        raise ValueError(f"A halt needs {', '.join(sorted(NOTICE))}, and its kind must be {' or '.join(NO_TRADING)}")
+    published = stock_list.moment(item["published"]) if isinstance(item["published"], str) else None
+    if not isinstance(published, v1.datetime) or published > v1.check_time(clock()):
+        raise ValueError("A halt notice needs the exact time it was published, before the inputs were captured")
+
+
+def unchecked(days, opens, actions):
+    """{holding: reason} for each holding whose old and new prices could not be compared. No other gap is allowed."""
+    gone = {k: a["into"] for k, a in actions.items() if a["into"] != k}
+    return {k: "ended for cash" if k in gone and gone[k] is None else f"became {gone[k]}" if k in gone else "no opening price"
+            for k in days if k in gone or k not in opens}
+
+
 def ranking_rows(day, listings, reader, plan=None, halts=None):
     """Join the stock list and prices into the exact rows `paper_rules.decide` freezes.
 
-    `halts` is {symbol: {session: evidence}} for full-day halts the provider leaves out.
+    `halts` is {symbol: {session: notice}} for whole sessions without trading that the provider leaves out. See `notice`.
     """
     raw_plan, start, end = plan or ranking_plan(day)
+    if odd := sorted(set(halts or {})-{r["symbol"] for r in listings}):
+        raise ValueError("Halts for symbols that are not listed · "+", ".join(odd[:5]))
+    for s, found in (halts or {}).items():  # Before anything is fetched.
+        if not isinstance(found, dict) or not found:
+            raise ValueError(f"The halt recorded for {s} has no sessions")
+        for item in found.values():
+            notice(item, lambda: reader.clock())
     wanted = {r["symbol"] for r in listings if r["kind"] in ("common", "unknown")}
     raw = reader.fetch(raw_plan, wanted)
     # Nothing more is needed for a stock with no prices, or one already excluded for closing below $5.
@@ -227,12 +252,10 @@ def ranking_rows(day, listings, reader, plan=None, halts=None):
     rows, idle = [], {}
     for name, d in reader.idle:
         idle.setdefault(name, []).append((name, d))
-    if odd := sorted(set(halts or {})-{r["symbol"] for r in listings}):
-        raise ValueError("Halts for symbols that are not listed · "+", ".join(odd[:5]))
     for s, found in (halts or {}).items():
-        for d, evidence in found.items():
-            if not isinstance(evidence, str) or date.fromisoformat(d) in raw.get(s, {}) or not raw_plan.first <= date.fromisoformat(d) <= raw_plan.last or not evidence.strip():
-                raise ValueError(f"The halt recorded for {s} on {d} has no evidence, is outside the window, or the provider shows trading")
+        for d in found:
+            if date.fromisoformat(d) not in DAY_SET or date.fromisoformat(d) in raw.get(s, {}) or not raw_plan.first <= date.fromisoformat(d) <= raw_plan.last:
+                raise ValueError(f"The halt recorded for {s} on {d} is outside the window, or the provider shows trading")
             idle.setdefault(s, []).append((s, date.fromisoformat(d)))
     for item in listings:
         s = item["symbol"]
@@ -256,21 +279,33 @@ def compose(key, events, after, until):
 
     `cash` is USD millionths per share held just before that event. A spin-off gives `ratio` shares of the new company
     `into` for each share held, plus any cash actually paid for fractions. Its shares are never treated as cash.
+
+    A dividend may carry `ref`, the reference its source gives that one payout. Two payouts on one day, or two equal
+    payouts close together, are only accepted when both have a reference and separate evidence. Otherwise they may be
+    one payout recorded twice, and a person must decide.
     """
-    shares, cash, into, seen, spun = Fraction(1), Fraction(0), key, {}, {}
-    for e in sorted(events, key=lambda e: e["ex"]):
-        if set(e) != EVENT or e["kind"] not in EVENTS or not isinstance(e["evidence"], str) or not e["evidence"].strip():
+    shares, cash, into, seen, spun, refs = Fraction(1), Fraction(0), key, {}, {}, {}
+    for e in sorted(events, key=lambda e: (e["ex"], str(e.get("ref", "")))):
+        if set(e)-{"ref"} != EVENT or e["kind"] not in EVENTS or not isinstance(e["evidence"], str) or not e["evidence"].strip():
             raise ValueError(f"An event for {key} needs {', '.join(sorted(EVENT))}")
         day, kind = date.fromisoformat(e["ex"]), e["kind"]
         if not after < day <= until or day not in DAY_SET:
             raise ValueError(f"The {kind} for {key} is not dated between its last price and this open")
         if into != key:
             raise ValueError(f"{key} has an event after its shares were replaced")
-        if day in seen:
-            raise ValueError(f"{key} has two events on {day}. Record one combined event, so nothing is counted twice")
-        if kind == "dividend" and any(e["cash"] == paid and DAYS.index(day)-DAYS.index(d) < REPEAT for d, paid in seen.items() if paid):
+        if "ref" in e:
+            if kind != "dividend" or not isinstance(e["ref"], str) or not e["ref"].strip():
+                raise ValueError(f"Only a dividend can carry a reference, and it cannot be blank · {key}")
+            if e["ref"] in refs:
+                same = refs[e["ref"]] == {k: e[k] for k in ("ex", "cash")}
+                raise ValueError(f"{key} has the payout {e['ref']} {'twice' if same else 'in two versions that disagree'}")
+            refs[e["ref"]] = {k: e[k] for k in ("ex", "cash")}
+        distinct = lambda other: "ref" in e and "ref" in other and e["evidence"].strip() != other["evidence"].strip()
+        if any(not distinct(old) for old in seen.get(day, ())):
+            raise ValueError(f"{key} has two events on {day}. One may be recorded twice. Combine them, or give each dividend its own reference and evidence")
+        if kind == "dividend" and any(e["cash"] == old["cash"] and DAYS.index(day)-DAYS.index(d) < REPEAT and not distinct(old) for d, group in seen.items() for old in group):
             raise ValueError(f"{key} has the same payout twice within {REPEAT} sessions. Check whether it was recorded twice")
-        seen[day] = e["cash"]
+        seen.setdefault(day, []).append(e)
         top, bottom = e["ratio"]
         if type(top) is not int or type(bottom) is not int or bottom < 1 or type(e["cash"]) is not int or e["cash"] < 0:
             raise ValueError(f"Invalid ratio or cash for {key}")
@@ -292,7 +327,7 @@ def compose(key, events, after, until):
         raise ValueError(f"{key} was replaced by a company it also spun off. Record one combined event")
     return dict({"spun": {k: [r.numerator, r.denominator] for k, r in spun.items()}} if spun else {},
                 into=into, ratio=[shares.numerator, shares.denominator], cash=round(cash),
-                evidence=" · ".join(f"{e['ex']} {e['kind']}: {e['evidence']}" for e in sorted(events, key=lambda e: e["ex"])))
+                evidence=" · ".join(f"{e['ex']} {e['kind']}{' '+e['ref'] if 'ref' in e else ''}: {e['evidence']}" for e in sorted(events, key=lambda e: (e["ex"], str(e.get("ref", ""))))))
 
 
 def _explained(key, action, p, opens):
@@ -383,7 +418,7 @@ def opening_rows(day, history, reader, events=None, renamed=None):
             if prices[k]["raw"][0] != last[0]["marks"][k]:
                 revised[k] = dict(session=str(past), frozen=last[0]["marks"][k], now=prices[k]["raw"][0])
     actions = actions_from(prices, events, days, opening, opens)
-    return opens, actions, dict(prices=prices, events=events, renamed=dict(renamed or {}), revised=revised)
+    return opens, actions, dict(prices=prices, events=events, renamed=dict(renamed or {}), revised=revised, unchecked=unchecked(days, opens, actions))
 
 
 def main(argv=None):
