@@ -272,6 +272,32 @@ parked. A pass would still require independent data. The signal-year table
 shows concentration. Use `--format json` for the dates, scores, selections,
 exclusion reasons and per-name results of scored comparisons.
 
+## Keep a journal of your own trades and skips
+
+Log the decision and your reason **before** you trade, then add the result. AEGIS measures your own choices
+with the same rules as its strategies. It places no orders and stores the journal privately on this Mac.
+
+```bash
+.venv/bin/python -B trade_journal.py start --longest-hold 10
+.venv/bin/python -B trade_journal.py enter AAPL --side long --reason "Why I am taking it"
+.venv/bin/python -B trade_journal.py skip MSFT --side long --reason "Why I am passing"
+.venv/bin/python -B trade_journal.py list
+.venv/bin/python -B trade_journal.py report
+```
+
+When a trade closes, copy its ID from the list. Times are New Zealand time.
+
+```bash
+.venv/bin/python -B trade_journal.py result ID --entry 100 --exit 102 --entered "2026-12-24 03:45" --exited "2026-12-24 05:00" --shares 10 --fees-usd 2
+```
+
+- Use `result` on a skip too, with the prices you would have had. That shows what skipping saved or cost.
+- Use `no-entry` if the order never filled, and `unknown` if you cannot establish the result.
+- The computer's clock dates each decision. Add `--late "TIME"` if you forgot. Late entries are kept apart,
+  because hindsight can creep in.
+- Saved records cannot be changed. An edited or missing record is noticed the next time the journal is read.
+- Pick the longest hold carefully. It is fixed, and a trade held longer withholds the 95% range.
+
 ## 0.7.2 — Do tech and other picks differ on the same dates and sides?
 
 ```bash
