@@ -70,6 +70,25 @@ class Own(JournalCase):
         self.finish(self.add(), "100", "101", shares="10")
         self.assertEqual({e["day"] for _, e in self.book()[0].events if e["kind"] == "order"}, {"2025-03-03"})
 
+    def test_a_split_during_a_trade_withholds_the_result(self):
+        self.begin()
+        older = self.add(symbol="ZZZ")                                       # Still open for now.
+        self.finish(self.add(), "100", "10", days=1, shares="50")
+        log, _ = bt.events(self.journal.records(), MONEY)
+        calc = bt.check(log)
+        self.assertEqual(bt.result(calc), {"own": None, "own · logged late": 0})
+        asked, = bt.questions(calc)
+        sale, = (e["id"] for e in log if e.get("side") == "sell")
+        self.assertIn("went from 100.00 to 10.00", asked)
+        self.assertIn(sale, asked)
+        self.finish(older, "20", "21", days=2, shares="5")                   # Closing an older trade does not change the ID.
+        log, _ = bt.events(self.journal.records(), MONEY)
+        security = next(e["security"] for e in log if e["id"] == sale)
+        day = max(e["day"] for e in log)
+        log.append(dict(id="checked", kind="confirm", day=day, recorded=day, evidence="invented", security=security, of=sale))
+        calc = bt.check(log)
+        self.assertEqual((bt.result(calc)["own"], bt.questions(calc)), (-4495, []))
+
     def test_awkward_amounts_stop(self):
         self.begin()
         self.finish(self.add(), "100", "101", shares="10", fees_usd="1.005")

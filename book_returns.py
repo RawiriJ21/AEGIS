@@ -146,6 +146,8 @@ def terminal(calc, name):
     if got["total"] is not None:
         yield "Before costs", f"{_pct(before)} · costs took {float(before-got['total'])*100:.2f} points · USD {float(last['fees']+last['funding']):,.2f}"
     yield "Money result", f"USD {float(last['equity']-last['deposits']):+,.2f}"+("" if last["complete"] else " · provisional")
+    for d in last["doubts"]:
+        yield "Check this price", f"{d['security']} went from {float(d['before']):,.2f} to {float(d['after']):,.2f} on {d['day']} with no event. Confirm {d['id']} or add the split"
     yield "Worst fall", _pct(worst["worst"]) if worst["worst"] is not None else f"Withheld · {worst['missing']} day{'' if worst['missing'] == 1 else 's'} without real prices. At least {_pct(worst['at_least'])}"
     if worst["underwater"]:
         yield "Fall dates", f"{worst['peak'] or 'the start'} to {worst['low']} · "+(f"recovered {worst['back']}" if worst["back"] else "not recovered")

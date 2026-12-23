@@ -53,6 +53,7 @@ def reconcile(books, reported):
     if found:
         return "blocked", found
     stale = [f"{name} · {s} · last real price {h['dated']}" for name, b in sorted(books.items()) for s, h in b["holdings"].items() if h["provisional"]]
+    stale += [f"{name} · {d['security']} · unexplained price move on {d['day']}" for name, b in sorted(books.items()) for d in b["doubts"]]
     return ("provisional", stale) if stale else ("reconciled", [])
 
 

@@ -58,6 +58,7 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 | No price today | Carry the last real price with its date, on a separate **provisional** line, with a zero-value case. The day is left out of statistics, so a stale price never becomes a 0% return |
 | Two company events for one share on one day | Refused. Their order would change who is paid, and the record does not say what it was. Two dividends are the exception, because their order does not matter. Both count only with separate references and separate evidence |
 | Equal dividends within ten sessions | Refused unless both have a reference and separate evidence. They may be one payout recorded twice |
+| A price 40% down or 70% up with no event to explain it | Provisional, and the share is named, until someone confirms that price or adds the missing event. The days are left out. This also holds after the shares are sold. The limits are a judgement call. A 3 for 2 split or a missed dividend can still slip through |
 | Return before costs | Each period's own fees and funding are added back. It is the return on the money actually invested, not what a free account would have earned |
 | Missed rebalance | Holdings carry on. The holding period gets longer. It is one result, not two |
 | Shorts | Out of scope until borrow costs have a dated source |

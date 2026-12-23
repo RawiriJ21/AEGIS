@@ -27,7 +27,7 @@ def events(records, money):
     used = set()
 
     def put(kind, day, key, **more):
-        log.append(dict(id=f"own-{len(log):05}-{key}", kind=kind, day=str(day), recorded=str(day), evidence="trade journal", **more))
+        log.append(dict(id=f"own-{key}", kind=kind, day=str(day), recorded=str(day), evidence="trade journal", **more))
 
     rows = Journal.ledger(records).rows()
     for row in rows:
@@ -50,7 +50,7 @@ def events(records, money):
         for side, field, when, fee in (("buy", "entry", "entered", halves[0]), ("sell", "exit", "exited", halves[1])):
             at = datetime.fromisoformat(o[when])
             day = at.astimezone(NY).date()
-            put("order", day, row["id"][:12], strategy=name, security=d["security_id"], side=side, shares=[n.numerator, n.denominator], price=_micros(o[field], field),
+            put("order", day, f"{row['id']}-{side}", strategy=name, security=d["security_id"], side=side, shares=[n.numerator, n.denominator], price=_micros(o[field], field),
                 fee=fee, decided=at.isoformat(), settles=str(DAYS[DAYS.index(day)+1]), outcome=FILLED)
     first = min((e["day"] for e in log), default=None)
     for on_time, name in NAMES.items():
@@ -58,9 +58,9 @@ def events(records, money):
         if name not in used and not given:
             continue
         start = min([str(day) for day, _ in given]+([first] if first else []))
-        put("open", start, "account", strategy=name, reuse_proceeds=False)
-        for day, cents in given:
-            put("deposit" if cents > 0 else "withdrawal", day, "money", strategy=name, amount=abs(cents))
+        put("open", start, f"{on_time}-account", strategy=name, reuse_proceeds=False)
+        for n, (day, cents) in enumerate(given):
+            put("deposit" if cents > 0 else "withdrawal", day, f"{on_time}-money-{n}", strategy=name, amount=abs(cents))
     return sorted(log, key=lambda e: e["recorded"]), left
 
 
@@ -75,6 +75,13 @@ def check(log):
 
 
 def result(calc):
-    """Realised result after fees for each of your own books, in USD."""
+    """Realised result after fees for each of your own books, in USD. None while a price move in it is unexplained."""
     last = calc.days[max(calc.days)] if calc.days else {}
-    return {n: last[n]["realised"]-last[n]["fees"] for n in NAMES.values() if n in last}
+    return {n: None if last[n]["doubts"] else last[n]["realised"]-last[n]["fees"] for n in NAMES.values() if n in last}
+
+
+def questions(calc):
+    """What to check before a withheld result can be shown. A split during a trade looks the same as a crash."""
+    last = calc.days[max(calc.days)] if calc.days else {}
+    return [f"{n} · {d['security']} went from {float(d['before']):,.2f} to {float(d['after']):,.2f} by {d['day']}. Was there a split? Confirm {d['id']} if the price is right"
+            for n in NAMES.values() if n in last for d in last[n]["doubts"]]
