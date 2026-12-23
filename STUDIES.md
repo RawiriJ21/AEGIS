@@ -1,0 +1,47 @@
+# Every study AEGIS has run
+
+One row per question, so a parked idea is not retested by accident. Update this file in the same pull
+request as any new study, before its result is known. Checked against the README and pull requests on
+23 December 2026.
+
+**Status words:** `passed` met a mark set in advance. `failed` missed it. `parked` was stopped and needs a new
+reason to reopen. `exploratory` had no mark set in advance, so it proves nothing either way. `paused` is
+unfinished. `audit` tested the software or data, not a strategy.
+
+| ID | Question | Data | Versions | Status | Result |
+| --- | --- | --- | ---: | --- | --- |
+| S01 | Do swing pullbacks and retests make money? | Hand-picked stocks, 2022-24, then 2025 | 3 entry rules, 2 sides | exploratory | On an invented USD 10,000, 2025 ended at 10,301 long and 9,919 short. 84 closed trades in all. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S02 | Which of five intraday entries works best? | A few hand-picked stocks, late 2025 | 5 entry rules | exploratory | Figures not recorded in Git. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S03 | Do other entries and exits help? | Same stocks, Nov-Dec 2025 | 4 more rules | exploratory | Figures not recorded in Git. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S04 | Does skipping quiet breaks help? | 36 sessions, Nov-Dec 2025 | 1 | exploratory | Unfiltered: 42 candidates, 12 trades for +3.547R in the first 20 sessions, then 2 for -0.513R in the last 16. The filter skipped two winners worth 2.415R and avoided no losses. It skipped neither later trade. See note. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S05 | Does a tighter stop help the 30-minute exit? | Same 36 sessions | 1 | exploratory | On the 53 trades from S06, 12 stops tightened and the net change was 0.000R, also at doubled costs. No figure is recorded for the 36 sessions alone. See note. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S06 | Does the breakout travel to other stocks and dates? | 24 stocks, 60 sessions in 2023, 2024 and 2025 | 1 rule, 4 views | exploratory | 159 candidates: 56 no entry, 50 unknown, 53 trades. +0.193R in total, mean +0.004R, or -0.043R at doubled costs. Without PLTR -2.426R in total. See note. April 2026 is held in reserve, unopened. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S07 | Do related stocks converge? | 6 pairs, 2021-25 | 2 fits | exploratory | Eligible pairs clustered in rising markets. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) |
+| S08 | Do falling-market breakdown shorts beat the market and the stock list? | 12 hand-picked stocks, 2021-25 | 1 | failed | At doubled costs the hedged result was -6.18 bp. At normal costs its range ran from -116 to +176 bp. [#11](https://github.com/RawiriJ21/AEGIS/pull/11) |
+| S09 | Does prior strength help choose between signals? | Same 12 stocks | 1 | parked | Seven blocks against a minimum of eight. 14 of 16 dates were in 2022. [#12](https://github.com/RawiriJ21/AEGIS/pull/12) |
+| S10 | How much does S09 lean on one year or stock? | Same results | 0 | parked | Rawiri ran it once at `5400fc6`. In falling markets, the gap between the strongest longs and all longs went from +68.95 bp to -167.17 bp without 2022, and to -31.12 bp without XOM. It leaned on one year and one stock. [#13](https://github.com/RawiriJ21/AEGIS/pull/13) |
+| S11 | Why does tech have more unknown trades? | S06 discovery dates | 0 | audit | 49 of 50 unknowns had different daily and first-minute opens. Mostly a Nasdaq pattern. [#14](https://github.com/RawiriJ21/AEGIS/pull/14) |
+| S12 | Can Alpaca supply stocks that no longer trade? | Six delisted names, 2016-25 | 2 probes | paused | Bars exist, but its inactive list misses five of six names. [#19](https://github.com/RawiriJ21/AEGIS/pull/19) |
+| S13 | Can SEC files rebuild a past stock list? | One quarter of 2023 | 0 | paused | 89.9% of stocks identified. Six of the busiest 500 were not. [#18](https://github.com/RawiriJ21/AEGIS/pull/18) |
+| S14 | Has momentum beaten the US market? | Published portfolios, 1927-2025 | 1 | passed | +6.46% a year before costs, range +4.09% to +8.84%. Since 2000 it is +2.21%, range -2.33% to +6.75%. [#20](https://github.com/RawiriJ21/AEGIS/pull/20) |
+| S15 | Is the breakout engine correct? | Generated prices | 0 | audit | Arithmetic is right, with five discrepancies. No edge on random prices. Breakouts stay parked. Fixes are proposed in [#25](https://github.com/RawiriJ21/AEGIS/pull/25), and nothing is built. [#22](https://github.com/RawiriJ21/AEGIS/pull/22) |
+| S16 | Does monthly momentum work going forward? | Prices that do not exist yet | 1 | paused | Rehearsed with made-up prices only. Not activated and not approved. The rules are now draft 4: [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#61](https://github.com/RawiriJ21/AEGIS/pull/61) |
+
+## What this adds up to
+
+- **One study in 16 passed a mark set in advance.** It is a published result about broad portfolios, before
+  costs. It is not evidence about any AEGIS trade list.
+- Versions counts the rule variants looked at. With about 20 looked at, roughly one would clear a
+  1-in-20 bar by luck alone, even if none worked.
+- **Note on S04 to S06.** These figures come from section 4 of Rawiri's 0.7.3 handoff, copied from his Terminal
+  output on 22 December 2026. Nobody else has reproduced them.
+- The software work of 22 and 23 December, #26 to #62, added no study and no result about any strategy.
+- No figures were found for S02 or S03. They can be replayed offline from saved data. That needs its own request, and
+  would not turn them into fresh evidence.
+
+## Before adding a study
+
+1. Give it a new ID, the question and the pass mark, and commit that first.
+2. Run `feasibility.py`. If the data cannot find a realistic edge, do not run the study.
+3. Record the result even when it fails, and count every version tried.
+4. Never reopen a `failed` or `parked` row. Start a new one with a new reason and unseen dates.

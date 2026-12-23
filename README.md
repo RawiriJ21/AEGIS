@@ -457,6 +457,11 @@ Hand-picked surviving tickers and previously inspected dates limit inference.
 These figures describe individual simulations. A portfolio test and fresh
 unseen data are still needed before drawing conclusions about resilience.
 
+### What has already been tested?
+
+[STUDIES.md](STUDIES.md) lists every study, how many versions were tried and how each one ended. Check it before
+starting a new study, and add the new one before its result is known.
+
 ## 0.6.16 — How does the ranking compare on the same dates and sides?
 
 ```bash
