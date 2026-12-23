@@ -73,7 +73,8 @@ The strategy books are in USD. Currency is a separate step for the NZD account, 
 **How terms are followed.** A merger, takeover or spin-off turns one old share into cash and shares. All of it is followed through every later
 split, dividend, merger and spin-off, in any order, until each part has a real price. Then the total is compared with the old price. The question
 names the company event and the old share, and reaches only the strategies that held that share. So two companies that become one are judged apart.
-A confirmation covers what was on record when it was given. If a price or an event behind it is corrected later, it is asked again.
+A confirmation covers exactly the prices and events the comparison was made of when it was given, also for a plain price after a split or
+dividend. If one of them is corrected, added or moved to another day or share later, it is asked again. An unrelated event changes nothing.
 
 **Known limits of the price check.** How the value divides between the parts is not on record, so one wrong price can hide behind another.
 A share nobody holds is not checked. A buyer that already has a price is judged at its latest one, however old it is.

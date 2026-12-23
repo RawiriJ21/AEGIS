@@ -154,7 +154,8 @@ class Book:
 
 
 class Calculation:
-    def __init__(self, log, known_by=None):
+    def __init__(self, log, known_by=None, *, replay=False):
+        """`replay` is for `_checked` alone. It works out each sum without asking whether anyone confirmed it."""
         self.events, self.root = arrange(log, known_by)
         self.books, self.last, self.closed, self.waiting = {}, {}, {}, {}
         self.days, self.each = {}, {}                        # `each` is what one share is owed, to check payments.
@@ -163,9 +164,9 @@ class Calculation:
         self.base, self.doubts = {}, {}                      # The price each share should be near, and moves nobody has explained.
         self.terms = []                                      # What one old share turned into, until all of it has a real price. See `_carry`.
         self.checks = {}                                     # Smaller moves that look like a split. Their prices count.
-        self.confirmed = self._confirmations(log)
-        self.at = {e["id"]: n for n, e in enumerate(log)}    # When each fact was added to the record.
-        self.source = {}                                     # The price event behind each entry in `base`.
+        self.log, self.sums = log, {}                        # `sums` has the facts behind each comparison.
+        self.confirmed = {} if replay else self._confirmations(log)
+        self.source = {}                                     # The facts behind each entry in `base`: a price, then the splits and dividends since.
         self.gone = {}                                       # Shares that were replaced or bought out, and when.
         today = None
         for first, e in self.events:
@@ -179,14 +180,22 @@ class Calculation:
             self._end(today)
 
     def _confirmations(self, log):
-        """{ID of a price or company event a person has checked: when}. It covers only what was on record by then. See `_compare`."""
+        """{ID of a price or company event a person has checked: [place in the record of each check]}. Each covers only what was known by then."""
         prices, added, found = {e["id"]: e for e in log if e["kind"] in ("price", "order", "merger", "takeover", "spin")}, {e["id"]: n for n, e in enumerate(log)}, {}
         for _, e in self.events:
             if e["kind"] == "confirm":
                 if e["of"] not in prices or prices[e["of"]]["security"] != e["security"]:
                     raise ValueError(f"Event {e['id']} confirms a price or company event that is not in the record")
-                found[e["of"]] = max(found.get(e["of"], 0), added[e["id"]])
+                found.setdefault(e["of"], []).append(added[e["id"]])
         return found
+
+    def _checked(self, about, facts):
+        """Whether a person confirmed this comparison as it is now, made of exactly these prices and company events.
+
+        The record is worked out again as it stood at each confirmation. Comparing the two lists also notices an event that was
+        moved to another day or share since, which leaves the sum without a trace in it. A correction always has a new ID.
+        """
+        return any(Calculation([dict(e) for e in self.log[:n]], replay=True).sums.get(about) == facts for n in self.confirmed.get(about, ()))
 
     # ---- prices
     def _near(self, e, price):
@@ -195,8 +204,8 @@ class Calculation:
         Everyone who held the share is affected, even after selling. A smaller move close to a split ratio, such as -33% for
         3-for-2, is only pointed out. Real moves of that size are far more common than those splits. Dividends can still slip through.
         """
-        self._compare(e, self.base.get(e["security"]), price, self._names(e["security"]), e["day"], (e["security"],), (e["id"], self.source.get(e["security"])))
-        self.base[e["security"]], self.source[e["security"]] = price, e["id"]
+        self._compare(e, self.base.get(e["security"]), price, self._names(e["security"]), e["day"], (e["security"],), (e["id"], *self.source.get(e["security"], ())))
+        self.base[e["security"]], self.source[e["security"]] = price, (e["id"],)
 
     def _names(self, security):
         return [n for n, b in self.books.items() if b.shares.get(security)]
@@ -205,10 +214,10 @@ class Calculation:
         """What one share was worth against all it is worth now, for the strategies that held it.
 
         `e` is the price, or the company event behind the move, and it is what a person confirms. `now` is every share the old one became.
-        `facts` are the prices and events the sum came from. One that was added or corrected after the confirmation needs a new check.
+        `facts` are the prices and events the sum came from. If they are not the ones that were confirmed, it needs a new check.
         """
-        checked = max(self.at[f] for f in facts if f is not None) < self.confirmed.get(e["id"], -1)
-        if base and books and not checked and e["id"] not in self.doubts:
+        self.sums[e["id"]] = facts = frozenset(facts)
+        if base and books and e["id"] not in self.doubts and not self._checked(e["id"], facts):
             found = dict(security=e["security"], into=e.get("into") if e["kind"] == "merger" else None, day=day, before=base, after=worth, books=books, move=worth/base-1, kind=e["kind"], now=now)
             if not base*DOWN < worth < base*UP:
                 self.doubts[e["id"]] = dict(found, hint=like_split(worth/base, LARGE))
@@ -333,7 +342,7 @@ class Calculation:
             moved = [(past, (*amounts, amounts[-1]/ratio)) for past, amounts in self.paid.get(old, ())]
             self.paid[into or old] = moved+(self.paid.get(into, []) if into else [])
         if kind in ("merger", "takeover", "spin") and self.base.get(old):
-            self.terms.append(dict(event=e, base=self.base[old], cash=Fraction(0), now={old: Fraction(1)}, books=self._names(old), facts=[self.source[old]]))
+            self.terms.append(dict(event=e, base=self.base[old], cash=Fraction(0), now={old: Fraction(1)}, books=self._names(old), facts=[*self.source[old]]))
         for t in self.terms:
             if held := t["now"].get(old):
                 t["cash"] += held*each
@@ -349,7 +358,7 @@ class Calculation:
         self.terms = [t for t in self.terms if t not in ready]
         for t in ready:
             self._compare(t["event"], t["base"], t["cash"]+sum(n*self.base[s] for s, n in t["now"].items()), t["books"], today, tuple(sorted(t["now"])),
-                          (*t["facts"], *(self.source[s] for s in t["now"])))
+                          (*t["facts"], *(f for s in t["now"] for f in self.source[s])))
 
     def _order(self, book, e):
         security, shares = e["security"], Fraction(*e["shares"])
@@ -387,6 +396,7 @@ class Calculation:
         self._carry(e, each)
         if self.base.get(old):                               # What the event itself does to the price is expected.
             self.base[old] = self.base[old]/_ratio(e["ratio"]) if kind == "split" else max(self.base[old]-each, Fraction(0)) if kind == "dividend" else None
+            self.source[old] = (*self.source[old], e["id"])
         ratio, holders = _ratio(e["ratio"]) if "ratio" in e else None, self._holders(old)
         if not holders:
             return

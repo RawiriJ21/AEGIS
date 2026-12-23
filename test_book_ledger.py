@@ -586,6 +586,55 @@ class Records(Case):
         self.put("confirm", 2, 6, security="AAA", of=deal)                                                     # An earlier day, but the newest word on it.
         self.same(self.book(3), complete=True, doubts=())
 
+    def test_a_corrected_split_or_dividend_is_asked_again(self):
+        """Thena's fourth check of 23 December. A price stayed confirmed after the split or dividend behind the comparison was corrected."""
+        for kind, first, then, price, before, after in (("split", dict(ratio=[2, 1]), dict(ratio=[4, 1]), 90, 50, 25), ("dividend", dict(each=1*M), dict(each=75*M), 45, 99, 25)):
+            with self.subTest(kind=kind):
+                self.setUp()
+                self.hold(100)
+                event = self.put(kind, 1, security="AAA", **first)
+                self.close(1, AAA=price)
+                quote = self.log[-1]["id"]
+                self.assertEqual(self.book(1)["doubts"][0]["before"], before)
+                self.put("confirm", 1, 2, security="AAA", of=quote)
+                self.same(self.book(1), complete=True, doubts=())
+                self.put(kind, 1, 3, security="AAA", replaces=event, **then)
+                self.assertEqual([(d["id"], d["before"]) for d in self.book(1)["doubts"]], [(quote, after)])
+                self.same(self.book(1, known_by=DAYS[2]), complete=True, doubts=())                            # What was known then is unchanged.
+                self.put("confirm", 1, 4, security="AAA", of=quote)
+                self.same(self.book(1), complete=True, doubts=())
+
+    def test_an_event_that_leaves_the_sum_is_asked_again(self):
+        """A split moved to another day or share is no longer part of the comparison, so nothing in it looks new."""
+        for moved in (dict(day=DAYS[2], security="AAA"), dict(day=DAYS[1], security="ZZZ")):
+            for deal in (False, True):                                                                         # Behind a plain price, and behind a merger.
+                with self.subTest(moved=moved, deal=deal):
+                    self.setUp()
+                    self.hold(100)
+                    split = self.put("split", 1, security="AAA", ratio=[2, 1])
+                    if deal:
+                        about = self.put("merger", 3, security="AAA", into="BBB", ratio=[1, 1], each=0)
+                        self.close(3, BBB=10)
+                    else:
+                        self.close(1, AAA=10)
+                        about = self.log[-1]["id"]
+                    end = 3 if deal else 1
+                    self.put("confirm", end, 3, security="AAA", of=about)
+                    self.same(self.book(end), complete=True, doubts=())
+                    self.log = bl.add(self.log, dict(self.event("split", 1, 4, ratio=[2, 1], replaces=split), **moved))
+                    self.assertEqual([d["before"] for d in self.book(end)["doubts"]], [50 if deal and moved["security"] == "AAA" else 100])
+                    self.put("confirm", end, 5, security="AAA", of=about)
+                    self.same(self.book(end), complete=True, doubts=())
+
+    def test_an_unrelated_event_does_not_ask_again(self):
+        self.hold(100)
+        self.close(1, AAA=20)
+        self.put("confirm", 1, 2, security="AAA", of=self.log[-1]["id"])
+        other = self.put("split", 1, 3, security="ZZZ", ratio=[2, 1])
+        self.put("split", 1, 4, security="ZZZ", ratio=[3, 1], replaces=other)
+        self.put("dividend", 3, 4, security="AAA", each=1*M)
+        self.same(self.book(1), complete=True, doubts=())
+
     def test_a_new_share_that_is_split_up_before_it_trades(self):
         """U38, from Thena's third check of 23 December. USD 100 and two shares worth 90 passed without a word."""
         for each, b, c, worth, asked in ((100, 50, 40, 190, True), (10, 50, 40, 100, False), (0, 10, 40, 50, True), (100, 1, 1, 102, False), (0, 90, 80, 170, True)):
