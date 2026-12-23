@@ -1,6 +1,6 @@
 # El Libro de AEGIS · Shared roadmap
 
-**Updated 23 December 2026 NZ · US equities · 0.7.3 preview · research only**
+**Updated 24 December 2026 NZ · US equities · 0.7.3 preview · research only**
 
 [Activity and resume points](HANDOFF.md) · [Working agreement](AGENTS.md) ·
 [Commands and product background](README.md) · [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
@@ -12,7 +12,7 @@ workflow working before investing in a dashboard.
 
 **Start here if this is your only file.** Read the handoff and working agreement
 above. Fetch GitHub, check what has changed and pick a ready item. The last
-verified base for this work was `feature/wide-history` at `e9baa3d`. Check the
+verified base for this work was `feature/wide-history` at `3e8d1d0`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
 
@@ -20,9 +20,10 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Stages A, B and [C](CONSOLIDATION.md#stage-c-merged) of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stage D is [ready](CONSOLIDATION.md#stage-d-prepared-for-review). Thena has checked it (T40). It needs Rawiri's approval, then [#69](https://github.com/RawiriJ21/AEGIS/pull/69) and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) need theirs, in that order | Tests pass after each step |
-| First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
-| Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
+| **Now** | Paper trading, approvals and sources | Everything still needed is in [one list](HANDOFF.md#what-paper-trading-still-needs), with who decides and by when. The first date is 31 December | Each row is done, then a separate change switches it on |
+| Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged. Left over: the test for HTTP 101 (T45) | 1,332 tests pass, none skipped |
+| Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
+| Second | Designs for later | Thena reviews the persistence assessment in [#72](https://github.com/RawiriJ21/AEGIS/pull/72) (T43) and the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -241,7 +242,7 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-YYYYMMDD-01 · Request · Why it matters · Acceptance check · Dependencies · Proposed / approved / deferred · Related task or PR
 ```
 
-**Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 are in [#69](https://github.com/RawiriJ21/AEGIS/pull/69).
+**Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 came with [#69](https://github.com/RawiriJ21/AEGIS/pull/69) and are listed further down.
 
 - [ ] I-20261223-05 · If AEGIS loses, say why, and block that pathway without hurting its other chances to find trades · A loss without a reason teaches nothing, and a hasty block can cost more than it saves · Every paper result is split into parts that add up. A block is judged only on later months, with the gains it gives up · Stage D · Approved 23 December 2026 · M3, P6 · First part built in [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Open: short trades with entries and exits, results by market condition, and a store that proves when a block was written down
 - [ ] I-20261223-08 · Broker plan for Alpaca, IBKR and CMC: read-only accounts, automatic fill reconciliation, no duplicate orders, position limits, emergency stops and human-approved execution · Real costs decide whether a small edge survives, and a program must never trade by accident · Each phase is approved apart. An account is explained to the cent before any order is prepared · Stage D, broker facts, limits · Plan asked for 23 December 2026. Building and connecting are not approved · R6 · Proposal in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
