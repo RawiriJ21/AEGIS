@@ -3,6 +3,7 @@ from contextlib import closing
 import copy
 from datetime import date, timedelta
 import errno
+import ast
 import json
 from pathlib import Path
 import re
@@ -34,7 +35,7 @@ class Tries(Case):
         self.take(FIRST)
         self.now, self.market.today = START, W["opening"].date()
 
-    def fail(self, send, error=(ValueError, OSError), **more):
+    def broken_try(self, send, error=(ValueError, OSError), **more):
         with self.assertRaises(error):
             pj.take_opening(self.j, FIRST, send, source="invented", **more)
 
@@ -48,7 +49,7 @@ class Tries(Case):
 class Open(Tries):
     """A month cannot be closed while a try has not said how it ended."""
     def test_no_reason_is_accepted_while_a_request_is_out(self):
-        self.fail(self.down)
+        self.broken_try(self.down)
         self.now, refused = END-SECONDS(1), []
         def retry(*_):
             for t in (END+SECONDS(1), LATE):
@@ -58,7 +59,7 @@ class Open(Tries):
                         self.j.miss(FIRST, reason)
                     refused.append(reason)
             raise feeds.FeedError("HTTP 502")
-        self.fail(retry)
+        self.broken_try(retry)
         self.assertEqual((len(refused), self.causes()), (4, [rules.PROVIDER]*2))
         self.j.miss(FIRST, rules.WITHHELD)                             # Both have ended, so the latest one decides at once.
         self.assertEqual(self.j.verify(), dict(records=4, receipt=self.j.records()[-1]["digest"], unaudited=0))
@@ -66,10 +67,10 @@ class Open(Tries):
     def crash(self):
         def stop(*_):
             raise KeyError("the program stopped")                      # Not an error we save, like a crash or a closed laptop.
-        self.fail(stop, KeyError)
+        self.broken_try(stop, KeyError)
 
     def test_a_crash_never_becomes_a_provider_failure(self):
-        self.fail(self.down)
+        self.broken_try(self.down)
         self.crash()
         self.assertEqual(self.causes(), [rules.PROVIDER])              # The crash left only the note made before it.
         for now, text in ((END+SECONDS(1), "has not finished yet"), (LATE, "has not finished yet"), (LATE+SECONDS(1), "never said how it ended")):
@@ -81,7 +82,7 @@ class Open(Tries):
 
     def test_a_finished_try_after_a_crash_decides(self):
         self.crash()
-        self.fail(self.down)
+        self.broken_try(self.down)
         self.now = LATE+SECONDS(1)
         self.j.miss(FIRST, rules.WITHHELD)
         self.assertEqual(self.j.verify()["records"], 3)
@@ -98,11 +99,11 @@ class Open(Tries):
             self.now = LATE
             return self.down()
         self.now = END-SECONDS(1)
-        self.fail(slow)
+        self.broken_try(slow)
         self.assertEqual(self.causes(), [rules.PROVIDER])
         for now in (END, END+SECONDS(1), LATE):
             self.now, log = now, len(self.market.log)
-            self.fail(self.market)
+            self.broken_try(self.market)
             self.assertEqual((len(self.market.log), len(self.j.records())), (log, 2))
         self.now = END-SECONDS(1)
         def answered(*args):
@@ -113,7 +114,7 @@ class Open(Tries):
         self.assertNotIn("rebalance", [e["kind"] for e in self.j.history()], got)
 
     def test_a_removed_or_changed_note_is_noticed(self):
-        self.fail(self.down)
+        self.broken_try(self.down)
         good = self.j.path.read_bytes()
         for change in ("DELETE FROM sent", "UPDATE sent SET payload=replace(payload,'raw','all')", "DROP TABLE sent"):
             with closing(sqlite3.connect(self.j.path)) as db, db:
@@ -147,7 +148,7 @@ class Clock(Tries):
                     log.append(self.now)
                     raise feeds.FeedError("HTTP 503")
                 with self.slow_note(by):
-                    self.fail(vendor)
+                    self.broken_try(vendor)
                 self.assertEqual((len(log), self.causes()), (int(leaves), [rules.PROVIDER if leaves else rules.NOT_SENT]))
                 self.assertEqual([e["requests"] for e in self.j.history() if e["kind"] == "attempt"], [int(leaves)])
                 self.assertEqual(self.j.verify()["unaudited"], 0)
@@ -156,10 +157,10 @@ class Clock(Tries):
         def run(*before):
             self.setUp()
             for send in before:
-                self.fail(send)
+                self.broken_try(send)
             self.now = END-SECONDS(1)
             with self.slow_note(END):
-                self.fail(self.market)
+                self.broken_try(self.market)
             self.now = LATE+SECONDS(1)
             for reason in (rules.WITHHELD, rules.DISCRETIONARY):
                 try:
@@ -178,7 +179,7 @@ class Clock(Tries):
         """It would hide a failure of ours, so its deadline must really have passed."""
         self.now = END-SECONDS(1)
         with self.slow_note(END):
-            self.fail(self.market)
+            self.broken_try(self.market)
         record, past = self.j.records()[-1], self.j.history()[:1]
         event, audit = record["event"], self.j.audit(record["digest"])
         pj.check_audit(past, event, None, audit)
@@ -226,9 +227,9 @@ class Together(Tries):
                 with self.assertRaisesRegex(ValueError, "still running"):
                     pj.take_opening(journal, FIRST, inner.append, source="invented")
             raise feeds.FeedError("HTTP 503")
-        self.fail(slow)
+        self.broken_try(slow)
         self.assertEqual((inner, self.causes()), ([], [rules.PROVIDER]))
-        self.fail(self.down)                                                                   # Free again afterwards.
+        self.broken_try(self.down)                                                                   # Free again afterwards.
         self.assertEqual(self.j.verify()["records"], 3)
 
     def test_another_program_is_refused_and_a_crash_frees_the_lock(self):
@@ -263,9 +264,9 @@ class Together(Tries):
 
     def test_a_clock_that_moved_back_cannot_change_the_order(self):
         self.now = START+SECONDS(60)
-        self.fail(self.down)
+        self.broken_try(self.down)
         self.now, log = START, len(self.market.log)
-        self.fail(self.market)
+        self.broken_try(self.market)
         self.assertEqual((len(self.market.log), self.causes()), (log, [rules.PROVIDER]))
         key = [self.j.records()[0]["digest"]]
         with self.assertRaisesRegex(ValueError, "clock has moved back"):
@@ -276,7 +277,7 @@ class Together(Tries):
 class Made(Tries):
     """A failed try has to follow, request by request, from the frozen decision."""
     def real(self):
-        self.fail(self.down)
+        self.broken_try(self.down)
         record = self.j.records()[-1]
         return record["event"], self.j.audit(record["digest"])
 
@@ -310,7 +311,7 @@ class Made(Tries):
             n += 1
             self.now += SECONDS(1)
             return self.market(request, symbols, token) if n < 6 else self.down()
-        self.fail(third)
+        self.broken_try(third)
         record = self.j.records()[-1]
         event, audit, past = record["event"], self.j.audit(record["digest"]), self.j.history()[:1]
         self.assertEqual([a[-1] for a in audit["asked"]], ["more", "done", "more", "done", "more", "failed"])
@@ -392,7 +393,7 @@ class Whose(Tries):
             if set(refused) & set(symbols):
                 raise feeds.FeedError("HTTP 400")
             return self.market(request, symbols, token)
-        self.fail(vendor)
+        self.broken_try(vendor)
         return self.causes()[-1]
 
     def test_refused_symbols_are_never_counted_as_missing_prices(self):
@@ -470,7 +471,7 @@ class Whose(Tries):
         for send, want in ((hidden(offline), rules.OURS), (hidden(OSError(errno.ENETUNREACH, "Network is unreachable")), rules.OURS), (hidden(OSError(errno.ENETDOWN, "Network is down")), rules.OURS), (hidden(None), rules.PROVIDER),
                            (hidden(ConnectionResetError(errno.ECONNRESET, "reset")), rules.PROVIDER), (hidden(ConnectionRefusedError(errno.ECONNREFUSED, "refused")), rules.PROVIDER), (plain(OSError(errno.ENOSPC, "No space left on device")), rules.OURS),
                            (plain(PermissionError("Local file inaccessible")), rules.OURS), (plain(TimeoutError("timed out")), rules.PROVIDER), (plain(feeds.FeedError("HTTP 404")), rules.OURS), (plain(feeds.FeedError("HTTP 503")), rules.PROVIDER)):
-            self.fail(send)
+            self.broken_try(send)
             with self.subTest(error=self.j.history()[-1]["error"]):
                 self.assertEqual(self.causes()[-1], want)
         self.assertIn("gaierror", self.j.history()[1]["error"])        # The real reason is kept in words.
@@ -478,6 +479,13 @@ class Whose(Tries):
 
 
 class Words(unittest.TestCase):
+    def test_no_test_replaces_a_check_of_unittest(self):
+        """A helper here was called `fail`. `unittest` calls that itself, so some comparisons that failed were counted as passed."""
+        own = {n for n in dir(unittest.TestCase) if not n.startswith("__")}-{"setUp", "tearDown", "setUpClass", "tearDownClass", "maxDiff", "longMessage"}
+        found = [(p.name, c.name, x.name) for p in Path(__file__).parent.glob("test*.py") for c in ast.walk(ast.parse(p.read_text())) if isinstance(c, ast.ClassDef)
+                 for x in c.body if isinstance(x, ast.FunctionDef) and x.name in own]
+        self.assertEqual(found, [])
+
     def test_every_error_of_the_download_has_an_owner(self):
         """A new message in `feeds.download` must be placed on purpose, not by accident."""
         source = Path(feeds.__file__).read_text().split("\ndef download(")[1].split("\ndef ")[0]
