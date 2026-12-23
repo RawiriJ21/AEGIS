@@ -189,8 +189,8 @@ class Explain(Month):
         with self.assertRaisesRegex(ValueError, "No rebalance"):
             lr.explain([])
         n = next(n for n, e in enumerate(history) if e["kind"] == "attempt" and e["cause"] == rules.OURS)
-        for cause, said in ((rules.UNCLEAR, "connection refused, and nothing shows by whom"), (rules.PROVIDER, None)):
-            told = [t for t in lr.explain([*history[:n], dict(history[n], cause=cause), *history[n+1:]])["process"] if "refused" in t or "opening prices failed" in t]
+        for cause, error, said in ((rules.UNCLEAR, "ProviderUnavailable: connection refused", "no answer (connection refused)"), (rules.UNCLEAR, "TimeoutError: timed out", "no answer (timeout)"), (rules.PROVIDER, "FeedError: HTTP 503", None)):
+            told = [t for t in lr.explain([*history[:n], dict(history[n], cause=cause, error=error), *history[n+1:]])["process"] if "no answer" in t or "opening prices failed" in t]
             self.assertEqual([said in t for t in told], [True] if said else [])
 
 
