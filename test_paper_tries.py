@@ -571,12 +571,11 @@ class Answers(Tries):
         return rules.WITHHELD
 
     def raw(self, sent):
-        """Exactly these bytes, read by Python's own HTTP code. No socket is opened."""
+        """Exactly these bytes, read by the real connection and Python's own HTTP code. Only the socket is replaced, and nothing is sent."""
+        def connect(conn):
+            conn.sock = mock.Mock(makefile=lambda *_, **__: io.BytesIO(sent))
         def send(*_):
-            answer = http.client.HTTPResponse(mock.Mock(makefile=lambda *_: io.BytesIO(sent)))
-            conn = mock.Mock()
-            conn.getresponse.side_effect = lambda: answer.begin() or answer
-            with mock.patch("feeds.http.client.HTTPSConnection", return_value=conn):
+            with mock.patch.object(http.client.HTTPSConnection, "connect", connect):
                 return DOWNLOAD("offline.invalid", "/")
         return send
 
@@ -624,6 +623,81 @@ class Refused(Answers):
                 said = pi.told(caught.exception)
                 self.assertEqual((pi.blame(said), rules.technical(said)), (cause, why))
         self.assertEqual(self.raw(ok+b"Content-Length: 2\r\n\r\n{}")(), b"{}")
+
+    def test_a_declared_end_is_checked_before_an_answer_is_evidence(self):
+        """Thena's T38. The status and headers must be whole, and so must the body if the answer says where it ends."""
+        ok, busy, slow = b"HTTP/1.1 200 OK\r\n", b"HTTP/1.1 503 Busy\r\n", b"HTTP/1.1 429 Slow\r\n"
+        chunked, size = b"Transfer-Encoding: chunked\r\n\r\n", b"Content-Length: "
+        unclear = {
+            "status without its end": b"HTTP/1.1 503", "reason cut off": b"HTTP/1.1 503 Bu", "no headers": busy, "header name cut off": ok+b"Content-Leng", "header cut off": busy+b"X-Request: abc",
+            "no blank line": busy+b"X-Request: abc\r\n", "half a blank line": busy+b"X-Request: abc\r\n\r", "second answer cut off": b"HTTP/1.1 100 Continue\r\n\r\n"+busy,
+            "line that is no header": busy+b"garbage\r\n"+size+b"40\r\n\r\nshort", "continued from nothing": busy+b" X: abc\r\n\r\n",
+            "503 short": busy+size+b"40\r\n\r\nshort", "503 without its body": busy+size+b"40\r\n\r\n", "429 short": slow+size+b"40\r\n\r\nshort", "302 short": b"HTTP/1.1 302 Found\r\n"+size+b"40\r\n\r\n",
+            "408 short": b"HTTP/1.1 408 Late\r\n"+size+b"40\r\n\r\n", "compressed and short": ok+b"Content-Encoding: gzip\r\n"+size+b"40\r\n\r\nshort",
+            "length is a word": busy+size+b"many\r\n\r\nbusy", "length below zero": busy+size+b"-4\r\n\r\nbusy", "two lengths": busy+size+b"4\r\n"+size+b"40\r\n\r\nbusy", "unknown coding": busy+b"Transfer-Encoding: gzip, chunked\r\n\r\nbusy",
+            "too long to check": busy+size+b"600000\r\n\r\n"+b"x"*600000, "no chunk": busy+chunked, "chunk short": busy+chunked+b"4\r\nbu", "chunk without its end": busy+chunked+b"4\r\nbusy", "no last chunk": busy+chunked+b"4\r\nbusy\r\n",
+            "last chunk cut off": busy+chunked+b"4\r\nbusy\r\n0", "no end after the last chunk": busy+chunked+b"4\r\nbusy\r\n0\r\n", "trailer cut off": busy+chunked+b"0\r\nX: a", "chunk longer than it says": busy+chunked+b"4\r\nbusyXX0\r\n\r\n",
+            "chunk below zero": busy+chunked+b"-4\r\nbusy\r\n0\r\n\r\n", "429 in chunks": slow+chunked+b"4\r\nslow\r\n", "200 in chunks": ok+chunked+b"2\r\n{}\r\n0\r\n", "huge chunk, little sent": ok+chunked+b"fffffff\r\n{", "empty without an end": ok+b"\r\n"}
+        whole = {
+            "503 alone": busy+b"\r\n", "503 with its length": busy+size+b"4\r\n\r\nbusy", "503 with no body": busy+size+b"0\r\n\r\n", "503 in chunks": busy+chunked+b"4\r\nbusy\r\n0\r\n\r\n", "503 with a trailer": busy+chunked+b"4;a=b\r\nbusy\r\n0\r\nX: a\r\n\r\n",
+            "503 until closed": busy+b"\r\nbusy", "same length twice": busy+size+b"4\r\n"+size+b"4\r\n\r\nbusy", "429": slow+size+b"4\r\n\r\nslow", "compressed": ok+b"Content-Encoding: gzip\r\n"+size+b"4\r\n\r\nabcd",
+            "200 in chunks but empty": ok+chunked+b"0\r\n\r\n", "200 too long": ok+size+b"600000\r\n\r\n"+b"x"*600000, "chunks too long": ok+chunked+b"927c0\r\n"+b"x"*600000+b"\r\n0\r\n\r\n"}
+        ours = {"401": b"HTTP/1.1 401 No\r\n\r\n", "404 short": b"HTTP/1.1 404 No\r\n"+size+b"40\r\n\r\nshort"}    # Our own request is at fault, whatever the rest said.
+        for cause, group in ((rules.UNCLEAR, unclear), (rules.PROVIDER, whole), (rules.OURS, ours)):
+            for name, sent in group.items():
+                with self.subTest(name=name):
+                    with self.assertRaises(ValueError) as caught:
+                        self.raw(sent)()
+                    said = pi.told(caught.exception)
+                    self.assertEqual((pi.blame(said), bool(rules.technical(said))), (cause, cause == rules.UNCLEAR), said)
+                    self.assertEqual(isinstance(caught.exception, feeds.RateLimit), name.startswith("429"))    # A cut-off 429 still means: slow down.
+        for sent in (ok+size+b"2\r\n\r\n{}", ok+chunked+b"1\r\n{\r\n1\r\n}\r\n0\r\n\r\n", ok+b"\r\n{}", b"HTTP/1.1 100 Continue\r\n\r\n"+ok+size+b"2\r\n\r\n{}"):
+            self.assertEqual(self.raw(sent)(), b"{}")
+
+    def test_a_senseless_answer_without_an_end_is_unclear(self):
+        """Thena's decision on U49. Without a declared end, nothing shows whether it was cut off."""
+        ok = b"HTTP/1.1 200 OK\r\n"
+        for body in (b'{"bars":', b'{"bars":[]}', b'{"bars":null,"next_page_token":7}', b"\xff", b"busy"):
+            size = b"Content-Length: %d\r\n" % len(body)
+            for sent, cause in ((ok+b"\r\n"+body, rules.UNCLEAR), (ok+size+b"\r\n"+body, rules.PROVIDER)):
+                with self.subTest(body=body, cause=cause):
+                    self.setUp()
+                    self.broken_try(self.raw(sent))
+                    event = rules.report(self.j.history())["attempts"][-1]
+                    self.assertEqual((event["cause"], event["technical"]), (cause, "end not verifiable" if cause == rules.UNCLEAR else None))
+                    self.assertEqual(self.j.verify()["unaudited"], 0)          # Worked out again from the saved words.
+        for sent in (ok+b'\r\n{"bars":', b"HTTP/1.1 503 Busy\r\nContent-Length: 40\r\n\r\nshort", b"HTTP/1.1 503"):
+            for sends, want in (((self.local,), "failed on our side"), ((self.down, self.local), "failed on our side"), ((self.down, self.crash), "never said how it ended"), ((self.down,), rules.WITHHELD), ((), "does not show")):
+                with self.subTest(sent=sent, sends=len(sends)):
+                    self.assertIn(want, self.closed(*sends, self.raw(sent)))
+
+    def test_a_certificate_failure_is_found_wherever_it_hides(self):
+        def behind(outer, link, deep=1):
+            inner = ssl.SSLCertVerificationError(1, "self-signed certificate")
+            for n in range(deep):
+                error = outer if n == deep-1 else RuntimeError("wrapped")
+                setattr(error, link, inner)
+                inner = error
+            return inner
+        for link in ("__cause__", "__context__"):
+            for outer in (ssl.SSLError("handshake failed"), TimeoutError("timed out"), ConnectionResetError("reset"), http.client.RemoteDisconnected("closed"), OSError(errno.EIO, "x"), http.client.BadStatusLine("x"), feeds.FeedError("HTTP 503")):
+                for deep in (1, 6):
+                    with self.subTest(link=link, outer=type(outer).__name__, deep=deep):
+                        bad = behind(outer, link, deep)
+                        with self.assertRaisesRegex(feeds.ProviderUnavailable, "certificate verification failed"):
+                            self.silent(bad)()
+                        self.assertEqual(pi.blame(pi.told(bad)), rules.OURS)          # Also if it never went through `feeds.download`.
+                        self.assertIsNone(rules.technical(pi.told(bad)))
+                        self.assertLessEqual(len(pi.told(bad)), 500)
+        group = ExceptionGroup("several", [ValueError("x"), ssl.SSLCertVerificationError(1, "bad")])
+        loop = TimeoutError("timed out")
+        loop.__context__ = RuntimeError("x")
+        loop.__context__.__context__ = loop
+        self.assertIsNotNone(feeds.untrusted(group))
+        self.assertIsNone(feeds.untrusted(loop))
+        wrapped = behind(TimeoutError("timed out"), "__context__")
+        for sends in ((self.silent(wrapped),), (self.down, self.silent(wrapped)), (self.down, self.silent(wrapped), self.refuse)):
+            self.assertIn("failed on our side", self.closed(*sends))
 
     def test_a_cut_off_answer_hides_nothing(self):
         cut = self.raw(b"HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n")
@@ -734,7 +808,7 @@ class Words(unittest.TestCase):
         said = set(re.findall(r'raise \w+\(f?"([^"{]+)', source))
         owner = {s: pi.blame("FeedError: "+s+("503" if s == "HTTP " else "")) for s in said}
         ours = {s for s, whose in owner.items() if whose == rules.OURS}
-        self.assertEqual({s for s, whose in owner.items() if whose == rules.UNCLEAR}, {"connection refused", "connection interrupted while ", "timeout while ", "TLS error while ", "truncated response", "invalid or incomplete HTTP response"})
+        self.assertEqual({s for s, whose in owner.items() if whose == rules.UNCLEAR}, {"connection refused", "connection interrupted while ", "timeout while ", "TLS error while ", "truncated response", "truncated response with HTTP ", "unverified end of the response with HTTP ", "unverified end of an empty response", "invalid or incomplete HTTP response"})
         self.assertIn("network error while ", ours)                          # `feeds` says it for everything it does not recognise.
         self.assertEqual({s for s, whose in owner.items() if whose == rules.PROVIDER}, {"HTTP ", "empty or oversized response", "rate limited; try later", "unexpected compression"})
         self.assertGreater(len(ours), 5)
