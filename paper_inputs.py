@@ -41,11 +41,13 @@ LOCAL = "|".join(str(getattr(errno, n)) for n in ("EPERM", "ENOENT", "EACCES", "
 OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" + LOCAL + r")\]|(?:PermissionError|FileNotFoundError|IsADirectoryError|NotADirectoryError|gaierror)\b)"
                        r"|denied|Blocked|TLS trust|TLS certificate")
 # The only words that make a failure the provider's. Anything else happened on this computer, or nobody knows, so it is never an excuse.
-# The first part is `feeds` and `Reader` describing the answer, or the lack of one. The second is a connection that broke. A fault of this
-# Mac, such as a full disk, always comes with an error number, so an OSError with one is not enough.
-SERVICE_FAULT = re.compile(r"(?:(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited|timeout while|connection interrupted|connection refused|network error|TLS error"
+# The first part is `feeds` and `Reader` describing the answer, or the lack of one. The second is a connection that broke or timed out.
+# "network error" is not among them. `feeds` says it for whatever it does not recognise, such as a full disk or a bad file.
+SERVICE_FAULT = re.compile(r"(?:(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited|timeout while|connection interrupted|TLS error"
                            r"|invalid or incomplete HTTP|unexpected compression|empty or oversized|truncated response|Invalid price response|Invalid page token|Page limit reached)"
-                           r"|(?:TimeoutError|ConnectionResetError|ConnectionRefusedError|ConnectionAbortedError|BrokenPipeError)\b|OSError: (?!\[Errno))")
+                           r"|(?:TimeoutError|ConnectionResetError|ConnectionAbortedError|BrokenPipeError)\b)")
+# A firewall, VPN or proxy on this side refuses a connection in the same words as the provider's own server, so alone it shows nothing.
+REFUSAL = re.compile(r"(?:^|· )(?:(?:FeedError|ProviderUnavailable): connection refused|ConnectionRefusedError:)")
 MORE, DONE, REFUSED, FAILED, UNSENT = "more", "done", "refused", "failed", "unsent"  # How one request ended.
 
 
@@ -60,7 +62,9 @@ def told(exc):
 
 def blame(error):
     """Whose failure a saved error describes. It is worked out again from the same words when the journal is checked."""
-    return rules.PROVIDER if SERVICE_FAULT.match(error) and not OWN_FAULT.search(error) else rules.OURS
+    if OWN_FAULT.search(error):
+        return rules.OURS
+    return rules.PROVIDER if SERVICE_FAULT.match(error) else rules.UNCLEAR if REFUSAL.search(error) else rules.OURS
 
 
 class Request(NamedTuple):

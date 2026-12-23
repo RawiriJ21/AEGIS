@@ -304,7 +304,8 @@ def check_try(records, notes, event, key, audit, now):
     """One record against the notes made before each first request. `records` are the earlier ones and `notes` those known by then.
 
     A result needs its own unused note, made for the same frozen decision. A month cannot be closed while a try is open. After the last
-    moment a result could be saved, an open try is a crash or a stopped program. If it was the latest one, it counts as our failure.
+    moment a result could be saved, an open try is a crash or a stopped program. It counts as our failure, unless a later try shows
+    more. One that was never sent, or was only refused a connection, does not.
     """
     if event["kind"] not in ("attempt", "rebalance", "missed"):
         return
@@ -324,7 +325,9 @@ def check_try(records, notes, event, key, audit, now):
     until = rules.marks_window(v1.schedule(datetime.fromisoformat(day).date()))[1]+rules.SLACK
     if (left := [d for d in mine if d not in used]) and now <= until:
         raise ValueError(f"A try at opening prices has not finished yet. Wait for it, or until {until.astimezone(NZ):%d %b %Y %H:%M} NZ")
-    if left and left[-1] == mine[-1] and event["reason"] == rules.WITHHELD:
+    causes = {r["try"]: r["event"].get("cause") for r in records if "try" in r}
+    decides = [d for d in mine if causes.get(d) not in (rules.NOT_SENT, rules.UNCLEAR)]   # A crash does, until a later try shows more.
+    if decides and decides[-1] in left and event["reason"] == rules.WITHHELD:
         raise ValueError(f"The last try for {day} never said how it ended, so it counts as a failure on our side. Log it as {rules.DISCRETIONARY}")
 
 

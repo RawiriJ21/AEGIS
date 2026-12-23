@@ -233,7 +233,7 @@ class Tries(Case):
         self.take(FIRST)
         for blank in ("", "  ", None):
             self.assertIsNone(self.broken_try(source=blank))
-        for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.PROVIDER), (TimeoutError(), rules.PROVIDER), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
+        for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.OURS), (ConnectionResetError("reset"), rules.PROVIDER), (TimeoutError(), rules.PROVIDER), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
                              (feeds.FeedError("HTTP 408"), rules.PROVIDER), (feeds.FeedError("timeout while reading"), rules.PROVIDER), (feeds.FeedError("HTTP 401"), rules.OURS), (feeds.FeedError("HTTP 403"), rules.OURS),
                              (feeds.FeedError("HTTP 400"), rules.OURS), (feeds.FeedError("HTTP 422"), rules.OURS), (ValueError("Alpaca paper credentials denied"), rules.OURS), (PermissionError("keys"), rules.OURS), (FileNotFoundError("keys"), rules.OURS)):
             with self.subTest(error=error):
