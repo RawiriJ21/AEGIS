@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import shutil
 import sqlite3
 import sys
@@ -15,6 +16,8 @@ import snapshots
 SCHEMA = "aegis.backup.v1"
 RECEIPT, MANIFEST = "last-backup.json", "manifest.json"
 FIELDS = {"schema", "created", "folder", "files"}
+FACTS = {"rows", "bytes", "sha256"}
+HEADER, SMALLEST = b"SQLite format 3\0", 512  # How every SQLite database starts, and the least it can hold.
 SYNCED = ("mobile documents", "cloudstorage", "dropbox", "google drive", "onedrive")
 
 
@@ -75,11 +78,44 @@ def _name(now):
     return f"AEGIS-backup-{now.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}"
 
 
+def _listed(name, facts):
+    """One line of a backup's own list: a plain path inside the backup, and facts that a real database could have."""
+    path = PurePosixPath(name)
+    return (path.as_posix() == name and not path.is_absolute() and ".." not in path.parts and path.suffix == ".sqlite3"
+            and isinstance(facts, dict) and set(facts) == FACTS and all(type(facts[k]) is int for k in ("rows", "bytes")) and facts["rows"] >= 0
+            and facts["bytes"] >= SMALLEST and isinstance(facts["sha256"], str) and re.fullmatch("[0-9a-f]{64}", facts["sha256"]) is not None)
+
+
+def inventory(folder):
+    """A backup's own list, once the folder holds exactly those files. The quick look: names, sizes and the first bytes only.
+
+    It cannot see a change inside a file of the same size. `verify` starts here and then reads everything.
+    """
+    _private(folder)
+    if links := sorted(p.name for p in folder.rglob("*") if p.is_symlink()):   # A link can point at anything, even the original.
+        raise ValueError(f"Links are not a backup · {links[0]}")
+    try:
+        doc = json.loads((folder/MANIFEST).read_text())
+        files = doc["files"]
+        if doc["schema"] != SCHEMA or not files or not all(_listed(*item) for item in files.items()):
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise ValueError("Not a complete AEGIS backup") from None
+    present = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if not p.is_dir()}
+    if odd := sorted(present ^ {*files, MANIFEST}):
+        raise ValueError(f"Files are missing from the backup, or extra files were added · {odd[0]}")
+    for name, facts in files.items():
+        with (folder/name).open("rb") as f:
+            if f.read(len(HEADER)) != HEADER or (folder/name).stat().st_size != facts["bytes"]:
+                raise ValueError(f"Backup file has changed · {name}")
+    return doc
+
+
 def receipt(root, now):
     """What the last backup says it saved: {made, folder, files}, with `files` None if its drive is not connected.
 
-    A receipt is only a note, so it is compared with the backup itself when that can be seen. This does not read the copied
-    databases again. `verify` does. FileNotFoundError means no backup has been recorded.
+    A receipt is only a note, so it is compared with the backup itself when that can be seen. This is the quick look in
+    `inventory`. Only `verify` reads the copied databases again. FileNotFoundError means no backup has been recorded.
     """
     doc = json.loads((root/RECEIPT).read_text())
     if not isinstance(doc, dict) or set(doc) != FIELDS or doc["schema"] != SCHEMA:
@@ -92,18 +128,17 @@ def receipt(root, now):
     folder = Path(doc["folder"]) if isinstance(doc["folder"], str) else Path()
     if not folder.is_absolute() or folder.name != _name(made) or root.resolve() in folder.parents:
         raise ValueError("The backup receipt does not name a backup folder made at that time")
-    if not folder.is_dir():
+    if folder.resolve() != folder:                           # `create` saves the real path. Anything else has "..", or a link on the way.
+        raise ValueError("The backup receipt leads through a link or an indirect path")
+    if not folder.exists():
         return dict(made=made, folder=folder, files=None)
     try:
-        saved = json.loads((folder/MANIFEST).read_text())
-        files = saved["files"]
-        good = saved["schema"] == SCHEMA and saved["created"] == doc["created"] and isinstance(files, dict) and len(files) == doc["files"]
-        good = good and all((folder/name).is_file() and (folder/name).stat().st_size == facts["bytes"] for name, facts in files.items())
-    except (OSError, ValueError, KeyError, TypeError):
-        good = False
-    if not good:
-        raise ValueError("The backup does not match its receipt. Run backup.py verify on it")
-    return dict(made=made, folder=folder, files=sorted(files))
+        saved = inventory(folder)
+        if saved.get("created") != doc["created"] or len(saved["files"]) != doc["files"]:
+            raise ValueError("another time or number of files")
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"The backup does not match its receipt · {exc}. Run backup.py verify on it") from None
+    return dict(made=made, folder=folder, files=sorted(saved["files"]))
 
 
 def _destination(folder, root):
@@ -127,6 +162,8 @@ def create(to, root=snapshots.ROOT, now=None):
     partial = to/(final.name+".partial")
     if final.exists() or partial.exists():
         raise ValueError("A backup with this time already exists")
+    if empty := [n for n in names if (root/n).stat().st_size < SMALLEST]:   # SQLite would copy it as a valid database with nothing in it.
+        raise ValueError(f"Empty file where a database should be · {empty[0]}. Find out why before relying on any backup")
     partial.mkdir(mode=0o700)
     try:
         files = {}
@@ -153,22 +190,12 @@ def create(to, root=snapshots.ROOT, now=None):
 
 
 def verify(folder):
-    """Every file listed is present, unchanged and readable, and nothing extra is there."""
+    """The full check. Every file listed is present, unchanged and readable down to each record, and nothing extra is there."""
     folder = Path(folder).expanduser()
-    _private(folder)
-    try:
-        doc = json.loads((folder/MANIFEST).read_text())
-        files = doc["files"]
-        if doc["schema"] != SCHEMA or not files or not isinstance(files, dict):
-            raise ValueError
-    except (OSError, ValueError, KeyError, TypeError):
-        raise ValueError("Not a complete AEGIS backup") from None
-    present = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_symlink() or p.is_file()}
-    if present != {*files, MANIFEST}:
-        raise ValueError("Files are missing from the backup, or extra files were added")
-    for name, facts in files.items():
+    doc = inventory(folder)
+    for name, facts in doc["files"].items():
         path = folder/name
-        if path.is_symlink() or _hash(path) != facts["sha256"] or path.stat().st_size != facts["bytes"]:
+        if _hash(path) != facts["sha256"]:
             raise ValueError(f"Backup file has changed · {name}")
         if inspect(path) != facts["rows"]:
             raise ValueError(f"Backup row count differs · {name}")

@@ -95,6 +95,140 @@ class Receipts(Folder):
         self.assertIsNone(self.look()["files"])                    # Not connected is said, and is not the same as good.
 
 
+class QuickLook(Folder):
+    """Thena's second check of 23 December. Links and empty files with matching sizes passed as a good backup."""
+    def setUp(self):
+        super().setUp()
+        for name in backup.stores(self.root):
+            os.utime(self.root/name, (NOW.timestamp()-10,)*2)
+        self.folder = self.make()
+        self.manifest, self.names = self.folder/backup.MANIFEST, backup.stores(self.root)
+        self.whole = json.loads(self.manifest.read_text())
+
+    def refused(self, text="", full=True):
+        """Neither the quick look nor the full check may accept it."""
+        with self.assertRaisesRegex(ValueError, text):
+            backup.receipt(self.root, NOW)
+        self.assertEqual(status.backups(self.root, NOW)["state"], "CHECK")
+        if full:
+            with self.assertRaises(ValueError):
+                backup.verify(self.folder)
+
+    def listed(self, files):
+        self.manifest.write_text(json.dumps(dict(self.whole, files=files)))
+
+    def test_a_good_backup_says_how_far_it_was_checked(self):
+        got = status.backups(self.root, NOW)
+        self.assertEqual((got["state"], got["detail"]), ("current", "Names and sizes only. backup.py verify reads every record"))
+
+    def test_links_are_refused_wherever_they_are(self):
+        name = "pairs-v1/history.sqlite3"
+        self.assertIn(name, self.names)
+        for path in (self.folder/name, self.folder/"pairs-v1", self.manifest):       # A file, a folder and the list itself.
+            moved = self.base/"moved"
+            path.rename(moved)
+            path.symlink_to(moved)
+            with self.subTest(path=path.name):
+                self.refused("Links are not a backup")
+            path.unlink()
+            moved.rename(path)
+        (self.folder/"more").symlink_to(self.base/"nowhere")
+        self.refused("Links are not a backup")
+        (self.folder/"more").unlink()
+        backup.verify(self.folder)
+
+    def test_a_link_on_the_way_is_refused_even_if_it_leads_nowhere(self):
+        for path in (self.folder, self.out):
+            moved = self.base/"moved"
+            path.rename(moved)
+            path.symlink_to(moved)
+            with self.subTest(path=path.name):
+                self.refused("through a link", full=path == self.folder)
+            moved.rename(self.base/"away")
+            self.refused("through a link", full=False)
+            path.unlink()
+            (self.base/"away").rename(path)
+        self.assertEqual(backup.receipt(self.root, NOW)["files"], self.names)
+
+    def test_an_indirect_path_is_refused(self):
+        note = self.root/backup.RECEIPT
+        doc = json.loads(note.read_text())
+        for folder in (f"{self.out}/../{self.out.name}/{self.folder.name}", f"{self.out}/./x/../{self.folder.name}"):
+            note.write_text(json.dumps(dict(doc, folder=folder)))
+            with self.subTest(folder=folder):
+                self.refused("indirect path", full=False)
+
+    def test_empty_or_other_files_are_refused_even_if_the_sizes_agree(self):
+        saved = {n: (self.folder/n).read_bytes() for n in self.names}
+        for content in (b"", b"x", b"x"*4096, backup.HEADER):
+            for n in self.names:
+                (self.folder/n).write_bytes(content)
+            self.listed({n: dict(rows=0, bytes=len(content), sha256=backup.hashlib.sha256(content).hexdigest()) for n in self.names})
+            with self.subTest(content=content[:20]):
+                self.refused("does not match its receipt")
+        for n in self.names:
+            (self.folder/n).write_bytes(saved[n])
+        self.listed(self.whole["files"])
+        backup.verify(self.folder)
+
+    def test_the_list_must_fit_the_folder(self):
+        files, first = self.whole["files"], self.names[0]
+        facts = files[first]
+        without = {k: v for k, v in files.items() if k != first}
+        (self.base/"outside.sqlite3").write_bytes((self.folder/first).read_bytes())
+        for name in ("../../outside.sqlite3", str(self.base/"outside.sqlite3"), "./"+first, "pairs-v1/../"+first, "daily.txt", "", "."):
+            self.listed({**without, name: facts})
+            with self.subTest(name=name):
+                self.refused("Not a complete AEGIS backup")
+        for change in (dict(bytes=0), dict(bytes=-1), dict(bytes=True), dict(bytes=float(facts["bytes"])), dict(rows=-1), dict(rows=None), dict(sha256=""), dict(sha256="A"*64), dict(sha256=None), dict(more=1)):
+            self.listed({**files, first: dict(facts, **change)})
+            with self.subTest(change=change):
+                self.refused("Not a complete AEGIS backup")
+        for bad in ([], {}, None, "x", {first: None}, {first: {}}, {**files, first: {k: v for k, v in facts.items() if k != "sha256"}}):
+            self.listed(bad)
+            with self.subTest(bad=bad):
+                self.refused("Not a complete AEGIS backup")
+        self.listed(files)
+        (self.folder/"notes.txt").write_text("x")
+        self.refused("extra files were added · notes.txt")
+        (self.folder/"notes.txt").unlink()
+        self.folder.chmod(0o755)
+        self.refused("only you can open")
+        self.folder.chmod(0o700)
+        backup.verify(self.folder)
+
+    def test_a_file_in_place_of_the_folder_is_not_a_missing_drive(self):
+        self.folder.rename(self.base/"away")
+        self.assertIsNone(backup.receipt(self.root, NOW)["files"])
+        self.folder.write_text("x")
+        self.refused("No such folder")
+
+    def test_only_the_full_check_reads_the_contents(self):
+        """The difference is deliberate. Reading every record is slow, so the quick look says what it did not do."""
+        path = self.folder/self.names[0]
+        raw = bytearray(path.read_bytes())
+        raw[-1] ^= 1
+        path.write_bytes(raw)
+        self.assertEqual(backup.receipt(self.root, NOW)["files"], self.names)
+        with self.assertRaisesRegex(ValueError, "has changed"):
+            backup.verify(self.folder)
+        with patch("backup._hash", side_effect=AssertionError("read a whole file")), patch("backup.inspect", side_effect=AssertionError("opened a database")):
+            backup.receipt(self.root, NOW)
+
+    def test_a_database_that_was_not_there_makes_the_backup_old(self):
+        (self.root/"later").mkdir()
+        (self.root/"later"/"daily.sqlite3").write_bytes((self.root/"daily.sqlite3").read_bytes())
+        os.utime(self.root/"later"/"daily.sqlite3", (NOW.timestamp()-9999,)*2)       # Copied in with an old date.
+        got = status.backups(self.root, NOW)
+        self.assertEqual((got["state"], got["detail"]), ("OLD", "1 database not in the backup"))
+
+    def test_an_empty_live_database_is_named_and_never_copied(self):
+        (self.root/"empty.sqlite3").write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "Empty file.*empty.sqlite3"):
+            self.make(NOW+timedelta(minutes=1))
+        self.assertEqual(list(self.out.iterdir()), [self.folder])
+
+
 class Backups(Folder):
     def test_round_trip_keeps_every_record_and_leaves_live_data_alone(self):
         before = {n: (self.root/n).read_bytes() for n in backup.stores(self.root)}

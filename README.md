@@ -2182,6 +2182,10 @@ Fixed study inputs are marked pinned, because refreshing them would change a pas
 Create the destination folder first. It refuses Git folders and the common cloud folders. AEGIS does not
 encrypt the copy, so use an encrypted drive. A copy on the same disk will not help if the Mac fails.
 
+`status.py` takes a quick look at the last backup: the right files are there, none is a link or empty, and their sizes agree with the
+list made at the time. It does not read their contents. `backup.py verify` does, down to every record. Run it after each backup and
+before relying on one. Both refuse a backup with anything added, and opening the folder in Finder can add a hidden `.DS_Store` file.
+
 To check a backup, or to restore one into a new folder:
 
 ```bash
