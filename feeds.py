@@ -6,9 +6,11 @@ import json
 import re
 import socket
 import ssl
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
+from email import errors as mail
+from types import SimpleNamespace
 from typing import Protocol
 
 from aegis import Bar, NY
@@ -54,6 +56,108 @@ SEC_PATH = re.compile(r"/(?:submissions|api/xbrl/companyfacts)/CIK[0-9]{10}\.jso
 CONTACT = re.compile(r"[a-zA-Z0-9._%+~-]{1,64}@[a-zA-Z0-9.-]{1,180}\.[a-zA-Z]{2,24}")
 
 
+class Unframed(bytes):
+    """An answer that never said where it ends. If it makes no sense, nothing can show whether it was cut off on the way."""
+
+
+class Answer(http.client.HTTPResponse):
+    """Python accepts a status line, headers or a last chunk that a closed connection cut off. This does not.
+
+    `framed` is True if the answer declared where it ends, by its length or in chunks.
+    """
+    framed = False
+
+    def _read_status(self):
+        """Use HTTPResponse's Continue loop to consume interim headers on Python 3.13."""
+        version, status, reason = super()._read_status()
+        if 100 <= status < 200:
+            # This GET client never requests a protocol switch. Bound interim replies
+            # even when the peer continues sending within the socket timeout.
+            if status == 101 or getattr(self, "_interim_count", 0) >= 8:
+                raise http.client.HTTPException("no usable final response")
+            self._interim_count = getattr(self, "_interim_count", 0) + 1
+            return version, http.client.CONTINUE, reason
+        return version, status, reason
+
+    def begin(self):
+        if self.headers is not None:
+            return
+        raw, whole = self.fp, []
+        def readline(limit=-1):
+            line = raw.readline(limit)
+            whole.append(line.endswith(b"\n"))
+            return line
+        self.fp = SimpleNamespace(readline=readline, close=raw.close)
+        try:
+            super().begin()
+        finally:
+            if self.fp is not None:                             # Python closes it itself after a bad status line.
+                self.fp = raw
+        if not all(whole):
+            raise http.client.IncompleteRead(b"")
+        if any(isinstance(d, (mail.MissingHeaderBodySeparatorDefect, mail.FirstHeaderLineIsContinuationDefect)) for d in self.headers.defects):
+            raise http.client.HTTPException("malformed headers")
+        coding, lengths = (self.headers.get_all(name, []) for name in ("Transfer-Encoding", "Content-Length"))
+        if coding and (len(coding) > 1 or not self.chunked) or len(set(lengths)) > 1 or not all(re.fullmatch("[0-9]{1,15}", n) for n in lengths):
+            raise http.client.HTTPException("the declared length is not usable")
+        self.framed = bool(coding or lengths)
+
+    def read(self, amt=None):
+        """Chunks are checked to the very end. Python itself skips some of these checks."""
+        if not self.chunked or self.fp is None:
+            return super().read(amt)
+        data = bytearray()
+        while head := re.fullmatch(rb"([0-9A-Fa-f]{1,15})[ \t]*(?:;[^\r\n]*)?\r?\n", self.fp.readline(4097)):
+            size, room = int(head[1], 16), None if amt is None else amt-len(data)
+            if not size:
+                return self._trailer(data)
+            piece = self.fp.read(size if room is None else min(size, room))
+            data += piece
+            if room is not None and len(piece) == room:          # As much as was asked for, so the end is not reached.
+                return bytes(data)
+            if self.fp.readline(2) not in (b"\r\n", b"\n"):          # Also nothing, if the chunk itself was cut off.
+                break
+        raise http.client.IncompleteRead(bytes(data))
+
+    def _trailer(self, data):
+        for _ in range(100):
+            line = self.fp.readline(4097)
+            if line in (b"\r\n", b"\n"):
+                self.close()
+                return bytes(data)
+            if not line.endswith(b"\n"):
+                break
+        raise http.client.IncompleteRead(bytes(data))
+
+
+def untrusted(exc):
+    """The failed certificate check anywhere behind an error, or None. Whatever wraps it, it is a security stop."""
+    todo, seen = [exc], set()
+    while todo:
+        exc = todo.pop()
+        if exc is None or id(exc) in seen:
+            continue
+        seen.add(id(exc))
+        if isinstance(exc, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(exc):
+            return exc
+        todo += [exc.__cause__, exc.__context__, *(exc.exceptions if isinstance(exc, BaseExceptionGroup) else ())]
+    return None
+
+
+@contextmanager
+def trusted():
+    """Asks about the certificate before anything else gets to explain the error."""
+    try:
+        yield
+    except Exception as exc:
+        bad = untrusted(exc)
+        if bad is None:
+            raise
+        code = getattr(bad, "verify_code", None)
+        suffix = f" (code {code})" if type(code) is int else ""
+        raise ProviderUnavailable("TLS certificate verification failed" + suffix) from exc
+
+
 def download(host, path, *, paper=None, sec_contact=None):
     # A direct HTTPS connection never follows redirects, cookies or environment proxies.
     headers = {"User-Agent": "AEGIS/0.7.3", "Accept-Encoding": "identity"}
@@ -83,7 +187,8 @@ def download(host, path, *, paper=None, sec_contact=None):
         raise ProviderUnavailable("TLS trust setup failed") from exc
     stage = "connecting or sending request"
     try:
-        with closing(http.client.HTTPSConnection(host, timeout=12, context=context)) as conn:
+        with trusted(), closing(http.client.HTTPSConnection(host, timeout=12, context=context)) as conn:
+            conn.response_class = Answer
             conn.request("GET", path, headers=headers)
             stage = "waiting for headers"
             response = conn.getresponse()
@@ -97,23 +202,32 @@ def download(host, path, *, paper=None, sec_contact=None):
                 if "feed=sip" in path:
                     raise ProviderUnavailable("Alpaca denied access. Check paper credentials and historical SIP access.")
                 raise ProviderUnavailable("Alpaca denied access. Check paper credentials and IEX access.")
-            if response.status == 429:
+            status, kind = response.status, RateLimit if response.status == 429 else FeedError
+            if status != 200 and response.framed is True and (status in (408, 429) or not 400 <= status < 500):
+                stage = "reading response"                       # It may excuse a missed month, so it must have arrived whole.
+                try:
+                    data = response.read(limit + 1)
+                except http.client.HTTPException as exc:
+                    raise kind(f"truncated response with HTTP {status}") from exc
+                if len(data) > limit:
+                    raise kind(f"unverified end of the response with HTTP {status}")
+                if response.length:
+                    raise kind(f"truncated response with HTTP {status}")
+            if status == 429:
                 raise RateLimit("rate limited; try later")
-            if response.status != 200:
-                raise FeedError(f"HTTP {response.status}")
-            if response.getheader("Content-Encoding", "identity").lower() != "identity":
-                raise FeedError("unexpected compression")
+            if status != 200:
+                raise FeedError(f"HTTP {status}")
             stage = "reading response"
             data = response.read(limit + 1)
+            if response.length and len(data) <= limit:  # First, so an answer cut off before its first byte is not called empty.
+                raise FeedError("truncated response")
+            if response.getheader("Content-Encoding", "identity").lower() != "identity":
+                raise FeedError("unexpected compression")
+            if not data and response.framed is False:
+                raise FeedError("unverified end of an empty response")
             if len(data) > limit or not data:
                 raise FeedError("empty or oversized response")
-            if response.length:
-                raise FeedError("truncated response")
-            return data
-    except ssl.SSLCertVerificationError as exc:
-        code = getattr(exc, "verify_code", None)
-        suffix = f" (code {code})" if type(code) is int else ""
-        raise ProviderUnavailable("TLS certificate verification failed" + suffix) from exc
+            return Unframed(data) if response.framed is False else data
     except ssl.SSLError as exc:
         raise FeedError(f"TLS error while {stage}") from exc
     except socket.gaierror as exc:

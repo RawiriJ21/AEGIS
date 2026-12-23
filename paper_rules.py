@@ -1,10 +1,11 @@
 """Monthly momentum paper trading, rules draft 4. Made-up prices only. No feeds, orders or saved files."""
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta
 from fractions import Fraction
 from hashlib import sha256
 import json
 from math import fsum
+import re
 import sys
 
 from aegis import NZ
@@ -13,6 +14,7 @@ from sessions import BUFFER, DAYS, close
 
 RULE = "monthly-252-21.draft4"
 FIRST = date(2026, 12, 31)
+REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/#+-]*")
 POOL, PICKS = v1.POOL, v1.PICKS
 BOOKS = v1.BOOKS
 # Trading cost in bp per dollar traded, then yearly funding. The first two are Thena's original experiment.
@@ -29,7 +31,36 @@ FIELDS = {"id", "symbol", "issuer", "sector", "kind", "listed", "raw", "adjusted
 KINDS = ("common", "fund", "preferred", "reit", "depositary", "foreign", "unit", "other", "unknown")
 DISCRETIONARY = "discretionary"  # The month could have gone ahead as far as the record shows. Never mixed with the others.
 WITHHELD = "opening prices withheld"
+# Why a try at recording opening prices failed. The last one is about our own settings, events or timing, not the prices.
+PROVIDER, MISSING, OURS = "provider", "missing prices", "ours"
+NOT_SENT = "not sent"  # Time ran out before the first request could leave. It says nothing about the prices, so an earlier try still decides.
+UNCLEAR = "unclear"    # The connection ended without a complete answer, which looks the same from either side. Only another try that shows more can decide.
+# What `feeds` or Python says when no answer came. Then the technical reason, most exact first, for the report. It never decides anything.
+NO_ANSWER = re.compile(r"(?:FeedError|ProviderUnavailable|RateLimit): (?:timeout while|connection interrupted|connection refused|TLS error|truncated response|unverified end|invalid or incomplete HTTP)"
+                       r"|(?:TimeoutError|ConnectionResetError|ConnectionAbortedError|ConnectionRefusedError|BrokenPipeError|IncompleteRead|BadStatusLine|RemoteDisconnected):")
+TECHNICAL = {"connection reset": "ConnectionResetError:", "connection aborted": "ConnectionAbortedError:", "broken pipe": "BrokenPipeError:",
+             "closed without an answer": "RemoteDisconnected:", "connection refused": "ConnectionRefusedError:|connection refused",
+             "timeout": "TimeoutError:|timeout while", "TLS error": "TLS error",
+             "incomplete read": "IncompleteRead:", "malformed status line": "BadStatusLine:", "truncated response": "truncated response", "end not verifiable": "unverified end",
+             "malformed answer": "invalid or incomplete HTTP"}
+CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT, UNCLEAR)
+SLACK = timedelta(minutes=5)  # A request sent just before the window closes may still be answered and saved after it.
 MISSES = {False: ("deadline passed", "inputs incomplete", DISCRETIONARY), True: (WITHHELD, DISCRETIONARY)}  # Before and after a decision.
+
+
+class Withheld(ValueError):
+    """The provider answered, but without enough opening prices to use.
+
+    `parts` lists what is missing as [size, [names]]. It is too much once the sizes add up to more than `limit`.
+    """
+    def __init__(self, text, parts, limit):
+        super().__init__(text)
+        self.parts, self.limit = [[size, sorted(names)] for size, names in parts], limit
+
+
+def lacking(parts, limit, ours=()):
+    """Whether prices are still too few once the names in `ours` are set aside. Those were our request's fault, not missing prices."""
+    return fsum(size for size, names in parts if set(names)-set(ours)) > limit
 
 
 def _months():
@@ -197,29 +228,59 @@ def decide(history, day, rows, *, source, captured, now):
                 symbols={r["id"]: r["symbol"] for r in rows if r["id"] in picked})
 
 
-def attempt(history, day, error, requests, started, now):
+def attempt(history, day, error, requests, started, now, cause=OURS):
     """One unsuccessful try at recording opening prices, with the error exactly as it was given.
 
-    `paper_journal.take_opening` writes this by itself when a request was sent and the month could not be completed.
+    `paper_journal.take_opening` writes this by itself when a request was sent and the month could not be completed. It also
+    works out the cause. It must be saved straight away, so nobody can add one after the window has closed.
     """
     w, plan, _ = _due(history, day)
     first, final = marks_window(w)
     if plan is None:
         raise ValueError("No frozen decision")
-    if not first <= v1.check_time(started) <= final or v1.check_time(now) < started:
-        raise ValueError("An attempt counts only inside the window for recording opening prices")
-    if type(requests) is not int or requests < 1:
+    if not first <= v1.check_time(started) <= final or not started <= v1.check_time(now) <= final+SLACK:
+        raise ValueError("An attempt counts only inside the window for recording opening prices, and must be saved then")
+    if type(requests) is not int or requests < 0 or (requests == 0) != (cause == NOT_SENT):
         raise ValueError("An attempt counts only if prices were requested")
     if not isinstance(error, str) or not error.strip():
         raise ValueError("An attempt needs the error it ended with")
-    return dict(rule=RULE, kind="attempt", day=str(day), error=error[:500], requests=requests, started=started.isoformat(), logged=now.isoformat())
+    if cause not in CAUSES:
+        raise ValueError("Unknown cause for a failed attempt")
+    return dict(rule=RULE, kind="attempt", day=str(day), error=error[:500], cause=cause, requests=requests, started=started.isoformat(), logged=now.isoformat())
+
+
+def technical(error):
+    """Why no complete answer came, from the saved words of an error, or None if the error says something else. Kept apart from whose failure it was."""
+    if not NO_ANSWER.match(error) or "CERTIFICATE_VERIFY_FAILED" in error:  # A failed certificate check is a security stop. It is never unclear.
+        return None
+    return next((name for name, words in TECHNICAL.items() if re.search(words, error)), "connection interrupted")
+
+
+def _tried(history, day):
+    """The failed attempts for one month, by when they started. Every part of each one is checked again, so a made-up entry never counts.
+
+    One whose request never left is not an attempt at getting prices, so it is left out.
+    """
+    found = [e for e in history if e["kind"] == "attempt" and e["day"] == str(day)]
+    for e in found:
+        before = history[:next(i for i, x in enumerate(history) if x is e)]
+        try:
+            same = attempt(before, day, e["error"], e["requests"], datetime.fromisoformat(e["started"]), datetime.fromisoformat(e["logged"]), e["cause"]) == e
+        except (KeyError, TypeError):
+            same = False
+        if not same:
+            raise ValueError(f"A failed attempt for {day} is incomplete or edited")
+    # The newest start decides, however long an older request took to answer. Equal times keep the order of the record.
+    return sorted((e for e in found if e["cause"] != NOT_SENT), key=lambda e: datetime.fromisoformat(e["started"]))
 
 
 def miss(history, day, reason, now):
     """Log a month without a rebalance. Holdings carry on unchanged. It cannot be used to dodge a decision.
 
     Prices are already known when a decided month is missed. "opening prices withheld" therefore needs a recorded
-    attempt that failed. Without one the only honest reason is "discretionary", which is counted on its own.
+    attempt, and the latest one that shows whose failure it was must have failed because the prices could not be had. If it
+    failed on our side, the prices were there. A connection that ended without a complete answer shows nothing. In both cases the
+    only honest reason is "discretionary", which is counted on its own.
     """
     w, plan, _ = _due(history, day)
     planned = v1.protected(w)
@@ -229,13 +290,26 @@ def miss(history, day, reason, now):
         early = v1.check_time(now) <= marks_window(w)[1] if plan else v1.check_time(now) < w["opening"]
     if early:
         raise ValueError("The month can still be completed")
-    allowed, tries = MISSES[plan is not None], [e for e in history if e["kind"] == "attempt" and e["day"] == str(day)]
+    allowed, tries = MISSES[plan is not None], _tried(history, day)
     if not planned and reason not in allowed:
         raise ValueError("Expected one of: " + ", ".join(allowed))
     if reason == WITHHELD and not planned and not tries:
         raise ValueError(f"No failed attempt to record opening prices is saved for {day}. Log it as {DISCRETIONARY}")
+    if reason == WITHHELD and not planned:
+        shown = [e for e in tries if e["cause"] != UNCLEAR]
+        if not shown:
+            raise ValueError(f"Every attempt for {day} ended without a complete answer, which does not show that the provider failed. Log it as {DISCRETIONARY}")
+        if shown[-1]["cause"] == OURS:
+            raise ValueError(f"The last attempt for {day} failed on our side, not for want of prices. Log it as {DISCRETIONARY}")
     return dict(rule=RULE, kind="missed", day=str(day), planned=planned, logged=now.isoformat(), decided=plan is not None, attempts=len(tries),
                 discretionary=not planned and reason == DISCRETIONARY, reason="protected April input" if planned else reason)
+
+
+def reference(text):
+    """The one spelling of a payout reference. Spaces are refused and capitals make no difference, so one payout cannot look like two."""
+    if not isinstance(text, str) or not REFERENCE.fullmatch(text):
+        raise ValueError("A payout reference cannot be blank or contain spaces. Use letters, digits and . _ : / # + -")
+    return text.upper()
 
 
 def counted(history):
@@ -243,7 +317,7 @@ def counted(history):
 
     A holding that was still waiting for a price has had nothing added yet, so its events are entered again later.
     """
-    return {ref: (k, ex, e["session"]) for e in history if e["kind"] == "rebalance" for k, a in e["actions"].items()
+    return {reference(ref): (k, ex, e["session"]) for e in history if e["kind"] == "rebalance" for k, a in e["actions"].items()
             if k not in e["carried"] for ref, ex in a.get("refs", {}).items()}
 
 
@@ -264,6 +338,8 @@ def _action(item):
         raise ValueError("Invalid spin-off shares")
     if not isinstance(refs := item.get("refs", {}), dict) or not all(isinstance(x, str) and x.strip() for pair in refs.items() for x in pair):
         raise ValueError("Invalid payout references")
+    if len({reference(r) for r in refs}) != len(refs):
+        raise ValueError("One payout reference is used twice for one holding")
     return item["into"], top/bottom, item["cash"], {k: top/bottom for k, (top, bottom) in spun.items()}
 
 
@@ -303,8 +379,11 @@ def execute(history, day, opens, actions, *, observed, source):
     ranked = [key for key, _ in plan["ranking"]]
     old = {k for b in last["books"].values() for k in b["holdings"]} if last else set()
     changes, used = {key: _action(item) for key, item in actions.items()}, counted(history)
-    if again := sorted(ref for item in actions.values() for ref in item.get("refs", {}) if ref in used):
+    refs = sorted(reference(ref) for item in actions.values() for ref in item.get("refs", {}))
+    if again := sorted(set(refs) & set(used)):
         raise ValueError("Payouts already counted in an earlier month · "+", ".join(again[:5]))
+    if twice := sorted({a for a, b in zip(refs, refs[1:]) if a == b}):
+        raise ValueError("One payout reference is used for two holdings · "+", ".join(twice[:5]))
     if not set(changes) <= old:
         raise ValueError("A corporate action must be for a holding")
     if replaced := sorted(k for k, (into, *_) in changes.items() if into != k and k in opens):
@@ -315,7 +394,7 @@ def execute(history, day, opens, actions, *, observed, source):
         raise ValueError("Unexpected or invalid opening price")
     unpriced = sorted(needed-set(opens))
     if len(unpriced) > GAPS:
-        raise ValueError("Too many opening prices are missing. Withhold both books")
+        raise Withheld("Too many opening prices are missing. Withhold both books", [[1, [k]] for k in unpriced], GAPS)
     books, marks, marked = {}, dict(opens), dict.fromkeys(opens, str(w["opening"].date()))
     elapsed = (w["opening"].date()-date.fromisoformat(last["session"])).days if last else 0
     for name, count in BOOKS.items():
@@ -338,7 +417,9 @@ def execute(history, day, opens, actions, *, observed, source):
             book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
             unknown = fsum(stuck.values())/book["value"]+sum(k not in opens and k not in stuck for k in ranked[:count])/count
             if unknown > WEIGHT+1e-9:
-                raise ValueError(f"Names worth {unknown:.1%} of the {name} book have no opening price. Withhold both books")
+                waits = {k: {*([into] if into else []), *spun}-set(opens) for k in stuck for into, _, _, spun in [changes.get(k, (k, 1.0, 0, {}))]}
+                raise Withheld(f"Names worth {unknown:.1%} of the {name} book have no opening price. Withhold both books",
+                               [*([v/book["value"], waits[k]] for k, v in sorted(stuck.items())), *([1/count, [k]] for k in ranked[:count] if k not in opens and k not in stuck)], WEIGHT+1e-9)
     return dict(rule=RULE, kind="rebalance", day=str(day), session=str(w["opening"].date()), observed=observed.isoformat(),
                 source=source, actions=actions, unpriced=unpriced, marks=marks, marked=marked,
                 carried=sorted({k for b in books.values() for k in b["stuck"]}), books=books)
@@ -425,7 +506,7 @@ def report(history):
     missed = [e for e in history if e["kind"] == "missed"]
     doc = dict(schema="aegis.paper-report.v2", rule=RULE, next=str(due), awaiting_open=plan is not None, rebalances=len(done),
                missed=[{k: e[k] for k in ("day", "reason", "planned", "discretionary", "decided", "attempts")} for e in missed], warnings=[], books={},
-               attempts=[{k: e[k] for k in ("day", "error", "requests", "started")} for e in history if e["kind"] == "attempt"])
+               attempts=[dict({k: e[k] for k in ("day", "error", "cause", "requests", "started")}, technical=technical(e["error"])) for e in history if e["kind"] == "attempt"])
     doc["discretionary"] = sum(e["discretionary"] for e in missed)
     if doc["discretionary"]:
         doc["warnings"].append(f"{doc['discretionary']} discretionary misses. Results after them depend partly on a choice")
@@ -493,6 +574,12 @@ def missed(m):
     return f"{'DISCRETIONARY MISS' if m['discretionary'] else 'Missed'} {m['day']} · {m['reason']}{' · planned' if m['planned'] else ''}{tries} · holdings carried"
 
 
+def tried(a):
+    """One failed try in words: whose failure it was, then the technical reason or the error."""
+    whose = {PROVIDER: "the provider failed", MISSING: "too few prices", OURS: "our side", NOT_SENT: "never sent", UNCLEAR: "unclear whose failure"}[a["cause"]]
+    return f"Failed try {a['day']} · {whose} · {a['technical'] or a['error']}"
+
+
 def terminal(history, symbols=8, newer=()):
     doc, latest = report(history), orders(history)
     print(f"AEGIS · Monthly momentum paper test · {RULE}")
@@ -517,6 +604,8 @@ def terminal(history, symbols=8, newer=()):
         print(f"Process check after 3 months: {doc['gates']['first_3']} · after 12: {doc['gates']['first_12']}")
     for m in doc["missed"]:
         print(missed(m))
+    for a in doc["attempts"]:
+        print(tried(a))
     for r in newer:  # From `newer_closes`.
         seen = f"{r['newer_price']/1e6:,.2f} on {r['newer_date']}, {r['move']:+.1%}" if r["move"] is not None else r["note"]
         print(f"Newer close, not used · {r['symbol']} · paper {r['paper_price']/1e6:,.2f} from {r['paper_date']} · {seen}")

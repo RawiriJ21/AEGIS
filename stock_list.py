@@ -10,6 +10,9 @@ RECENT = 100   # Days a type's evidence counts on its own.
 MAX_AGE = 125  # Days it can still count, but only with proof that nothing about the share has changed since.
 SAME = ("ticker", "issuer", "company_id", "security_id", "share_class", "exchange")
 UNCHANGED = {"was", "now", "start", "end", "published", "source"}
+VENUES = {"XNYS": "NYSE", "XNAS": "Nasdaq", "XASE": "NYSE American", "ARCX": "NYSE Arca", "BATS": "Cboe BZX"}  # ISO 10383 codes. Provisional, by Thena. Any other code stays an unknown type, never a no.
+LISTING = {*SAME, "source", "checked"}  # Today's record of one share, from a source other than the continuity record's.
+ORDINARY = re.compile(r"COMMON(-[A-Z])?")
 NOTE = {"kind", "listed", "evidence", "checked", "name", "id"}
 # Names are the only evidence here, so "common" is only ever a guess and any conflict becomes "unknown".
 RULES = (
@@ -186,13 +189,42 @@ def changed(item, row, checked, session, as_of):
         wrong.append("company_id")
     if row.get("exchange") and now["exchange"] != row["exchange"]:
         wrong.append("exchange")
-    return "the continuity record does not match the listing: "+", ".join(wrong) if wrong else ""
+    return "the continuity record does not match the listing: "+", ".join(wrong) if wrong else unconfirmed(item, row, session, as_of)
+
+
+def unconfirmed(item, row, session, as_of):
+    """Why the six facts are not confirmed by a second source, or "" if they are.
+
+    The exchange must be one of VENUES. A continuity record that is wrong on both dates agrees with itself. So `row["listing"]` must give the same six facts at the
+    decision, from another source. A share ID must also name its own company and class, and a common stock needs a common class.
+    """
+    listing, plain = row.get("listing"), lambda text: " ".join(text.casefold().split())
+    if item["now"]["exchange"] not in VENUES:                # Two sources can repeat the same mistake.
+        return f"{item['now']['exchange']} is not an exchange we support: "+", ".join(VENUES)
+    if not isinstance(listing, dict) or set(listing) != LISTING or not all(isinstance(v, str) and v.strip() == v != "" for v in listing.values()):
+        return "there is no listing record from a second source, with "+", ".join(SAME)
+    if plain(listing["source"]) == plain(item["source"]):
+        return "the listing record comes from the same source as the continuity record"
+    try:
+        seen = moment(listing["checked"])
+    except ValueError:
+        return "the listing record needs the date it was checked"
+    if not fresh(seen, as_of) or (seen.astimezone(NY).date() if isinstance(seen, datetime) else seen) < session:
+        return f"the listing record must be checked from {session} on, and before the stock list was made"
+    if wrong := [k for k in SAME if listing[k] != item["now"][k]]:
+        return "the continuity and listing records disagree on "+", ".join(wrong)
+    if listing["security_id"] not in (listing["company_id"], f"{listing['company_id']}-{listing['share_class']}"):
+        return "the security ID does not name that company and share class"
+    if row["kind"] == "common" and not ORDINARY.fullmatch(listing["share_class"]):
+        return f"the share class {listing['share_class']} is not common stock"
+    return ""
 
 
 def supported(row, session, as_of, item=None):
     """Why the evidence for a type is too weak to use, or "" if it can be used.
 
-    Up to 100 days old it stands alone. From 101 to 125 days it also needs `item`, see `changed`. After that it never counts.
+    Up to 100 days old it stands alone. From 101 to 125 days it also needs `item` and a listing record from a second source, see
+    `changed` and `unconfirmed`. After that it never counts.
     """
     if not row["checked"]:
         return "no dated evidence"

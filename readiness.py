@@ -76,14 +76,13 @@ def journal_facts(journal, receipt=None):
 
 
 def backup_facts(root, now, saved=None):
-    """The last recorded backup, and whether it is older than the newest journal record."""
-    if backup is None:
-        return _item("Backup", UNKNOWN, "The backup tool is not in this copy", "Use a copy that has backup.py")
+    """The last recorded backup, whether it is really there, and whether it is older than the newest journal record."""
+    if not hasattr(backup, "receipt"):
+        return _item("Backup", UNKNOWN, "The backup tool is not in this copy, or is too old to check a receipt", "Use a copy with the newest backup.py")
+    from paper_journal import Journal
     try:
-        doc = json.loads((root/backup.RECEIPT).read_text())
-        made = datetime.fromisoformat(doc["created"])
-        if doc["schema"] != backup.SCHEMA or made.utcoffset() is None or made > now:
-            raise ValueError("the backup receipt is damaged, or dated in the future")
+        doc = backup.receipt(root, now)
+        made, journal = doc["made"], Journal(root).path
     except FileNotFoundError:
         return _item("Backup", BLOCKED, "No backup has been recorded", "Run backup.py create to an encrypted drive")
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -92,7 +91,11 @@ def backup_facts(root, now, saved=None):
         return _item("Backup", BLOCKED, "The journal has a newer record than the backup", "Run backup.py create again")
     if now-made > timedelta(days=BACKUP_DAYS):
         return _item("Backup", BLOCKED, f"The last backup is more than {BACKUP_DAYS} days old", "Run backup.py create again")
-    return _item("Backup", READY, f"Made {made.astimezone(NZ):%d %b %Y %H:%M} NZ, after the newest record")
+    if doc["files"] is None:
+        return _item("Backup", UNKNOWN, "The backup was not looked at. Its drive is not connected, or the folder was moved", "Connect the drive and run this again")
+    if (saved or journal.exists()) and journal.relative_to(root).as_posix() not in doc["files"]:
+        return _item("Backup", BLOCKED, "The last backup does not hold the paper journal", "Run backup.py create again")
+    return _item("Backup", READY, f"Made {made.astimezone(NZ):%d %b %Y %H:%M} NZ, after the newest record. Names and sizes only. Run backup.py verify to read every record")
 
 
 def build(facts, now, *, saved, coverage=None, rehearsal=None, invented=False):

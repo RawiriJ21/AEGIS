@@ -4,8 +4,10 @@ import copy
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from io import StringIO
+import json
 import unittest
 
+import feeds
 import forward_paper as v1
 import identity_coverage as ic
 import paper_inputs as pi
@@ -21,8 +23,11 @@ FACTS = dict(ticker="XYZ", issuer="XYZ Inc", company_id="CIK-1", security_id="CI
 EVENT = lambda ex, cash=500_000, ref=None: dict(dict(ex=str(ex), kind="dividend", cash=cash, into=None, ratio=[1, 1], evidence="Invented filing"), **({"ref": ref} if ref else {}))
 
 
+LISTING = dict(FACTS, source="Invented daily exchange list", checked=str(FIRST))
+
+
 def listed(age, **change):
-    return dict(dict(symbol="XYZ", issuer="XYZ Inc", id="CIK-1-COMMON", exchange="XNYS", kind="common", checked=str(FIRST-timedelta(days=age))), **change)
+    return dict(dict(listing=dict(LISTING), symbol="XYZ", issuer="XYZ Inc", id="CIK-1-COMMON", exchange="XNYS", kind="common", checked=str(FIRST-timedelta(days=age))), **change)
 
 
 def proof(age, **change):
@@ -43,14 +48,16 @@ class Evidence(unittest.TestCase):
 
     def test_each_fact_must_stay_the_same_and_match_the_listing(self):
         for fact in sl.SAME:
+            bare = lambda age: {k: v for k, v in listed(age).items() if k not in ("listing", "exchange")}
             other = dict(FACTS, **{fact: "Else"})
             for item, text in ((proof(110, was=other), "changed since the type evidence: "+fact), (proof(110, now=other), "changed"),
                                (proof(110, was={k: v for k, v in FACTS.items() if k != fact}), "on both dates"), (proof(110, now=dict(FACTS, **{fact: ""})), "on both dates")):
                 with self.subTest(fact=fact, text=text):
                     self.assertIn(text, sl.supported(listed(110), FIRST, AS_OF, item))
                     self.assertEqual(self.kind(110, item), "unknown")
-            if fact != "share_class":  # The listing has no field for the class. Its ID carries it.
-                self.assertIn("does not match the listing", sl.supported(listed(110), FIRST, AS_OF, proof(110, was=other, now=other)))
+            wrong = sl.supported(listed(110), FIRST, AS_OF, proof(110, was=other, now=other))        # Wrong on both dates, so it agrees with itself.
+            self.assertIn("disagree on share_class" if fact == "share_class" else "does not match the listing", wrong)
+            self.assertNotEqual(sl.supported(bare(110), FIRST, AS_OF, proof(110, was=other, now=other)), "")
 
     def test_the_two_dates_must_cover_the_whole_gap(self):
         late = proof(109)                                              # Starts a day after the evidence.
@@ -69,11 +76,59 @@ class Evidence(unittest.TestCase):
     def test_a_roster_uses_the_proof_for_its_own_symbol_only(self):
         rows = Market(FIRST).listings()
         rows[0]["checked"] = rows[1]["checked"] = str(FIRST-timedelta(days=110))
+        rows[1]["listing"] = dict(LISTING)                             # A listing record alone is not enough.
         facts = dict(ticker=rows[0]["symbol"], issuer=rows[0]["issuer"], company_id="ID0000", security_id=rows[0]["id"], share_class="COMMON", exchange="XNYS")
         doc = dict(schema=1, source="invented", captured=AS_OF.isoformat(), rows=rows, continuity={rows[0]["symbol"]: proof(110, was=facts, now=facts)})
+        self.assertEqual([r["kind"] for r in pi.roster(doc, FIRST, AS_OF)[:3]], ["unknown", "unknown", "common"])
+        rows[0]["listing"] = dict(LISTING, **facts)
         self.assertEqual([r["kind"] for r in pi.roster(doc, FIRST, AS_OF)[:3]], ["common", "unknown", "common"])
         with self.assertRaisesRegex(ValueError, "not listed"):
             pi.roster(dict(doc, continuity={"NOPE": {}}), FIRST, AS_OF)
+
+
+class Listing(unittest.TestCase):
+    """Thena's check of 23 December. A record that is wrong on both dates agrees with itself, so a second source is needed."""
+    def why(self, facts=None, listing=None, age=110, **change):
+        both = dict(FACTS, **(facts or {}))
+        row = listed(age, **change)
+        row["listing"] = dict(LISTING, **(listing or {})) if not isinstance(listing, str) else listing
+        said = sl.supported(row, FIRST, AS_OF, proof(age, was=both, now=both))
+        self.assertEqual(pi.proven(row, AS_OF, FIRST, proof(age, was=both, now=both)), "unknown" if said else "common")
+        return said
+
+    def test_all_six_facts_need_the_second_source(self):
+        self.assertEqual(self.why(), "")
+        for fact in sl.SAME:
+            with self.subTest(fact=fact):
+                self.assertIn("disagree on "+fact, self.why(listing={fact: "Else"}))
+        for missing in ("", "none", *(dict(LISTING, **{k: " "}) for k in sl.LISTING)):
+            with self.subTest(missing=missing):
+                self.assertIn("no listing record", self.why(listing=missing))
+        row = listed(110)
+        for fact in sl.LISTING:
+            short = dict(row, listing={k: v for k, v in LISTING.items() if k != fact})
+            self.assertIn("no listing record", sl.supported(short, FIRST, AS_OF, proof(110)))
+        self.assertIn("no listing record", sl.supported({k: v for k, v in row.items() if k != "listing"}, FIRST, AS_OF, proof(110)))
+
+    def test_it_must_be_a_different_source_and_from_the_right_day(self):
+        for same in ("Invented exchange and SEC records", "invented  Exchange and sec records"):
+            self.assertIn("same source", self.why(listing=dict(source=same)))
+        for checked, good in ((str(FIRST), True), (AS_OF.isoformat(), True), (str(FIRST-timedelta(days=1)), False), ((AS_OF+timedelta(seconds=1)).isoformat(), False), (str(FIRST+timedelta(days=9)), False), ("soon", False)):
+            with self.subTest(checked=checked):
+                self.assertEqual(self.why(listing=dict(checked=checked)) == "", good)
+
+    def test_the_id_and_class_must_fit_even_if_every_record_agrees(self):
+        def agreed(**facts):
+            return self.why(facts, facts, id=facts.get("security_id", FACTS["security_id"]))
+        self.assertEqual(agreed(share_class="COMMON-A", security_id="CIK-1-COMMON-A"), "")
+        self.assertEqual(agreed(security_id="CIK-1"), "")                # An ID without a class. The listing record gives it.
+        self.assertIn("does not name that company", agreed(share_class="COMMON-B", security_id="CIK-1-COMMON-A"))
+        self.assertIn("does not match the listing", agreed(company_id="CIK-2"))
+        self.assertIn("does not match the listing", agreed(company_id="CIK-1", security_id="CIK-12-COMMON"))
+        self.assertIn("not common stock", agreed(share_class="PREFERRED", security_id="CIK-1-PREFERRED"))
+
+    def test_newer_evidence_does_not_need_it(self):
+        self.assertEqual(sl.supported({k: v for k, v in listed(100).items() if k != "listing"}, FIRST, AS_OF), "")
 
 
 class Tries(Case):
@@ -82,10 +137,10 @@ class Tries(Case):
         self.take(FIRST)
         self.now, self.market.today = rules.marks_window(W)[0], W["opening"].date()
         def down(*_):
-            raise ValueError("Invented outage")
+            raise feeds.FeedError("HTTP 503")
 
         self.market.edit = down
-        with self.assertRaisesRegex(ValueError, "Invented outage"):
+        with self.assertRaisesRegex(ValueError, "HTTP 503"):
             pj.take_opening(self.j, FIRST, self.market, source="invented")
         self.market.edit = None
 
@@ -108,7 +163,7 @@ class Tries(Case):
     def test_a_failed_try_is_kept_and_allows_withheld(self):
         self.broken()
         tried = self.j.history()[-1]
-        self.assertEqual((tried["kind"], tried["error"], tried["requests"]), ("attempt", "ValueError: Invented outage", 1))
+        self.assertEqual((tried["kind"], tried["error"], tried["requests"]), ("attempt", "FeedError: HTTP 503", 1))
         with self.assertRaisesRegex(ValueError, "still be completed"):
             self.j.miss(FIRST, rules.WITHHELD)
         self.now = rules.marks_window(W)[1]+timedelta(seconds=1)
@@ -152,6 +207,93 @@ class Tries(Case):
             self.now = first
             with self.subTest(requests=requests), self.assertRaises(ValueError):
                 self.j.attempt(FIRST, error, requests, started)
+
+    def broken_try(self, error=None, send=None, **more):
+        """One real try that fails. Returns its saved cause, or None if nothing was saved."""
+        self.now, self.market.today = rules.marks_window(W)[0], W["opening"].date()
+        before, send = len(self.j.records()), send or self.market
+        if error is not None:
+            def send(*_):
+                raise error
+        with self.assertRaises((ValueError, OSError)):
+            pj.take_opening(self.j, FIRST, send, **dict(dict(source="invented"), **more))
+        return self.j.history()[-1]["cause"] if len(self.j.records()) > before else None
+
+    def withheld(self):
+        """Whether the month may now be called withheld."""
+        try:
+            rules.miss(self.j.history(), FIRST, rules.WITHHELD, rules.marks_window(W)[1]+timedelta(seconds=1))
+            return True
+        except ValueError as exc:
+            self.assertIn("failed on our side", str(exc))
+            return False
+
+    def test_only_a_failure_to_get_prices_counts(self):
+        """Thena's check of 23 December. A blank source of our own counted as prices withheld."""
+        self.take(FIRST)
+        for blank in ("", "  ", None):
+            self.assertIsNone(self.broken_try(source=blank))
+        decides = None
+        for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.OURS), (ConnectionResetError("reset"), rules.UNCLEAR), (TimeoutError(), rules.UNCLEAR), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
+                             (feeds.FeedError("HTTP 408"), rules.PROVIDER), (feeds.FeedError("timeout while reading"), rules.UNCLEAR), (feeds.FeedError("HTTP 401"), rules.OURS), (feeds.FeedError("HTTP 403"), rules.OURS),
+                             (feeds.FeedError("HTTP 400"), rules.OURS), (feeds.FeedError("HTTP 422"), rules.OURS), (ValueError("Alpaca paper credentials denied"), rules.OURS), (PermissionError("keys"), rules.OURS), (FileNotFoundError("keys"), rules.OURS)):
+            with self.subTest(error=error):
+                self.assertEqual(self.broken_try(error), cause)
+                decides = decides if cause == rules.UNCLEAR else cause
+                self.assertEqual(self.withheld(), decides == rules.PROVIDER)   # The latest try that shows anything decides, whatever came before.
+        for bad in ({"bars": 3}, {"bars": {"NOPE": []}}, {"bars": {}, "next_page_token": 5}):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.broken_try(send=lambda *_: json.dumps(bad).encode()), rules.PROVIDER)
+        self.assertEqual(self.broken_try(events={"NOPE": []}), rules.OURS)     # Prices arrived. Our own event list was wrong.
+        self.assertFalse(self.withheld())
+        self.assertEqual(self.j.verify()["records"], len(self.j.records()))
+        self.assertEqual(self.j.verify().get("unaudited", 0), 0)
+
+    def test_too_few_prices_counts(self):
+        self.take(FIRST)
+        day = W["opening"].date()
+        for s in (Market.symbol(i) for i in range(20)):
+            self.market.halted[s] = {day}
+        self.assertEqual(self.broken_try(), rules.MISSING)
+        self.assertTrue(self.withheld())
+
+    def test_nobody_can_enter_a_try_by_hand_or_afterwards(self):
+        """Thena's check of 23 December. A made-up try, entered late, counted as a verified failure."""
+        self.take(FIRST)
+        start, end = rules.marks_window(W)
+        for now in (start, end, end+timedelta(minutes=1)):
+            self.now = now
+            for cause in rules.CAUSES:
+                with self.subTest(now=now, cause=cause), self.assertRaisesRegex(ValueError, "A person cannot add one"):
+                    self.j.attempt(FIRST, "it was down", int(cause != rules.NOT_SENT), start, cause=cause)
+        make = lambda now: rules.attempt(self.j.history(), FIRST, "x", 1, start, now, rules.PROVIDER)
+        self.assertEqual(make(end+rules.SLACK)["cause"], rules.PROVIDER)
+        with self.assertRaisesRegex(ValueError, "must be saved then"):
+            make(end+rules.SLACK+timedelta(seconds=1))
+        self.assertEqual(len(self.j.records()), 1)
+
+    def test_a_damaged_try_never_counts(self):
+        self.broken()
+        good = self.j.history()
+        late = rules.marks_window(W)[1]+timedelta(seconds=1)
+        rules.miss(good, FIRST, rules.WITHHELD, late)
+        for change in (dict(requests=0), dict(requests="1"), dict(error=""), dict(error="x"*501), dict(cause="weather"), dict(started=str(late)), dict(logged=(late+timedelta(hours=1)).isoformat()), dict(started="soon"),
+                       dict(rule="other"), dict(more=1), *({k: None} for k in set(good[1])-{"kind", "day"})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                rules.miss([good[0], dict(good[1], **change)], FIRST, rules.WITHHELD, late)
+        for gone in set(good[1])-{"kind", "day"}:
+            with self.subTest(gone=gone), self.assertRaises(ValueError):
+                rules.miss([good[0], {k: v for k, v in good[1].items() if k != gone}], FIRST, rules.WITHHELD, late)
+
+    def test_the_saved_requests_must_fit_the_try(self):
+        self.broken()
+        record = self.j.records()[-1]
+        event, audit = record["event"], self.j.audit(record["digest"])
+        past = self.j.history()[:1]
+        self.assertTrue(pj.check_audit(past, event, None, audit) is None)
+        for change in (dict(asked=[]), dict(asked=audit["asked"]*2), dict(asked=[["raw", "2026-12-30", "2026-12-30", 1, "AAA"]]), dict(fault=None), dict(fault=None, missing=True), dict(started=audit["finished"][:-6]+"+01:00"), dict(finished="2027-01-02T00:00:00+00:00"), dict(finished="2027-02-01T00:00:00+00:00")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                pj.check_audit(past, event, None, dict(audit, **change))
 
     def test_a_month_without_a_decision_can_be_skipped_by_choice_and_is_counted(self):
         e = rules.miss([], FIRST, rules.DISCRETIONARY, W["opening"])
@@ -216,6 +358,53 @@ class References(Case):
         with self.assertRaisesRegex(ValueError, "already counted in an earlier month"):
             rules.execute(h[:-1], MONTHS[2], {k: 10_000_000 for k in h[-1]["marks"]}, late, observed=self.now, source="invented")
         self.j.verify()
+
+
+class OnePayout(unittest.TestCase):
+    """Thena's checks of 23 December. One payout was paid twice in one month, by holding, by merger or by an extra space."""
+    DAYS, OPENING = {k: date(2027, 2, 1) for k in "ABC"}, date(2027, 3, 1)
+    MERGER = dict(ex="2027-02-12", kind="merger", cash=0, into="B", ratio=[1, 1], evidence="Invented terms")
+
+    def actions(self, **events):
+        return pi.actions_from({}, events, self.DAYS, self.OPENING, {}, {})
+
+    def test_one_reference_pays_one_holding(self):
+        for other in ("D-1", "d-1"):
+            with self.subTest(other=other), self.assertRaisesRegex(ValueError, "A and C both have the payout D-1"):
+                self.actions(A=[EVENT("2027-02-10", ref="D-1")], C=[EVENT("2027-02-19", 700_000, other)])
+        got = self.actions(A=[EVENT("2027-02-10", ref="D-1")], C=[EVENT("2027-02-10", ref="D-2")])
+        self.assertEqual({k: (a["cash"], a["refs"]) for k, a in got.items()}, {"A": (500_000, {"D-1": "2027-02-10"}), "C": (500_000, {"D-2": "2027-02-10"})})
+
+    def test_a_reference_has_one_spelling(self):
+        for ref in (" D-1", "D-1 ", "D 1", "D-1\u00a0", "D-1\u200b", "\u0414-1", "D-1\n", "", 7):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "blank"):
+                pi.compose("A", [dict(EVENT("2027-02-10"), ref=ref)], self.DAYS["A"], self.OPENING)
+        for ref in ("D-1", "SEC:0001/2-3", "a.b_c#4+5"):
+            self.assertEqual(list(pi.compose("A", [EVENT("2027-02-10", ref=ref)], self.DAYS["A"], self.OPENING)["refs"]), [ref.upper()])
+
+    def test_a_merger_does_not_pay_twice(self):
+        own = lambda ref=None, cash=500_000, ex="2027-02-10", evidence="B's own notice": dict(EVENT(ex, cash, ref), evidence=evidence)
+        for a, b in ((EVENT("2027-02-10"), own()), (EVENT("2027-02-10", ref="D-1"), own()), (EVENT("2027-02-10"), own("D-2")), (EVENT("2027-02-10", ref="D-1"), own("D-2", evidence="Invented filing")),
+                     (EVENT("2027-02-05"), own(ex="2027-02-19"))):
+            with self.subTest(a=a, b=b), self.assertRaisesRegex(ValueError, "same payout"):
+                self.actions(A=[a, self.MERGER], B=[b])
+        for a, b in ((EVENT("2027-02-10", ref="D-1"), own("D-2")), (EVENT("2027-02-10"), own(cash=600_000)), (EVENT("2027-02-02"), own(ex="2027-02-17"))):
+            with self.subTest(a=a, b=b):
+                got = self.actions(A=[a, self.MERGER], B=[b])
+                self.assertEqual((got["A"]["into"], got["A"]["cash"], got["B"]["cash"]), ("B", 500_000, b["cash"]))
+
+    def test_the_rules_refuse_it_without_the_price_checks(self):
+        h, t = [], v1.schedule(FIRST)["ready"]
+        h.append(rules.decide(h, FIRST, sample(FIRST, 500), source="invented", captured=t, now=t))
+        h.append(rules.execute(h, FIRST, {str(k): 10_000_000 for k in range(500)}, {}, observed=rules.marks_window(W)[0], source="invented"))
+        t = v1.schedule(SECOND)["ready"]
+        h.append(rules.decide(h, SECOND, sample(SECOND, 500), source="invented", captured=t, now=t))
+        pay = lambda *refs: dict(into=None, ratio=[1, 1], cash=100_000, evidence="invented", refs={r: "2027-01-20" for r in refs})
+        run = lambda **actions: rules.execute(h, SECOND, {str(k): 10_000_000 for k in range(500)}, {k[1:]: dict(a, into=k[1:]) for k, a in actions.items()}, observed=rules.marks_window(v1.schedule(SECOND))[0], source="invented")
+        run(_0=pay("ONE"), _1=pay("TWO"))
+        for bad, text in ((dict(_0=pay("ONE"), _1=pay("ONE")), "two holdings.*ONE"), (dict(_0=pay("ONE"), _1=pay("one")), "two holdings.*ONE"), (dict(_0=pay("ONE", "one")), "twice for one holding"), (dict(_0=pay("ONE ")), "blank or contain spaces")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, text):
+                run(**bad)
 
 
 class Identity(unittest.TestCase):

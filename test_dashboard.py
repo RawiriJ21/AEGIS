@@ -82,7 +82,11 @@ class Dashboard(unittest.TestCase):
                 return [spoil(v, key) for v in value]
             return value+bad if value and isinstance(value, str) and key not in ("schema", "state", "day") else value
         for state, doc in self.docs.items():
-            clean, dirty = self.words(doc).tags, self.words(dict(spoil(copy.deepcopy(doc)), state=state)).tags
+            spoiled = dict(spoil(copy.deepcopy(doc)), state=state)
+            with self.assertRaises(ValueError):                                              # Figures have a fixed form, so the check refuses it.
+                d.check(spoiled)
+            with patch.object(d, "check", lambda doc: doc):                                  # The page must be safe even without that check.
+                clean, dirty = self.words(doc).tags, self.words(spoiled).tags
             self.assertEqual([t for t, _ in clean], [t for t, _ in dirty])
             self.assertEqual([set(a) for _, a in clean], [set(a) for _, a in dirty])
 
@@ -109,6 +113,38 @@ class Dashboard(unittest.TestCase):
             d.page({k: v for k, v in good.items() if k != "issues"})
         with self.assertRaisesRegex(ValueError, "invented"):
             d.report([], dict(invented=False))
+
+    def test_every_expected_figure_is_there_or_says_why_not(self):
+        """Thena's check of 23 December. An empty list of figures was shown as if it were complete."""
+        def refuse(text, state, change):
+            doc = copy.deepcopy(self.docs[state])
+            change(doc)
+            with self.assertRaisesRegex(ValueError, text):
+                d.page(doc)
+        for name in sorted(self.docs["reconciled"]["metrics"]):
+            for n, title in enumerate(d.METRICS):
+                with self.subTest(name=name, title=title):
+                    refuse("without a reason", "reconciled", lambda doc: doc["metrics"][name].pop(n))
+                    for state, row in (("reconciled", [title, None, "Later"]), ("reconciled", [title, "nan", None]), ("reconciled", [title, "", None]), ("reconciled", ["Other", "1", None]), ("reconciled", [title, "1.0", "Also a reason"]),
+                                       ("empty", [title, None, " "]), ("empty", [title, None, None]), ("empty", [title, "1.0000", None]), ("empty", [title, "1.0000", "Also a reason"])):
+                        refuse("without a reason", state, lambda doc: doc["metrics"][name].__setitem__(n, row))
+            refuse("without a reason", "reconciled", lambda doc: doc["metrics"].__setitem__(name, []))
+            refuse("without a reason", "reconciled", lambda doc: doc["metrics"][name].reverse())
+            refuse("differs from its last", "reconciled", lambda doc: doc["metrics"][name][0].__setitem__(1, "9.9999"))
+            for bad in (None, "1.0", float("nan"), float("inf"), True, 0, -1.0):
+                refuse("missing the value", "reconciled", lambda doc: doc["path"][1].__setitem__(name, bad))
+            refuse("missing the value", "reconciled", lambda doc: doc["path"][1].pop(name))
+        for case in d.CASES:
+            refuse("without a reason", "reconciled", lambda doc: doc["gaps"].__setitem__(case, None))
+            refuse("without a reason", "empty", lambda doc: doc["gaps"].__setitem__(case, "+1 bp"))
+            refuse("without a reason", "reconciled", lambda doc: doc["gaps"].pop(case))
+        for n in range(3):
+            refuse("without a reason", "reconciled", lambda doc: doc["withheld"].pop(n))
+            refuse("without a reason", "reconciled", lambda doc: doc["withheld"][n].__setitem__(1, ""))
+        refuse("out of order", "reconciled", lambda doc: doc["path"].insert(0, doc["path"][1]))
+        refuse("state does not fit", "provisional", lambda doc: doc.update(state="reconciled"))
+        refuse("state does not fit", "blocked", lambda doc: doc.update(blocked=[]))
+        refuse("damaged", "reconciled", lambda doc: doc.update(stale=None))
 
     def test_the_chart(self):
         path = self.docs["reconciled"]["path"]
