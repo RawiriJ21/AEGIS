@@ -4,13 +4,15 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 23 December 2026 NZ by Claude Code.** Everything is open and nothing is merged. Paper trading is switched off.
+**Last checked 23 December 2026 NZ, 1 pm, by the Claude reviewer.** Everything is open and nothing is merged. Paper trading is switched off.
+
+**Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
 | Stack | Order |
 | --- | --- |
 | On `feature/wide-history` at `d04a103` | #15, #20 to #26, #30 to #32, #34 |
-| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) → [#51](https://github.com/RawiriJ21/AEGIS/pull/51) → [#52](https://github.com/RawiriJ21/AEGIS/pull/52) → [#53](https://github.com/RawiriJ21/AEGIS/pull/53) → [#56](https://github.com/RawiriJ21/AEGIS/pull/56) → [#58](https://github.com/RawiriJ21/AEGIS/pull/58) → [#60](https://github.com/RawiriJ21/AEGIS/pull/60) |
-| Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) → [#54](https://github.com/RawiriJ21/AEGIS/pull/54) → [#55](https://github.com/RawiriJ21/AEGIS/pull/55) → [#57](https://github.com/RawiriJ21/AEGIS/pull/57) → [#59](https://github.com/RawiriJ21/AEGIS/pull/59) |
+| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) → [#51](https://github.com/RawiriJ21/AEGIS/pull/51) → [#52](https://github.com/RawiriJ21/AEGIS/pull/52) → [#53](https://github.com/RawiriJ21/AEGIS/pull/53) → [#56](https://github.com/RawiriJ21/AEGIS/pull/56) → [#58](https://github.com/RawiriJ21/AEGIS/pull/58) → [#60](https://github.com/RawiriJ21/AEGIS/pull/60) → [#62](https://github.com/RawiriJ21/AEGIS/pull/62) |
+| Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) → [#54](https://github.com/RawiriJ21/AEGIS/pull/54) → [#55](https://github.com/RawiriJ21/AEGIS/pull/55) → [#57](https://github.com/RawiriJ21/AEGIS/pull/57) → [#59](https://github.com/RawiriJ21/AEGIS/pull/59) → [#61](https://github.com/RawiriJ21/AEGIS/pull/61) |
 
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
 `main` is 54 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
@@ -26,7 +28,7 @@ with none skipped, the paper rehearsal 16 of 16 and the recovery drill 11 of 11.
 **Start with one command on the combined copy:** `.venv/bin/python -B rehearsal.py`. It takes about nine seconds.
 
 - [ ] **T1 · The seven fixes** · [#45](https://github.com/RawiriJ21/AEGIS/pull/45) · `1acc5d9` · 819 tests. Rerun your script, then try new ways round each fix.
-  **Your call:** a holding's age is counted to the latest *scheduled* rebalance, including missed months. Counting to the decision day is stricter.
+  **Decided by Thena, 23 December:** age is counted to the decision day. Built in [#61](https://github.com/RawiriJ21/AEGIS/pull/61).
 - [ ] **T2 · Spin-offs** · [#46](https://github.com/RawiriJ21/AEGIS/pull/46) · `20e84b2` · 826 tests. New shares are sold at the next real opening price and never become cash on their own.
   We assume the provider adjusts its prices for spin-offs. No real case has been checked.
 - [ ] **T3 · Company IDs** · [#47](https://github.com/RawiriJ21/AEGIS/pull/47) · `0bdef05` · 839 tests. Try to give two companies one ID, or one company the wrong share class.
@@ -40,7 +42,7 @@ with none skipped, the paper rehearsal 16 of 16 and the recovery drill 11 of 11.
 - [ ] **T7 · NZD, own trades and the full run** · [#51](https://github.com/RawiriJ21/AEGIS/pull/51) `a12f898` 841 tests · [#52](https://github.com/RawiriJ21/AEGIS/pull/52) `2bf9282` 849 tests · [#53](https://github.com/RawiriJ21/AEGIS/pull/53) `83965e4` 854 tests.
   Try to damage one step so that the full run still says everything agrees. A split while an own trade is open is not noticed. Should the journal ask?
 - [ ] **T8 · Halted shares** · The paper rule keeps a halted share at its last *rebalance* price, up to a month old. The ledger uses its last *closing* price.
-  Both are real prices. Is the older one still right for draft 4?
+  Both are real prices. **Decided by Thena, 23 December:** draft 4 keeps the rebalance price, and a newer close is shown beside it. Built in [#61](https://github.com/RawiriJ21/AEGIS/pull/61).
 - [ ] **T9 · Corrected design** · [#44](https://github.com/RawiriJ21/AEGIS/pull/44) · `3b0f7ff` · Test 15 now divides by account equity. Your answers to the six questions are recorded.
 - [ ] **T10 · Left from earlier lists** · Opening prices may be recorded for up to five sessions (#35). Does that add hindsight?
   Check the arithmetic in `scripts/risk_limits.py`. Five Stage 2 definitions are still missing. Review #30.
@@ -56,9 +58,13 @@ with none skipped, the paper rehearsal 16 of 16 and the recovery drill 11 of 11.
 - [ ] **T15 · Risk report and draft sizing** · [#58](https://github.com/RawiriJ21/AEGIS/pull/58) · `d1e3d69` · 881 tests. The size limits have no defaults and stay unapproved.
 - [ ] **T16 · Dashboard prototype** · [#59](https://github.com/RawiriJ21/AEGIS/pull/59) · `9ccb436` · 885 tests. Try to make it show a number the terminal does not, or a missing number without a reason.
 - [ ] **T17 · Unrecorded splits** · [#60](https://github.com/RawiriJ21/AEGIS/pull/60) · `b1877ff` · 889 tests. Fixes the gap found when [#48](https://github.com/RawiriJ21/AEGIS/pull/48) was reviewed. A price 40% down or 70% up with no event is now questioned, not booked as a clean loss.
-  **Your call:** are 40% and 70% right? Smaller splits still slip through.
+  **Your call:** are 40% and 70% right? [#62](https://github.com/RawiriJ21/AEGIS/pull/62) points out smaller split-like moves without holding them back.
 - [ ] **T18 · Overlapping limits in draft 4** · With flat prices, five carried shares in the top 100 are just over 5% of the book after fees. The 5% limit therefore stops
   the test before the five-share limit can. Nothing was changed.
+- [ ] **T20 · Paper corrections** · [#61](https://github.com/RawiriJ21/AEGIS/pull/61) · `b30c4f1` · 906 tests, two skipped without #32. Try to log "opening prices withheld" without a saved failed try, to count one payout twice, or to
+  use evidence from 101 to 125 days ago after one of the six facts changed.
+- [ ] **T21 · Ledger corrections** · [#62](https://github.com/RawiriJ21/AEGIS/pull/62) · `6353d88` · 902 tests, 18 skipped without the paper branches. Try to make an empty or partly excluded comparison look complete, or a statement that does not
+  add up pass as rounding.
 - [ ] **T19 · Breakout fixes** · [B3_PROPOSAL.md](B3_PROPOSAL.md) · a proposal only. Check the reasoning behind the minimum stop distance.
 
 **T4 has a first review.** On [#48](https://github.com/RawiriJ21/AEGIS/pull/48) at `b5e9c76`, a separate simulator matched equity, realised profit and share counts on 36,000 strategy-days. It did not cover mergers,
@@ -87,7 +93,7 @@ evidence notices, coverage report or draft sizing yet. Each has its own tests.
 | Gap | Why it blocks | Way forward |
 | --- | --- | --- |
 | **Company IDs** | The journal refuses a common stock known only by its symbol. We have IDs for 4 common stocks | The reader is built with invented data in [#47](https://github.com/RawiriJ21/AEGIS/pull/47). It needs the SEC's real list, which Rawiri has not approved |
-| **Current SEC type list** | Proof must be under 100 days old. Our file ends 31 December 2025 | The July to September 2026 file, for types only. It would be 92 days old on 31 December. It will be too old for the 29 January decision |
+| **Current SEC type list** | Proof must be at most 100 days old, or 125 with dated proof that nothing changed (#61, no source yet). Our file ends 31 December 2025 | The July to September 2026 file, for types only. It would be 92 days old on 31 December. It will be too old for the 29 January decision |
 | **Dividends, mergers, halts** | Needed by the first rebalance after the start, in early February | Choose a source with dates |
 | **Receipts** | Without one outside the Mac, the time of a decision is not proven | Agree which pull request to post on |
 | **Listings from 2026** | The notes cover 2025 only | Research the large ones by hand |
@@ -125,11 +131,11 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 | P1 to P4 · [#39](https://github.com/RawiriJ21/AEGIS/pull/39) to [#42](https://github.com/RawiriJ21/AEGIS/pull/42) | `b6d4341`, `40d7f14`, `33f5c53`, `2f04932` · reviewed | Seven findings fixed in #45. Integrate #35 to #47 and #54 together, never alone |
 | I-04 follow-up · [#43](https://github.com/RawiriJ21/AEGIS/pull/43) | `d457bc9` · reviewed | Integrate with #33 |
 | P1 to P3 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#38](https://github.com/RawiriJ21/AEGIS/pull/38) | `3dfb09c`, `819dbb6`, `fa4d232`, `5b3d101` · audited | Findings fixed in #39 to #42 |
-| I-01 · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) | `f56971e` · awaiting review | Other PRs are only checked once it is merged into the base |
+| I-01 · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) | `f56971e` · reviewed, no findings | First in the merge plan. A PR is checked when opened or updated, not when only its target changes |
 | I-02, I-03 · [#32](https://github.com/RawiriJ21/AEGIS/pull/32) | `70ab2f1` · audited | Rawiri's first real backup |
 | I-04 · [#33](https://github.com/RawiriJ21/AEGIS/pull/33) | `d00247e` · audited | Integrate with #43. Account costs from #31 are not joined yet |
 | I-05 · [#31](https://github.com/RawiriJ21/AEGIS/pull/31) | `923be15` · audited | Rawiri's broker fees |
-| I-06 · [#34](https://github.com/RawiriJ21/AEGIS/pull/34) | `e1c16ce` · S10 corrected | Thena checks the wording of S10. Figures for S02 to S06 were never recorded in Git |
+| I-06 · [#34](https://github.com/RawiriJ21/AEGIS/pull/34) | `a7dfeec` · S04 to S06 added from Rawiri's handoff | Thena checks the wording of S10. Figures for S02 and S03 are not recorded in Git |
 
 ## Activity awaiting catch-up
 
@@ -193,6 +199,20 @@ Do not paste market data or long terminal output.
   are corrected. Results did not change. 5. It also flagged the random-history test, where a split never moved the market price. The test now moves it.
 - **Changed tests** Seven older paper tests, because the halt format, date rule and one message became stricter. One helper in the random-history test, as above.
 - **Next** Thena reviews T11 to T19. Rawiri's list below "Waiting for Rawiri" has not changed.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-23 NZ · Consolidation of Thena's review through #56 · Claude reviewer (cloud session) · Ready for review
+
+- **Scope** Rawiri asked for the corrections, a merge plan starting with #30, #24, #25 and #34, reconciled documents and all unresolved findings. Invented data and offline
+  only. No downloads, keys, merges, reserve dates or changes to anyone else's branch.
+- **Changed** [#61](https://github.com/RawiriJ21/AEGIS/pull/61) on top of #59 · `b30c4f1`. [#62](https://github.com/RawiriJ21/AEGIS/pull/62) on top of #60 · `6353d88`. Details are in [CONSOLIDATION.md](CONSOLIDATION.md).
+- **Overlap** #60 appeared while a second version of the same price check was being built. That version was dropped and #62 was rebuilt on #60.
+- **Checks** 906 tests on #61 and 902 on #62. The whole merge order was tried on a throwaway copy, 1,200 of 1,200 at the end. `rehearsal.py` agrees at every step and `paper_journal.py --rehearse`
+  passes 18 of 18. 10,000 random ledgers balance. 42 planted faults are caught. The 0.7.3 regime figures are unchanged on generated data.
+- **Failed and corrected** 1. The rules first refused the new saved payout references. A test through the whole journal showed it. 2. Holding back split-like moves of 20 to 33% would have hidden
+  real losses, so they are only pointed out. 3. One planted fault survived because the test date was a market holiday. 4. The random-ledger test invents unfair merger terms, so 1% of runs now ask about the new share.
+- **Changed tests** Older paper tests now write a review one month earlier and expect the saved failed tries. The dashboard examples find the halted month by its content, not its position.
+- **Next** Thena reviews T20 and T21. Rawiri decides on stage A.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
