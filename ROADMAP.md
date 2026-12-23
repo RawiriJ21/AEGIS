@@ -1,6 +1,6 @@
 # El Libro de AEGIS · Shared roadmap
 
-**Updated 23 December 2026 NZ · US equities · 0.7.3 preview · research only**
+**Updated 24 December 2026 NZ · US equities · 0.7.3 preview · research only**
 
 [Activity and resume points](HANDOFF.md) · [Working agreement](AGENTS.md) ·
 [Commands and product background](README.md) · [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
@@ -12,7 +12,7 @@ workflow working before investing in a dashboard.
 
 **Start here if this is your only file.** Read the handoff and working agreement
 above. Fetch GitHub, check what has changed and pick a ready item. The last
-verified base for this work was `feature/wide-history` at `d7ab037`. Check the
+verified base for this work was `feature/wide-history` at `3e8d1d0`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
 
@@ -20,9 +20,10 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Thena rechecks [#65](https://github.com/RawiriJ21/AEGIS/pull/65), [#66](https://github.com/RawiriJ21/AEGIS/pull/66), [#67](https://github.com/RawiriJ21/AEGIS/pull/67) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Stage A of the [merge plan](CONSOLIDATION.md#merge-plan) is merged. [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and [#69](https://github.com/RawiriJ21/AEGIS/pull/69) wait for Rawiri, then stage B | Tests pass after each step |
-| First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
-| Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
+| **Now** | Paper trading, approvals and sources | Everything still needed is in [one list](HANDOFF.md#what-paper-trading-still-needs), with who decides and by when. The first date is 31 December | Each row is done, then a separate change switches it on |
+| Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged. Left over: the test for HTTP 101 (T45) | 1,332 tests pass, none skipped |
+| Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
+| Second | Designs for later | Thena reviews the persistence assessment in [#72](https://github.com/RawiriJ21/AEGIS/pull/72) (T43) and the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -116,6 +117,21 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   calibrated probabilities. Until then report “No calibrated probability”.
   A research score ranks candidates. The suggested 92 and 79 figures are
   aspirations only.
+  - **Design proposed** in [#72](https://github.com/RawiriJ21/AEGIS/pull/72), asked for by Rawiri on 23 December 2026. Thena reviewed
+    it on 24 December (T37) and accepts its five recommendations, subject to coverage. She reproduced the corrected counts and coverage (T41). Nothing is built and no model is trained.
+  - **Eight blocks are needed but not enough.** With year-long conditions, 35.5% of generated tests saw an
+    improvement that was not there. A persistence assessment is designed and not run (T43).
+  - **Decided by Thena, 24 December 2026:** a predictive loss filter needs the whole validated range of net
+    expected value above zero, and a positive benefit over no filter after costs and winners given up.
+  - Setup quality, probability and expected value stay apart. Withholding a
+    probability never blocks a trade. No new cut-offs are proposed.
+  - Required: a positive paired Brier improvement, a valid base for any ratio, forecasts that
+    cannot change after they are saved, same-day comparisons with real variation, expiry and
+    withdrawal fixed in advance, and positive net expected value before any filter.
+  - The paired improvement passes its coverage check, except when shocks last a year.
+    Same-day ranking, the ratio and long holds are still to be checked.
+  - Monthly momentum would need over 11 years to train and test. A first
+    calibration needs short holds and many candidates.
 
 ## P · Start a forward paper journal safely
 
@@ -200,6 +216,17 @@ reserve closed independently. Do not share credentials or vendor archives.
   A read-only prototype with invented data is in [#59](https://github.com/RawiriJ21/AEGIS/pull/59).
 - [ ] **R5** · Consider options, FX and crypto only after US equities have a
   reliable paper workflow. Each market needs separate data, costs and controls.
+- [ ] **R6 · Brokers, later.** Plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) for Alpaca, IBKR and CMC. Nothing is built or
+  connected. Order of work: record formats and checks with invented data, statement files,
+  read-only sync, fill reconciliation, then order tickets that Rawiri places in the broker's app.
+  Brokers in Thena's order: Alpaca practice account, IBKR reconciliation, then a separate CMC
+  CFD model. An unexplained difference blocks the whole account, and AEGIS never sells holdings by itself.
+  Costs, conversion, funding and slippage stay apart for each broker. Every order needs
+  its own approval by a person. Real orders are not planned.
+  Added by Thena on 24 December 2026 (T42): evidence for every link between a trade placed by hand and
+  its recommendation, replacement tickets under one intention, and no unexpected or unknown permission.
+- [ ] **R7 · Long-term portfolio.** Use exported Sharesies and Tiger files for value, mix,
+  currency, dividends and fees. Never trade there, and never mix them with strategy results.
 
 ### Standing review rule for M3
 
@@ -215,9 +242,12 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-YYYYMMDD-01 · Request · Why it matters · Acceptance check · Dependencies · Proposed / approved / deferred · Related task or PR
 ```
 
-**Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 are in [#69](https://github.com/RawiriJ21/AEGIS/pull/69).
+**Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 came with [#69](https://github.com/RawiriJ21/AEGIS/pull/69) and are listed further down.
 
 - [ ] I-20261223-05 · If AEGIS loses, say why, and block that pathway without hurting its other chances to find trades · A loss without a reason teaches nothing, and a hasty block can cost more than it saves · Every paper result is split into parts that add up. A block is judged only on later months, with the gains it gives up · Stage D · Approved 23 December 2026 · M3, P6 · First part built in [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Open: short trades with entries and exits, results by market condition, and a store that proves when a block was written down
+- [ ] I-20261223-08 · Broker plan for Alpaca, IBKR and CMC: read-only accounts, automatic fill reconciliation, no duplicate orders, position limits, emergency stops and human-approved execution · Real costs decide whether a small edge survives, and a program must never trade by accident · Each phase is approved apart. An account is explained to the cent before any order is prepared · Stage D, broker facts, limits · Plan asked for 23 December 2026. Building and connecting are not approved · R6 · Proposal in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
+- [ ] I-20261223-09 · Keep Sharesies and Tiger as long-term portfolio sources · Future portfolio analysis needs all holdings, not only traded ones · Opening holdings, trades and events add up to closing holdings · Exported files · Kept for later, 23 December 2026 · R7 · Described in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
+- [ ] I-20261223-07 · Measure confidence honestly: setup quality, calibrated probability and expected value after costs · A high win rate can still lose money, and a guess shown as a percentage misleads · Tested on later dates than it was trained on, withheld when evidence is thin, and rejected setups are followed too · Consolidation, then Thena's review · Design asked for 23 December 2026. Building is not approved · M5 · Proposal in [#72](https://github.com/RawiriJ21/AEGIS/pull/72)
 - [ ] I-20261223-06 · Repeat setups, entries and exits with costs, with confidence · A setup that cannot be repeated cannot be measured · The same inputs give the same trades, and costs are in every result · Thena revises the formula. A changed rule gets a new ID and its own forward test · Proposed 23 December 2026 · M, B4, P
 
 **Proposed by Claude Code, 22 December 2026.** Rawiri approved all six the same day.
