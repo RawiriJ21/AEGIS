@@ -452,6 +452,7 @@ capacity. Repeated or conflicting candidates are refused.
 spent, old prices are marked provisional, and nothing is shown unless the books balance exactly. Invented data only.
 `book_returns.py` adds returns, falls and turnover. Days without real prices are left out, never counted as 0%.
 `book_account.py` shows the whole account in NZD, split into trading, currency and conversion, with simple stress cases.
+`book_trades.py` adds your own closed trades from the trade journal, and counts anything it cannot prove.
 [BOOK_DESIGN.md](BOOK_DESIGN.md) has the rules.
 
 ```bash
