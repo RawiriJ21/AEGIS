@@ -118,6 +118,12 @@ Rehearse the whole process in an invented market. [PAPER_JOURNAL.md](PAPER_JOURN
 After each real decision, note the receipt from `--verify` somewhere else, such as on the GitHub pull request. It
 contains no market data. Later, `--verify RECEIPT` shows whether any earlier record was removed or changed.
 
+To see where a paper result came from, line by line (see [LOSS_REVIEW.md](LOSS_REVIEW.md)):
+
+```bash
+.venv/bin/python -B loss_review.py --demo
+```
+
 ## Optional Alpaca paper account check
 
 Use [Alpaca paper trading](https://docs.alpaca.markets/us/docs/paper-trading) for a separate IEX daily snapshot.

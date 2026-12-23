@@ -1,0 +1,207 @@
+"""Why the paper book gained or lost, and what a proposed block would have done. Invented data only."""
+from contextlib import redirect_stderr, redirect_stdout
+import copy
+from fractions import Fraction as F
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import loss_review as lr
+from paper_journal import Journal, rehearse
+import paper_rules as rules
+from test_paper_rules import Case, DEC, FEB, JAN
+
+FLAT = 10_000_000
+
+
+class Month(Case):
+    """Two rebalances. Equal weights and flat first prices, so every line can be worked out by hand."""
+    def after(self, moves, actions=None, drop=()):
+        self.run_month(DEC)
+        self.decide(JAN)
+        opens = {k: FLAT for k in self.needed()}
+        opens.update({k: int(FLAT*(1+m)) for k, m in moves.items()})
+        for k in drop:
+            opens.pop(k)
+        self.execute(JAN, opens, actions)
+        return lr.explain(self.h)
+
+    def books(self):
+        self.run_month(DEC)
+        ranked = [k for k, _ in self.h[0]["ranking"]]
+        self.h.clear()
+        return ranked, ranked[:rules.PICKS]
+
+
+class Explain(Month):
+    def test_every_line_matches_a_plain_calculation(self):
+        ranked, picks = self.books()
+        moves = {k: F((n*37) % 41-20, 100) for n, k in enumerate(ranked)}
+        doc = self.after(moves)
+        sector, unit = self.h[0]["sectors"], F(self.h[1]["books"]["momentum.original"]["holdings"][picks[0]])
+        mean = lambda keys: sum((moves[k] for k in keys), F())/len(keys)
+        market = mean(ranked)
+        by = {s: mean([k for k in ranked if sector[k] == s]) for s in set(sector.values())}
+        want = dict(market=100*unit*market, sector=sum(unit*(by[sector[k]]-market) for k in picks), names=sum(unit*(moves[k]-by[sector[k]]) for k in picks),
+                    funding=-F(self.h[1]["books"]["momentum.original"]["value"])*F(5, 100)*28/365)
+        p, = doc["periods"]
+        for part, amount in want.items():
+            self.assertAlmostEqual(p["parts"][part], float(amount), 12, part)
+        self.assertGreater(min(abs(want["sector"]), abs(want["names"])), 1e-5)                                   # Neither is zero by chance.
+        self.assertAlmostEqual(p["parts"]["fees"], -self.h[-1]["books"]["momentum.original"]["fees"], 12)
+        self.assertAlmostEqual(sum(p["parts"].values()), p["result"], 12)
+        self.assertAlmostEqual(sum(doc["parts"].values()), self.h[-1]["books"]["momentum.original"]["value"]-1, 12)
+        self.assertAlmostEqual(sum(p["sectors"].values()), p["parts"]["sector"], 12)
+        self.assertEqual((p["months"], p["start"], p["end"], doc["process"]), (1, "2027-01-04", "2027-02-01", []))
+
+    def test_each_cause_is_named(self):
+        ranked, picks = self.books()
+        rest, group = ranked[rules.PICKS:], lambda s: [k for k in ranked if self.sector[k] == s]
+        self.run_month(DEC)
+        self.sector = self.h[0]["sectors"]
+        self.h.clear()
+        top = max(set(self.sector.values()), key=lambda s: sum(self.sector[k] == s for k in picks))
+        for moves, worst, few in (({k: -0.1 for k in ranked}, "market", 0.05), ({k: -0.9 for k in picks[:3]}, "names", 1.0), ({k: 0.1 for k in rest}, "names", None),
+                                  ({k: -0.02 if k in picks else 0.005 for k in ranked}, "names", 0.05), ({}, "funding", None)):
+            self.h.clear()
+            with self.subTest(worst=worst, few=few):
+                p, = self.after(moves)["periods"]
+                self.assertEqual((p["worst"], p["few"] and round(p["few"], 6)), (worst, few))
+        self.h.clear()
+        doc = self.after({k: (-0.5 if self.sector[k] == top else 0.05) for k in ranked})
+        self.assertLess(doc["periods"][0]["sectors"][top], 0)
+        self.assertAlmostEqual(doc["periods"][0]["parts"]["names"], 0, 12)
+        self.h.clear()
+        self.assertIsNone(self.after({k: 0.1 for k in ranked})["periods"][0]["worst"])                             # A gain has no cause of loss.
+
+    def test_company_events_are_part_of_the_move(self):
+        _, picks = self.books()
+        a, b, c, d, e, f = picks[:6]
+        event = lambda into, ratio, cash, **more: dict(into=into, ratio=ratio, cash=cash, evidence="invented", **more)
+        doc = self.after({a: -0.5, c: -0.4, "NEW": 0}, {a: event(a, [2, 1], 0), b: event(None, [0, 1], 4_000_000), c: event(c, [1, 1], 1_000_000), d: event(e, [1, 2], 3_000_000), f: event(f, [1, 1], 0, spun={"NEW": [1, 4]})}, drop=(b, d))
+        unit = self.h[1]["books"]["momentum.original"]["holdings"][a]
+        gains = doc["periods"][0]["gains"]
+        for key, move in ((a, 0), (b, -0.6), (c, -0.3), (d, -0.2), (e, 0), (f, 0.25)):
+            self.assertAlmostEqual(gains[key], unit*move, 12, key)
+        self.assertEqual([n["id"] for n in doc["names"][:3]], [b, c, d])
+
+    def test_a_share_without_a_price_is_never_a_zero(self):
+        _, picks = self.books()
+        doc = self.after({}, drop=picks[:2])
+        p, = doc["periods"]
+        self.assertEqual((p["unpriced"], p["priced"], set(picks[:2]) & set(p["gains"])), (sorted(picks[:2]), 98, set()))
+        self.assertIn("2 holdings without a price, 2.0% of starting capital", doc["process"][0])
+        self.assertIn("a loss may still be hidden", doc["process"][0])
+
+    def test_an_edited_record_cannot_be_explained(self):
+        ranked, picks = self.books()
+        self.after({k: 0.01*(n % 5) for n, k in enumerate(ranked)})
+        def book(n, name, key, by):
+            def change(h):
+                h[n]["books"][f"{name}.original"][key] += by
+            return change
+        for n, change in enumerate((book(3, "momentum", "value", 1e-6), book(3, "momentum", "traded", 0.01), book(3, "benchmark", "value", 1e-6), book(1, "momentum", "value", 1e-6),
+                                    lambda h: h[3]["marks"].update({picks[0]: 11_000_000}), lambda h: h[1]["books"]["momentum.original"]["holdings"].pop(picks[0]), book(3, "benchmark", "cash", 1e-6))):
+            history = copy.deepcopy(self.h)
+            change(history)
+            with self.subTest(n=n), self.assertRaisesRegex(ValueError, "cannot be explained"):
+                lr.explain(history)
+
+    def test_whole_histories_add_up_in_every_cost_case(self):
+        for history in (rules.demo(), rehearse()[1]):
+            for case in rules.CASES:
+                doc = lr.explain(history, case)
+                value = [e for e in history if e["kind"] == "rebalance"][-1]["books"][f"momentum.{case}"]["value"]
+                self.assertAlmostEqual(1+sum(doc["parts"].values()), value, 11)
+                self.assertAlmostEqual(doc["opening"]+sum(p["result"] for p in doc["periods"]), value-1, 11)
+                self.assertAlmostEqual(sum(n["gain"] for n in doc["names"]), sum(doc["parts"][k] for k in ("market", "sector", "names")), 11)
+                self.assertEqual(doc["parts"]["funding"] == 0, case == "unborrowed")
+
+    def test_our_own_faults_are_listed_apart(self):
+        history = rehearse()[1]
+        doc = lr.explain(history)
+        self.assertEqual(len([t for t in doc["process"] if "missed · deadline passed" in t]), 1)
+        self.assertEqual(len([t for t in doc["process"] if "opening prices failed" in t]), 1)
+        self.assertNotIn("2027-04-30", " ".join(doc["process"]))                                                 # The planned April gap is not a fault.
+        with self.assertRaisesRegex(ValueError, "No rebalance"):
+            lr.explain([])
+
+
+class Judge(Month):
+    def setUp(self):
+        super().setUp()
+        self.after({})
+        self.picks = [k for k, _ in self.h[2]["ranking"][:rules.PICKS]]
+        self.decide(FEB)
+        opens = {k: FLAT for k in self.needed()}
+        opens.update({self.picks[0]: 5_000_000, self.picks[1]: 12_000_000, self.picks[2]: 9_000_000})
+        self.execute(FEB, opens)
+        self.unit = self.h[3]["books"]["momentum.original"]["holdings"][self.picks[0]]
+
+    def block(self, ids, made=None, frozen=None, **more):
+        plan = next(e for e in self.h if e["kind"] == "decision" and e["day"] == str(JAN))
+        late = next(e for e in self.h if e["kind"] == "decision" and e["day"] == str(FEB))
+        return dict(name="invented", reason="invented", frozen=frozen or self.h[1]["observed"],
+                    skips={str(JAN): dict(made=made or plan["frozen"], ids=ids), str(FEB): dict(made=late["frozen"], ids=[])}, **more)
+
+    def test_losses_avoided_and_gains_given_up(self):
+        doc = lr.judge(self.h, self.block(self.picks[:4]))
+        for key, moved in dict(avoided=0.6, missed=0.2, net=0.4, random=4*0.4/100, better_than_random=0.4*0.96).items():
+            self.assertAlmostEqual(doc[key], self.unit*moved, 12, key)
+        self.assertEqual((doc["before_it"], doc["no_result"], doc["enough"], doc["evidence"]), ([str(DEC)], [str(FEB)], False, "1 of 64 monthly results"))
+        self.assertAlmostEqual(lr.judge(self.h, self.block(self.picks))["better_than_random"], 0, 12)               # Blocking everything shows no skill.
+        self.assertAlmostEqual(lr.judge(self.h, self.block([self.picks[1]]))["net"], -0.2*self.unit, 12)
+
+    def test_a_block_cannot_use_what_it_already_knew(self):
+        plan = self.h[2]
+        self.assertEqual(plan["kind"], "decision")
+        doc = lr.judge(self.h, self.block(self.picks[:1], frozen=plan["frozen"]))                                  # Written down at the decision, not before it.
+        self.assertEqual((doc["before_it"], doc["months"], doc["net"]), ([str(DEC), str(JAN)], [], 0))
+        for bad, text in ((self.block(self.picks[:1], made=self.h[3]["observed"]), "not made between"), (self.block(self.picks[:1], made=self.h[0]["frozen"]), "not made between"),
+                          (self.block(["ZZZ"]), "not one of the 100 picks"), (self.block(self.picks[:1]*2), "not one of the 100 picks"), (self.block([], extra=1), "needs a name"),
+                          (dict(self.block([]), reason=" "), "needs a name"), (dict(self.block([]), skips={}), "Every month after freezing"), (dict(self.block([]), skips={"2027-07-30": {}}), "No decision for")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, text):
+                lr.judge(self.h, bad)
+
+    def test_an_unpriced_skip_is_unknown(self):
+        self.h.pop()
+        opens = {k: FLAT for k in self.needed() if k != self.picks[0]}
+        self.execute(FEB, opens)
+        doc = lr.judge(self.h, self.block(self.picks[:2]))
+        self.assertEqual((doc["months"][0]["skipped"], doc["months"][0]["unknown"], doc["net"]), (2, 1, 0))
+
+
+class Commands(unittest.TestCase):
+    def run_it(self, *args):
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = lr.main(args)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_demo_says_what_it_is(self):
+        code, out, _ = self.run_it("--demo")
+        self.assertEqual(code, 0)
+        for text in ("MADE-UP PRICES", "4 of 64 monthly results", "Not enough to turn it on", "not whether the strategy works", "Where it came from"):
+            self.assertIn(text, out)
+        self.assertNotIn("nan", out)
+        doc = json.loads(self.run_it("--demo", "--json")[1])
+        self.assertEqual((doc["schema"], doc["invented"], len(doc["periods"])), (lr.SCHEMA, True, 4))
+
+    def test_a_saved_journal_is_checked_first_and_never_changed(self):
+        with TemporaryDirectory() as root, patch.object(lr, "Journal", lambda: Journal(Path(root))):
+            code, out, err = self.run_it("--saved")
+            self.assertEqual((code, out, "No rebalance" in err, list(Path(root).iterdir())), (1, "", True, []))
+        history = rules.demo()
+        for good in (True, False):
+            with self.subTest(good=good), patch.object(lr, "Journal") as made:
+                made().verify.side_effect = None if good else ValueError("damaged")
+                made().history.return_value = history
+                code, out, err = self.run_it("--saved")
+                self.assertEqual((code, "MADE-UP" in out, "Proposed block" in out, "damaged" in err), (0 if good else 1, False, False, not good))
+
+
+if __name__ == "__main__":
+    unittest.main()
