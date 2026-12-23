@@ -416,6 +416,26 @@ It evaluates a shadow filter with same-clock relative volume. The strict
 breakout replay does not apply that filter. The pairs study uses its own
 spread and SPY rules. Sharing code across strategies never retrains them.
 
+### Measure results the same way for every strategy
+
+`trade_ledger.py` keeps one row for every candidate a rule looks at. The decision is frozen when it is
+made, and the outcome is added later. Each row ends as traded, abstained, no entry, unknown or
+capacity. Repeated or conflicting candidates are refused.
+
+`payoffs.py` turns a ledger into expectancy, average win and loss, win rate beside its break-even rate,
+and profit factor. Each date with a scored trade counts once, and trades on that date share its weight.
+The plain per-trade average is shown next to it.
+
+```sh
+.venv/bin/python payoffs.py --demo
+```
+
+The demo uses ten made-up trades. Every table repeats the same trades at normal and doubled costs, and
+with at least a one-cent spread on each leg. Unknown results are never counted as zero. A best and worst
+case appears only when every unknown has limits with a stated reason.
+
+No strategy or archive is connected yet, and nothing is saved. Existing reports are unchanged.
+
 ## 0.7.0 — Do related stocks converge after a divergence?
 
 Run this independent daily study from the project folder. The existing
