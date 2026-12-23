@@ -121,6 +121,115 @@ class Matches(unittest.TestCase):
         got = bm.match(self.history[:2])
         self.assertEqual([(x["what"], x["book"]) for x in got["excluded"]], [("funding", "all")])
 
+    def test_a_number_that_is_not_real_stops_the_match(self):
+        """Thena's check of 23 December. A difference from "not a number" is never larger than the tolerance."""
+        name = "momentum.original"
+        for bad in (float("nan"), float("inf"), None, True, "1"):
+            for key in ("value", "before", "traded", "cash", "fees", "holdings"):
+                history = copy.deepcopy(self.history[:2])
+                book = history[1]["books"][name]
+                if key == "holdings":
+                    book[key][min(book[key])] = bad
+                else:
+                    book[key] = bad
+                with self.subTest(key=key, bad=bad), self.assertRaisesRegex(ValueError, "missing or impossible amount.*"+name):
+                    bm.match(history)
+        for key, bad in (("value", 0), ("value", -1.0), ("before", 0)):          # A negative book would turn every difference negative.
+            history = copy.deepcopy(self.history[:2])
+            history[1]["books"][name][key] = bad
+            with self.subTest(key=key, bad=bad), self.assertRaisesRegex(ValueError, "impossible amount"):
+                bm.match(history)
+        for more in (dict(tolerance=float("nan")), dict(tolerance=float("inf")), dict(tolerance=0), dict(capital=float("nan"))):
+            with self.subTest(more=more), self.assertRaisesRegex(ValueError, "positive numbers"):
+                bm.match(self.history[:2], **more)
+
+    def test_every_book_is_checked_or_named(self):
+        history = copy.deepcopy(self.history[:2])
+        got = bm.match(history)
+        self.assertEqual((len(got["books"]), got["unmatched"], dict(bm.summary(got))["Books"]), (6, [], "6 checked"))
+        history[1]["books"]["extra.original"] = dict(history[1]["books"]["momentum.original"])
+        with self.assertRaisesRegex(ValueError, "unexpected extra.original"):
+            bm.match(history)
+        got = bm.match(history, ["momentum.original"])
+        self.assertEqual(got["unmatched"], sorted(set(history[1]["books"])-{"momentum.original"}))
+        self.assertIn("1 checked · NOT CHECKED: benchmark.doubled", dict(bm.summary(got))["Books"])
+        self.assertIn("extra.original", dict(bm.summary(got))["Books"])
+
+    def moving(self):
+        """(closing prices, carried shares) for the rehearsal. Every close differs from the opens, and halted shares move most."""
+        done, marks = [e for e in self.history if e["kind"] == "rebalance"], {}
+        for e in done:
+            marks[e["session"]] = {k: p for k, p in e["marks"].items() if e["marked"][k] == e["session"]}
+        def close(security, day):
+            if any(security in e["actions"] for e in done):
+                return None
+            found = [m[security] for s, m in sorted(marks.items()) if s <= str(day) and security in m]
+            return found[-1]*(100+day.day % 7+(9 if any(security in e["carried"] for e in done) else 0))//100 if found else None
+        return close, {k for e in done for k in e["carried"]}
+
+    def test_daily_closes_never_change_the_funding(self):
+        """Thena's check of 23 December. Funding is charged on the value at the rebalance, in all six books."""
+        close, carried = self.moving()
+        self.assertTrue(carried)
+        plain, daily = bm.match(self.history), bm.match(self.history, closes=close)
+        self.assertLess(daily["worst"], bm.TOLERANCE)
+        self.assertEqual((daily["counts"]["funding"], len(daily["books"])), (18, 6))
+        charged = lambda got: [(e["day"], e["strategy"], e["amount"]) for e in got["log"] if e["kind"] == "funding"]
+        self.assertEqual(charged(daily), charged(plain))
+        self.assertGreater(sum(e["kind"] == "price" for e in daily["log"]), 20*sum(e["kind"] == "price" for e in plain["log"]))
+        text = dict(bm.summary(daily))["Partly compared"]
+        self.assertRegex(text, "before on .*value on .*without the carried shares")
+        self.assertNotIn("Partly compared", dict(bm.summary(plain)))
+
+    def test_merger_terms_the_paper_record_used_are_accepted_and_listed(self):
+        act = lambda ratio: {"1": dict(into="2", ratio=ratio, cash=0, evidence="invented")}
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        opens = {k: v for k, v in make.opens().items() if k != "1"}
+        for ratio, listed in (([1, 1], []), ([1, 10], [("1", F(-9, 10))])):
+            history = [*h, make.execute(h, SECOND, opens, act(ratio))]
+            with self.subTest(ratio=ratio):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+
+    def test_terms_into_a_share_that_never_traded_are_listed_too(self):
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        for price, listed in ((10_000_000, []), (1_000_000, [("1", F(-9, 10))])):
+            opens = {k: v for k, v in make.opens(BUYER=price).items() if k != "1"}
+            history = [*h, make.execute(h, SECOND, opens, {"1": dict(into="BUYER", ratio=[1, 1], cash=0, evidence="invented")})]
+            with self.subTest(price=price):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+
+    def test_a_spin_off_the_paper_record_used_is_listed_too(self):
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        for into, cash, new, listed in (("0", 0, 32_000_000, []), ("0", 0, 2_000_000, [("0", F(-3, 4))]), (None, 8_000_000, 8_000_000, []), (None, 1_000_000, 2_000_000, [("0", F(-17, 20))])):
+            opens = make.opens(**{"0": 2_000_000, "SPUN": new})
+            if into is None:
+                opens.pop("0")
+            action = dict(into=into, ratio=[1 if into else 0, 1], cash=cash, spun={"SPUN": [1, 4]}, evidence="invented")
+            history = [*h, make.execute(h, SECOND, opens, {"0": action})]
+            with self.subTest(into=into, cash=cash):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+
+    def test_a_cash_takeover_the_paper_record_used_is_listed_too(self):
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        opens = {k: v for k, v in make.opens().items() if k != "1"}
+        for cash, listed in ((10_000_000, []), (1_000_000, [("1", F(-9, 10))])):
+            history = [*h, make.execute(h, SECOND, opens, {"1": dict(into=None, ratio=[0, 1], cash=cash, evidence="invented")})]
+            with self.subTest(cash=cash):
+                got = bm.match(history)
+                self.assertLess(got["worst"], bm.TOLERANCE)
+                self.assertEqual([(a["security"], a["move"]) for a in got["accepted"]], listed)
+                self.assertEqual([d for b in bm.Calculation(got["log"]).days[history[-1]["session"]].values() for d in b["doubts"]], [])
+
     def test_event_dates_say_where_they_came_from(self):
         got = bm.match(self.history)
         self.assertEqual({d["basis"] for d in got["dated"]}, {bm.REBUILT})
@@ -180,6 +289,20 @@ class Matches(unittest.TestCase):
             bm.match(history, ["momentum.unborrowed"], 10**7, 1e-5, closes=close)
         got = bm.match(history, ["momentum.unborrowed"], 10**7, 1e-5, {"0": real}, close)
         self.assertEqual((got["accepted"], bm.match(history)["accepted"]), ([], []))
+
+    def test_a_crash_the_paper_record_never_priced_is_not_accepted_for_it(self):
+        """The share stopped trading before the rebalance, so the paper record carried its old price. Nobody accepted the crash."""
+        make = test_paper_spinoffs.Books()
+        h = make.decided(SECOND)
+        history = [*h, make.execute(h, SECOND, {k: v for k, v in make.opens().items() if k != "0"}, {})]
+        self.assertLess(history[-1]["marked"]["0"], history[-1]["session"])
+        end = bm.DAYS.index(date.fromisoformat(history[-1]["session"]))
+        def close(s, day):
+            return 10_000_000 if s != "0" or day < bm.DAYS[end-8] else 3_000_000 if day < bm.DAYS[end-3] else None
+        got = bm.match(history, ["momentum.unborrowed"], 10**7, 1e-5, closes=close)
+        self.assertEqual(got["accepted"], [])
+        doubts, = (b["doubts"] for b in bm.Calculation(got["log"]).days[history[-1]["session"]].values())
+        self.assertEqual([(d["security"], d["day"]) for d in doubts], [("0", str(bm.DAYS[end-8]))])
 
     def test_a_crash_between_rebalances_is_accepted_with_daily_closes(self):
         make = test_paper_spinoffs.Books()

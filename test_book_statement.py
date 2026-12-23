@@ -103,6 +103,13 @@ class Reconcile(Case):
         books = bl.Calculation(self.log).days[DAYS[2]]
         self.assertEqual(bs.reconcile(books, {}), ("blocked", ["s · no outside statement"]))
         self.assertIn("t · not in the ledger", bs.reconcile(books, dict(t={}))[1])
+        with self.assertRaisesRegex(ValueError, "Nothing was compared"):
+            bs.reconcile({}, {})
+        for shares in (None, [], {"AAA": [float("nan"), 1]}, {"AAA": [10.0, 1]}, {"AAA": [10, 0]}, {"AAA": [10]}, {"AAA": 10}, {"AAA": [-1, 1]}, {"AAA": [True, 1]}):
+            with self.subTest(shares=shares), self.assertRaisesRegex(ValueError, "two whole numbers"):
+                self.check(2, shares=shares)
+        with self.assertRaisesRegex(ValueError, "whole cents"):
+            self.check(2, equity=float("nan"))
         full = dict(cash=1, incoming=0, owed=0, liabilities=0, equity=1, shares={})
         for bad in (dict(full, cash=1.0), dict(full, owed=None), dict(full, equity=True), dict(cash=1, owed=0, shares={}), dict(full, more=1)):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "whole cents"):

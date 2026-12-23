@@ -9,7 +9,7 @@ import argparse
 from collections import Counter
 from datetime import date
 from fractions import Fraction
-from math import fsum
+from math import fsum, isfinite
 import sys
 
 from book_ledger import Calculation
@@ -47,6 +47,7 @@ class Match:
         self.log, self.now = [], None
         self.names, self.capital, self.dates = names or [f"{b}.{c}" for b in BOOKS for c in CASES], capital, dates or {}
         self.dated, self.before = [], {}                     # Where each event date came from, and each book just before it traded.
+        self.basis = {}                                      # Each book's value at the last rebalance, at that rebalance's own prices.
 
     def calc(self):
         self.log.sort(key=lambda e: e["recorded"])
@@ -117,7 +118,7 @@ class Match:
             bp, yearly = CASES[case]
             funding = Fraction(0)
             if last and yearly:
-                cents = round(before[name]["equity"]*yearly*(session-date.fromisoformat(last["session"])).days/365*100)
+                cents = round(self.basis[name]*yearly*(session-date.fromisoformat(last["session"])).days/365*100)
                 funding = Fraction(cents, 100)
                 self.put("funding", session, strategy=name, amount=cents)
             targets = [k for k, _ in plan["ranking"][:count]]
@@ -139,6 +140,10 @@ class Match:
                          fee=int(n*price*bp/100), decided=f"{plan['day']}T{'21' if want > now else '20'}:00+00:00", settles=str(DAYS[DAYS.index(session)+1]), outcome=None)
         for s, p in sorted(opens.items()):
             self.put("price", session, security=s, price=p)
+
+    def freeze(self, books, marks):
+        """Funding is charged on the value at the rebalance. Closing prices later that day or month must not change it."""
+        self.basis = {name: b["equity"]+sum((h["shares"]*(Fraction(marks[s], 10**6)-h["price"]) for s, h in b["holdings"].items()), Fraction(0)) for name, b in books.items()}
 
     @staticmethod
     def _parts(s, actions):
@@ -165,6 +170,13 @@ def implied_funding(last, done, name):
     return fsum((book["cash"], *total, -done["books"][name]["before"]))
 
 
+def _sound(paper):
+    """Whether a paper book has every amount, as real numbers. Nothing compares as different from "not a number"."""
+    amounts = [paper.get(k) for k in ("value", "before", "traded", "cash", "fees")]
+    held = paper.get("holdings")
+    return isinstance(held, dict) and all(type(x) in (int, float) and isfinite(x) for x in (*amounts, *held.values())) and min(amounts[:2]) > 0
+
+
 def _mark(m, calc, closes, first, last):
     """Closing prices from one rebalance up to the next, for the shares held between them."""
     held = {s for b in calc.books.values() for s in b.shares}
@@ -181,7 +193,11 @@ def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None,
     `closes(security, day)` adds a closing price in USD millionths, or None, for every session the shares are held.
     Returns the largest difference as a share of the book, the number of comparisons in total and by kind, every comparison
     left out with its reason, where each company event date came from, and large moves accepted from the paper record.
+    Without `names` the record must hold exactly the six books. With them, `unmatched` lists every book that was not checked.
     """
+    if not (isfinite(tolerance) and tolerance > 0 and isfinite(capital) and capital > 0):
+        raise ValueError("The tolerance and capital must be positive numbers")
+    unmatched = set()
     m, plan, last, calc, worst = Match(names, capital, dates), None, None, None, 0.0
     fees, counts, excluded, accepted = {}, Counter(), [], []
     if odd := [n for n in m.names if n.split(".")[0] not in BOOKS or n.split(".")[-1] not in CASES]:
@@ -201,12 +217,17 @@ def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None,
         m.rebalance(plan, e, last, calc)
         calc = m.calc()
         # The paper record accepted these opening prices, so its result is what must be matched. They are listed, not hidden.
-        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if d["security"] in e["marked"] and e["marked"][d["security"]] == e["session"]}:
+        # A share that was replaced since has no mark of its own.
+        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if all(e["marked"].get(s, e["session"]) == e["session"] for s in d["now"])}:
             m.accept(large.values(), last, bool(closes))
             accepted += [{k: d[k] for k in ("security", "day", "move", "hint")} for d in large.values()]
             calc = m.calc()
-        if set(calc.days[e["session"]]) != set(m.names) or not set(m.names) <= set(e["books"]):
-            raise ValueError(f"The two records do not have the same books on {e['session']}")
+        extra = set(e["books"])-set(m.names)
+        if set(calc.days[e["session"]]) != set(m.names) or not set(m.names) <= set(e["books"]) or extra and not names:
+            raise ValueError(f"The two records do not have the same books on {e['session']}"+(" · unexpected "+", ".join(sorted(extra)) if extra and not names else ""))
+        unmatched |= extra
+        if odd := sorted(n for n in e["books"] if not _sound(e["books"][n])):
+            raise ValueError(f"The paper record has a missing or impossible amount on {e['session']} · "+", ".join(odd))
         for name, b in calc.days[e["session"]].items():
             paper, ours = e["books"][name], m.before[name]
             fees[name] = fees.get(name, 0.0)+paper["fees"]
@@ -233,22 +254,26 @@ def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None,
                 worst = max(worst, gap)
                 if what != "carried" or paper["stuck"]:      # Nothing against nothing is checked, but it is not evidence.
                     counts[what if what in KINDS else "holding"] += 1
-                if gap > tolerance:
+                if not gap <= tolerance:                     # Also stops on anything that is not a number.
                     raise ValueError(f"{name} {what} differs on {e['session']} by {gap:.2e} of the book. The report is stopped")
+        m.freeze(calc.days[e["session"]], e["marks"])
         last = e
     if missing := [k for k in ("value", "before", "traded", "cash", "fees", "holding") if not counts[k]]:
         raise ValueError("Nothing was compared for: "+", ".join(missing)+". An empty comparison is not a match")
     if not counts["funding"]:
         excluded.append(dict(session=last["session"], book="all", what="funding", reason="There is only one rebalance, so no funding has been charged yet"))
-    return dict(worst=worst, compared=sum(counts.values()), counts=dict(counts), excluded=excluded, dated=m.dated, accepted=accepted, log=m.log)
+    return dict(worst=worst, compared=sum(counts.values()), counts=dict(counts), excluded=excluded, books=sorted(m.names), unmatched=sorted(unmatched), dated=m.dated, accepted=accepted, log=m.log)
 
 
 def summary(got):
     """The parts of a match that a person must see besides the largest difference."""
     basis = Counter(d["basis"] for d in got["dated"])
     yield "Compared", f"{got['compared']:,} amounts · "+", ".join(f"{n:,} {k}" for k, n in sorted(got["counts"].items()))
-    left = [x for x in got["excluded"] if not x.get("partly")]
+    left, part = ([x for x in got["excluded"] if bool(x.get("partly")) is p] for p in (False, True))
+    yield "Books", f"{len(got['books'])} checked"+(" · NOT CHECKED: "+", ".join(got["unmatched"]) if got["unmatched"] else "")
     yield "Left out", f"{len(left)}"+("" if not left else " · "+", ".join(sorted({f"{x['what']} on {x['session']}" for x in left})))
+    if part:
+        yield "Partly compared", ", ".join(sorted({f"{x['what']} on {x['session']}" for x in part}))+" · without the carried shares, whose price here is newer"
     yield "Event dates", f"{basis[DOCUMENTED]} documented · {basis[REBUILT]} rebuilt from the order of events"
     yield "Large moves", f"{len(got['accepted'])}"+("" if not got["accepted"] else " · "+", ".join(f"{a['security']} {float(a['move']):+.0%} on {a['day']}" for a in got["accepted"][:5]))
 

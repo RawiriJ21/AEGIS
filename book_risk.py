@@ -23,12 +23,19 @@ class Position:
     strategy: str = "Momentum"
 
 
+def _exact(*numbers):
+    """Whole numbers or exact fractions only. "Not a number" passes most comparisons, so a float is never accepted."""
+    if not all(type(n) in (int, Fraction) for n in numbers):
+        raise ValueError("Every amount must be an exact number")
+
+
 def positions(books, companies, sectors):
     """One day of ledger books as positions. A share with no company or sector stays unknown."""
     return [Position(s, h["value"], companies.get(s), sectors.get(s), name) for name, b in sorted(books.items()) for s, h in b["holdings"].items() if h["value"]]
 
 
 def _check(positions, equity):
+    _exact(equity, *(p.value for p in positions))
     if equity <= 0:
         raise ValueError("Exposure needs positive account equity")
     if len({(p.strategy, p.security) for p in positions}) != len(positions) or any(p.value == 0 for p in positions):
@@ -72,6 +79,7 @@ def gap(positions, equity, moves, planned=None):
     """
     _check(positions, equity)
     held = {p.security for p in positions}
+    _exact(*moves.values(), *(planned or {}).values())
     if set(moves) != held or any(m < -1 for m in moves.values()):
         raise ValueError("Every holding needs one price change, and no price can fall below zero")
     if planned is not None and (set(planned) != held or any(p < 0 for p in planned.values())):
@@ -86,6 +94,9 @@ def liquidity(positions, volumes, share, days, fall=None):
     Holdings of one stock in several strategies are sold together. An unknown volume is never treated as easy to sell.
     `fall` is an assumed drop that hits whatever is left after those days. Longs lose from a fall and shorts gain.
     """
+    _exact(share, *(v for v in volumes.values() if v is not None), *([] if fall is None else [fall]))
+    if any(v is not None and v < 0 for v in volumes.values()):
+        raise ValueError("Volume cannot be negative")
     if not 0 < share <= 1 or type(days) is not int or days < 1:
         raise ValueError("Use a share of volume from 0 to 1 and at least one day")
     totals = {}
@@ -94,7 +105,7 @@ def liquidity(positions, volumes, share, days, fall=None):
     rows, unknown = {}, []
     for security, values in sorted(totals.items()):
         volume, gross = volumes.get(security), sum(map(abs, values))
-        if volume is None or volume < 0:
+        if volume is None:
             unknown.append(security)
             continue
         daily = volume*share
@@ -122,6 +133,11 @@ def size(limits, *, equity, cash, exposed, entry, exit, costs, volume, side="lon
     `exposed` is the gross value already held. The planned loss is not the most that can be lost. See `gap`.
     """
     numbers = [getattr(limits, f.name) for f in fields(limits) if f.name != "approved"]
+    _exact(*numbers, equity, cash, exposed, entry, exit, costs, *([] if volume is None else [volume]))
+    if volume is not None and volume < 0:
+        raise ValueError("Volume cannot be negative")
+    if type(limits.approved) is not bool or limits.loss > 1 or limits.volume > 1 or limits.distance >= 1:
+        raise ValueError("The loss, volume and distance limits are parts of a whole, and approval is true or false")
     if side not in ("long", "short") or not all(n > 0 for n in numbers) or equity <= 0 or entry <= 0 or exit <= 0 or costs < 0 or cash < 0 or exposed < 0:
         raise ValueError("Sizing needs a side, positive limits and prices, and no negative cash, exposure or costs")
     distance = entry-exit if side == "long" else exit-entry
@@ -149,6 +165,7 @@ def allocate(signals, cash):
     `signals` is [(name, cost including fees)]. One that does not fit is CAPACITY. That is not a choice to skip it, a missing
     result or an order that never filled, so those three are never produced here. Later signals may still fit.
     """
+    _exact(cash, *(c for _, c in signals))
     if len({n for n, _ in signals}) != len(signals) or any(c <= 0 for _, c in signals) or cash < 0:
         raise ValueError("Signals need separate names and positive costs")
     result = []
