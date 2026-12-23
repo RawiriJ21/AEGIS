@@ -187,6 +187,9 @@ class Clock(Tries):
         for bad in (dict(finished=(END-SECONDS(1)).isoformat()), dict(asked=[line, line]), dict(asked=[[*line[:-1], "failed"]]), dict(asked=[[*line[:-1], "done"], [*line[:-1], "unsent"]]), dict(fault=rules.OURS)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 pj.check_audit(past, event, None, dict(audit, **bad))
+        pi.replay(FIRST, past, audit)
+        with self.assertRaisesRegex(ValueError, "do not follow"):            # Only the very first request can be held back.
+            pi.replay(FIRST, past, dict(audit, asked=[[*line[:-1], "more"], line]))
         for bad in (dict(event, requests=1), dict(event, cause=rules.PROVIDER, requests=1), dict(event, cause=rules.OURS)):
             with self.subTest(bad=bad["cause"]), self.assertRaises(ValueError):
                 pj.check_audit(past, bad, None, audit)
