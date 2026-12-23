@@ -47,8 +47,9 @@ perfect copy without sending anything. Only a record held by the provider could 
 
 A try counts as withheld prices only when the provider failed or too few prices came back. Refused symbols, no internet and problems on
 this Mac are our side. So is any error that is not on the list of known service failures, and "network error", which only means an error nobody recognised. A connection
-that ended without an answer is kept as unclear, because this side can cause it too, so it takes another try to show which. That covers a refusal, timeout, reset,
-abort, broken pipe or TLS error. An answer such as HTTP 503 is evidence. An unclear try never hides an earlier crash or a failure of ours. `--report` shows whose failure
+that ended without a complete answer is kept as unclear, because this side can cause it too, so it takes another try to show which. That covers a refusal, timeout, reset,
+abort, broken pipe, TLS error, an answer cut off part way and a malformed status line. A complete answer such as HTTP 503 is evidence.
+A failed certificate check is a security stop on our side. It is never an excuse and nothing is accepted. An unclear try never hides an earlier crash or a failure of ours. `--report` shows whose failure
 it was and the technical reason apart. The full error is kept.
 
 ## Why a receipt must leave this Mac
