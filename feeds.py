@@ -67,6 +67,18 @@ class Answer(http.client.HTTPResponse):
     """
     framed = False
 
+    def _read_status(self):
+        """Use HTTPResponse's Continue loop to consume interim headers on Python 3.13."""
+        version, status, reason = super()._read_status()
+        if 100 <= status < 200:
+            # This GET client never requests a protocol switch. Bound interim replies
+            # even when the peer continues sending within the socket timeout.
+            if status == 101 or getattr(self, "_interim_count", 0) >= 8:
+                raise http.client.HTTPException("no usable final response")
+            self._interim_count = getattr(self, "_interim_count", 0) + 1
+            return version, http.client.CONTINUE, reason
+        return version, status, reason
+
     def begin(self):
         if self.headers is not None:
             return

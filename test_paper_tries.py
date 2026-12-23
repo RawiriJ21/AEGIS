@@ -624,6 +624,22 @@ class Refused(Answers):
                 self.assertEqual((pi.blame(said), rules.technical(said)), (cause, why))
         self.assertEqual(self.raw(ok+b"Content-Length: 2\r\n\r\n{}")(), b"{}")
 
+    def test_only_the_final_status_can_establish_an_outage(self):
+        hint = b"HTTP/1.1 103 Early Hints\r\nLink: </a>; rel=preload\r\n\r\n"
+        ok = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"
+        busy = b"HTTP/1.1 503 Busy\r\nContent-Length: 4\r\n\r\nbusy"
+        denial = b"HTTP/1.1 401 Unauthorized\r\n\r\n"
+        self.assertEqual(self.raw(hint*2+ok)(), b"{}")
+        for reply in (hint, hint+busy[:-1], b"HTTP/1.1 102 Processing\r\n\r\n",
+                      b"HTTP/1.1 101 Switching Protocols\r\n\r\n", hint*9+ok):
+            with self.subTest(reply=reply):
+                with self.assertRaises(feeds.FeedError) as caught:
+                    self.raw(reply)()
+                self.assertEqual(pi.blame(pi.told(caught.exception)), rules.UNCLEAR)
+        self.assertIn("failed on our side", self.closed(self.down, self.raw(hint+denial)))
+        self.assertEqual(self.closed(self.local, self.raw(hint+busy)), rules.WITHHELD)
+        self.assertIn("503", rules.report(self.j.history())["attempts"][-1]["error"])
+
     def test_a_declared_end_is_checked_before_an_answer_is_evidence(self):
         """Thena's T38. The status and headers must be whole, and so must the body if the answer says where it ends."""
         ok, busy, slow = b"HTTP/1.1 200 OK\r\n", b"HTTP/1.1 503 Busy\r\n", b"HTTP/1.1 429 Slow\r\n"
