@@ -2245,6 +2245,30 @@ Strategy research also needs evidence from dates kept separate from development.
   Reassess FX and crypto after the stock beta, each with its own data,
   trading hours, costs, risk controls and validation.
 
+## Check status and back up
+
+```bash
+.venv/bin/python -B status.py
+.venv/bin/python -B backup.py create --to /Volumes/YOUR-DRIVE/AEGIS-backups
+```
+
+`status.py` shows how old each saved source is, the last backup and the next paper trading deadline in
+New Zealand time. It works offline and changes nothing. News is dated by the end of the period it covers.
+Fixed study inputs are marked pinned, because refreshing them would change a past study.
+
+`backup.py create` copies every private database into a new dated folder and checks each stored record.
+Create the destination folder first. It refuses Git folders and the common cloud folders. AEGIS does not
+encrypt the copy, so use an encrypted drive. A copy on the same disk will not help if the Mac fails.
+
+To check a backup, or to restore one into a new folder:
+
+```bash
+.venv/bin/python -B backup.py verify /Volumes/YOUR-DRIVE/AEGIS-backups/AEGIS-backup-DATE
+.venv/bin/python -B backup.py restore /Volumes/YOUR-DRIVE/AEGIS-backups/AEGIS-backup-DATE --into ~/AEGIS-restored
+```
+
+Restore never replaces live data. Compare the restored folder first, then move it into place yourself.
+
 ## Privacy and maintenance
 
 Local snapshots are stored outside Git in `~/Library/Application Support/AEGIS/daily.sqlite3`. Each run records its source, UTC start time, symbols, normalised daily history and any failures. Keep that folder private. Snapshots accumulate until you remove them. With the program stopped, back up the database before removing it if you want to keep the history. Keep the disk and backups encrypted. The database uses owner-only permissions and a checksum to catch accidental corruption. A process running as you can still access or alter the records.
