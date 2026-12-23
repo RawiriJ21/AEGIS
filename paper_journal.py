@@ -205,7 +205,7 @@ def check_audit(past, event, data, audit):
     else:
         opening = v1.schedule(day)["opening"].date()
         days, opens = inputs.mark_days(past), data["opens"]
-        again = inputs.actions_from(audit["prices"], audit["events"], days, opening)
+        again = inputs.actions_from(audit["prices"], audit["events"], days, opening, opens)
         # Every holding that kept its identity and has an opening price must have been compared with its last price.
         compared = {k for k in days if k in opens and again.get(k, {}).get("into", k) == k}
         inputs.one_each(opens, {**rules._labels(past, "symbols"), **audit["renamed"]})

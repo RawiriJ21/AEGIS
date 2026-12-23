@@ -78,7 +78,8 @@ experiment ID, a pass mark set first and unseen dates.
 | Takeover for cash | Value it at the documented cash amount |
 | Merger or split | Apply the documented share ratio and any cash |
 | Merger partner has no opening price | Keep the old holding at its last real price and date until the partner trades |
-| Dividend or spin-off | Hold it as cash from its date and reinvest at the next rebalance. Needs a dated record that agrees with the provider's adjusted prices |
+| Spin-off | Hold the new shares. Sell them at the next rebalance at their real opening price, with normal costs, unless they are ranked. If they have no price yet, the whole holding waits at its last real value |
+| Dividend | Hold it as cash from its date and reinvest at the next rebalance. Needs a dated record that agrees with the provider's adjusted prices |
 | Provider shows a split or payout with no dated record | Stop. Find the record within the five sessions, or log a miss |
 | Held stock has no opening price | Carry it at its last real price, with that date, age and weight shown. Do not trade it. Also show both books and the gap between them if it is worth nothing |
 | Carried for more than 60 days at the latest scheduled rebalance | The next decision is **blocked** until a written review is saved. It counts for one decision and changes no value |
@@ -131,7 +132,7 @@ The formula, the 500, the 100, equal weights, monthly timing and costs are uncha
 | 1 | Any listing with missing data that could reach the 500 stops the ranking | Thena showed one could be left out silently | Ranked on the days it had |
 | 2 | A documented halt, or a provider record of no volume, counts as zero volume | Otherwise one halt could block a large stock for three months | Counted as missing |
 | 3 | A dividend waits as cash until the next rebalance | Thena: USD 10 paying 1 and opening at 13.50 is worth 14.50, not 15 | Reinvested at once |
-| 4 | A spin-off is valued as cash on its date | The new shares may not trade yet. A simplification | Not stated |
+| 4 | A spin-off stays as shares until it is sold at a real price | Thena: nobody was paid, so it cannot be cash | Not stated. An earlier draft 4 used cash |
 | 5 | An unpriced merger partner keeps the last real price and date | The date used to move forward without a new price | Date was reset |
 | 6 | At most 5% of either book may be unpriced, as well as five names | Five names can be more than 5% once prices move | Five names only |
 | 7 | Holdings carried over 60 days block the next decision until reviewed | A halt can hide a total loss | Warned after two rebalances |

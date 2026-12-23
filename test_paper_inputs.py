@@ -250,7 +250,7 @@ class Openings(Case):
         self.assertEqual(outcome(pay, e("split", "2027-01-26", (1, 10))), ("X", pi.Fraction(1, 10), 2_000_000))
         self.assertEqual(outcome(e("split", "2027-01-12", (2, 1)), pay, e("merger", "2027-01-27", (1, 4), 3_000_000, "NEW")),
                          ("NEW", pi.Fraction(1, 2), 4_000_000+6_000_000))
-        self.assertEqual(outcome(e("spin", "2027-01-12", cash=5_000_000), e("takeover", "2027-02-01", (0, 1), 30_000_000)), (None, 0, 35_000_000))
+        self.assertEqual(outcome(e("dividend", "2027-01-12", cash=5_000_000), e("takeover", "2027-02-01", (0, 1), 30_000_000)), (None, 0, 35_000_000))
         special = e("dividend", "2027-01-21", cash=500_000)
         self.assertEqual(outcome(pay, special), ("X", 1, 2_500_000))                              # A different payout is allowed.
         later = dict(pay, ex="2027-01-29")

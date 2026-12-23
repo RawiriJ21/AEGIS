@@ -213,15 +213,18 @@ def miss(history, day, reason, now):
 
 
 def _action(item):
-    """What one old share became: `ratio` shares of `into`, plus cash in USD millionths."""
-    if set(item) != {"into", "ratio", "cash", "evidence"} or not isinstance(item["evidence"], str) or not item["evidence"].strip():
+    """What one old share became: `ratio` shares of `into`, cash in USD millionths, and any `spun` shares of new companies."""
+    if set(item)-{"spun"} != {"into", "ratio", "cash", "evidence"} or not isinstance(item["evidence"], str) or not item["evidence"].strip():
         raise ValueError("A corporate action needs into, ratio, cash and evidence")
     top, bottom = item["ratio"]
     if type(top) is not int or type(bottom) is not int or bottom <= 0 or top < 0 or (top > 0) != (item["into"] is not None):
         raise ValueError("Invalid share ratio")
     if type(item["cash"]) is not int or item["cash"] < 0:
         raise ValueError("Invalid cash amount")
-    return item["into"], top/bottom, item["cash"]
+    spun = item.get("spun", {})
+    if not isinstance(spun, dict) or not all(isinstance(k, str) and k and len(r) == 2 and all(map(v1.positive, r)) for k, r in spun.items()) or item["into"] in spun:
+        raise ValueError("Invalid spin-off shares")
+    return item["into"], top/bottom, item["cash"], {k: top/bottom for k, (top, bottom) in spun.items()}
 
 
 def _rebalance(held, stuck, cash, targets, count, opens, bp):
@@ -262,9 +265,9 @@ def execute(history, day, opens, actions, *, observed, source):
     changes = {key: _action(item) for key, item in actions.items()}
     if not set(changes) <= old:
         raise ValueError("A corporate action must be for a holding")
-    if replaced := sorted(k for k, (into, _, _) in changes.items() if into != k and k in opens):
+    if replaced := sorted(k for k, (into, *_) in changes.items() if into != k and k in opens):
         raise ValueError("A share that was replaced cannot also have an opening price · "+", ".join(replaced[:5]))
-    needed = set(ranked) | {changes[k][0] if k in changes else k for k in old}
+    needed = set(ranked) | {changes[k][0] if k in changes else k for k in old} | {s for *_, spun in changes.values() for s in spun}
     needed.discard(None)
     if not set(opens) <= needed or not all(map(v1.positive, opens.values())):
         raise ValueError("Unexpected or invalid opening price")
@@ -280,14 +283,16 @@ def execute(history, day, opens, actions, *, observed, source):
                 book = last["books"][f"{name}.{case}"]
                 cash = book["cash"]-(book["value"]*yearly*elapsed/365)
                 for key, value in book["holdings"].items():
-                    into, ratio, paid = changes.get(key, (key, 1.0, 0))
-                    if into is not None and into not in opens:  # Wait, even for any cash part.
+                    into, ratio, paid, spun = changes.get(key, (key, 1.0, 0, {}))
+                    if (into is not None and into not in opens) or not set(spun) <= set(opens):  # Wait for every part, even any cash.
                         stuck[key] = value
                         marks[key], marked[key] = last["marks"][key], last["marked"][key]  # Its last real price and date.
                         continue
                     cash += value*paid/last["marks"][key]
                     if into is not None:
                         held[into] = held.get(into, 0.0)+value*ratio*opens[into]/last["marks"][key]
+                    for new, each in spun.items():  # Shares, not cash. They are sold here at a real price and cost, unless ranked.
+                        held[new] = held.get(new, 0.0)+value*each*opens[new]/last["marks"][key]
             book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
             unknown = fsum(stuck.values())/book["value"]+sum(k not in opens and k not in stuck for k in ranked[:count])/count
             if unknown > WEIGHT+1e-9:
