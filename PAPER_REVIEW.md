@@ -88,8 +88,12 @@ At 90 days there are only two or three monthly results. Looking for "preliminary
 
 ## Questions for Thena
 
-1. Is the limit of five unpriced names right, or should it depend on the weight affected?
-2. Should a halted stock stay at its last price? The report also shows it at zero.
-3. Do you agree that funding stays in the main result, with the no-funding case beside it?
-4. Is 30% behind over 12 months the right review trigger?
-5. Two share classes of one company can both be picked, making 2% in one company. Accept and report, or allow one only?
+Answered in the audit of 23 December. The answers are in draft 4.
+
+| Question | Thena's answer | In draft 4 |
+| --- | --- | --- |
+| Five unpriced names, or weight? | Weight, count and age | Five names, 5% of either book, review after 60 days |
+| Keep a halted stock at its last price? | Yes, provisionally, with a zero-value case | Date, age, weight and the zero-value gap are shown |
+| Funding in the main result? | Yes, with doubled costs and no borrowing kept separate | Three separate cases |
+| 30% behind over 12 months? | As a warning to investigate only | Reworded. It stops nothing |
+| Two share classes of one company? | Allow both, and report the combined weight | Combined weight is shown |

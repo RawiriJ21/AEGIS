@@ -1,8 +1,10 @@
 # Paper trading ruleset
 
-**Status: draft for Rawiri and Thena to approve. Not switched on.** `monthly-252-21.draft4` builds on Thena's
-[version 1](FORWARD_PAPER.md), which stays unchanged, and on Thena's proposal of 22 December ([review](PAPER_REVIEW.md)).
-It uses invented prices only.
+**Status: draft 4, for Rawiri to approve. Not switched on.** `monthly-252-21.draft4` builds on Thena's
+[version 1](FORWARD_PAPER.md), which stays unchanged, on Thena's proposal of 22 December ([review](PAPER_REVIEW.md)) and on
+Thena's audit of 23 December. It uses invented prices only.
+
+**[Changes that need your approval](#changes-in-draft-4)** are listed together near the end.
 
 ```bash
 .venv/bin/python -B paper_rules.py --demo
@@ -78,9 +80,10 @@ experiment ID, a pass mark set first and unseen dates.
 | Merger partner has no opening price | Keep the old holding at its last real price and date until the partner trades |
 | Dividend or spin-off | Hold it as cash from its date and reinvest at the next rebalance. Needs a dated record that agrees with the provider's adjusted prices |
 | Provider shows a split or payout with no dated record | Stop. Find the record within the five sessions, or log a miss |
-| Held stock has no opening price | Keep it at its last price, do not trade it, and also show the result if it is worth nothing |
+| Held stock has no opening price | Carry it at its last real price, with that date, age and weight shown. Do not trade it. Also show both books and the gap between them if it is worth nothing |
+| Carried for more than 60 days | Warn, and write a review note before the next decision |
 | New pick has no opening price | Its 1% waits in cash. No replacement |
-| More than five names unpriced | Treat it as a data fault. Withhold both books |
+| More than five names unpriced, or more than 5% of either book | Treat it as a data fault. Withhold both books |
 | Any stock with missing data that could reach the 500 | Do not rank until it is settled |
 | Full-day halt | With evidence, or a provider record of no volume, it counts as a day of zero volume, not as missing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
@@ -93,12 +96,15 @@ Each corporate action needs written evidence. A frozen decision is never replace
 
 - Buy, hold and sell lists, with 1% target weights and scores.
 - The value of both books in three cost cases: the original (5 bp per dollar traded, 5% yearly funding), doubled, and
-  the original without funding.
+  the original without funding. They are separate results and are never averaged.
+- One paired result per holding period: momentum, benchmark and the gap, over the same dates. Statistics use only these.
+- Companies held through more than one share class, with their combined weight. Both classes may be held.
 - The difference from the benchmark, worst fall so far, turnover, fees, cash, largest sector and largest company.
 - The market regime from the 31 March 2027 decision. Earlier months would need protected April 2026 prices.
 - A 95% range only after 64 monthly results, which matches the eight-block rule in M2. Before that it says "withheld".
 
-It shows no win-rate target and no probability of profit.
+It shows no win-rate target and no probability of profit. Stocks ranked 101 to 500 were never declined trades, so they are not
+counted as skips. The Stage 2 risk limits do not apply here.
 
 ## Checks set in advance
 
@@ -106,13 +112,33 @@ It shows no win-rate target and no probability of profit.
 | --- | --- |
 | After 3 scheduled months | All three rebalanced on time |
 | After 12 scheduled months | At least 11 rebalanced on time, and nothing unpriced twice running |
-| Review | 30% or more behind the benchmark over 12 months. Check data and code. Do not change the rule |
+| Investigate | 30% or more behind the benchmark over 12 months. A warning to check data and code. It does not stop trading or change the rule |
 
 April 2027 does not count. If there were no edge at all, luck alone would trigger the review in about 3% of five-year runs.
 **Returns cannot pass or fail a process check.** A good year is not a reason to use real money, and a bad one is not a reason to tune.
 
 Real money would need a separate decision from Rawiri after the 12-month check. That decision should cover the size of loss
 that is acceptable, broker fees and currency costs. In a small account, 100 positions can cost more in fees than the edge is worth.
+
+## Changes in draft 4
+
+The formula, the 500, the 100, equal weights, monthly timing and costs are unchanged.
+
+| # | Change | Why | Before |
+| ---: | --- | --- | --- |
+| 1 | Any listing with missing data that could reach the 500 stops the ranking | Thena showed one could be left out silently | Ranked on the days it had |
+| 2 | A documented halt, or a provider record of no volume, counts as zero volume | Otherwise one halt could block a large stock for three months | Counted as missing |
+| 3 | A dividend waits as cash until the next rebalance | Thena: USD 10 paying 1 and opening at 13.50 is worth 14.50, not 15 | Reinvested at once |
+| 4 | A spin-off is valued as cash on its date | The new shares may not trade yet. A simplification | Not stated |
+| 5 | An unpriced merger partner keeps the last real price and date | The date used to move forward without a new price | Date was reset |
+| 6 | At most 5% of either book may be unpriced, as well as five names | Five names can be more than 5% once prices move | Five names only |
+| 7 | Holdings carried over 60 days need a review note | A halt can hide a total loss | Warned after two rebalances |
+| 8 | A type needs evidence from the last 100 days and a company ID | Symbols get reused | A name was enough |
+
+The 5%, 60 days and 100 days are judgement calls, not results from data. They should be agreed before the first decision.
+
+**Dividend evidence.** Two adjusted prices cannot give the size of a dividend on their own. In Thena's example, USD 1.00 and
+USD 1.30 both fit the same prices, depending on the price on the day it was paid. So a dated record is required, not estimated.
 
 ## Before it can start
 
@@ -122,11 +148,15 @@ Opening prices are then recorded any time from 5 January at 11:00 to 12 January 
 
 - [ ] Rawiri approves these rules.
 - [ ] Rawiri approves 2026 daily prices as ranking inputs only. No 2026 results are calculated, and April 2026 stays closed.
-- [ ] A dated list of US common stocks, with a source and evidence for exclusions (P2).
+- [ ] A dated list of US common stocks, with a source and evidence for exclusions (P2). **Two gaps remain:** a source of
+  company IDs, and an SEC file recent enough. The July to September 2026 file ends 92 days before 31 December, so it is just
+  inside the 100-day limit. The 29 January decision needs the next file, and it may not be out in time.
 - [ ] A reader that asks only for the permitted dates (P2).
 - [ ] A durable private journal that uses the computer's own clock (P3).
-- [ ] A dry run with real prices for a past month-end that needs no 2026 data, such as 31 December 2025.
-- [ ] A source for takeovers, splits and dividends, with evidence.
+- [ ] A dry run with real prices. The run for 31 December 2025 shows that the steps work. It cannot pass the strict check,
+  because no stock list from that date was saved. The first real decision would be the first possible strict pass.
+- [ ] A source for takeovers, splits, dividends and halts, with evidence. Not chosen yet.
+- [ ] An agreed place outside this Mac for receipts ([PAPER_JOURNAL.md](PAPER_JOURNAL.md)).
 - [ ] A full rehearsal with fake inputs, reviewed by both contributors (P4).
 - [ ] The rule ID changes from draft to final, and the file is frozen.
 
@@ -135,4 +165,4 @@ Opening prices are then recorded any time from 5 January at 11:00 to 12 January 
 - Opening prices are assumed fills. Real orders would differ.
 - Funding, dividends and cash settle at each rebalance, not on their actual day.
 - Values between rebalances are not tracked, so the worst fall is understated.
-- This module keeps events in memory. It checks their order but does not store them or detect edits. That is P3's job.
+- A name marked unknown is only a problem if it trades enough to matter. Small ones are left out with a reason.
