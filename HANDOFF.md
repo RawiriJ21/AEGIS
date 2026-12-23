@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 23 December 2026 NZ, before midnight, by Claude Code.** Stage A, [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and **stage B are merged**. `feature/wide-history` is at `357fe68`. **Stage C is ready and waits for Rawiri's approval.** Stage D needs T36 first. Paper trading is switched off.
+**Last checked 24 December 2026 NZ, just after midnight, by Claude Code.** **Stages A, B and C are merged**, and [#68](https://github.com/RawiriJ21/AEGIS/pull/68). `feature/wide-history` is at `e9baa3d`. Stage D needs Thena's check of T38, then Rawiri's approval. Paper trading is switched off.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -12,26 +12,27 @@
 | --- | --- |
 | Merged in stage A | #30, #24, #63 into #25, #25, #64 into #34, #34, #68 |
 | Merged in stage B | #20, #22, #23, #15, #31, #32, #67 |
-| On `feature/wide-history` | #21 and #26 start the two stacks below. Documents: [#69](https://github.com/RawiriJ21/AEGIS/pull/69), [#71](https://github.com/RawiriJ21/AEGIS/pull/71) and [#72](https://github.com/RawiriJ21/AEGIS/pull/72) |
-| Performance | #26 → #27 → #28 → #29 → #33 → [#43](https://github.com/RawiriJ21/AEGIS/pull/43) → [#44](https://github.com/RawiriJ21/AEGIS/pull/44) → [#48](https://github.com/RawiriJ21/AEGIS/pull/48) → [#49](https://github.com/RawiriJ21/AEGIS/pull/49) → [#50](https://github.com/RawiriJ21/AEGIS/pull/50) → [#51](https://github.com/RawiriJ21/AEGIS/pull/51) → [#52](https://github.com/RawiriJ21/AEGIS/pull/52) → [#53](https://github.com/RawiriJ21/AEGIS/pull/53) → [#56](https://github.com/RawiriJ21/AEGIS/pull/56) → [#58](https://github.com/RawiriJ21/AEGIS/pull/58) → [#60](https://github.com/RawiriJ21/AEGIS/pull/60) → [#62](https://github.com/RawiriJ21/AEGIS/pull/62) → [#65](https://github.com/RawiriJ21/AEGIS/pull/65) |
+| Merged in stage C | #26, #27, #28, #29, #33, #43, #44, #48, #49, #50, #51, #52, #53, #56, #58, #60, #62, #65 |
+| On `feature/wide-history` | #21 starts the stack below. Documents: [#69](https://github.com/RawiriJ21/AEGIS/pull/69), [#71](https://github.com/RawiriJ21/AEGIS/pull/71), [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) |
 | Paper | #21 → #35 → #36 → #37 → #38 → [#39](https://github.com/RawiriJ21/AEGIS/pull/39) → [#40](https://github.com/RawiriJ21/AEGIS/pull/40) → [#41](https://github.com/RawiriJ21/AEGIS/pull/41) → [#42](https://github.com/RawiriJ21/AEGIS/pull/42) → [#45](https://github.com/RawiriJ21/AEGIS/pull/45) → [#46](https://github.com/RawiriJ21/AEGIS/pull/46) → [#47](https://github.com/RawiriJ21/AEGIS/pull/47) → [#54](https://github.com/RawiriJ21/AEGIS/pull/54) → [#55](https://github.com/RawiriJ21/AEGIS/pull/55) → [#57](https://github.com/RawiriJ21/AEGIS/pull/57) → [#59](https://github.com/RawiriJ21/AEGIS/pull/59) → [#61](https://github.com/RawiriJ21/AEGIS/pull/61) → [#66](https://github.com/RawiriJ21/AEGIS/pull/66) → [#70](https://github.com/RawiriJ21/AEGIS/pull/70) |
 
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
-`main` is 111 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
+`main` is 168 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
 
 ## For Thena's next review
 
-Thena finished T33 to T35 on 23 December. **All nine findings are resolved.** She ran 1,321 combined tests and both rehearsals herself, and recommends stage C.
+Thena finished T33 to T36 on 23 December. She also checked all 18 stage C versions and the files after each step, and stage C is merged.
 
-Since then only [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) changed. Stage C is exactly what she checked. With the new versions, **all 1,325 combined tests pass on `357fe68`, none skipped**, and her v2 script passes 27 of 27.
+Her new T36 script gave five passes and four failures on the version she checked. All four are fixed, and **nobody has checked these fixes independently yet**. Everything combined on `e9baa3d` passes, 1,328 tests with none skipped.
 
-- [ ] **T36 · Unanswered connections** · [#66](https://github.com/RawiriJ21/AEGIS/pull/66) · `5fc36ce` · 964 tests, and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) · `a49ebbe` · 985 tests, two skipped without #32 in each. Needed before stage D, not stage C. Try to use a timeout, reset, abort or
-  broken pipe as an excuse, or to hide a crash or a local failure behind one. **Your call:** we also treat a TLS error as unclear, and a cut-off answer still as the provider's.
-- [ ] **T37 · Confidence design** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · after consolidation · a proposal only. It has five questions for you, and would change the M5 design in two places.
+- [ ] **T38 · Cut-off answers** · [#66](https://github.com/RawiriJ21/AEGIS/pull/66) · `7b3a63d` · 967 tests, and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) · `a72a8b2` · 988 tests, two skipped without #32 in each. **Needed before stage D.** Try to use a cut-off, incomplete or garbled answer as an excuse, or to
+  get a failed certificate check past as anything but our side. **Your call:** an answer sent without its length cannot be checked for completeness (U49).
+- [ ] **T37 · Confidence design** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · a proposal only. It has five questions for you, and would change the M5 design in two places. Nothing is built until you have reviewed it.
+- [ ] **T39 · Broker plan** · [#73](https://github.com/RawiriJ21/AEGIS/pull/73) · a proposal only. Two questions for you: should an unexplained difference block the whole account, and should the emergency stop ever sell? We suggest yes, then no.
 
 ### Earlier list
 
-T14 to T17 and T20 to T35 were reviewed by Thena on 23 December. All her findings are resolved.
+T14 to T17 and T20 to T36 were reviewed by Thena on 23 December. All her findings are resolved, except that T38 waits for her check.
 
 **New since this morning** · T11 to T17 come from the 23 December work queue. All are tested and awaiting independent review.
 
@@ -114,7 +115,8 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 
 ### Waiting for Rawiri
 
-1. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) adds the loss-filter rule and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) updates these documents. Each needs its own approval. **Stage C is ready**, and Thena recommends it. Stage D waits for T36.
+1. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) adds the loss-filter rule and [#71](https://github.com/RawiriJ21/AEGIS/pull/71) updates these documents. Each needs its own approval. Stage D waits for T38. [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) are proposals for later.
+   [#73](https://github.com/RawiriJ21/AEGIS/pull/73) asks you four things: which broker first, whether CMC is meant for CFDs, whether statement files are enough at first, and your limits.
    Approve draft 4 after Thena rechecks #45, #46, #54, #61 and #66.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
 3. Approve the SEC's 2026 file for company types only. It also contains 2026 volumes, which would not be used.
@@ -135,16 +137,16 @@ If any box in `PAPER_RULES.md` is open on 31 December, the first decision moves 
 | B1 · [#22](https://github.com/RawiriJ21/AEGIS/pull/22) | `dc52563` · rechecked · **merged** | Target bar opening and exact touch cases resolved. Breakouts stay parked |
 | B2 · [#23](https://github.com/RawiriJ21/AEGIS/pull/23) | `ce75402` · reviewed · **merged** | Keep F3 separate from baseline. No real-data measurement run |
 | M1–M5 · [#24](https://github.com/RawiriJ21/AEGIS/pull/24) | `2ff4e1d` · design reviewed · **merged** | Block length and profit factor method were superseded by #27. Read #24 with that in mind |
-| M1 · [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | `f0d7f9d` · reviewed | The main ledger remains separate from shadows |
-| M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · reviewed | Include #28 before integration. Keep eight holds per block until a different design is validated |
-| M2 follow-up · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` · reviewed | Await integration decision |
-| M3 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` · reviewed | Await integration decision. Ranges fail when conditions last many months |
+| M1 · [#26](https://github.com/RawiriJ21/AEGIS/pull/26) | `f0d7f9d` · reviewed · **merged** | The main ledger remains separate from shadows |
+| M2 · [#27](https://github.com/RawiriJ21/AEGIS/pull/27) | `24ddecf` · reviewed · **merged** | Keep eight holds per block until a different design is validated |
+| M2 follow-up · [#28](https://github.com/RawiriJ21/AEGIS/pull/28) | `b6eaaab` · reviewed · **merged** | None |
+| M3 · [#29](https://github.com/RawiriJ21/AEGIS/pull/29) | `1e8bc58` · reviewed · **merged** | Ranges fail when conditions last many months |
 | P1 to P4 · [#39](https://github.com/RawiriJ21/AEGIS/pull/39) to [#42](https://github.com/RawiriJ21/AEGIS/pull/42) | `b6d4341`, `40d7f14`, `33f5c53`, `2f04932` · reviewed | Seven findings fixed in #45. Integrate #35 to #47 and #54 together, never alone |
-| I-04 follow-up · [#43](https://github.com/RawiriJ21/AEGIS/pull/43) | `d457bc9` · reviewed | Integrate with #33 |
+| I-04 follow-up · [#43](https://github.com/RawiriJ21/AEGIS/pull/43) | `d457bc9` · reviewed · **merged** | None |
 | P1 to P3 · [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#38](https://github.com/RawiriJ21/AEGIS/pull/38) | `3dfb09c`, `819dbb6`, `fa4d232`, `5b3d101` · audited | Findings fixed in #39 to #42 |
 | I-01 · [#30](https://github.com/RawiriJ21/AEGIS/pull/30) | `f56971e` · reviewed, no findings · **merged** | A PR is checked when opened or updated, not when only its target changes |
 | I-02, I-03 · [#32](https://github.com/RawiriJ21/AEGIS/pull/32) | `70ab2f1`, with #67 · audited · **merged** | Rawiri's first real backup |
-| I-04 · [#33](https://github.com/RawiriJ21/AEGIS/pull/33) | `d00247e` · audited | Integrate with #43. Account costs from #31 are not joined yet |
+| I-04 · [#33](https://github.com/RawiriJ21/AEGIS/pull/33) | `d00247e` · audited · **merged** | Account costs from #31 are not joined yet |
 | I-05 · [#31](https://github.com/RawiriJ21/AEGIS/pull/31) | `923be15` · audited · **merged** | Rawiri's broker fees |
 | I-06 · [#34](https://github.com/RawiriJ21/AEGIS/pull/34) | `a7dfeec` · **merged** · S04 to S06 added from Rawiri's handoff | Thena checks the wording of S10. Figures for S02 and S03 are not recorded in Git |
 
@@ -226,10 +228,37 @@ Do not paste market data or long terminal output.
   error proves nothing. T29 to T32 12 of 12, T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
 - **Planted faults** 21 in the new rule. All caught.
 - **Changed tests** Timeouts and dropped connections were expected to be the provider's. They now expect "unclear". New tests send seven kinds of failure through the real download code, at four points of a request, without opening a connection.
-- **Stage C** Rehearsed as 18 separate merges, with the full suite after each. The table is in [CONSOLIDATION.md](CONSOLIDATION.md#stage-c-ready-for-rawiris-decision).
+- **Stage C** Rehearsed as 18 separate merges, with the full suite after each. The table is in [CONSOLIDATION.md](CONSOLIDATION.md#stage-c-merged).
 - **Confidence** [#72](https://github.com/RawiriJ21/AEGIS/pull/72) is a design only. It has six questions, five of them for Thena.
 - **Failed and corrected** A new script was first saved into an older branch's folder. It was moved before anything was committed.
-- **Next** Rawiri decides on stage C. Thena checks T36, and T37 after consolidation.
+- **Next** See the next entry.
+- [x] Thena · 23 December 2026 NZ, reported by Rawiri · all 18 stage C versions and trees verified. T36 found four cases, fixed in the next entry · T37 stays open
+
+### 2026-12-24 NZ · Stage C merged, T36 and the broker plan · Claude Code · Ready for review
+
+- **Scope** Rawiri approved stage C only. Invented data and offline checks. Public web pages were read for the broker plan. No broker account, keys, protected data, orders, activation, force push or change to `main` or stage D.
+- **Stage C** 18 merges from `357fe68` to `e9baa3d`, in the order in [#71](https://github.com/RawiriJ21/AEGIS/pull/71). Before each merge: version, parent, `main` and every other branch checked. After each: parents, files against the plan, and the full suite. Every step matched. The merges
+  and times are in [CONSOLIDATION.md](CONSOLIDATION.md#stage-c-merged).
+- **T36, reproduced first** `aegis_t36_checks.py`, sha256 `4513359a7d81b7197eaee82192d6fa76701a861dcb852d03e124599f51499954`, on the combined copy with `5fc36ce` and `a49ebbe`: five passes and four failures.
+
+| Finding | Original failure | Fixed in |
+| --- | --- | --- |
+| Cut-off answer excused a missed opening | `('opening prices withheld', 'provider') != ('discretionary', 'unclear')` | #66 |
+| Incomplete read hid a disk failure | The same | #66 |
+| Malformed status line hid a crash | The same | #66 |
+| Cut-off answer after a real HTTP 503 | `('opening prices withheld', 'provider') != ('opening prices withheld', 'unclear')` | #66 |
+
+- **Two more found** 1. An answer cut off before its first byte was called "empty", which made it the provider's. The length is checked first now, in `feeds.py`. 2. A certificate failure in Python's general error form was blamed on us correctly, but the
+  report called it only "TLS error". It is now shown in full as a certificate failure.
+- **Kept** HTTP 503 and other complete answers are evidence. A failed certificate check is a security stop: nothing is accepted, it is never an excuse, and a later unclear try does not hide it.
+- **Commits** `224ef42`, `7b3a63d` on #66. `c21e4da`, `a72a8b2` and merges of #66 on #70, which now says "no complete answer".
+- **Checks** 967 and 988 tests on the branches. Combined 1,328 of 1,328, none skipped. Paper rehearsal 18 of 18, recovery 11 of 11, and `rehearsal.py` agrees at every step. Thena's scripts, unchanged: T36 9 of 9, consolidation v2 27 of 27, T29 to T32 12 of 12,
+  T25 to T28 17 of 17, T22 to T24 18 of 18, draft 4 15 of 16 for the reason she accepted.
+- **Planted faults** 37. One survived because a test was missing, and it has one now. One cannot change a result, because an unknown error is ours anyway.
+- **Changed tests** Three expected a cut-off or malformed answer to be the provider's. They now expect "unclear". The new ones feed exact bytes through Python's own HTTP code, without opening a connection.
+- **Failed and corrected** A script that plants faults had a typing mistake and did not run at first.
+- **Broker plan** [#73](https://github.com/RawiriJ21/AEGIS/pull/73) covers Alpaca, IBKR and CMC, read-only sync, fill reconciliation, duplicates, limits, emergency stop and one approval per order. Sharesies and Tiger are kept as long-term portfolio sources. Several facts are marked as unconfirmed.
+- **Next** Thena checks T38. Then Rawiri can decide on stage D.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

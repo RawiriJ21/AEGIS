@@ -12,7 +12,7 @@ workflow working before investing in a dashboard.
 
 **Start here if this is your only file.** Read the handoff and working agreement
 above. Fetch GitHub, check what has changed and pick a ready item. The last
-verified base for this work was `feature/wide-history` at `357fe68`. Check the
+verified base for this work was `feature/wide-history` at `e9baa3d`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
 
@@ -20,7 +20,7 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Consolidation | Stages A and B of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. [Stage C](CONSOLIDATION.md#stage-c-ready-for-rawiris-decision) is ready and needs Rawiri's approval. Stage D needs Thena's check of [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (T36) first. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
+| **Now** | Consolidation | Stages A, B and [C](CONSOLIDATION.md#stage-c-merged) of the [merge plan](CONSOLIDATION.md#merge-plan) are merged. Stage D needs Rawiri's approval, and Thena's check of [#66](https://github.com/RawiriJ21/AEGIS/pull/66) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (T38) first. [#69](https://github.com/RawiriJ21/AEGIS/pull/69) needs its own approval | Tests pass after each step |
 | First | Integrated synthetic rehearsal, by 30 December | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Thena runs `rehearsal.py` on a combined copy and tries to break it | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | P1 to P3 · Paper trading | Thena rechecks [#45](https://github.com/RawiriJ21/AEGIS/pull/45) to [#47](https://github.com/RawiriJ21/AEGIS/pull/47), then [#54](https://github.com/RawiriJ21/AEGIS/pull/54), [#55](https://github.com/RawiriJ21/AEGIS/pull/55) and [#57](https://github.com/RawiriJ21/AEGIS/pull/57) from the [handoff](HANDOFF.md) list | No finding left open, then Rawiri decides on draft 4 |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
@@ -206,6 +206,13 @@ reserve closed independently. Do not share credentials or vendor archives.
   A read-only prototype with invented data is in [#59](https://github.com/RawiriJ21/AEGIS/pull/59).
 - [ ] **R5** · Consider options, FX and crypto only after US equities have a
   reliable paper workflow. Each market needs separate data, costs and controls.
+- [ ] **R6 · Brokers, later.** Plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) for Alpaca, IBKR and CMC. Nothing is built or
+  connected. Order of work: record formats and checks with invented data, statement files,
+  read-only sync, fill reconciliation, then order tickets that Rawiri places in the broker's app.
+  Costs, conversion, funding and slippage stay apart for each broker. Every order needs
+  its own approval by a person. Real orders are not planned.
+- [ ] **R7 · Long-term portfolio.** Use exported Sharesies and Tiger files for value, mix,
+  currency, dividends and fees. Never trade there, and never mix them with strategy results.
 
 ### Rawiri's idea inbox
 
@@ -220,6 +227,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 **Asked by Rawiri, 23 December 2026.** Numbers 01 to 04 are in [#69](https://github.com/RawiriJ21/AEGIS/pull/69).
 
 - [ ] I-20261223-05 · If AEGIS loses, say why, and block that pathway without hurting its other chances to find trades · A loss without a reason teaches nothing, and a hasty block can cost more than it saves · Every paper result is split into parts that add up. A block is judged only on later months, with the gains it gives up · Stage D · Approved 23 December 2026 · M3, P6 · First part built in [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Open: short trades with entries and exits, results by market condition, and a store that proves when a block was written down
+- [ ] I-20261223-08 · Broker plan for Alpaca, IBKR and CMC: read-only accounts, automatic fill reconciliation, no duplicate orders, position limits, emergency stops and human-approved execution · Real costs decide whether a small edge survives, and a program must never trade by accident · Each phase is approved apart. An account is explained to the cent before any order is prepared · Stage D, broker facts, limits · Plan asked for 23 December 2026. Building and connecting are not approved · R6 · Proposal in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
+- [ ] I-20261223-09 · Keep Sharesies and Tiger as long-term portfolio sources · Future portfolio analysis needs all holdings, not only traded ones · Opening holdings, trades and events add up to closing holdings · Exported files · Kept for later, 23 December 2026 · R7 · Described in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
 - [ ] I-20261223-07 · Measure confidence honestly: setup quality, calibrated probability and expected value after costs · A high win rate can still lose money, and a guess shown as a percentage misleads · Tested on later dates than it was trained on, withheld when evidence is thin, and rejected setups are followed too · Consolidation, then Thena's review · Design asked for 23 December 2026. Building is not approved · M5 · Proposal in [#72](https://github.com/RawiriJ21/AEGIS/pull/72)
 - [ ] I-20261223-06 · Repeat setups, entries and exits with costs, with confidence · A setup that cannot be repeated cannot be measured · The same inputs give the same trades, and costs are in every result · Thena revises the formula. A changed rule gets a new ID and its own forward test · Proposed 23 December 2026 · M, B4, P
 
