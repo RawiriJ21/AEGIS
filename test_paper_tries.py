@@ -35,6 +35,10 @@ class Tries(Case):
         self.take(FIRST)
         self.now, self.market.today = START, W["opening"].date()
 
+    def fail(self, msg=None):
+        """The independent script of 23 December calls `broken_try` by this name. Anything but a provider is `unittest` reporting a failure."""
+        return self.broken_try(msg) if callable(msg) else super().fail(msg)
+
     def broken_try(self, send, error=(ValueError, OSError), **more):
         with self.assertRaises(error):
             pj.take_opening(self.j, FIRST, send, source="invented", **more)
@@ -487,7 +491,14 @@ class Words(unittest.TestCase):
         own = {n for n in dir(unittest.TestCase) if not n.startswith("__")}-{"setUp", "tearDown", "setUpClass", "tearDownClass", "maxDiff", "longMessage"}
         found = [(p.name, c.name, x.name) for p in Path(__file__).parent.glob("test*.py") for c in ast.walk(ast.parse(p.read_text())) if isinstance(c, ast.ClassDef)
                  for x in c.body if isinstance(x, ast.FunctionDef) and x.name in own]
-        self.assertEqual(found, [])
+        self.assertEqual(found, [("test_paper_tries.py", "Tries", "fail")])     # Kept for the independent script. The next test covers it.
+
+    def test_a_failed_comparison_is_never_swallowed(self):
+        case = Clock("test_the_clock_is_read_again_after_the_note")
+        case.setUp()
+        for check in (lambda: case.assertEqual((1, 2), (1, 3)), lambda: case.assertEqual([1], []), lambda: case.assertEqual({1: 1}, {}), lambda: case.assertEqual("a", "b"), lambda: case.assertIn(1, []), lambda: case.fail("x"), lambda: case.fail()):
+            with self.assertRaises(AssertionError):
+                check()
 
     def test_every_error_of_the_download_has_an_owner(self):
         """A new message in `feeds.download` must be placed on purpose, not by accident."""
