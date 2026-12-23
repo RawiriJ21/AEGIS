@@ -227,6 +227,10 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **R7 · Long-term portfolio.** Use exported Sharesies and Tiger files for value, mix,
   currency, dividends and fees. Never trade there, and never mix them with strategy results.
 
+### Standing review rule for M3
+
+Apply the [loss filter review](AGENTS.md#review-every-proposed-loss-filter) to every proposed filter, across all strategies. Compare avoided losses and missed gains on the same opportunities after costs.
+
 ### Rawiri's idea inbox
 
 Copy the line below with a new ID. Capture the idea in Rawiri's terms and
@@ -253,3 +257,10 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] I-20261222-04 · Journal of Rawiri's own trading decisions, with reasons, costs and skips · It measures the decisions actually made · Entries feed the M1 ledger and are never edited after the outcome · M1 · Approved 22 December 2026 · R1 · Built in [#33](https://github.com/RawiriJ21/AEGIS/pull/33)
 - [ ] I-20261222-05 · Currency conversion and account fees in the cost model · A NZD account may pay more to convert than the 5 bp a side assumed now · Results shown in USD and NZD with dated fees · Rawiri's broker fee schedule · Approved 22 December 2026 · P4, R1 · Built in [#31](https://github.com/RawiriJ21/AEGIS/pull/31). Tick after Rawiri supplies the broker's dated fees
 - [x] I-20261222-06 · One register of every study, its rule, verdict and number of versions tried · Parked ideas should not be retested by accident · Each past study has one row linked to its PR · None · Approved 22 December 2026 · M, B · Built in [#34](https://github.com/RawiriJ21/AEGIS/pull/34)
+
+**Rawiri's product questions, 23 December 2026 NZ.** Proposed for planning after consolidation. These entries grant no data, delivery or trading permissions.
+
+- [ ] I-20261223-01 · R4 · Private desktop dashboard with direct exports. Check that a PDF report and spreadsheet-friendly CSV match the selected date, filters, currency, missing values and totals in the engine. Depends on stable reports.
+- [ ] I-20261223-02 · R1 · Show overexposure and underexposure against a chosen allocation or benchmark. Include cash, sector, individual holdings, overlapping exposures and data gaps. Reconcile position values before suggesting opportunities. Depends on verified holdings and targets.
+- [ ] I-20261223-03 · R1 · Prefill a journal entry from the original setup. Confirm actual fills, timestamps, quantities and fees, handle partial exits and reject duplicate confirmations. Reconcile realised results and remaining shares. Keep manual trades separate from simulations.
+- [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.

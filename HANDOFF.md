@@ -162,6 +162,14 @@ Written on 24 December 2026 NZ. **Nothing here starts it.** The code is ready fo
 | I-05 · [#31](https://github.com/RawiriJ21/AEGIS/pull/31) | `923be15` · audited · **merged** | Rawiri's broker fees |
 | I-06 · [#34](https://github.com/RawiriJ21/AEGIS/pull/34) | `a7dfeec` · **merged** · S04 to S06 added from Rawiri's handoff | Thena checks the wording of S10. Figures for S02 and S03 are not recorded in Git |
 
+## Next Claude Code session · 23 December 2026 NZ · Thena
+
+Rawiri adopted a [standing rule for every proposed loss filter](AGENTS.md#review-every-proposed-loss-filter). Show the profitable opportunities sacrificed alongside the losses avoided. Apply this to the next proposal without changing an active experiment.
+
+- Review branch `docs/loss-filter-review` from `feature/wide-history` at `d7ab037`. Documentation only. The offline suite passed 696 tests on the integration snapshot with the documentation changes. See roadmap I-20261223-01 through 04 for the desktop export, exposure, journal and newsletter ideas. All four await prioritisation.
+- At this check the integration branch already included #34. Reconcile the earlier status notes with #68 and the current GitHub heads before resuming. The T22–T24 follow-up checks found nine failures in 18 new cases on the combined #65–#67 drafts. Continue the corrections already in progress.
+- For the next filter proposal, attach the paired results or explicitly record missing evidence. No study, merge, activation or new data access follows from this note.
+
 ## Activity awaiting catch-up
 
 Use NZ dates. Add an entry for each meaningful change, review, decision,

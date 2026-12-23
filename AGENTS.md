@@ -54,6 +54,16 @@ command for HANDOFF.md and AGENTS.md.
 - Open focused PRs against the verified base. No force pushes, merges or
   destructive cleanup without Rawiri's explicit direction.
 
+## Review every proposed loss filter
+
+**Every proposed loss-prevention mechanism must establish what profitable opportunities it would sacrifice.** Rawiri adopted this review rule on 23 December 2026 NZ.
+
+- Before looking at outcomes, freeze the baseline, candidate IDs, decision time, rule version, cost assumptions and validation window. The filter may use only facts available at decision time.
+- Replay the same opportunities with and without the filter. Use M3 where applicable. Show both counts and amounts for losses avoided and profits missed, including the largest missed winner. Keep flat results, unknowns, no entries and capacity constraints separate. Label simulated fills.
+- For a pure skip rule with fixed sizing and no replacements, subtract missed net gains from avoided net losses. Subtract any extra filter costs once. Use the same units, weights and denominator in both runs. If positions are replaced or capital is reused, also compare the two complete portfolios under identical constraints.
+- Show normal and doubled costs, coverage, uncertainty and results by side and market regime. Check against matched random skips where possible. If the comparison cannot be made, record why and leave the proposal unproven. A higher win rate alone cannot justify promotion.
+- Keep other strategies and frozen paper rules unchanged. Record the trade-off and any failed checks in the handoff. Use fresh authorised evidence before promoting a change.
+
 ## Before stopping or switching tasks
 
 Refresh the shared branch before editing. Fast-forward when safe and
