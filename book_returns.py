@@ -123,7 +123,7 @@ def terminal(calc, name):
     worst, (vol, why), trades = fall(got["points"]), volatility(got["single"]), turnover(calc, name)
     yield "Return", _pct(got["total"])+(f" · through {got['through']}" if got["total"] is not None else f" · {got['reason'] or 'no real value yet'}")
     yield "Money result", f"USD {float(last['equity']-last['deposits']):+,.2f}"+("" if last["complete"] else " · provisional")
-    yield "Worst fall", _pct(worst["worst"]) if worst["worst"] is not None else f"Withheld · {worst['missing']} days without real prices. At least {_pct(worst['at_least'])}"
+    yield "Worst fall", _pct(worst["worst"]) if worst["worst"] is not None else f"Withheld · {worst['missing']} day{'' if worst['missing'] == 1 else 's'} without real prices. At least {_pct(worst['at_least'])}"
     if worst["underwater"]:
         yield "Below its high", f"{worst['underwater']} sessions"+(" · still open" if worst["open"] else f" · {worst['recovery']} from the low")
     yield "Volatility", why or _pct(vol, plus=False)

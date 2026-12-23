@@ -36,8 +36,14 @@ def size(total, sold, held, slots, rate):
 
 
 class Match:
-    def __init__(self):
+    """One ledger for some or all of the paper books. `dates` gives the real day of a company event, if known."""
+    def __init__(self, names=None, capital=CAPITAL, dates=None):
         self.log, self.now = [], None
+        self.names, self.capital, self.dates = names or [f"{b}.{c}" for b in BOOKS for c in CASES], capital, dates or {}
+
+    def calc(self):
+        self.log.sort(key=lambda e: e["recorded"])
+        return Calculation(self.log)
 
     def put(self, kind, day, **more):
         self.log.append(dict(id=f"M{len(self.log):06}", kind=kind, day=str(day), recorded=self.now, evidence="paper record", **more))
@@ -46,6 +52,7 @@ class Match:
     def change(self, old, action, session, opens):
         """Company events are entered on the sessions just before, one a day, because the opening price already includes them."""
         at = DAYS.index(session)
+        final = self.dates.get(old, DAYS[at-1])
         into, ratio, each = action["into"], action["ratio"], action["cash"]
         spun = sorted(action.get("spun", {}).items())
         for n, (new, r) in enumerate(spun):
@@ -54,36 +61,36 @@ class Match:
             for s in (old, new):
                 self.put("price", day, security=s, price=opens[s] if s in opens else opens[into])
         if into is None:
-            self.put("payment", DAYS[at-1], of=self.put("takeover", DAYS[at-1], security=old, each=each), each=each)
+            self.put("payment", max(final, DAYS[at-1]), of=self.put("takeover", final, security=old, each=each), each=each)
         elif into != old:
-            key = self.put("merger", DAYS[at-1], security=old, ratio=list(ratio), into=into, each=each)
+            key = self.put("merger", final, security=old, ratio=list(ratio), into=into, each=each)
             if each:
-                self.put("payment", DAYS[at-1], of=key, each=each)
+                self.put("payment", max(final, DAYS[at-1]), of=key, each=each)
         else:
             if each:
-                self.put("payment", DAYS[at-2], of=self.put("dividend", DAYS[at-2], security=old, each=each), each=each)
+                paid = final if ratio[0] == ratio[1] else DAYS[at-2]
+                self.put("payment", DAYS[at-1], of=self.put("dividend", paid, security=old, each=each), each=each)
             if ratio[0] != ratio[1]:
-                self.put("split", DAYS[at-1], security=old, ratio=list(ratio))
+                self.put("split", final, security=old, ratio=list(ratio))
 
     def rebalance(self, plan, done, last, calc):
         session, opens = date.fromisoformat(done["session"]), {k: p for k, p in done["marks"].items() if done["marked"][k] == done["session"]}
         self.now = done["session"]                           # When the record was made. Company events happened a little earlier.
-        names = [f"{b}.{c}" for b in BOOKS for c in CASES]
         if last is None:
-            for name in names:
+            for name in self.names:
                 self.put("open", session, strategy=name, reuse_proceeds=True)
-                self.put("deposit", session, strategy=name, amount=CAPITAL*100)
-            before = {}
+                self.put("deposit", session, strategy=name, amount=self.capital*100)
+            before, calc = {}, None
         else:
             before = calc.days[last["session"]]
         held = {s for b in before.values() for s in b["holdings"]}
         waits = {s for s in held if any(p not in opens for p in self._parts(s, done["actions"]))}
         for s in sorted(held & set(done["actions"])-waits):
             self.change(s, done["actions"][s], session, opens)
-        calc = calc if calc and not done["actions"] else Calculation(self.log)
+        calc = calc if calc and not done["actions"] else self.calc()
         calc._settle(done["session"])                        # Yesterday's trades have settled.
         books = calc.books
-        for name in names:
+        for name in self.names:
             book, (case, count) = books[name], (name.split(".")[1], BOOKS[name.split(".")[0]])
             bp, yearly = CASES[case]
             funding = Fraction(0)
@@ -94,7 +101,7 @@ class Match:
             targets = [k for k, _ in plan["ranking"][:count]]
             value = {s: n*Fraction(opens[s], 10**6) for s, n in book.shares.items() if s not in waits}
             picks = [k for k in targets if k in opens and k not in waits]
-            cash = (Fraction(CAPITAL) if last is None else book.settled+sum(book.owed.values()))-funding
+            cash = (Fraction(self.capital) if last is None else book.settled+sum(book.owed.values()))-funding
             each = size(sum(value.values())+cash, sum(v for s, v in value.items() if s not in picks), [value.get(k, Fraction(0)) for k in picks],
                         count-sum(k in waits for k in targets), bp/10_000)
             for s in sorted(set(value) | set(picks)):
@@ -114,17 +121,37 @@ class Match:
         return [s] if a is None else [*([a["into"]] if a["into"] else []), *a.get("spun", {})]
 
 
-def match(history):
-    """(largest difference as a share of the book, comparisons made). Refuses if anything differs by more than the tolerance."""
-    m, plan, last, calc, worst, count = Match(), None, None, None, 0.0, 0
+def _mark(m, calc, closes, first, last):
+    """Closing prices from one rebalance up to the next, for the shares held between them."""
+    held = {s for b in calc.books.values() for s in b.shares}
+    for day in (d for d in DAYS if first <= str(d) < last):
+        m.now = str(day)
+        for s in sorted(held):
+            if p := closes(s, day):
+                m.put("price", day, security=s, price=p)
+
+
+def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None, closes=None):
+    """(largest difference as a share of the book, comparisons made). Refuses if anything differs by more than the tolerance.
+
+    `closes(security, day)` adds a closing price in USD millionths, or None, for every session the shares are held.
+    """
+    m, plan, last, calc, worst, count = Match(names, capital, dates), None, None, None, 0.0, 0
     fees = {}
     for e in history:
         if e["kind"] == "decision":
             plan = e
+        if e["kind"] == "missed":
+            for name in m.names:
+                m.now = e["day"]
+                m.put("missed", e["day"], strategy=name, reason=e["reason"])
         if e["kind"] != "rebalance":
             continue
+        if closes and last:
+            _mark(m, calc, closes, last["session"], e["session"])
+            calc = m.calc()
         m.rebalance(plan, e, last, calc)
-        calc = Calculation(m.log)
+        calc = m.calc()
         for name, b in calc.days[e["session"]].items():
             paper = e["books"][name]
             fees[name] = fees.get(name, 0.0)+paper["fees"]
@@ -133,10 +160,16 @@ def match(history):
             pairs = [("value", b["equity"], paper["value"]), ("cash", b["spendable"], paper["cash"]), ("fees", b["fees"], fees[name]),
                      ("carried", b["provisional"], sum(paper["holdings"][k] for k in paper["stuck"])),
                      *((s, h["value"], paper["holdings"][s]) for s, h in b["holdings"].items())]
+            if closes:                                       # A halted share has a newer last price here than the paper rule sees. Compare the rest.
+                late = sum((h["value"] for h in b["holdings"].values() if h["provisional"]), Fraction(0))
+                if {s for s, h in b["holdings"].items() if h["provisional"]} != set(paper["stuck"]):
+                    raise ValueError(f"{name} carries different shares on {e['session']}")
+                pairs = [(w, x-late if w == "value" else x, y-sum(paper["holdings"][k] for k in paper["stuck"]) if w == "value" else y)
+                         for w, x, y in pairs if w != "carried" and w not in paper["stuck"]]
             for what, ours, theirs in pairs:
-                gap = abs(float(ours/CAPITAL)-theirs)/paper["value"]
+                gap = abs(float(ours/capital)-theirs)/paper["value"]
                 worst, count = max(worst, gap), count+1
-                if gap > TOLERANCE:
+                if gap > tolerance:
                     raise ValueError(f"{name} {what} differs on {e['session']} by {gap:.2e} of the book. The report is stopped")
         last = e
     return dict(worst=worst, compared=count, log=m.log)

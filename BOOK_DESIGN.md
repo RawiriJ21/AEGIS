@@ -160,6 +160,7 @@ Write these first. Each has an answer that can be checked by hand, and each need
 1. P4 ledger and checks, tests 1-6, 14-15 and 19-20. **Built with invented data** in `book_ledger.py`.
 2. Independent match with the paper rehearsal, tests 17-18. **Built** in `book_match.py`. It needs the paper branches, and is skipped without them.
    All 7,290 amounts in the invented rehearsal match within 0.0000001%.
+   One known difference: the paper rule carries a halted share at its last rebalance price. A daily ledger has a newer closing price for it.
 3. Returns, drawdown and turnover, tests 7-11 and 16. **Built with invented data** in `book_returns.py`.
 4. Currency, joining #31, test 12. **Built with invented data** in `book_account.py`. Rates must be supplied.
 5. Stress cases, test 13. **Built** in `book_account.py`, without the correlation case.
