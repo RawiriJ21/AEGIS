@@ -199,7 +199,7 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U50 | A correction that changes only the evidence text also asks for a new confirmation | One extra question, never a missing one |
 | U51 | A complete HTTP 503 that declares no body still counts as the provider's, as before. Its body cannot be checked, because nothing says there is one | Thena kept this rule in T38 |
 | U52 | A refusal of our key (HTTP 401) whose headers are cut off is unclear, not ours. An earlier provider failure can then still excuse the month | **Decided by Thena, 24 December:** an incomplete refusal is unclear, a complete one is ours. This is how it works now |
-| U53 | An HTTP 101 is unclear whatever follows it. The code does this, but no test notices if the rule is removed | One test, approved by Rawiri and next as its own pull request (T45) |
+| U53 | An HTTP 101 is unclear whatever follows it. The code does this, but no test notices if the rule is removed | **Test written** (T45). It fails in six ways without the rule. Its own pull request waits for a merge |
 | U54 | An improvement that is not there looks real in 35.5% of generated tests when conditions last a year, even with 20 blocks | No range is called validated before the persistence assessment in #72 |
 
 **Evidence and review**
