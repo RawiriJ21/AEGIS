@@ -57,6 +57,17 @@ def _checked(before, after, name, case):
     return moves, funding, fees
 
 
+def _sectors(history, day):
+    """Sector labels as they were frozen by one decision. A label that changes later never rewrites a month that has ended."""
+    return rules._labels([e for e in history if e["kind"] == "decision" and e["day"] <= day], "sectors")
+
+
+def _coverage(moves):
+    """How much of a book had a price at the end of a period."""
+    known = [v for v, g in moves.values() if g is not None]
+    return dict(priced=len(known), held=len(moves), value=fsum(known)/fsum(v for v, _ in moves.values()))
+
+
 def _period(before, after, case, sectors):
     mine, funding, fees = _checked(before, after, BOOK, case)
     others, *_ = _checked(before, after, AGAINST, case)
@@ -70,6 +81,7 @@ def _period(before, after, case, sectors):
         raise ValueError(f"No share of the {AGAINST} book had a price on {after['session']}")
     known = {k: m for k, m in mine.items() if m[1] is not None}
     typical = {s: average(lambda k: of(k) == s) for s in {of(k) for k in known}}
+    unmatched = sorted(s for s, v in typical.items() if v is None)   # No share of the 500 in that sector had a price.
     typical = {s: market if v is None else v for s, v in typical.items()}
     by_sector = {s: fsum(v for k, (v, _) in known.items() if of(k) == s)*(r-market) for s, r in typical.items()}
     names = {k: g-v*typical[of(k)] for k, (v, g) in known.items()}
@@ -82,6 +94,7 @@ def _period(before, after, case, sectors):
     return dict(start=before["session"], end=after["session"], decided=before["day"], months=at[1]-at[0], result=result, parts=parts, sectors=by_sector,
                 gains={k: g for k, (_, g) in known.items()}, unpriced=sorted(set(mine)-set(known)),
                 unpriced_value=fsum(v for v, g in mine.values() if g is None),
+                benchmark_unpriced=sorted(k for k, m in others.items() if m[1] is None), coverage={BOOK: _coverage(mine), AGAINST: _coverage(others)}, unmatched_sectors=unmatched,
                 worst=worst if result < 0 else None, falling=len(losses), priced=len(known),
                 few=fsum(losses[:FEW])/fsum(losses) if losses else None)
 
@@ -91,6 +104,12 @@ def _process(history, periods):
     found = [f"{m['day']} missed · {m['reason']} · the old holdings were kept, and what new ones would have done is not known"
              for m in history if m["kind"] == "missed" and not m["planned"]]
     found += [f"{e['day']} opening prices failed · {e['error']}" for e in history if e["kind"] == "attempt" and e["cause"] == rules.OURS]
+    for p in periods:
+        if p["benchmark_unpriced"]:
+            c = p["coverage"][AGAINST]
+            found.append(f"{p['end']} · the 500 had prices for {c['priced']} of {c['held']}, {c['value']:.1%} of their value. The market and sector lines use only those")
+        if p["unmatched_sectors"]:
+            found.append(f"{p['end']} · no share of the 500 had a price in {', '.join(p['unmatched_sectors'])}, so those sectors were compared with the whole market")
     return found+[f"{p['end']} · {len(p['unpriced'])} holding{'s' * (len(p['unpriced']) > 1)} without a price, {p['unpriced_value']:.1%} of starting capital. Counted at the old price, so a loss may still be hidden"
                   for p in periods if p["unpriced"]]
 
@@ -104,8 +123,9 @@ def explain(history, case=rules.MAIN):
     opening = -first["traded"]*rules.CASES[case][0]/10_000
     if not isclose(1+opening, first["value"], rel_tol=1e-9):
         raise ValueError("The first purchase cannot be explained")
-    sectors, symbols = rules._labels(history, "sectors"), rules._labels(history, "symbols")
-    periods = [_period(a, b, case, sectors) for a, b in zip(done, done[1:])]
+    symbols = rules._labels(history, "symbols")
+    periods = [_period(a, b, case, _sectors(history, a["day"])) for a, b in zip(done, done[1:])]
+    latest = {k: s for a in done[:-1] for frozen in [_sectors(history, a["day"])] for k, s in frozen.items()}
     total = {p: fsum(x["parts"][p] for x in periods) for p in PARTS}
     total["fees"] += opening
     result = done[-1]["books"][f"{BOOK}.{case}"]["value"]-1
@@ -116,7 +136,7 @@ def explain(history, case=rules.MAIN):
         for k, gain in p["gains"].items():
             names[k] = names.get(k, 0.0)+gain
     return dict(schema=SCHEMA, rule=done[-1]["rule"], case=case, through=done[-1]["session"], result=result, opening=opening, parts=total, periods=periods,
-                names=[dict(id=k, symbol=symbols.get(k, k), sector=sectors.get(k, "Unknown"), gain=g) for k, g in sorted(names.items(), key=lambda i: (i[1], i[0]))],
+                names=[dict(id=k, symbol=symbols.get(k, k), sector=latest.get(k, "Unknown"), gain=g) for k, g in sorted(names.items(), key=lambda i: (i[1], i[0]))],
                 process=_process(history, periods), enough=f"{len(periods)} of {NEEDED} monthly results")
 
 
@@ -124,7 +144,10 @@ def judge(history, block):
     """What a proposed block would have done since it was written down. Losses avoided and gains given up, side by side.
 
     block = dict(name, reason, frozen, skips={month end: dict(made, ids)}). Months decided before `frozen` never count, so a block cannot be
-    tested on the losses that suggested it. The caller vouches for both times, because this has no store of its own.
+    tested on the losses that suggested it. The skips of a month are chosen from its frozen picks, so they are made after that decision and before
+    the opening. The caller vouches for the times, because this has no store of its own.
+
+    A skipped share without a price has no known outcome. If none has one, there is no estimate at all, which is not the same as zero.
     """
     if set(block) != {"name", "reason", "frozen", "skips"} or not all(isinstance(block[k], str) and block[k].strip() for k in ("name", "reason")):
         raise ValueError("A block needs a name, a reason, the time it was frozen and its skips")
@@ -145,8 +168,8 @@ def judge(history, block):
         else:
             skip = block["skips"][day]
             made, ids = v1.check_time(datetime.fromisoformat(skip["made"])), skip["ids"]
-            if not frozen <= made < w["opening"]:
-                raise ValueError(f"The skips for {day} were not made between freezing the block and the opening")
+            if not datetime.fromisoformat(plan["frozen"]) <= made < w["opening"]:
+                raise ValueError(f"The skips for {day} were not made between that month's frozen decision and the opening")
             picks = [k for k, _ in plan["ranking"][:rules.PICKS]]
             if len(ids) != len(set(ids)) or not set(ids) <= set(picks):
                 raise ValueError(f"A skip for {day} is not one of the {rules.PICKS} picks")
@@ -159,15 +182,17 @@ def judge(history, block):
                 key = max((k for k in ids if k in gains), key=gains.get)
                 best = dict(id=key, symbol=symbols.get(key, key), day=day, gain=gains[key])
             rows.append(dict(day=day, skipped=len(ids), unknown=len(ids)-len(known), losses=sum(g < 0 for g in known), wins=sum(g > 0 for g in known), flat=known.count(0),
-                             traded=2*fsum(held[day][k] for k in ids if k in gains), avoided=-fsum(g for g in known if g < 0), missed=fsum(g for g in known if g > 0),
-                             net=-fsum(known), random=-len(known)*mean))
+                             traded=fsum(2*held[day][k]+gains[k] for k in ids if k in gains),   # Bought at the start and sold at the end, at most.
+                             **(dict(avoided=-fsum(g for g in known if g < 0), missed=fsum(g for g in known if g > 0), net=-fsum(known), random=-len(known)*mean)
+                                if known else dict.fromkeys(("avoided", "missed", "net", "random")))))
     if absent:
         raise ValueError("Every month after freezing needs its skips, even if there are none · "+", ".join(absent))
-    add = lambda key: fsum(r[key] for r in rows)
+    measured = [r for r in rows if r["skipped"] > r["unknown"]]
+    add = lambda key: fsum(r[key] for r in measured) if measured else None
     return dict(name=block["name"], reason=block["reason"], frozen=block["frozen"], months=rows, before_it=early, no_result=nothing,
-                **{k: add(k) for k in ("avoided", "missed", "net", "random")}, better_than_random=add("net")-add("random"), **{k: sum(r[k] for r in rows) for k in ("skipped", "unknown", "losses", "wins", "flat")},
-                largest_missed=best, costs_saved_at_most={c: add("traded")*rules.CASES[c][0]/10_000 for c in ("original", "doubled")},
-                enough=len(rows) >= NEEDED, evidence=f"{len(rows)} of {NEEDED} monthly results")
+                **{k: add(k) for k in ("avoided", "missed", "net", "random")}, better_than_random=add("net")-add("random") if measured else None, **{k: sum(r[k] for r in rows) for k in ("skipped", "unknown", "losses", "wins", "flat")},
+                largest_missed=best, costs_saved_at_most={c: add("traded")*rules.CASES[c][0]/10_000 if measured else None for c in ("original", "doubled")},
+                enough=len(measured) >= NEEDED, evidence=f"{len(measured)} of {NEEDED} monthly results with a skipped share that had a price")
 
 
 def _bp(x):
@@ -193,7 +218,7 @@ def terminal(doc, show=5):
     if high := [n for n in doc["names"][::-1][:show] if n["gain"] > 0]:
         print("Largest gains  · "+", ".join(f"{n['symbol']} {_bp(n['gain'])}" for n in high))
     if doc["process"]:
-        print(f"\nFaults in running it · {PROCESS}")
+        print(f"\nFaults and gaps in running it · {PROCESS}")
         for text in doc["process"]:
             print("  "+text)
     print(f"\n{doc['enough']}. This says what happened, not whether the strategy works or what comes next.")
@@ -201,18 +226,25 @@ def terminal(doc, show=5):
 
 def verdict(doc):
     print(f"\nProposed block · {doc['name']} · {doc['reason']}")
-    print(f"Losses avoided {doc['losses']}, {_bp(doc['avoided'])} bp · gains given up {doc['wins']}, {_bp(-doc['missed'])} bp · flat {doc['flat']} · net {_bp(doc['net'])} bp, before costs")
-    if best := doc["largest_missed"]:
-        print(f"Largest gain given up · {best['symbol']} {_bp(best['gain'])} bp, decided {best['day']}")
-    print(f"Trading costs saved, at most · {_bp(doc['costs_saved_at_most']['original'])} bp · doubled {_bp(doc['costs_saved_at_most']['doubled'])} bp")
-    print(f"Skipping as many at random {_bp(doc['random'])} · better than random by {_bp(doc['better_than_random'])} bp")
+    if doc["net"] is None:
+        print("Not enough evidence for any estimate · no skipped share had a known outcome")
+    else:
+        _estimate(doc)
     if doc["unknown"]:
-        print(f"Skipped, but without a price, so not counted · {doc['unknown']}")
+        print(f"Skipped, but without a price, so not counted · {doc['unknown']}. The comparison is incomplete")
     if doc["before_it"]:
         print(f"Left out, because they were decided before the block was written down · {', '.join(doc['before_it'])}")
     if doc["no_result"]:
         print(f"No result yet, or the month was missed · {', '.join(doc['no_result'])}")
     print(f"{doc['evidence']}. "+("Now it needs a range from the frozen test plan, and Rawiri's decision" if doc["enough"] else "Not enough to turn it on"))
+
+
+def _estimate(doc):
+    print(f"Losses avoided {doc['losses']}, {_bp(doc['avoided'])} bp · gains given up {doc['wins']}, {_bp(-doc['missed'])} bp · flat {doc['flat']} · net {_bp(doc['net'])} bp, before costs")
+    if best := doc["largest_missed"]:
+        print(f"Largest gain given up · {best['symbol']} {_bp(best['gain'])} bp, decided {best['day']}")
+    print(f"Trading costs saved on those, at most · {_bp(doc['costs_saved_at_most']['original'])} bp · doubled {_bp(doc['costs_saved_at_most']['doubled'])} bp. Not added above")
+    print(f"Skipping as many at random {_bp(doc['random'])} · better than random by {_bp(doc['better_than_random'])} bp")
 
 
 def example(history):

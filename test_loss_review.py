@@ -1,6 +1,7 @@
 """Why the paper book gained or lost, and what a proposed block would have done. Invented data only."""
 from contextlib import redirect_stderr, redirect_stdout
 import copy
+from datetime import datetime, timedelta
 from fractions import Fraction as F
 from io import StringIO
 import json
@@ -12,7 +13,7 @@ from unittest.mock import patch
 import loss_review as lr
 from paper_journal import Journal, rehearse
 import paper_rules as rules
-from test_paper_rules import Case, DEC, FEB, JAN
+from test_paper_rules import Case, DEC, FEB, JAN, MAR, rows
 
 FLAT = 10_000_000
 
@@ -57,6 +58,50 @@ class Explain(Month):
         self.assertAlmostEqual(sum(p["sectors"].values()), p["parts"]["sector"], 12)
         self.assertEqual((p["months"], p["start"], p["end"], doc["process"]), (1, "2027-01-04", "2027-02-01", []))
 
+    def test_a_later_sector_label_never_rewrites_a_month(self):
+        """Thena's third check of 23 December. The newest label was used for every month."""
+        ranked, picks = self.books()
+        old = self.after({picks[0]: 0.2, ranked[-1]: -0.1})
+        self.decide(FEB, [dict(r, sector="New industry") for r in rows(FEB)])
+        new = lr.explain(self.h)
+        self.assertEqual((new["parts"], new["periods"], new["names"]), (old["parts"], old["periods"], old["names"]))
+        self.execute(FEB, {k: FLAT for k in self.needed()})
+        after = lr.explain(self.h)
+        self.assertEqual(after["periods"][0], old["periods"][0])
+        self.decide(MAR, rows(MAR))
+        self.execute(MAR, {k: FLAT if k != picks[0] else 2*FLAT for k in self.needed()})
+        self.assertEqual(list(lr.explain(self.h)["periods"][2]["sectors"]), ["New industry"])                    # Its own month uses its own label.
+
+    def test_missing_prices_of_the_500_are_shown(self):
+        """Thena's third check of 23 December. The average used 499 shares and did not say so."""
+        ranked, picks = self.books()
+        full, = self.after({picks[0]: 0.1})["periods"]
+        self.assertEqual((full["benchmark_unpriced"], full["coverage"]["benchmark"], full["unmatched_sectors"]), ([], dict(priced=500, held=500, value=1.0), []))
+        self.h.clear()
+        gone = sorted(ranked[-2:])
+        doc = self.after({picks[0]: 0.1}, drop=gone)
+        p, = doc["periods"]
+        self.assertEqual((p["benchmark_unpriced"], p["unpriced"], p["coverage"]["benchmark"]["priced"]), (gone, [], 498))
+        self.assertAlmostEqual(p["coverage"]["benchmark"]["value"], 0.996, 9)
+        self.assertEqual(p["coverage"]["momentum"], dict(priced=100, held=100, value=1.0))
+        self.assertEqual(doc["process"], ["2027-02-01 · the 500 had prices for 498 of 500, 99.6% of their value. The market and sector lines use only those"])
+        self.assertAlmostEqual(p["parts"]["market"], 0.1/498*2000/2001, 12)
+
+    def test_a_sector_with_no_priced_share_in_the_500_is_named(self):
+        """It cannot happen while the 100 are among the 500. A carried share could still end up there, so it is shown and never guessed."""
+        ranked, picks = self.books()
+        self.after({picks[0]: 0.1})
+        before, after = self.h[1], copy.deepcopy(self.h[3])
+        checked = lr._checked
+        def without(a, b, name, case):
+            moves, *more = checked(a, b, name, case)
+            return ({k: m for k, m in moves.items() if k != picks[0]} if name == "benchmark" else moves, *more)
+        labels = {**self.h[0]["sectors"], picks[0]: "Alone"}
+        with patch.object(lr, "_checked", without):
+            p = lr._period(before, after, "original", labels)
+        self.assertEqual(p["unmatched_sectors"], ["Alone"])
+        self.assertIn("no share of the 500 had a price in Alone, so", lr._process([], [p])[0])
+
     def test_each_cause_is_named(self):
         ranked, picks = self.books()
         rest, group = ranked[rules.PICKS:], lambda s: [k for k in ranked if self.sector[k] == s]
@@ -93,8 +138,10 @@ class Explain(Month):
         doc = self.after({}, drop=picks[:2])
         p, = doc["periods"]
         self.assertEqual((p["unpriced"], p["priced"], set(picks[:2]) & set(p["gains"])), (sorted(picks[:2]), 98, set()))
-        self.assertIn("2 holdings without a price, 2.0% of starting capital", doc["process"][0])
-        self.assertIn("a loss may still be hidden", doc["process"][0])
+        self.assertEqual(len(doc["process"]), 2)
+        self.assertIn("the 500 had prices for 498 of 500", doc["process"][0])
+        self.assertIn("2 holdings without a price, 2.0% of starting capital", doc["process"][1])
+        self.assertIn("a loss may still be hidden", doc["process"][1])
 
     def test_an_edited_record_cannot_be_explained(self):
         ranked, picks = self.books()
@@ -151,12 +198,12 @@ class Judge(Month):
         doc = lr.judge(self.h, self.block(self.picks[:4]))
         for key, moved in dict(avoided=0.6, missed=0.2, net=0.4, random=4*0.4/100, better_than_random=0.4*0.96).items():
             self.assertAlmostEqual(doc[key], self.unit*moved, 12, key)
-        self.assertEqual((doc["before_it"], doc["no_result"], doc["enough"], doc["evidence"]), ([str(DEC)], [str(FEB)], False, "1 of 64 monthly results"))
+        self.assertEqual((doc["before_it"], doc["no_result"], doc["enough"], doc["evidence"]), ([str(DEC)], [str(FEB)], False, "1 of 64 monthly results with a skipped share that had a price"))
         self.assertEqual([doc[k] for k in ("skipped", "unknown", "losses", "wins", "flat")], [4, 0, 2, 1, 1])
         self.assertEqual((doc["largest_missed"]["id"], doc["largest_missed"]["day"]), (self.picks[1], str(JAN)))
         self.assertAlmostEqual(doc["largest_missed"]["gain"], 0.2*self.unit, 12)
-        for case, bp in (("original", 10), ("doubled", 20)):                                                       # A buy and a sale of four holdings.
-            self.assertAlmostEqual(doc["costs_saved_at_most"][case], 4*self.unit*bp/10_000, 12)
+        for case, bp in (("original", 5), ("doubled", 10)):                                                        # Four bought, then sold at 0.5, 1.2, 0.9 and 1.
+            self.assertAlmostEqual(doc["costs_saved_at_most"][case], (4+3.6)*self.unit*bp/10_000, 12)
         self.assertIsNone(lr.judge(self.h, self.block(self.picks[:1]))["largest_missed"])
         self.assertAlmostEqual(lr.judge(self.h, self.block(self.picks))["better_than_random"], 0, 12)               # Blocking everything shows no skill.
         self.assertAlmostEqual(lr.judge(self.h, self.block([self.picks[1]]))["net"], -0.2*self.unit, 12)
@@ -165,8 +212,9 @@ class Judge(Month):
         plan = self.h[2]
         self.assertEqual(plan["kind"], "decision")
         doc = lr.judge(self.h, self.block(self.picks[:1], frozen=plan["frozen"]))                                  # Written down at the decision, not before it.
-        self.assertEqual((doc["before_it"], doc["months"], doc["net"]), ([str(DEC), str(JAN)], [], 0))
-        for bad, text in ((self.block(self.picks[:1], made=self.h[3]["observed"]), "not made between"), (self.block(self.picks[:1], made=self.h[0]["frozen"]), "not made between"),
+        self.assertEqual((doc["before_it"], doc["months"], doc["net"]), ([str(DEC), str(JAN)], [], None))
+        for bad, text in ((self.block(self.picks[:1], made=self.h[3]["observed"]), "not made between"), (self.block(self.picks[:1], made=self.h[0]["frozen"]), "not made between"), (self.block(self.picks[:1], made=self.h[1]["observed"]), "not made between"),
+                          (self.block(self.picks[:1], made=(datetime.fromisoformat(plan["frozen"])-timedelta(seconds=1)).isoformat()), "not made between"), (self.block(self.picks[:1], made=plan["opening"]), "not made between"),
                           (self.block(["ZZZ"]), "not one of the 100 picks"), (self.block(self.picks[:1]*2), "not one of the 100 picks"), (self.block([], extra=1), "needs a name"),
                           (dict(self.block([]), reason=" "), "needs a name"), (dict(self.block([]), skips={}), "Every month after freezing"), (dict(self.block([]), skips={"2027-07-30": {}}), "No decision for")):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, text):
@@ -177,7 +225,35 @@ class Judge(Month):
         opens = {k: FLAT for k in self.needed() if k != self.picks[0]}
         self.execute(FEB, opens)
         doc = lr.judge(self.h, self.block(self.picks[:2]))
-        self.assertEqual((doc["months"][0]["skipped"], doc["months"][0]["unknown"], doc["net"]), (2, 1, 0))
+        self.assertEqual((doc["months"][0]["skipped"], doc["months"][0]["unknown"], doc["net"], doc["evidence"][:7]), (2, 1, 0, "1 of 64"))
+
+    def test_nothing_measured_is_not_a_tie(self):
+        """Thena's third check of 23 December. A skipped share without a price showed as zero better than random."""
+        self.h.pop()
+        self.execute(FEB, {k: FLAT for k in self.needed() if k != self.picks[0]})
+        for ids, unknown in ((self.picks[:1], 1), ([], 0)):
+            doc = lr.judge(self.h, self.block(ids))
+            with self.subTest(unknown=unknown):
+                self.assertEqual({doc[k] for k in ("avoided", "missed", "net", "random", "better_than_random")} | set(doc["costs_saved_at_most"].values()), {None})
+                self.assertEqual((doc["unknown"], doc["enough"], doc["evidence"][:7], doc["months"][0]["net"]), (unknown, False, "0 of 64", None))
+                out = StringIO()
+                with redirect_stdout(out):
+                    lr.verdict(doc)
+                self.assertIn("Not enough evidence for any estimate", out.getvalue())
+                self.assertNotIn("better than random", out.getvalue())
+                json.dumps(doc, allow_nan=False)
+
+    def test_the_most_a_skip_can_save_covers_what_was_really_paid(self):
+        """Thena's third check of 23 December. A winner is sold for more than it was bought for."""
+        for move in (0.2, 3.0, -0.6):
+            self.h.pop()
+            only = next(k for k, _ in self.h[2]["ranking"][:rules.PICKS] if k not in self.h[1]["books"]["momentum.original"]["holdings"] and k not in dict(self.h[4]["ranking"][:rules.PICKS]))
+            opens = {k: FLAT for k in self.needed()}
+            self.execute(FEB, dict(opens, **{only: int(FLAT*(1+move))}))
+            got = lr.judge(self.h, self.block([only]))["costs_saved_at_most"]["original"]
+            bought = self.h[3]["books"]["momentum.original"]["holdings"][only]
+            with self.subTest(move=move):
+                self.assertAlmostEqual(got, bought*(2+move)*5/10_000, 12)
 
 
 class Commands(unittest.TestCase):
@@ -190,7 +266,7 @@ class Commands(unittest.TestCase):
     def test_demo_says_what_it_is(self):
         code, out, _ = self.run_it("--demo")
         self.assertEqual(code, 0)
-        for text in ("MADE-UP PRICES", "4 of 64 monthly results", "Not enough to turn it on", "Largest gain given up", "not whether the strategy works", "Where it came from"):
+        for text in ("MADE-UP PRICES", "4 of 64 monthly results", "the 500 had prices for", "Not enough to turn it on", "Largest gain given up", "not whether the strategy works", "Where it came from"):
             self.assertIn(text, out)
         self.assertNotIn("nan", out)
         doc = json.loads(self.run_it("--demo", "--json")[1])
