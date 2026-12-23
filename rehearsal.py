@@ -64,6 +64,8 @@ def run(change=None):
     history = change("history", history)
     got = book_match.match(history)
     yield "Worked out twice", f"{got['compared']:,} amounts agree · largest difference {got['worst']:.0e} of a book"
+    parts = dict(book_match.summary(got))
+    yield "Company event dates", parts["Event dates"]
 
     symbols = {k: v for e in history if e["kind"] == "decision" for k, v in e["symbols"].items()}
     issuers = {k: v for e in history if e["kind"] == "decision" for k, v in e["issuers"].items()}
@@ -78,9 +80,12 @@ def run(change=None):
             return None
         return round(market.price(s, day)*Fraction(101, 100)*1_000_000)
 
-    logs = {}
+    logs, daily = {}, {}
     for name in (BOOK, BENCHMARK):
-        logs[name] = book_match.match(history, [name], CAPITAL, CENTS, dates, close)["log"]
+        daily[name] = book_match.match(history, [name], CAPITAL, CENTS, dates, close)
+        logs[name] = daily[name]["log"]
+    left = [x for d in daily.values() for x in d["excluded"] if not x.get("partly")]
+    yield "With daily closes", f"{sum(d['compared'] for d in daily.values()):,} amounts agree · {len(left)} left out for old prices · {dict(book_match.summary(daily[BOOK]))['Event dates']}"
     first = date.fromisoformat(done[0])
     records, journal = own_trades(market, first)
     mine, left = book_trades.events(records, {True: [(done[0], OWN*100)]})

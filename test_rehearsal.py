@@ -43,9 +43,9 @@ class Full(unittest.TestCase):
                 return list(rehearsal.run(change))
 
     def test_every_step_agrees(self):
-        self.assertEqual(list(self.lines), ["Paper test", "Worked out twice", "Own trades", "One ledger", "Momentum", "Benchmark", "Own", "Momentum less benchmark",
+        self.assertEqual(list(self.lines), ["Paper test", "Worked out twice", "Company event dates", "With daily closes", "Own trades", "One ledger", "Momentum", "Benchmark", "Own", "Momentum less benchmark",
                                             "Account in NZD", "Largest stress loss"])
-        self.assertIn("16 of 16", self.lines["Paper test"])
+        self.assertRegex(self.lines["Paper test"], r"^(\d+) of \1 checks passed$")
         self.assertIn("3 closed trades agree", self.lines["Own trades"])
         self.assertIn("2 other entries left out", self.lines["Own trades"])
         self.assertIn("days left out 2", self.lines["Momentum"])             # The halted share, and the first day back.

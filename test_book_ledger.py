@@ -469,6 +469,50 @@ class Records(Case):
         self.close(1, AAA=20, NEW=80)
         self.same(self.book(1), doubts=(), complete=True, equity=10_000)
 
+    def test_split_names_go_both_ways_and_are_only_words(self):
+        for after, name in ((10, "10-for-1 split"), (F("33.33"), "3-for-1 split"), (F("10.3"), "10-for-1 split"), (1000, "1-for-10 reverse split"), (200, "1-for-2 reverse split"),
+                            (F("0.4"), None), (F("44.8"), None), (F("223.2"), None)):
+            with self.subTest(after=after):
+                self.setUp()
+                self.hold(100, after)
+                b = self.book(1)
+                self.assertEqual([d["hint"] for d in b["doubts"]], [name])
+                self.assertEqual((b["checks"], b["holdings"]["AAA"]["shares"]), ((), 50))                        # Still fifty shares, whatever the name says.
+                self.assertEqual({e["kind"] for e in self.log}, {"open", "deposit", "order", "price"})
+
+    def test_smaller_moves_near_a_split_are_pointed_out_and_still_count(self):
+        for after, name in ((F("66.67"), "3-for-2 split"), (75, "4-for-3 split"), (80, "5-for-4 split"), (150, "2-for-3 reverse split"), (F("133.33"), "3-for-4 reverse split"),
+                            (125, "4-for-5 reverse split"), (F("61"), "5-for-3 split"), (70, None), (F("77.4"), None), (90, None), (100, None), (110, None), (140, None), (163, None)):
+            with self.subTest(after=after):
+                self.setUp()
+                self.hold(100, after, after)
+                b = self.book(1)
+                self.assertEqual([c["hint"] for c in b["checks"]], [name] if name else [])
+                self.same(b, complete=True, doubts=(), equity=5000+50*F(after))
+                self.assertEqual(self.book(2)["checks"], ())                                                   # Said once, on its own day.
+        self.setUp()
+        self.hold(100, 75)
+        self.put("confirm", 1, security="AAA", of=self.log[-1]["id"])
+        self.assertEqual(self.book(1)["checks"], ())
+
+    def test_a_merged_share_is_compared_with_what_the_old_one_was_worth(self):
+        for after, asked in ((160, False), (16, True)):
+            with self.subTest(after=after):
+                self.setUp()
+                self.hold(100)
+                self.put("merger", 1, security="AAA", ratio=[1, 2], into="BBB", each=20*M)                     # (100 - 20) for half a share.
+                self.close(1, BBB=after)
+                self.assertEqual([(d["security"], d["before"]) for d in self.book(1)["doubts"]], [("BBB", 160)] if asked else [])
+
+    def test_the_first_price_after_a_spin_off_is_not_checked(self):
+        """A known limit. How the old value divides is not on record, so there is nothing to compare with."""
+        self.hold(100)
+        self.put("spin", 1, security="AAA", ratio=[1, 1], into="NEW")
+        self.close(1, AAA=20, NEW=8)
+        self.same(self.book(1), complete=True, doubts=(), equity=5000+50*28)
+        self.close(2, AAA=2, NEW=8)
+        self.assertFalse(self.book(2)["complete"])
+
     def test_selling_at_the_odd_price_does_not_clear_the_doubt(self):
         self.start("other")
         self.start()
@@ -605,6 +649,11 @@ class RandomBooks(unittest.TestCase):
             with self.subTest(seed=seed):
                 log = invented(seed)
                 kinds |= {e["kind"] for e in log} | {e.get("outcome") for e in log}
+                books = bl.Calculation(log).days[DAYS[5]]
+                # The generator does not make merger terms fair, so the first price of a new partner can be questioned. Nothing else is.
+                for d in {d["id"]: d for b in books.values() for d in b["doubts"]}.values():
+                    self.assertIn(d["security"], {e["into"] for e in log if e["kind"] == "merger"})
+                    log = bl.add(log, dict(id="C-"+d["id"], kind="confirm", day=d["day"], recorded=DAYS[5], evidence="invented check", security=d["security"], of=d["id"]))
                 books = bl.Calculation(log).days[DAYS[5]]
                 self.assertTrue(all(b["complete"] for b in books.values()))
                 self.assertEqual({n: b["equity"] for n, b in books.items()}, second(log))

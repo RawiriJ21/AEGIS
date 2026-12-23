@@ -1,11 +1,15 @@
 """Recalculate the monthly paper experiment in the P4 ledger and compare every book. Offline, and changes nothing.
 
-Only the ranking, opening prices and company events are taken from the paper record. Positions, fees, cash and values
-are worked out again: exact shares and cents here, repeated halving with decimals in `paper_rules.py`.
+Only the ranking, opening prices and company events are taken from the paper record. Positions, fees, funding, the amount
+traded, the value before trading, cash and values are worked out again: exact shares and cents here, repeated halving with
+decimals in `paper_rules.py`. The dates of company events are not in the results of the paper record. Where the caller does
+not supply one it is rebuilt from the order of events, and marked as such.
 """
 import argparse
+from collections import Counter
 from datetime import date
 from fractions import Fraction
+from math import fsum
 import sys
 
 from book_ledger import Calculation
@@ -16,6 +20,8 @@ BOOKS = {"momentum": 100, "benchmark": 500}
 CASES = {"original": (Fraction(5), Fraction(5, 100)), "doubled": (Fraction(10), Fraction(10, 100)), "unborrowed": (Fraction(5), Fraction(0))}
 CAPITAL = 10**12                                             # Invented USD, so whole cents are far below the tolerance.
 TOLERANCE = 1e-9                                             # 0.0000001%, from BOOK_DESIGN.md.
+KINDS = ("value", "before", "traded", "funding", "cash", "fees", "carried")
+DOCUMENTED, REBUILT = "documented", "reconstructed"
 PART = 10**6                                                 # Shares are kept to a millionth.
 
 
@@ -40,39 +46,54 @@ class Match:
     def __init__(self, names=None, capital=CAPITAL, dates=None):
         self.log, self.now = [], None
         self.names, self.capital, self.dates = names or [f"{b}.{c}" for b in BOOKS for c in CASES], capital, dates or {}
+        self.dated, self.before = [], {}                     # Where each event date came from, and each book just before it traded.
 
     def calc(self):
         self.log.sort(key=lambda e: e["recorded"])
         return Calculation(self.log)
 
-    def put(self, kind, day, **more):
-        self.log.append(dict(id=f"M{len(self.log):06}", kind=kind, day=str(day), recorded=self.now, evidence="paper record", **more))
+    def put(self, kind, day, basis=None, **more):
+        """`basis` says whether the day of a company event is documented or rebuilt."""
+        self.log.append(dict(id=f"M{len(self.log):06}", kind=kind, day=str(day), recorded=self.now, evidence="paper record"+(f" · {basis} date" if basis else ""), **more))
+        if basis:
+            self.dated.append(dict(event=self.log[-1]["id"], kind=kind, security=more.get("security"), of=more.get("of"), day=str(day), basis=basis))
         return self.log[-1]["id"]
 
-    def change(self, old, action, session, opens):
-        """Company events are entered on the sessions just before, one a day, because the opening price already includes them."""
+    def change(self, old, action, last, session, opens):
+        """Company events are entered on the sessions just before, one a day, because the opening price already includes them.
+
+        A supplied date is used only for the holding period it falls in. Payment dates and spin-off dates are always rebuilt.
+        """
         at = DAYS.index(session)
-        final = self.dates.get(old, DAYS[at-1])
+        known = old in self.dates and last < self.dates[old] <= session
+        final, basis = (self.dates[old], DOCUMENTED) if known else (DAYS[at-1], REBUILT)
         into, ratio, each = action["into"], action["ratio"], action["cash"]
         spun = sorted(action.get("spun", {}).items())
         for n, (new, r) in enumerate(spun):
             day = DAYS[at-3-len(spun)+n]
-            self.put("spin", day, security=old, ratio=list(r), into=new)
+            self.put("spin", day, REBUILT, security=old, ratio=list(r), into=new)
             before = each+(opens[into]*Fraction(*ratio) if into else 0)   # What one old share was still worth before its later events.
             for s, price in ((old, before), (new, opens[new])):
                 self.put("price", day, security=s, price=round(price))
         if into is None:
-            self.put("payment", max(final, DAYS[at-1]), of=self.put("takeover", final, security=old, each=each), each=each)
+            self.put("payment", max(final, DAYS[at-1]), REBUILT, of=self.put("takeover", final, basis, security=old, each=each), each=each)
         elif into != old:
-            key = self.put("merger", final, security=old, ratio=list(ratio), into=into, each=each)
+            key = self.put("merger", final, basis, security=old, ratio=list(ratio), into=into, each=each)
             if each:
-                self.put("payment", max(final, DAYS[at-1]), of=key, each=each)
+                self.put("payment", max(final, DAYS[at-1]), REBUILT, of=key, each=each)
         else:
-            if each:
-                paid = final if ratio[0] == ratio[1] else DAYS[at-2]
-                self.put("payment", DAYS[at-1], of=self.put("dividend", paid, security=old, each=each), each=each)
+            if each:                                         # With a split as well, one date cannot belong to both.
+                paid = (final, basis) if ratio[0] == ratio[1] else (DAYS[at-2], REBUILT)
+                self.put("payment", max(paid[0], DAYS[at-1]), REBUILT, of=self.put("dividend", *paid, security=old, each=each), each=each)
             if ratio[0] != ratio[1]:
-                self.put("split", final, security=old, ratio=list(ratio))
+                self.put("split", final, basis, security=old, ratio=list(ratio))
+
+    def accept(self, large, last, daily):
+        """Confirm large moves the paper record used. With daily closes, a wrongly rebuilt event date looks just like one, so that stops."""
+        for d in large:
+            if daily and any(x["security"] == d["security"] and x["basis"] == REBUILT and last["session"] < x["day"] for x in self.dated):
+                raise ValueError(f"{d['security']} moved {float(d['move']):+.0%} on {d['day']} and its company event has a reconstructed date. Supply the documented date")
+            self.put("confirm", d["day"], security=d["security"], of=d["id"])
 
     def rebalance(self, plan, done, last, calc):
         session, opens = date.fromisoformat(done["session"]), {k: p for k, p in done["marks"].items() if done["marked"][k] == done["session"]}
@@ -87,7 +108,7 @@ class Match:
         held = {s for b in before.values() for s in b["holdings"]}
         waits = {s for s in held if any(p not in opens for p in self._parts(s, done["actions"]))}
         for s in sorted(held & set(done["actions"])-waits):
-            self.change(s, done["actions"][s], session, opens)
+            self.change(s, done["actions"][s], date.fromisoformat(last["session"]), session, opens)
         calc = calc if calc and not done["actions"] else self.calc()
         calc._settle(done["session"])                        # Yesterday's trades have settled.
         books = calc.books
@@ -103,6 +124,8 @@ class Match:
             value = {s: n*Fraction(opens[s], 10**6) for s, n in book.shares.items() if s not in waits}
             picks = [k for k in targets if k in opens and k not in waits]
             cash = (Fraction(self.capital) if last is None else book.settled+sum(book.owed.values()))-funding
+            waiting = sum((n*calc.price(s)[0] for s, n in book.shares.items() if s in waits), Fraction(0))
+            seen = self.before[name] = dict(before=sum(value.values())+waiting+cash, funding=funding, traded=Fraction(0))
             each = size(sum(value.values())+cash, sum(v for s, v in value.items() if s not in picks), [value.get(k, Fraction(0)) for k in picks],
                         count-sum(k in waits for k in targets), bp/10_000)
             for s in sorted(set(value) | set(picks)):
@@ -111,6 +134,7 @@ class Match:
                 if want == now:
                     continue
                 n = abs(want-now)
+                seen["traded"] += n*price
                 self.put("order", session, strategy=name, security=s, side="buy" if want > now else "sell", shares=[n.numerator, n.denominator], price=opens[s],
                          fee=int(n*price*bp/100), decided=f"{plan['day']}T{'21' if want > now else '20'}:00+00:00", settles=str(DAYS[DAYS.index(session)+1]), outcome=None)
         for s, p in sorted(opens.items()):
@@ -120,6 +144,25 @@ class Match:
     def _parts(s, actions):
         a = actions.get(s)
         return [s] if a is None else [*([a["into"]] if a["into"] else []), *a.get("spun", {})]
+
+
+def implied_funding(last, done, name):
+    """The funding the paper record must have charged: what it held, at the new prices, less its own value before trading.
+
+    The record never states it. Only its own numbers are used here.
+    """
+    if last is None:
+        return 0.0
+    book, total = last["books"][name], []
+    for key, value in book["holdings"].items():
+        if key in done["books"][name]["stuck"]:
+            total.append(value)
+            continue
+        a = done["actions"].get(key, dict(into=key, ratio=[1, 1], cash=0))
+        parts = [(a["into"], a["ratio"]), *a.get("spun", {}).items()]
+        each = a["cash"]+sum(top/bottom*done["marks"][k] for k, (top, bottom) in parts if k is not None)
+        total.append(value*each/last["marks"][key])
+    return fsum((book["cash"], *total, -done["books"][name]["before"]))
 
 
 def _mark(m, calc, closes, first, last):
@@ -133,12 +176,16 @@ def _mark(m, calc, closes, first, last):
 
 
 def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None, closes=None):
-    """(largest difference as a share of the book, comparisons made). Refuses if anything differs by more than the tolerance.
+    """Compare every book at every rebalance. Refuses if anything differs by more than the tolerance, or if nothing was compared.
 
     `closes(security, day)` adds a closing price in USD millionths, or None, for every session the shares are held.
+    Returns the largest difference as a share of the book, the number of comparisons in total and by kind, every comparison
+    left out with its reason, where each company event date came from, and large moves accepted from the paper record.
     """
-    m, plan, last, calc, worst, count = Match(names, capital, dates), None, None, None, 0.0, 0
-    fees = {}
+    m, plan, last, calc, worst = Match(names, capital, dates), None, None, None, 0.0
+    fees, counts, excluded, accepted = {}, Counter(), [], []
+    if odd := [n for n in m.names if n.split(".")[0] not in BOOKS or n.split(".")[-1] not in CASES]:
+        raise ValueError("Unknown books · "+", ".join(odd))
     for e in history:
         if e["kind"] == "decision":
             plan = e
@@ -153,27 +200,57 @@ def match(history, names=None, capital=CAPITAL, tolerance=TOLERANCE, dates=None,
             calc = m.calc()
         m.rebalance(plan, e, last, calc)
         calc = m.calc()
+        # The paper record accepted these opening prices, so its result is what must be matched. They are listed, not hidden.
+        if large := {d["id"]: d for b in calc.days[e["session"]].values() for d in b["doubts"] if d["security"] in e["marked"] and e["marked"][d["security"]] == e["session"]}:
+            m.accept(large.values(), last, bool(closes))
+            accepted += [{k: d[k] for k in ("security", "day", "move", "hint")} for d in large.values()]
+            calc = m.calc()
+        if set(calc.days[e["session"]]) != set(m.names) or not set(m.names) <= set(e["books"]):
+            raise ValueError(f"The two records do not have the same books on {e['session']}")
         for name, b in calc.days[e["session"]].items():
-            paper = e["books"][name]
+            paper, ours = e["books"][name], m.before[name]
             fees[name] = fees.get(name, 0.0)+paper["fees"]
             if b["capacity"] or set(b["holdings"]) != set(paper["holdings"]):
                 raise ValueError(f"{name} holds different shares on {e['session']}")
             pairs = [("value", b["equity"], paper["value"]), ("cash", b["spendable"], paper["cash"]), ("fees", b["fees"], fees[name]),
+                     ("before", ours["before"], paper["before"]), ("traded", ours["traded"], paper["traded"]), *([("funding", ours["funding"], implied_funding(last, e, name))] if last else []),
                      ("carried", b["provisional"], sum(paper["holdings"][k] for k in paper["stuck"])),
                      *((s, h["value"], paper["holdings"][s]) for s, h in b["holdings"].items())]
             if closes:                                       # A halted share has a newer last price here than the paper rule sees. Compare the rest.
                 late = sum((h["value"] for h in b["holdings"].values() if h["provisional"]), Fraction(0))
                 if {s for s, h in b["holdings"].items() if h["provisional"]} != set(paper["stuck"]):
                     raise ValueError(f"{name} carries different shares on {e['session']}")
-                pairs = [(w, x-late if w == "value" else x, y-sum(paper["holdings"][k] for k in paper["stuck"]) if w == "value" else y)
+                whole = ("value", "before")
+                pairs = [(w, x-late if w in whole else x, y-sum(paper["holdings"][k] for k in paper["stuck"]) if w in whole else y)
                          for w, x, y in pairs if w != "carried" and w not in paper["stuck"]]
+                if paper["stuck"]:
+                    why = "The paper record keeps the last rebalance price. The ledger has a newer close"
+                    excluded += [dict(session=e["session"], book=name, what=s, reason=why) for s in paper["stuck"]]
+                    excluded.append(dict(session=e["session"], book=name, what="carried", reason=why))
+                    excluded += [dict(session=e["session"], book=name, what=w, reason="Compared without the carried shares, for the same reason", partly=True) for w in whole]
             for what, ours, theirs in pairs:
                 gap = abs(float(ours/capital)-theirs)/paper["value"]
-                worst, count = max(worst, gap), count+1
+                worst = max(worst, gap)
+                if what != "carried" or paper["stuck"]:      # Nothing against nothing is checked, but it is not evidence.
+                    counts[what if what in KINDS else "holding"] += 1
                 if gap > tolerance:
                     raise ValueError(f"{name} {what} differs on {e['session']} by {gap:.2e} of the book. The report is stopped")
         last = e
-    return dict(worst=worst, compared=count, log=m.log)
+    if missing := [k for k in ("value", "before", "traded", "cash", "fees", "holding") if not counts[k]]:
+        raise ValueError("Nothing was compared for: "+", ".join(missing)+". An empty comparison is not a match")
+    if not counts["funding"]:
+        excluded.append(dict(session=last["session"], book="all", what="funding", reason="There is only one rebalance, so no funding has been charged yet"))
+    return dict(worst=worst, compared=sum(counts.values()), counts=dict(counts), excluded=excluded, dated=m.dated, accepted=accepted, log=m.log)
+
+
+def summary(got):
+    """The parts of a match that a person must see besides the largest difference."""
+    basis = Counter(d["basis"] for d in got["dated"])
+    yield "Compared", f"{got['compared']:,} amounts · "+", ".join(f"{n:,} {k}" for k, n in sorted(got["counts"].items()))
+    left = [x for x in got["excluded"] if not x.get("partly")]
+    yield "Left out", f"{len(left)}"+("" if not left else " · "+", ".join(sorted({f"{x['what']} on {x['session']}" for x in left})))
+    yield "Event dates", f"{basis[DOCUMENTED]} documented · {basis[REBUILT]} rebuilt from the order of events"
+    yield "Large moves", f"{len(got['accepted'])}"+("" if not got["accepted"] else " · "+", ".join(f"{a['security']} {float(a['move']):+.0%} on {a['day']}" for a in got["accepted"][:5]))
 
 
 def main(argv=None):
@@ -186,7 +263,9 @@ def main(argv=None):
         print("The paper rehearsal is not in this checkout")
         return 1
     got = match(paper_journal.rehearse()[1])
-    print(f"INVENTED REHEARSAL · matched\n\n{got['compared']:,} amounts compared in {len(BOOKS)*len(CASES)} books\nLargest difference {got['worst']:.1e} of a book · allowed {TOLERANCE:.0e}")
+    print(f"INVENTED REHEARSAL · matched in {len(BOOKS)*len(CASES)} books\n")
+    for label, text in (*summary(got), ("Largest difference", f"{got['worst']:.1e} of a book · allowed {TOLERANCE:.0e}")):
+        print(f"{label:<20}{text}")
     return 0
 
 
