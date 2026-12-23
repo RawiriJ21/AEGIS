@@ -2,7 +2,7 @@
 
 One row per question, so a parked idea is not retested by accident. Update this file in the same pull
 request as any new study, before its result is known. Checked against the README and pull requests on
-22 December 2026.
+23 December 2026.
 
 **Status words:** `passed` met a mark set in advance. `failed` missed it. `parked` was stopped and needs a new
 reason to reopen. `exploratory` had no mark set in advance, so it proves nothing either way. `paused` is
@@ -23,9 +23,9 @@ unfinished. `audit` tested the software or data, not a strategy.
 | S11 | Why does tech have more unknown trades? | S06 discovery dates | 0 | audit | 49 of 50 unknowns had different daily and first-minute opens. Mostly a Nasdaq pattern. [#14](https://github.com/RawiriJ21/AEGIS/pull/14) |
 | S12 | Can Alpaca supply stocks that no longer trade? | Six delisted names, 2016-25 | 2 probes | paused | Bars exist, but its inactive list misses five of six names. [#19](https://github.com/RawiriJ21/AEGIS/pull/19) |
 | S13 | Can SEC files rebuild a past stock list? | One quarter of 2023 | 0 | paused | 89.9% of stocks identified. Six of the busiest 500 were not. [#18](https://github.com/RawiriJ21/AEGIS/pull/18) |
-| S14 | Has momentum beaten the US market? | Published portfolios, 1927-2025 | 1 | passed | +6.46% a year before costs. Since 2000 the range includes zero. [#20](https://github.com/RawiriJ21/AEGIS/pull/20) |
-| S15 | Is the breakout engine correct? | Generated prices | 0 | audit | Arithmetic is right, with five discrepancies. No edge on random prices. Breakouts stay parked. [#22](https://github.com/RawiriJ21/AEGIS/pull/22) |
-| S16 | Does monthly momentum work going forward? | Prices that do not exist yet | 1 | paused | Rehearsed with made-up prices only. Not activated. [#21](https://github.com/RawiriJ21/AEGIS/pull/21) |
+| S14 | Has momentum beaten the US market? | Published portfolios, 1927-2025 | 1 | passed | +6.46% a year before costs, range +4.09% to +8.84%. Since 2000 it is +2.21%, range -2.33% to +6.75%. [#20](https://github.com/RawiriJ21/AEGIS/pull/20) |
+| S15 | Is the breakout engine correct? | Generated prices | 0 | audit | Arithmetic is right, with five discrepancies. No edge on random prices. Breakouts stay parked. Fixes are proposed in [#25](https://github.com/RawiriJ21/AEGIS/pull/25), and nothing is built. [#22](https://github.com/RawiriJ21/AEGIS/pull/22) |
+| S16 | Does monthly momentum work going forward? | Prices that do not exist yet | 1 | paused | Rehearsed with made-up prices only. Not activated and not approved. The rules are now draft 4: [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#61](https://github.com/RawiriJ21/AEGIS/pull/61) |
 
 ## What this adds up to
 
@@ -35,6 +35,7 @@ unfinished. `audit` tested the software or data, not a strategy.
   1-in-20 bar by luck alone, even if none worked.
 - **Note on S04 to S06.** These figures come from section 4 of Rawiri's 0.7.3 handoff, copied from his Terminal
   output on 22 December 2026. Nobody else has reproduced them.
+- The software work of 22 and 23 December, #26 to #62, added no study and no result about any strategy.
 - No figures were found for S02 or S03. They can be replayed offline from saved data. That needs its own request, and
   would not turn them into fresh evidence.
 
