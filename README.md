@@ -99,6 +99,12 @@ ambiguous, stale, missing or excluded. A stock with no prices is never called sm
 `readiness.py` lists what still blocks the paper test, with a reason and next step for each. It reads only, and a passed rehearsal
 approves nothing. `recovery_drill.py` practises crashes, old backups and missing records on an invented journal.
 
+See the report as a page. This is a prototype with invented data. It works offline and has no controls that change anything.
+
+```bash
+.venv/bin/python -B dashboard.py --demo ~/Desktop/aegis-dashboard
+```
+
 Rehearse the whole process in an invented market. [PAPER_JOURNAL.md](PAPER_JOURNAL.md) explains what is kept and why receipts are posted elsewhere. It uses a temporary folder and places no orders.
 
 ```bash
