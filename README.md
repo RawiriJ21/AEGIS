@@ -89,6 +89,13 @@ This uses invented companies only. The layout of the SEC's file is from memory a
 .venv/bin/python -B company_ids.py --demo
 ```
 
+See which listings can be tied to one known share, and which gaps could change the 500. Every listing is counted once as resolved,
+ambiguous, stale, missing or excluded. A stock with no prices is never called small. No real identity source has been chosen.
+
+```bash
+.venv/bin/python -B identity_coverage.py --demo
+```
+
 Rehearse the whole process in an invented market. [PAPER_JOURNAL.md](PAPER_JOURNAL.md) explains what is kept and why receipts are posted elsewhere. It uses a temporary folder and places no orders.
 
 ```bash
