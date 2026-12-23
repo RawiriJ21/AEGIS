@@ -91,11 +91,13 @@ experiment ID, a pass mark set first and unseen dates.
 | Full-day halt | It counts as a day of zero volume, not as missing, with a provider record of no volume or a notice. The notice must say full-day halt or no trading, name its source and give the exact time it was published, before the inputs were captured. A halt for part of a day proves nothing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
 | Deadline missed | Log it and carry the holdings. Never backfill |
-| Decided, but opening prices could not be recorded | A failed try is saved by itself, with its exact error, its cause and every request. Nobody can add one by hand or after the window has closed. The miss may be logged as "opening prices withheld" only if the **latest** try failed because the provider failed or too few prices came back |
+| Decided, but opening prices could not be recorded | A failed try is saved by itself, with its exact error, its cause and every request. Nobody can add one by hand or after the window has closed. The miss may be logged as "opening prices withheld" only if the **latest** try, by when it started, failed because the provider failed or too few prices came back |
 | A try has not said how it ended | The month cannot be closed yet, for any reason. After five minutes past the window it counts as a crash. If it was the latest try, the only reason accepted is "discretionary" |
 | The five minutes after the window | Only for saving a try whose requests were already sent. No new request and no opening price recorded afterwards |
 | Prices are missing because the provider refused some symbols | The refused ones are set aside. It counts as missing prices only if too many others are missing as well |
-| The last failed try was our own fault | Wrong keys, a refused request, no internet, a file or disk problem on this Mac, the deadline, a missing company event or a wrong setting. The prices could have been had, so the only reason accepted is "discretionary" |
+| Two tries at once | Refused before any request. One must end first. If the program crashes, the next try can start straight away |
+| The deadline passed while the try was being noted | No request leaves. The try is kept as "not sent" and decides nothing. An earlier real try still does |
+| The last failed try was our own fault | Anything that is not a known failure of the service. Wrong keys, a refused request, no internet, a file or disk problem on this Mac, a missing company event or a wrong setting. The prices could have been had, so the only reason accepted is "discretionary" |
 | Decided, and no failed try is on record | The only reason accepted is "discretionary". Prices were already known by then, so these misses are counted and shown on their own |
 | One payout reference for two holdings in a month | Refused, also after a merger. Two holdings that were each paid need the reference each payout has of its own |
 | A merged share and its new share have the same payout within 10 sessions, in either share units | Refused unless each has its own reference and evidence |
@@ -157,7 +159,7 @@ earlier than the decision. Both must be the same and match the listing, with a s
 list was made. Two dates cannot show a change that was reversed in between, so the source should report changes and not only
 two snapshots. A record that is wrong on both dates also agrees with itself. So the row needs a `listing` record too: the same six
 facts, checked from the decision date on, from a **different source**. The security ID must name that company and class, and a common
-stock needs a common class. The exchange must be the ISO code of one we support: XNYS, XNAS, XASE, ARCX or BATS. Without all of this the type stays unknown. Company matching itself keeps the 100-day limit. No source for these records has been chosen yet, so **100 days is the limit in practice**.
+stock needs a common class. The exchange must be the ISO code of one we support: XNYS, XNAS, XASE, ARCX or BATS. That list is provisional. Any other code leaves the type unknown, and unknown types that trade enough must be settled first. Without all of this the type stays unknown. Company matching itself keeps the 100-day limit. No source for these records has been chosen yet, so **100 days is the limit in practice**.
 
 **Two dividends close together.** A regular and a special dividend can share a day. Both are paid only when each has its own
 reference from the source and its own evidence. Without that they may be one payout recorded twice, so the month stops. The same

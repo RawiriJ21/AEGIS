@@ -33,7 +33,8 @@ DISCRETIONARY = "discretionary"  # The month could have gone ahead as far as the
 WITHHELD = "opening prices withheld"
 # Why a try at recording opening prices failed. The last one is about our own settings, events or timing, not the prices.
 PROVIDER, MISSING, OURS = "provider", "missing prices", "ours"
-CAUSES = (PROVIDER, MISSING, OURS)
+NOT_SENT = "not sent"  # Time ran out before the first request could leave. It says nothing about the prices, so an earlier try still decides.
+CAUSES = (PROVIDER, MISSING, OURS, NOT_SENT)
 SLACK = timedelta(minutes=5)  # A request sent just before the window closes may still be answered and saved after it.
 MISSES = {False: ("deadline passed", "inputs incomplete", DISCRETIONARY), True: (WITHHELD, DISCRETIONARY)}  # Before and after a decision.
 
@@ -230,7 +231,7 @@ def attempt(history, day, error, requests, started, now, cause=OURS):
         raise ValueError("No frozen decision")
     if not first <= v1.check_time(started) <= final or not started <= v1.check_time(now) <= final+SLACK:
         raise ValueError("An attempt counts only inside the window for recording opening prices, and must be saved then")
-    if type(requests) is not int or requests < 1:
+    if type(requests) is not int or requests < 0 or (requests == 0) != (cause == NOT_SENT):
         raise ValueError("An attempt counts only if prices were requested")
     if not isinstance(error, str) or not error.strip():
         raise ValueError("An attempt needs the error it ended with")
@@ -240,7 +241,10 @@ def attempt(history, day, error, requests, started, now, cause=OURS):
 
 
 def _tried(history, day):
-    """The failed attempts for one month. Every part of each one is checked again, so a made-up entry never counts."""
+    """The failed attempts for one month, by when they started. Every part of each one is checked again, so a made-up entry never counts.
+
+    One whose request never left is not an attempt at getting prices, so it is left out.
+    """
     found = [e for e in history if e["kind"] == "attempt" and e["day"] == str(day)]
     for e in found:
         before = history[:next(i for i, x in enumerate(history) if x is e)]
@@ -250,7 +254,8 @@ def _tried(history, day):
             same = False
         if not same:
             raise ValueError(f"A failed attempt for {day} is incomplete or edited")
-    return found
+    # The newest start decides, however long an older request took to answer. Equal times keep the order of the record.
+    return sorted((e for e in found if e["cause"] != NOT_SENT), key=lambda e: datetime.fromisoformat(e["started"]))
 
 
 def miss(history, day, reason, now):

@@ -137,10 +137,10 @@ class Tries(Case):
         self.take(FIRST)
         self.now, self.market.today = rules.marks_window(W)[0], W["opening"].date()
         def down(*_):
-            raise ValueError("Invented outage")
+            raise feeds.FeedError("HTTP 503")
 
         self.market.edit = down
-        with self.assertRaisesRegex(ValueError, "Invented outage"):
+        with self.assertRaisesRegex(ValueError, "HTTP 503"):
             pj.take_opening(self.j, FIRST, self.market, source="invented")
         self.market.edit = None
 
@@ -163,7 +163,7 @@ class Tries(Case):
     def test_a_failed_try_is_kept_and_allows_withheld(self):
         self.broken()
         tried = self.j.history()[-1]
-        self.assertEqual((tried["kind"], tried["error"], tried["requests"]), ("attempt", "ValueError: Invented outage", 1))
+        self.assertEqual((tried["kind"], tried["error"], tried["requests"]), ("attempt", "FeedError: HTTP 503", 1))
         with self.assertRaisesRegex(ValueError, "still be completed"):
             self.j.miss(FIRST, rules.WITHHELD)
         self.now = rules.marks_window(W)[1]+timedelta(seconds=1)
@@ -233,7 +233,7 @@ class Tries(Case):
         self.take(FIRST)
         for blank in ("", "  ", None):
             self.assertIsNone(self.fail(source=blank))
-        for error, cause in ((ValueError("Invented outage"), rules.PROVIDER), (OSError("reset"), rules.PROVIDER), (TimeoutError(), rules.PROVIDER), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
+        for error, cause in ((ValueError("Invented outage"), rules.OURS), (OSError("reset"), rules.PROVIDER), (TimeoutError(), rules.PROVIDER), (feeds.FeedError("HTTP 500"), rules.PROVIDER), (feeds.FeedError("HTTP 429"), rules.PROVIDER),
                              (feeds.FeedError("HTTP 408"), rules.PROVIDER), (feeds.FeedError("timeout while reading"), rules.PROVIDER), (feeds.FeedError("HTTP 401"), rules.OURS), (feeds.FeedError("HTTP 403"), rules.OURS),
                              (feeds.FeedError("HTTP 400"), rules.OURS), (feeds.FeedError("HTTP 422"), rules.OURS), (ValueError("Alpaca paper credentials denied"), rules.OURS), (PermissionError("keys"), rules.OURS), (FileNotFoundError("keys"), rules.OURS)):
             with self.subTest(error=error):
@@ -263,7 +263,7 @@ class Tries(Case):
             self.now = now
             for cause in rules.CAUSES:
                 with self.subTest(now=now, cause=cause), self.assertRaisesRegex(ValueError, "A person cannot add one"):
-                    self.j.attempt(FIRST, "it was down", 1, start, cause=cause)
+                    self.j.attempt(FIRST, "it was down", int(cause != rules.NOT_SENT), start, cause=cause)
         make = lambda now: rules.attempt(self.j.history(), FIRST, "x", 1, start, now, rules.PROVIDER)
         self.assertEqual(make(end+rules.SLACK)["cause"], rules.PROVIDER)
         with self.assertRaisesRegex(ValueError, "must be saved then"):

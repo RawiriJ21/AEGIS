@@ -4,9 +4,14 @@ import copy
 from datetime import date, timedelta
 import errno
 import json
+from pathlib import Path
+import re
 import socket
 import sqlite3
+import subprocess
+import sys
 import unittest
+from unittest import mock
 
 import feeds
 import forward_paper as v1
@@ -121,6 +126,151 @@ class Open(Tries):
             self.j.path.write_bytes(good)
         with closing(sqlite3.connect(self.j.path)) as db, db, self.assertRaisesRegex(sqlite3.IntegrityError, "append only"):
             db.execute("DELETE FROM sent")
+
+
+class Clock(Tries):
+    """Thena's third check of 23 December. The deadline could pass while the note was being saved, and the request still left."""
+    def slow_note(self, by):
+        begin = self.j.begin
+        def slow(*args):
+            key = begin(*args)
+            self.now = by
+            return key
+        return mock.patch.object(self.j, "begin", slow)
+
+    def test_the_clock_is_read_again_after_the_note(self):
+        for by, leaves in ((END-timedelta(microseconds=1), True), (END, False), (END+SECONDS(1), False)):
+            with self.subTest(by=by):
+                self.setUp()
+                self.now, log = END-SECONDS(1), []
+                def vendor(*_):
+                    log.append(self.now)
+                    raise feeds.FeedError("HTTP 503")
+                with self.slow_note(by):
+                    self.fail(vendor)
+                self.assertEqual((len(log), self.causes()), (int(leaves), [rules.PROVIDER if leaves else rules.NOT_SENT]))
+                self.assertEqual([e["requests"] for e in self.j.history() if e["kind"] == "attempt"], [int(leaves)])
+                self.assertEqual(self.j.verify()["unaudited"], 0)
+
+    def test_a_request_that_never_left_decides_nothing(self):
+        def run(*before):
+            self.setUp()
+            for send in before:
+                self.fail(send)
+            self.now = END-SECONDS(1)
+            with self.slow_note(END):
+                self.fail(self.market)
+            self.now = LATE+SECONDS(1)
+            for reason in (rules.WITHHELD, rules.DISCRETIONARY):
+                try:
+                    self.j.miss(FIRST, reason)
+                    self.assertEqual(self.j.verify()["unaudited"], 0)
+                    return reason, self.j.history()[-1]["attempts"]
+                except ValueError:
+                    continue
+        def denied(*_):
+            raise feeds.FeedError("HTTP 401")
+        self.assertEqual(run(), (rules.DISCRETIONARY, 0))
+        self.assertEqual(run(self.down), (rules.WITHHELD, 1))                # The real try before it still decides.
+        self.assertEqual(run(self.down, denied), (rules.DISCRETIONARY, 2))
+
+    def test_an_unsent_request_cannot_be_claimed(self):
+        """It would hide a failure of ours, so its deadline must really have passed."""
+        self.now = END-SECONDS(1)
+        with self.slow_note(END):
+            self.fail(self.market)
+        record, past = self.j.records()[-1], self.j.history()[:1]
+        event, audit = record["event"], self.j.audit(record["digest"])
+        pj.check_audit(past, event, None, audit)
+        line = audit["asked"][0]
+        for bad in (dict(finished=(END-SECONDS(1)).isoformat()), dict(asked=[line, line]), dict(asked=[[*line[:-1], "failed"]]), dict(asked=[[*line[:-1], "done"], [*line[:-1], "unsent"]]), dict(fault=rules.OURS)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pj.check_audit(past, event, None, dict(audit, **bad))
+        for bad in (dict(event, requests=1), dict(event, cause=rules.PROVIDER, requests=1), dict(event, cause=rules.OURS)):
+            with self.subTest(bad=bad["cause"]), self.assertRaises(ValueError):
+                pj.check_audit(past, bad, None, audit)
+        for cause, requests in ((rules.NOT_SENT, 1), (rules.PROVIDER, 0), (rules.OURS, 0), (rules.NOT_SENT, -1)):
+            with self.assertRaisesRegex(ValueError, "only if prices were requested"):
+                rules.attempt(past, FIRST, "x", requests, START, START, cause)
+
+    def test_waiting_between_requests_comes_before_the_clock(self):
+        """The real provider paused after the clock was read, so a request could leave after the bell."""
+        order = []
+        class Slow:
+            def pace(_):
+                order.append("wait")
+                self.now += SECONDS(0.6)
+            def __call__(_, *args):
+                order.append("sent")
+                self.assertLess(self.now, END)
+                return self.market(*args)
+        self.now = END-SECONDS(2)
+        with self.assertRaisesRegex(ValueError, "deadline has passed"):
+            pj.take_opening(self.j, FIRST, Slow(), source="invented")
+        self.assertEqual(order, ["wait", "sent"]*3+["wait"])
+        waits = []
+        with mock.patch.object(pi, "ACTIVE", True), mock.patch.object(feeds, "download", lambda *a, **k: b"{}"):
+            real = pi.Alpaca(("made-up", "made-up"), pause=waits.append)
+            real(pi.Request("raw", FIRST, FIRST), ["AAA"], None)
+            self.assertEqual(waits, [])
+            real.pace()
+        self.assertEqual(waits, [pi.PAUSE])
+
+
+class Together(Tries):
+    """Thena's third check of 23 December. With two tries at once, the slower one decided the month."""
+    def test_a_second_try_is_refused_while_one_runs(self):
+        inner = []
+        def slow(*_):
+            for journal in (self.j, pj.Journal(self.j.folder.parent, lambda: self.now)):      # The same program, and another one.
+                with self.assertRaisesRegex(ValueError, "still running"):
+                    pj.take_opening(journal, FIRST, inner.append, source="invented")
+            raise feeds.FeedError("HTTP 503")
+        self.fail(slow)
+        self.assertEqual((inner, self.causes()), ([], [rules.PROVIDER]))
+        self.fail(self.down)                                                                   # Free again afterwards.
+        self.assertEqual(self.j.verify()["records"], 3)
+
+    def test_another_program_is_refused_and_a_crash_frees_the_lock(self):
+        hold = ("import sys, time\nfrom pathlib import Path\nfrom paper_journal import Journal\nwith Journal(Path(sys.argv[1])).alone():\n"
+                "    print('held', flush=True)\n    time.sleep(60)\n")
+        other = subprocess.Popen([sys.executable, "-B", "-c", hold, str(self.j.folder.parent)], stdout=subprocess.PIPE, text=True, cwd=Path(pj.__file__).parent)
+        try:
+            self.assertEqual(other.stdout.readline(), "held\n")
+            with self.assertRaisesRegex(ValueError, "still running"):
+                pj.take_opening(self.j, FIRST, self.market, source="invented")
+        finally:
+            other.kill()
+            other.wait()
+            other.stdout.close()
+        self.open(FIRST)
+        self.assertEqual(self.j.verify()["records"], 2)
+
+    def test_the_newest_start_decides_whoever_finishes_last(self):
+        """The lock prevents this order. If it ever got into a record, the answer would still not depend on how slow a request was."""
+        plan = self.j.history()
+        def tried(start, end, cause):
+            return rules.attempt(plan, FIRST, "x", 1, START+SECONDS(start), START+SECONDS(end), cause)
+        for tries, want in (([tried(5, 6, rules.OURS), tried(1, 9, rules.PROVIDER)], False), ([tried(5, 6, rules.PROVIDER), tried(1, 9, rules.OURS)], True), ([tried(1, 6, rules.OURS), tried(5, 9, rules.PROVIDER)], True),
+                            ([tried(1, 2, rules.OURS), tried(1, 3, rules.PROVIDER)], True), ([tried(1, 2, rules.PROVIDER), tried(1, 3, rules.OURS)], False)):
+            with self.subTest(want=want):
+                try:
+                    rules.miss([*plan, *tries], FIRST, rules.WITHHELD, LATE)
+                    self.assertTrue(want)
+                except ValueError as exc:
+                    self.assertIn("failed on our side", str(exc))
+                    self.assertFalse(want)
+
+    def test_a_clock_that_moved_back_cannot_change_the_order(self):
+        self.now = START+SECONDS(60)
+        self.fail(self.down)
+        self.now, log = START, len(self.market.log)
+        self.fail(self.market)
+        self.assertEqual((len(self.market.log), self.causes()), (log, [rules.PROVIDER]))
+        key = [self.j.records()[0]["digest"]]
+        with self.assertRaisesRegex(ValueError, "clock has moved back"):
+            self.j.begin(FIRST, START+SECONDS(59), ["raw", "x", "x", 1, "AAA", (START+SECONDS(61)).isoformat()])
+        self.assertEqual([r["digest"] for r in self.j.records()][:1], key)
 
 
 class Made(Tries):
@@ -292,6 +442,21 @@ class Whose(Tries):
             self.assertEqual(self.causes()[-1], want)
         self.assertEqual(self.j.verify()["unaudited"], 0)
 
+    def test_only_known_failures_of_the_service_are_the_providers(self):
+        """Thena's third check of 23 December. Any error without a known local cause was called an outage."""
+        for error in (ValueError("Invalid local settings before transport"), ValueError("HTTP 503"), KeyError("x"), feeds.FeedError("unapproved symbol"), feeds.FeedError("HTTP 404"), feeds.FeedError("HTTP 4290"), feeds.FeedError("Our settings, not a timeout while waiting"),
+                      feeds.ProviderUnavailable("Blocked unsafe credential destination or TLS logging"), feeds.ProviderUnavailable("TLS trust setup failed"), feeds.ProviderUnavailable("TLS certificate verification failed (code 10)"),
+                      feeds.ProviderUnavailable("DNS lookup failed"), feeds.ProviderUnavailable("network or host unreachable"), feeds.ProviderUnavailable("network access denied"), feeds.ProviderUnavailable("Alpaca denied access. Check paper credentials"),
+                      OSError(errno.EIO, "Input/output error"), OSError(errno.EBADF, "Bad file descriptor"), UnicodeError("x"), RuntimeError("timeout while waiting")):
+            with self.subTest(error=error):
+                self.assertEqual(pi.blame(pi.told(error)), rules.OURS)
+        for error in (feeds.FeedError("HTTP 500"), feeds.FeedError("HTTP 302"), feeds.FeedError("HTTP 429"), feeds.FeedError("HTTP 408"), feeds.RateLimit("rate limited; try later"), feeds.FeedError("timeout while waiting for headers"),
+                      feeds.FeedError("connection interrupted while reading response"), feeds.ProviderUnavailable("connection refused"), feeds.FeedError("network error while reading response"), feeds.FeedError("TLS error while reading response"),
+                      feeds.FeedError("invalid or incomplete HTTP response"), feeds.FeedError("unexpected compression"), feeds.FeedError("empty or oversized response"), feeds.FeedError("truncated response"), feeds.FeedError("Invalid price response. Nothing was kept"),
+                      feeds.FeedError("Invalid page token"), feeds.FeedError("Page limit reached"), TimeoutError("timed out"), ConnectionResetError(errno.ECONNRESET, "reset"), BrokenPipeError(errno.EPIPE, "pipe"), OSError("synthetic outage")):
+            with self.subTest(error=error):
+                self.assertEqual(pi.blame(pi.told(error)), rules.PROVIDER)
+
     def test_errors_of_this_computer_are_ours(self):
         def hidden(cause):
             def send(*_):
@@ -310,6 +475,17 @@ class Whose(Tries):
                 self.assertEqual(self.causes()[-1], want)
         self.assertIn("gaierror", self.j.history()[1]["error"])        # The real reason is kept in words.
         self.assertEqual(self.j.verify()["records"], 12)
+
+
+class Words(unittest.TestCase):
+    def test_every_error_of_the_download_has_an_owner(self):
+        """A new message in `feeds.download` must be placed on purpose, not by accident."""
+        source = Path(feeds.__file__).read_text().split("\ndef download(")[1].split("\ndef ")[0]
+        said = set(re.findall(r'raise \w+\(f?"([^"{]+)', source))
+        ours = {s for s in said if pi.blame("FeedError: "+s+("503" if s == "HTTP " else "")) == rules.OURS}
+        self.assertEqual(said-ours, {"HTTP ", "TLS error while ", "connection interrupted while ", "connection refused", "empty or oversized response", "invalid or incomplete HTTP response",
+                                     "network error while ", "rate limited; try later", "timeout while ", "truncated response", "unexpected compression"})
+        self.assertGreater(len(ours), 5)
 
 
 class Venues(unittest.TestCase):
