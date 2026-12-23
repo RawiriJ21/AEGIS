@@ -422,6 +422,7 @@ def terminal(history, symbols=8):
         print("\nBook                    Value  Worst fall  Traded  Fees so far  In cash  If unpriced = 0")
         for name, b in doc["books"].items():
             print(f"{name:<21} {b['value']:7.4f} {b['worst_fall']:10.1%} {b['traded']:7.0%} {b['fees']:12.5f} {b['cash']:8.1%} {b['if_unpriced_worthless']:16.4f}")
+        print("Worst fall is seen at rebalances only. Falls between them are not measured.")
         print(f"\nMomentum less benchmark · {10000*doc['difference'][MAIN]:+.0f} bp · doubled costs {10000*doc['difference']['doubled']:+.0f} bp · without funding {10000*doc['difference']['unborrowed']:+.0f} bp")
         if doc["carried"]:
             print("Carried at the last real price · "+", ".join(f"{c['symbol']} {c['last_price']}, {c['days']} days, {c['weight']['momentum']:.1%}" for c in doc["carried"]))

@@ -96,10 +96,16 @@ ambiguous, stale, missing or excluded. A stock with no prices is never called sm
 .venv/bin/python -B identity_coverage.py --demo
 ```
 
+`readiness.py` lists what still blocks the paper test, with a reason and next step for each. It reads only, and a passed rehearsal
+approves nothing. `recovery_drill.py` practises crashes, old backups and missing records on an invented journal.
+
 Rehearse the whole process in an invented market. [PAPER_JOURNAL.md](PAPER_JOURNAL.md) explains what is kept and why receipts are posted elsewhere. It uses a temporary folder and places no orders.
 
 ```bash
 .venv/bin/python -B paper_journal.py --rehearse
+.venv/bin/python -B readiness.py
+.venv/bin/python -B readiness.py --demo
+.venv/bin/python -B recovery_drill.py
 .venv/bin/python -B paper_journal.py --status
 ```
 
