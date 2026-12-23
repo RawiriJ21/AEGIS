@@ -465,6 +465,7 @@ spent, old prices are marked provisional, and nothing is shown unless the books 
 ```bash
 .venv/bin/python -B book_ledger.py --demo
 .venv/bin/python -B book_returns.py --demo
+.venv/bin/python -B book_statement.py --demo
 .venv/bin/python -B book_match.py --rehearse
 .venv/bin/python -B book_account.py --demo
 ```

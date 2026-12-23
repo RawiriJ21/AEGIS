@@ -117,6 +117,17 @@ class Acceptance(Case):
                 got = bl.exposure(bl.Calculation(self.log).days[DAYS[0]], {"FIRM.A": "Firm", "FIRM.B": "Firm"})
                 self.assertEqual(got["of_account"], {"Firm": account})
                 self.assertEqual(got["of_strategy"], {n: {"Firm": F(1, 10)} for n, on in zip("ab", held) if on})
+        for sizes, account in (((5_000, 5_000), F(1, 10)), ((5_000, 15_000), F(1, 20))):                      # USD 500 of one company in each book.
+            self.setUp()
+            for name, size in zip("ab", sizes):
+                self.start(name, size*100)
+                self.order(0, "buy", "FIRM."+name.upper(), 50, 10, strategy=name)
+            self.close(0, **{"FIRM.A": 10, "FIRM.B": 10})
+            got = bl.exposure(bl.Calculation(self.log).days[DAYS[0]], {"FIRM.A": "Firm", "FIRM.B": "Firm"})
+            self.assertEqual((got["of_account"]["Firm"], got["of_strategy"]["b"]["Firm"]), (account, F(500, sizes[1])))
+        self.setUp()
+        self.start("a")
+        self.order(0, "buy", "FIRM.A", 100, 10, strategy="a")
         got = bl.exposure(bl.Calculation(self.log).days[DAYS[0]], {})
         self.assertEqual(list(got["of_account"]), ["Unknown · FIRM.A"])      # Never shared out among the others.
 
@@ -351,6 +362,56 @@ class Records(Case):
                 self.put(kind, 1, **more)
         self.put("dividend", 2, security="CCC", each=M)
         self.same(self.book(2), owed=10)
+
+    def test_two_real_dividends_on_one_day_are_both_owed(self):
+        for order in ((0, 1), (1, 0)):
+            with self.subTest(order=order):
+                self.setUp()
+                self.start()
+                self.order(0, "buy", "AAA", 10, 100)
+                self.close(0, AAA=100)
+                pair = [dict(each=M, ref="D-1"), dict(each=2*M, ref="D-2")]
+                ids = []
+                for n in order:
+                    e = dict(self.event("dividend", 1, security="AAA", **pair[n]), evidence=f"notice {n}")
+                    self.log = bl.add(self.log, e)
+                    ids.append((e["id"], pair[n]["each"]))
+                self.same(self.book(1), owed=30, dividends=30)
+                self.put("payment", 2, of=ids[0][0], each=ids[0][1])
+                self.same(self.book(2), owed=30-10*ids[0][1]//M, dividends=30)                        # Paying is not income again.
+                with self.assertRaisesRegex(ValueError, "second company event"):
+                    self.put("split", 1, 2, security="AAA", ratio=[2, 1])
+
+    def test_a_dividend_that_may_be_recorded_twice_is_refused(self):
+        self.start()
+        self.order(0, "buy", "AAA", 10, 100)
+        self.close(0, AAA=100)
+        first = dict(self.event("dividend", 1, security="AAA", each=M, ref="D-1"), evidence="notice")
+        self.log = bl.add(self.log, first)
+        def try_(day, evidence="other", **more):
+            return bl.add(self.log, dict(self.event("dividend", day, security="AAA", **more), evidence=evidence))
+        for day, more in ((1, dict(each=M)), (1, dict(each=2*M)), (1, dict(each=M, ref="D-2", evidence="notice")), (5, dict(each=M)), (10, dict(each=M))):
+            with self.subTest(day=day, more=more), self.assertRaisesRegex(ValueError, "recorded twice"):
+                try_(day, **more)
+        for day in (1, 15):
+            with self.subTest(day=day), self.assertRaisesRegex(ValueError, "repeats the reference"):
+                try_(day, each=3*M, ref="D-1")
+        for day, more in ((11, dict(each=M)), (5, dict(each=2*M)), (5, dict(each=M, ref="D-2"))):            # Ten sessions on, another amount, or proof.
+            self.assertTrue(try_(day, **more))
+        fixed = dict(self.event("dividend", 1, 3, security="AAA", each=2*M, ref="D-1", replaces=first["id"]), evidence="notice")
+        self.assertTrue(bl.add(self.log, fixed))                                                             # A correction keeps its reference.
+        with self.assertRaisesRegex(ValueError, "Unexpected event fields"):
+            self.put("split", 2, security="AAA", ratio=[2, 1], ref="S-1")
+
+    def test_money_owed_is_shown_as_a_liability(self):
+        self.start(cents=100_000)
+        self.order(0, "buy", "AAA", 9, 100)
+        self.close(0, AAA=100)
+        self.same(self.book(0), cash=1000, liabilities=900, incoming=0, settled=1000, unsettled=-900, equity=1000)
+        self.put("fee", 1, strategy="s", amount=15_000)                                                      # Settled cash is now 100 - 150.
+        self.order(1, "sell", "AAA", 1, 100)
+        self.close(1, AAA=100)
+        self.same(self.book(1), cash=0, liabilities=50, incoming=100, settled=-50, unsettled=100, equity=850)
 
     def test_a_book_that_does_not_balance_is_never_shown(self):
         real = bl.Book.add

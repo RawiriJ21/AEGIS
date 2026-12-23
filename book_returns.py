@@ -32,13 +32,27 @@ def series(calc, name):
     return rows
 
 
-def chain(rows):
+def paid(calc, name):
+    """{day: fees and funding charged that day}."""
+    found, before = {}, Fraction(0)
+    for day, books in sorted(calc.days.items()):
+        if name in books:
+            total = books[name]["fees"]+books[name]["funding"]
+            found[day], before = total-before, total
+    return found
+
+
+def chain(rows, costs=None):
     """Time-weighted growth. Money added or taken out counts from the start of its day.
 
     `single` holds returns over exactly one session, which statistics may use. `spans` holds returns across missing
     prices. They belong in the total but are not daily returns. If money moves while a value is unknown, the total
     cannot be worked out, so it is withheld from there on.
+
+    With `costs`, each period's own fees and funding are added back first. That gives the return before costs on the
+    money actually invested. It is not what a free account would have earned, because earlier costs still left the account.
     """
+    spent = Fraction(0)
     index, value, gap, base = Fraction(1), Fraction(0), None, None
     points, single, spans, reason = [], [], [], None
     for day, equity, flow in rows:
@@ -46,25 +60,30 @@ def chain(rows):
             base = value+flow
         elif flow:
             base, reason = None, reason or f"Money moved on {day}, when the account had no real value"
+        spent += (costs or {}).get(day, 0)
         if equity is None:
             gap = gap or day
             points.append((day, None))
             continue
         if base is not None and base > 0:
-            r = equity/base-1
+            r = (equity+spent)/base-1
             (single if gap is None else spans).append((day, r) if gap is None else (gap, day, r))
             index *= 1+r
         elif base is not None and (base or equity):
             reason = reason or f"The account had nothing invested on {day}"
         points.append((day, None if reason else index))
-        value, gap = equity, None
+        value, gap, spent = equity, None, Fraction(0)
     last = next(((d, i) for d, i in reversed(points) if i is not None), (None, None))
     return dict(total=None if reason or last[1] is None else last[1]-1, through=last[0], reason=reason, points=points, single=single, spans=spans,
                 left_out=sum(e is None for _, e, _ in rows)+len(spans))
 
 
 def fall(points):
-    """Worst close-to-close fall from the highest earlier close, starting value included. Times are in sessions."""
+    """Worst close-to-close fall from the highest earlier close, starting value included. Times are in sessions.
+
+    `peak` None with a real fall means the starting value was the high.
+    """
+    named = lambda n: None if n is None or n < 0 else points[n][0]
     levels = [(-1, Fraction(1)), *((n, i) for n, (_, i) in enumerate(points) if i is not None)]
     peak, worst, top, low = levels[0], Fraction(0), None, None
     for n, i in levels:
@@ -74,10 +93,11 @@ def fall(points):
             worst, top, low = i/peak[1]-1, peak, n
     missing = sum(i is None for _, i in points)
     if missing:                                              # A deeper fall may be hidden in the missing days.
-        return dict(worst=None, at_least=worst, missing=missing, underwater=None, recovery=None, open=None)
+        return dict(worst=None, at_least=worst, missing=missing, underwater=None, recovery=None, open=None, peak=None, low=None, back=None)
     back = top and next((n for n, i in levels if n > low and i >= top[1]), None)
     return dict(worst=worst, at_least=worst, missing=0, underwater=top and (levels[-1][0] if back is None else back)-top[0],
-                recovery=None if back is None else back-low, open=bool(top) and back is None)
+                recovery=None if back is None else back-low, open=bool(top) and back is None,
+                peak=named(top and top[0]), low=named(low), back=named(back))
 
 
 def volatility(single):
@@ -122,9 +142,13 @@ def terminal(calc, name):
     got, last = chain(rows), calc.days[max(calc.days)][name]
     worst, (vol, why), trades = fall(got["points"]), volatility(got["single"]), turnover(calc, name)
     yield "Return", _pct(got["total"])+(f" · through {got['through']}" if got["total"] is not None else f" · {got['reason'] or 'no real value yet'}")
+    before = chain(rows, paid(calc, name))["total"]
+    if got["total"] is not None:
+        yield "Before costs", f"{_pct(before)} · costs took {float(before-got['total'])*100:.2f} points · USD {float(last['fees']+last['funding']):,.2f}"
     yield "Money result", f"USD {float(last['equity']-last['deposits']):+,.2f}"+("" if last["complete"] else " · provisional")
     yield "Worst fall", _pct(worst["worst"]) if worst["worst"] is not None else f"Withheld · {worst['missing']} day{'' if worst['missing'] == 1 else 's'} without real prices. At least {_pct(worst['at_least'])}"
     if worst["underwater"]:
+        yield "Fall dates", f"{worst['peak'] or 'the start'} to {worst['low']} · "+(f"recovered {worst['back']}" if worst["back"] else "not recovered")
         yield "Below its high", f"{worst['underwater']} sessions"+(" · still open" if worst["open"] else f" · {worst['recovery']} from the low")
     yield "Volatility", why or _pct(vol, plus=False)
     yield "Days left out", str(got["left_out"])
