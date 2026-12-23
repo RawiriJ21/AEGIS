@@ -1,18 +1,17 @@
-"""Monthly momentum paper trading, rules draft 3. Made-up prices only. No feeds, orders or saved files."""
+"""Monthly momentum paper trading, rules draft 4. Made-up prices only. No feeds, orders or saved files."""
 import argparse
 from datetime import date
 from fractions import Fraction
 from hashlib import sha256
 import json
 from math import fsum
-from statistics import median
 import sys
 
 from aegis import NZ
 import forward_paper as v1
 from sessions import BUFFER, DAYS, close
 
-RULE = "monthly-252-21.draft3"
+RULE = "monthly-252-21.draft4"
 FIRST = date(2026, 12, 31)
 POOL, PICKS = v1.POOL, v1.PICKS
 BOOKS = v1.BOOKS
@@ -20,7 +19,7 @@ BOOKS = v1.BOOKS
 # Nothing is borrowed, so that funding is an opportunity cost. The third case leaves it out and is shown separately.
 CASES = {"original": (5, 0.05), "doubled": (10, 0.10), "unborrowed": (5, 0.0)}
 MAIN = "original"
-# Above five unexplained names the feed is a likelier cause than five separate events.
+# Opening prices only. Above five names the feed is a likelier cause than five separate events.
 GAPS = 5
 BLOCK_MONTHS, BLOCKS = 8, 8  # A 95% range needs eight blocks of eight one-month holds.
 REVIEW = -0.30
@@ -42,14 +41,21 @@ def marks_window(window):
     return close(DAYS[i])+BUFFER, close(DAYS[i+5])+BUFFER
 
 
-def rank(window, rows):
-    """Score = adjusted close 21 sessions ago / adjusted close 252 sessions ago - 1. Highest first.
+def _reach(known, sessions):
+    """The highest median daily dollar volume possible, given the sessions we know. None means no limit."""
+    half, values = sessions//2, sorted(Fraction(p*q) for p, q in known.values())  # Any missing session belongs at the top end.
+    return (values[half-1]+values[half])/2 if len(values) > half else None
 
-    Every listing that is left out gets a reason. Prices are USD millionths.
+
+def screen(window, rows):
+    """Sort every listing into three groups: complete, unresolved or left out with a reason.
+
+    complete    (id, median dollar volume, score ratio), busiest first
+    unresolved  (id, symbol, reason, highest possible median)
     """
     if v1.protected(window):
         raise ValueError("Protected April input required. No ranking")
-    ids, symbols, full, gaps, untyped, out = set(), set(), [], [], [], {}
+    ids, symbols, full, unresolved, out = set(), set(), [], [], {}
     days, ends = set(map(str, window["liquid"])), {str(window["start"]), str(window["end"])}
     for row in rows:
         if set(row) != FIELDS or not all(isinstance(row[k], str) and row[k].strip() for k in ("id", "symbol", "issuer", "sector")) or row["kind"] not in KINDS:
@@ -61,31 +67,51 @@ def rank(window, rows):
         symbols.add(row["symbol"])
         if (listed and listed > window["decision"]) or not set(row["raw"]) <= days or not set(row["adjusted"]) <= ends:
             raise ValueError("Data outside the permitted dates")
-        good = {d: v for d, v in row["raw"].items() if len(v) == 2 and all(map(v1.positive, v))}
-        last = good.get(str(window["decision"]))
-        liquidity = median(Fraction(p*q) for p, q in good.values()) if good else None
+        # [0, 0] is a session known to have had no trading. That is a fact, not a gap.
+        known = {d: v for d, v in row["raw"].items() if len(v) == 2 and (all(map(v1.positive, v)) or list(v) == [0, 0])}
+        last, reach = known.get(str(window["decision"])), _reach(known, len(days))
         if row["kind"] not in ("common", "unknown"):
             out[key] = "not eligible: "+row["kind"]
+        elif last and last[1] == 0:
+            out[key] = "did not trade on the decision day"
         elif last and last[0] < 5_000_000:
             out[key] = "close below $5"
         elif row["kind"] == "unknown":
-            out[key] = "type unknown"
-            untyped.append(liquidity)
+            unresolved.append((key, row["symbol"], "type unknown", reach))
         elif listed and listed > window["start"]:
             out[key] = "short history"
-        elif set(good) != days or set(row["adjusted"]) != ends or not all(map(v1.positive, row["adjusted"].values())):
-            out[key] = "incomplete data"
-            gaps.append(liquidity)
+        elif set(known) != days:
+            unresolved.append((key, row["symbol"], f"{len(days)-len(known)} of {len(days)} sessions missing", reach))
+        elif set(row["adjusted"]) != ends or not all(map(v1.positive, row["adjusted"].values())):
+            unresolved.append((key, row["symbol"], "adjusted price missing", reach))
         else:
-            full.append((key, liquidity, Fraction(row["adjusted"][str(window["end"])], row["adjusted"][str(window["start"])])))
+            full.append((key, reach, Fraction(row["adjusted"][str(window["end"])], row["adjusted"][str(window["start"])])))
+    full.sort(key=lambda c: (-c[1], c[0]))
+    return full, unresolved, out
+
+
+def blocking(full, unresolved):
+    """Unresolved listings that could belong in the 500.
+
+    The 500th complete stock is the lowest the true cutoff could be, because adding any other stock can only raise it.
+    """
+    cutoff = full[POOL-1][1] if len(full) >= POOL else 0
+    return [u for u in unresolved if u[3] is None or u[3] >= cutoff]
+
+
+def rank(window, rows):
+    """Score = adjusted close 21 sessions ago / adjusted close 252 sessions ago - 1. Highest first.
+
+    Every listing that is left out gets a reason. Prices are USD millionths. One unresolved listing that could
+    change the 500 stops the ranking.
+    """
+    full, unresolved, out = screen(window, rows)
     if len(full) < POOL:
         raise ValueError("Fewer than 500 eligible stocks")
-    full.sort(key=lambda c: (-c[1], c[0]))
-    # A gap in a thinly traded stock is harmless. One that could belong in the 500 is not.
-    if sum(g is None or g >= full[POOL-1][1] for g in gaps) > GAPS:
-        raise ValueError("Too many large stocks have incomplete data")
-    if any(u is None or u >= full[POOL-1][1] for u in untyped):
-        raise ValueError("A listing that could be in the 500 has an unknown type. Settle it before ranking")
+    if stop := blocking(full, unresolved):
+        names = ", ".join(f"{symbol} ({reason})" for _, symbol, reason, _ in stop[:8])
+        raise ValueError(f"{len(stop)} unresolved listings could change the 500. Settle them first · {names}{' and more' if len(stop) > 8 else ''}")
+    out.update({key: f"too small to matter: {reason}" for key, _, reason, _ in unresolved})
     out.update({key: "outside liquid 500" for key, _, _ in full[POOL:]})
     ordered = sorted(full[:POOL], key=lambda c: (-c[2], c[0]))
     return [(key, float(score-1)) for key, _, score in ordered], out
@@ -201,6 +227,8 @@ def execute(history, day, opens, actions, *, observed, source):
     changes = {key: _action(item) for key, item in actions.items()}
     if not set(changes) <= old:
         raise ValueError("A corporate action must be for a holding")
+    if replaced := sorted(k for k, (into, _, _) in changes.items() if into != k and k in opens):
+        raise ValueError("A share that was replaced cannot also have an opening price · "+", ".join(replaced[:5]))
     needed = set(ranked) | {changes[k][0] if k in changes else k for k in old}
     needed.discard(None)
     if not set(opens) <= needed or not all(map(v1.positive, opens.values())):
@@ -208,7 +236,7 @@ def execute(history, day, opens, actions, *, observed, source):
     unpriced = sorted(needed-set(opens))
     if len(unpriced) > GAPS:
         raise ValueError("Too many opening prices are missing. Withhold both books")
-    books, marks = {}, dict(opens)
+    books, marks, marked = {}, dict(opens), dict.fromkeys(opens, str(w["opening"].date()))
     elapsed = (w["opening"].date()-date.fromisoformat(last["session"])).days if last else 0
     for name, count in BOOKS.items():
         for case, (bp, yearly) in CASES.items():
@@ -220,19 +248,25 @@ def execute(history, day, opens, actions, *, observed, source):
                     into, ratio, paid = changes.get(key, (key, 1.0, 0))
                     if into is not None and into not in opens:  # Wait, even for any cash part.
                         stuck[key] = value
-                        marks[key] = last["marks"][key]
+                        marks[key], marked[key] = last["marks"][key], last["marked"][key]  # Its last real price and date.
                         continue
                     cash += value*paid/last["marks"][key]
                     if into is not None:
                         held[into] = held.get(into, 0.0)+value*ratio*opens[into]/last["marks"][key]
             books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
     return dict(rule=RULE, kind="rebalance", day=str(day), session=str(w["opening"].date()), observed=observed.isoformat(),
-                source=source, actions=actions, unpriced=unpriced, marks=marks, books=books)
+                source=source, actions=actions, unpriced=unpriced, marks=marks, marked=marked,
+                carried=sorted({k for b in books.values() for k in b["stuck"]}), books=books)
 
 
 def _labels(history, field):
     """Latest known symbol or sector for every name ever ranked."""
     return {k: v for e in history if e["kind"] == "decision" for k, v in e[field].items()}
+
+
+def _waiting(event):
+    """Names with no price at a rebalance, including a holding whose merger partner has none."""
+    return {*event["unpriced"], *event.get("carried", ())}
 
 
 def orders(history):
@@ -283,7 +317,7 @@ def report(history):
     # Operating gates count process only. No return can pass or fail them.
     closed = [e for e in history if e["kind"] != "decision" and not e.get("planned")]
     good = [e["kind"] == "rebalance" for e in closed]
-    twice = sorted({k for a, b in zip(done, done[1:]) for k in set(a["unpriced"]) & set(b["unpriced"])})
+    twice = sorted({k for a, b in zip(done, done[1:]) for k in _waiting(a) & _waiting(b)})
     doc["gates"] = dict(first_3="pending" if len(good) < 3 else "met" if all(good[:3]) else "not met",
                         first_12="pending" if len(good) < 12 else "met" if sum(good[:12]) >= 11 and not twice else "not met")
     if twice:
@@ -331,7 +365,7 @@ def fixtures(day):
     rows = [dict(row, issuer=f"C{i:04}", kind="common", sector=f"Sector {i % 11}", listed="2015-01-02") for i, row in enumerate(v1.fixtures(day))]
     rows[0]["listed"] = str(w["end"])
     rows[0]["adjusted"] = {}
-    rows[1]["raw"].pop(str(w["liquid"][5]))
+    rows[1]["raw"] = {str(d): [10_000_000, 10] for d in w["liquid"][:5]+w["liquid"][6:]}
     small = {str(d): [9_000_000, 10] for d in w["liquid"]}
     for n, kind in enumerate(("fund", "unknown")):
         rows.append(dict(id=f"ID09{n}0", symbol=f"SIM09{n}0", issuer=f"C09{n}0", kind=kind, sector="None", listed="2015-01-02", raw=small, adjusted={}))

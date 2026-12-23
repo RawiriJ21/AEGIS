@@ -113,8 +113,8 @@ class Settling(unittest.TestCase):
                                          world.symbol(7): dict(kind="common", listed="2025-06-05", evidence="invented")}))
             with redirect_stdout(StringIO()) as out:
                 self.assertEqual(dry.main(["--demo", "--midas", str(path), "--notes", str(notes)]), 0)
-        self.assertIn("Ranking with everything · worked", out.getvalue())
-        self.assertIn("confirmed by the SEC file", out.getvalue())
+        self.assertIn("STRICT RESULT · complete, 500 stocks", out.getvalue())
+        self.assertNotIn("Diagnostic", out.getvalue())
         self.assertIn(f"left out by the rules · 1 · {world.symbol(7)}", out.getvalue())
 
     def test_the_real_notes_are_complete(self):
@@ -184,9 +184,9 @@ class Runs(unittest.TestCase):
 
     def test_clean_market(self):
         doc = self.run_it()
-        self.assertEqual((doc["asked"], doc["answered"], doc["complete"], doc["gaps"], doc["untyped"]), (517, 517, 517, [], ["AAF"]))
-        self.assertIn("unknown type", doc["blocked"])
-        self.assertEqual((doc["ranked"], doc["ranked_without"]), (0, 500))
+        self.assertEqual((doc["asked"], doc["answered"], doc["complete"], doc["gaps"], doc["untyped"]), (517, 517, 516, [], ["AAF"]))
+        self.assertIn("AAF (type unknown)", doc["blocked"])
+        self.assertEqual((doc["ranked"], doc["blocking"], doc["diagnostic"]), (0, 1, 500))
         for r in self.listed:
             if r["symbol"] == "AAF":
                 r.update(kind="common")
@@ -199,12 +199,16 @@ class Runs(unittest.TestCase):
         quiet = next(r["symbol"] for r in self.listed[200:] if r["kind"] == "common" and r["symbol"] != busy)
         self.world.gone[quiet] = date(2024, 1, 2)
         doc = self.run_it()
-        self.assertEqual((doc["gaps"], doc["no_prices"], doc["answered"]), ([busy], [quiet], 516))
+        self.assertEqual((doc["gaps"], doc["silent"], doc["answered"], doc["diagnostic"]), ([busy], [quiet], 516, 500))
+        for r in self.listed:
+            if r["symbol"] in ("AAF", quiet):
+                r.update(kind="foreign")
+        self.assertIn(busy, self.run_it()["blocked"])        # One gap in one large stock is enough.
 
     def test_output_has_no_scores_or_picks(self):
-        for args, text in ((["--demo"], "INVENTED MARKET"), (["--plan"], "Nothing was requested")):
+        for args, text, code in ((["--demo"], "INVENTED MARKET", 2), (["--plan"], "Nothing was requested", 0)):
             with patch("socket.socket", side_effect=AssertionError("network")), redirect_stdout(StringIO()) as out:
-                self.assertEqual(dry.main(args), 0)
+                self.assertEqual(dry.main(args), code)
             self.assertIn(text, out.getvalue())
             self.assertNotIn("%", out.getvalue())
 
@@ -220,8 +224,9 @@ class Runs(unittest.TestCase):
             return self.world(inputs.Request(query["adjustment"], first, last), query["symbols"].split("%2C"), query.get("page_token"))
         with patch("feeds.download", side_effect=answer), patch("market.paper_credentials", return_value=KEYS), patch("time.sleep"), \
                 patch.object(dry.PastOnly.__init__, "__defaults__", (lambda s: None,)), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()):
-            self.assertEqual(dry.main(["--run"]), 0)
-        self.assertIn("Dry run as if on 2025-12-31", out.getvalue())
+            self.assertEqual(dry.main(["--run"]), 2)
+        for text in ("Dry run as if on 2025-12-31", "STRICT RESULT · BLOCKED · 1 unresolved", "Diagnostic only, not a usable ranking"):
+            self.assertIn(text, out.getvalue())
         self.assertNotIn("made-up", out.getvalue())
         with patch("feeds.download", side_effect=feeds.ProviderUnavailable("denied")), patch("market.paper_credentials", return_value=KEYS), \
                 redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:

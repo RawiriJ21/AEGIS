@@ -1,6 +1,6 @@
 # Paper trading ruleset
 
-**Status: draft for Rawiri and Thena to approve. Not switched on.** `monthly-252-21.draft3` builds on Thena's
+**Status: draft for Rawiri and Thena to approve. Not switched on.** `monthly-252-21.draft4` builds on Thena's
 [version 1](FORWARD_PAPER.md), which stays unchanged, and on Thena's proposal of 22 December ([review](PAPER_REVIEW.md)).
 It uses invented prices only.
 
@@ -65,6 +65,7 @@ experiment ID, a pass mark set first and unseen dates.
 | One missing price stops both books | One or two of 500 large stocks probably leave each month, mostly through takeovers. This is an estimate | Explicit rules for takeovers, mergers, splits, dividends and halts |
 | A missed month stops the test for good | The April 2027 decision is blocked, so it would end there | Log the miss, carry the holdings, continue |
 | One listing with a short history stops the ranking | New listings happen every month | Leave it out with a stated reason |
+| A partly missing price history was ranked on what was left | It could hide a stock that belongs in the 500 | Work out the highest it could be. If that could reach the 500, stop |
 | Opening prices had to be recorded within an hour of that day's close | Our own data rule says prices are only final after that hour | Record them from that point, for up to five sessions. The decision is already frozen |
 | 5% yearly funding on a book that borrows nothing | It makes both books look about 5% a year worse | Kept as the original result, with a no-funding case beside it |
 
@@ -73,12 +74,15 @@ experiment ID, a pass mark set first and unseen dates.
 | Event | Rule |
 | --- | --- |
 | Takeover for cash | Value it at the documented cash amount |
-| Merger, spin or split | Apply the documented share ratio and any cash |
-| Dividend | Add it as cash and reinvest at that rebalance |
+| Merger or split | Apply the documented share ratio and any cash |
+| Merger partner has no opening price | Keep the old holding at its last real price and date until the partner trades |
+| Dividend or spin-off | Hold it as cash from its date and reinvest at the next rebalance. Needs a dated record that agrees with the provider's adjusted prices |
+| Provider shows a split or payout with no dated record | Stop. Find the record within the five sessions, or log a miss |
 | Held stock has no opening price | Keep it at its last price, do not trade it, and also show the result if it is worth nothing |
 | New pick has no opening price | Its 1% waits in cash. No replacement |
 | More than five names unpriced | Treat it as a data fault. Withhold both books |
-| More than five large stocks with incomplete history | Do not rank that month |
+| Any stock with missing data that could reach the 500 | Do not rank until it is settled |
+| Full-day halt | With evidence, or a provider record of no volume, it counts as a day of zero volume, not as missing |
 | Type of security unknown | Leave it out. If it trades enough to reach the 500, settle it first or do not rank |
 | Deadline missed | Log it and carry the holdings. Never backfill |
 | Ranking needs an April 2026 price | Skip the month. Known in advance for 30 April 2027 |

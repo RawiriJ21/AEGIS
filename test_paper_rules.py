@@ -62,14 +62,18 @@ class Ranking(unittest.TestCase):
 
     def test_every_exclusion_has_a_reason(self):
         self.rows[0].update(listed=str(self.w["end"]), adjusted={})
+        for i in (1, 3):  # Complete stocks trade about USD 10 million a day here.
+            self.rows[i]["raw"] = {str(d): [10_000_000, 5] for d in self.w["liquid"]}
         self.rows[1]["raw"].pop(str(self.w["liquid"][0]))
         self.rows[1]["listed"] = None
+        self.rows.append(dict(self.rows[5], id="EXTRA", symbol="EXTRA"))
         self.rows[2]["raw"][str(DEC)] = [4_999_999, 5]
         self.rows[3]["adjusted"].pop(str(self.w["start"]))
-        self.rows[4]["raw"][str(self.w["liquid"][9])] = [10_000_000, 0]
+        self.rows[4]["raw"][str(DEC)] = [0, 0]
         _, out = p.rank(self.w, self.rows)
         self.assertEqual([out[f"ID{i:04}"] for i in range(5)],
-                         ["short history", "incomplete data", "close below $5", "incomplete data", "incomplete data"])
+                         ["short history", "too small to matter: 1 of 60 sessions missing", "close below $5",
+                          "too small to matter: adjusted price missing", "did not trade on the decision day"])
 
     def test_types(self):
         for i, kind in enumerate(p.KINDS[1:5]):
@@ -77,9 +81,9 @@ class Ranking(unittest.TestCase):
         _, out = p.rank(self.w, self.rows)
         self.assertEqual([out[f"ID{i:04}"] for i in range(4)], ["not eligible: "+k for k in p.KINDS[1:5]])
         small = dict(self.rows[9], id="SMALL", symbol="SMALL", kind="unknown", raw={str(d): [10_000_000, 5] for d in self.w["liquid"]})
-        self.assertEqual(p.rank(self.w, self.rows+[small])[1]["SMALL"], "type unknown")
+        self.assertEqual(p.rank(self.w, self.rows+[small])[1]["SMALL"], "too small to matter: type unknown")
         for raw in ({}, {str(d): [10_000_000, 9_000_000] for d in self.w["liquid"]}):
-            with self.assertRaisesRegex(ValueError, "unknown type"):
+            with self.assertRaisesRegex(ValueError, "SMALL .type unknown"):
                 p.rank(self.w, self.rows+[dict(small, raw=raw)])
         self.rows[0]["kind"] = "stock"
         with self.assertRaises(ValueError):
@@ -92,13 +96,52 @@ class Ranking(unittest.TestCase):
         p.rank(self.w, self.rows+more)
         for r in more:
             r["raw"] = {d: [10_000_000, 9_000_000] for d in r["raw"]}
-        p.rank(self.w, self.rows+more[:5])
-        with self.assertRaisesRegex(ValueError, "Too many large"):
-            p.rank(self.w, self.rows+more[:6])
-        for r in more:
-            r["raw"] = {}
-        with self.assertRaisesRegex(ValueError, "Too many large"):
-            p.rank(self.w, self.rows+more[:6])
+        with self.assertRaisesRegex(ValueError, "1 unresolved .*XSIM0000 .1 of 60 sessions missing"):
+            p.rank(self.w, self.rows+more[:1])
+        with self.assertRaisesRegex(ValueError, "12 unresolved .* and more"):
+            p.rank(self.w, self.rows+more)
+        with self.assertRaisesRegex(ValueError, "60 of 60"):
+            p.rank(self.w, self.rows+[dict(more[0], raw={})])
+
+    def test_a_partial_median_cannot_hide_a_stock_that_could_qualify(self):
+        """Thena's case. The complete median is 101, the partial one is 99 and the cutoff is 100."""
+        for r in self.rows:
+            r["raw"] = {d: [10_000_000, 100] for d in r["raw"]}
+        days = list(map(str, self.w["liquid"]))
+        bars = {d: [10_000_000, 99 if i < 30 else 103] for i, d in enumerate(days)}
+        odd = dict(self.rows[0], id="ODD", symbol="ODD", raw=bars)
+        p.rank(self.w, self.rows+[odd])                      # Complete, so it simply takes part.
+        for kind in ("common", "unknown"):
+            with self.assertRaisesRegex(ValueError, "ODD"):
+                p.rank(self.w, self.rows+[dict(odd, kind=kind, raw={d: v for d, v in bars.items() if d != days[35]})])
+        tie = {d: [10_000_000, 100 if i < 40 else 1] for i, d in enumerate(days[1:])}   # At best exactly 100.
+        with self.assertRaisesRegex(ValueError, "ODD"):
+            p.rank(self.w, self.rows+[dict(odd, raw=tie)])
+        # One missing session cannot lift this one to 100, whatever happened that day.
+        low = {d: [10_000_000, 99 if i < 32 else 103] for i, d in enumerate(days[:-1])}
+        self.assertIn("ODD", p.rank(self.w, self.rows+[dict(odd, raw=low)])[1])
+
+    def test_the_bound_is_never_below_any_completed_median(self):
+        rng = random.Random(8)
+        for _ in range(300):
+            size = 2*rng.randrange(1, 6)
+            true = {n: [rng.randrange(1, 9), rng.randrange(1, 9)] for n in range(size)}
+            known = {n: v for n, v in true.items() if rng.random() < .7}
+            bound = p._reach(known, size)
+            whole = sorted(a*b for a, b in true.values())
+            self.assertTrue(bound is None or bound >= F(whole[size//2-1]+whole[size//2], 2))
+            if known == true:
+                self.assertEqual(bound, F(whole[size//2-1]+whole[size//2], 2))
+
+    def test_a_known_day_without_trading_is_not_a_gap(self):
+        busiest = self.rows[-1]
+        busiest["raw"][str(self.w["liquid"][9])] = [0, 0]
+        got, out = p.rank(self.w, self.rows)
+        self.assertIn(busiest["id"], dict(got))
+        for bad in ([10_000_000, 0], [0, 5], [-1, -1], [0]):
+            busiest["raw"][str(self.w["liquid"][9])] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "1 of 60"):
+                p.rank(self.w, self.rows)
 
     def test_dates_outside_the_window_are_refused(self):
         for change in (lambda r: r["raw"].update({"2027-02-01": [1, 1]}), lambda r: r["adjusted"].update({"2026-04-29": 1}),
@@ -195,8 +238,8 @@ class Accounts(Case):
         opens = {k: 10_000_000 for k in self.needed()}
         opens[b] = 5_000_000
         opens["NEWCO"] = 40_000_000
-        opens.pop(a)
-        opens.pop(c)
+        for k in (a, c, d):
+            opens.pop(k, None)
         actions = {a: dict(into=None, ratio=[0, 1], cash=15_000_000, evidence="takeover"),      # 10 becomes 15 in cash
                    b: dict(into=b, ratio=[2, 1], cash=1_000_000, evidence="split and dividend"),  # 2 x 5 plus 1
                    c: dict(into="NEWCO", ratio=[1, 4], cash=2_000_000, evidence="merger"),        # 40 / 4 plus 2
@@ -214,6 +257,8 @@ class Accounts(Case):
                      dict(good, ratio=[0, 0]), {"cash": 5}):
             with self.subTest(item=item), self.assertRaises(ValueError):
                 self.execute(JAN, actions={key: item})
+        with self.assertRaisesRegex(ValueError, "was replaced"):
+            self.execute(JAN, {k: 10_000_000 for k in self.needed()} | {key: 10_000_000}, {key: good})
         with self.assertRaisesRegex(ValueError, "for a holding"):
             self.execute(JAN, actions={"OTHER": good})
 
@@ -237,6 +282,36 @@ class Accounts(Case):
         opens = {k: 12_000_000 for k in self.needed()} | {halted: 20_000_000}
         after = self.execute(FEB, opens)["books"]["momentum.unborrowed"]
         self.assertAlmostEqual(after["before"], b["value"]+before)  # It doubled from the last price it had.
+
+    def test_a_merger_partner_without_a_price_keeps_the_old_date_until_it_trades(self):
+        first = self.run_month(DEC)
+        key = next(iter(first["books"]["momentum.unborrowed"]["holdings"]))
+        unit = first["books"]["momentum.unborrowed"]["holdings"][key]
+        deal = {key: dict(into="NEWCO", ratio=[1, 2], cash=1_000_000, evidence="merger")}
+        gone = lambda day: [r for r in rows(day) if r["id"] != key]
+        for day in (JAN, FEB, MAR):
+            self.decide(day, gone(day))
+            got = self.execute(day, {k: 10_000_000 for k in self.needed()-{key}}, deal)
+            self.assertEqual((got["unpriced"], got["carried"], got["marked"][key], got["marks"][key]), (["NEWCO"], [key], first["session"], 10_000_000))
+            self.assertEqual(got["books"]["momentum.unborrowed"]["holdings"][key], unit)
+        self.assertTrue(any("two rebalances running" in x for x in p.report(self.h)["warnings"]))
+        self.h.append(p.miss(self.h, APR, "", v1.schedule(APR)["ready"]))
+        self.decide(MAY, gone(MAY))
+        before = self.h[-3]["books"]["momentum.unborrowed"]["value"]
+        got = self.execute(MAY, {k: 10_000_000 for k in self.needed()-{key}} | {"NEWCO": 30_000_000}, deal)
+        # Half a share at 30 plus 1 in cash, from 10.
+        self.assertAlmostEqual(got["books"]["momentum.unborrowed"]["before"], before+unit*(1.6-1))
+        self.assertEqual((got["carried"], got["unpriced"]), ([], []))
+
+    def test_a_halt_that_turns_into_a_merger_still_counts_as_waiting_twice(self):
+        first = self.run_month(DEC)
+        key = next(iter(first["books"]["momentum.unborrowed"]["holdings"]))
+        self.decide(JAN)
+        self.execute(JAN, {k: 10_000_000 for k in self.needed()-{key}})
+        self.decide(FEB, [r for r in rows(FEB) if r["id"] != key])
+        got = self.execute(FEB, {k: 10_000_000 for k in self.needed()-{key}}, {key: dict(into="NEWCO", ratio=[1, 1], cash=0, evidence="merger")})
+        self.assertEqual((got["unpriced"], got["marked"][key]), (["NEWCO"], first["session"]))
+        self.assertIn(f"Unpriced two rebalances running: {key}", p.report(self.h)["warnings"])
 
     def test_a_halted_stock_that_is_still_picked_leaves_no_idle_cash(self):
         def same(day):

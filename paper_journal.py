@@ -155,22 +155,22 @@ class Journal:
         return dict(records=len(records), receipt=records[-1]["digest"])
 
 
-def take_decision(journal, day, stock_list, send):
+def take_decision(journal, day, stock_list, send, halts=None):
     """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider."""
     w = v1.schedule(day)
     listings = inputs.roster(stock_list, day, journal.clock())
     reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock)
-    rows = inputs.ranking_rows(day, listings, reader)
+    rows = inputs.ranking_rows(day, listings, reader, halts=halts)
     return journal.decide(day, rows, source=stock_list["source"], captured=journal.clock()), reader.rejected
 
 
-def take_opening(journal, day, send, *, source, manual=None, renamed=None):
+def take_opening(journal, day, send, *, source, events=None, renamed=None):
     """Fetch the opening prices for the frozen decision and rebalance both books."""
     history = journal.history()
     ready = rules.marks_window(v1.schedule(day))[0]
     reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, ready, journal.clock)
-    opens, actions, revised = inputs.opening_rows(day, history, reader, manual, renamed)
-    return journal.execute(day, opens, actions, source=source), revised
+    opens, actions, audit = inputs.opening_rows(day, history, reader, events, renamed)
+    return journal.execute(day, opens, actions, source=source), audit["revised"]
 
 
 def rehearse():
@@ -196,14 +196,14 @@ def rehearse():
         def stock_list():
             return dict(schema=1, source="invented", captured=clock["now"].isoformat(), rows=market.listings())
 
-        def decide(day):
+        def decide(day, halts=None):
             market.today, clock["now"] = day, v1.schedule(day)["ready"]
-            return take_decision(journal, day, stock_list(), market)
+            return take_decision(journal, day, stock_list(), market, halts)
 
-        def opening(day, manual=None):
+        def opening(day, events=None):
             w = v1.schedule(day)
             market.today, clock["now"] = w["opening"].date(), rules.marks_window(w)[0]
-            return take_opening(journal, day, market, source="invented", manual=manual)
+            return take_opening(journal, day, market, source="invented", events=events)
 
         dec, jan, feb, mar, apr, may = months
         w, times = v1.schedule(dec), []
@@ -231,14 +231,17 @@ def rehearse():
         market.splits[names[held[0]]], market.dividends[names[held[1]]] = (event, 4), (event, v1.Fraction(1, 100))
         market.gone[names[held[2]]], market.halted[names[held[3]]] = session, {session}
         decide(jan)
-        opening(jan, {held[2]: dict(into=None, ratio=[0, 1], cash=30_000_000, evidence="invented takeover")})
+        refused("A split or dividend without a dated record is refused", lambda: opening(jan))
+        opening(jan, {**{k: market.events(names[k]) for k in held[:2]}, held[2]: [
+            dict(kind="takeover", ex=str(session), ratio=[0, 1], cash=30_000_000, into=None, evidence="invented takeover")]})
         book = journal.history()[-1]["books"]["momentum.original"]
         checks.append(("A split, dividend, takeover and halt are all handled", held[2] not in book["holdings"] and book["stuck"] == [held[3]]))
 
         clock["now"] = v1.schedule(feb)["opening"]
         refused("A late decision is refused, not backfilled", lambda: take_decision(journal, feb, stock_list(), market))
         journal.miss(feb, "deadline passed")
-        decide(mar)
+        refused("A large stock with one unexplained gap stops the ranking", lambda: decide(mar))
+        decide(mar, {names[held[3]]: {str(session): "invented halt notice"}})
         opening(mar)
         checks.append(("Holdings carry through a missed month", len(journal.history()) == 7))
 
