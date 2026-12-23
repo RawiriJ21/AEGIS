@@ -103,7 +103,7 @@ class Answer(http.client.HTTPResponse):
             data += piece
             if room is not None and len(piece) == room:          # As much as was asked for, so the end is not reached.
                 return bytes(data)
-            if len(piece) < size or self.fp.readline(2) not in (b"\r\n", b"\n"):
+            if self.fp.readline(2) not in (b"\r\n", b"\n"):          # Also nothing, if the chunk itself was cut off.
                 break
         raise http.client.IncompleteRead(bytes(data))
 

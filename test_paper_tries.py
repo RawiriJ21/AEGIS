@@ -635,7 +635,7 @@ class Refused(Answers):
             "503 short": busy+size+b"40\r\n\r\nshort", "503 without its body": busy+size+b"40\r\n\r\n", "429 short": slow+size+b"40\r\n\r\nshort", "302 short": b"HTTP/1.1 302 Found\r\n"+size+b"40\r\n\r\n",
             "408 short": b"HTTP/1.1 408 Late\r\n"+size+b"40\r\n\r\n", "compressed and short": ok+b"Content-Encoding: gzip\r\n"+size+b"40\r\n\r\nshort",
             "length is a word": busy+size+b"many\r\n\r\nbusy", "length below zero": busy+size+b"-4\r\n\r\nbusy", "two lengths": busy+size+b"4\r\n"+size+b"40\r\n\r\nbusy", "unknown coding": busy+b"Transfer-Encoding: gzip, chunked\r\n\r\nbusy",
-            "too long to check": busy+size+b"600000\r\n\r\n"+b"x"*600000, "no chunk": busy+chunked, "chunk short": busy+chunked+b"4\r\nbu", "chunk without its end": busy+chunked+b"4\r\nbusy", "no last chunk": busy+chunked+b"4\r\nbusy\r\n",
+            "too long to check": busy+size+b"600000\r\n\r\n"+b"x"*600000, "chunks too long to check": busy+chunked+b"927c0\r\n"+b"x"*600000+b"\r\n0\r\n\r\n", "coding twice": busy+b"Transfer-Encoding: chunked\r\n"+chunked+b"0\r\n\r\n", "no chunk": busy+chunked, "chunk short": busy+chunked+b"4\r\nbu", "chunk without its end": busy+chunked+b"4\r\nbusy", "no last chunk": busy+chunked+b"4\r\nbusy\r\n",
             "last chunk cut off": busy+chunked+b"4\r\nbusy\r\n0", "no end after the last chunk": busy+chunked+b"4\r\nbusy\r\n0\r\n", "trailer cut off": busy+chunked+b"0\r\nX: a", "chunk longer than it says": busy+chunked+b"4\r\nbusyXX0\r\n\r\n",
             "chunk below zero": busy+chunked+b"-4\r\nbusy\r\n0\r\n\r\n", "429 in chunks": slow+chunked+b"4\r\nslow\r\n", "200 in chunks": ok+chunked+b"2\r\n{}\r\n0\r\n", "huge chunk, little sent": ok+chunked+b"fffffff\r\n{", "empty without an end": ok+b"\r\n"}
         whole = {
@@ -689,6 +689,12 @@ class Refused(Answers):
                         self.assertEqual(pi.blame(pi.told(bad)), rules.OURS)          # Also if it never went through `feeds.download`.
                         self.assertIsNone(rules.technical(pi.told(bad)))
                         self.assertLessEqual(len(pi.told(bad)), 500)
+        for error in (ssl.SSLError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"), ssl.SSLCertVerificationError(1, "bad")):
+            with self.assertRaises(feeds.ProviderUnavailable) as caught:              # The general form is named in full too, and only once.
+                self.silent(error)()
+            self.assertEqual(pi.told(caught.exception).count("TLS certificate verification failed"), 1)
+        old = "FeedError: TLS error while reading response · SSLError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"
+        self.assertEqual((pi.blame(old), rules.technical(old)), (rules.OURS, None))    # Words saved before this check existed.
         group = ExceptionGroup("several", [ValueError("x"), ssl.SSLCertVerificationError(1, "bad")])
         loop = TimeoutError("timed out")
         loop.__context__ = RuntimeError("x")
