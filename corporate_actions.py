@@ -1,0 +1,651 @@
+"""Dividends, splits, mergers, takeovers, spin-offs and renames from dated records. Invented data only.
+
+The real provider is locked. A holding whose records are not enough to value it is withheld with the reason. Nothing is guessed.
+"""
+import argparse
+from collections import Counter
+from datetime import date, timedelta
+from fractions import Fraction
+from hashlib import sha256
+import re
+import sys
+from urllib.parse import urlencode
+from uuid import UUID
+
+from aegis import NY
+import feeds
+import forward_paper as v1
+import paper_inputs as inputs
+import paper_rules as rules
+from sessions import DAYS, DAY_SET
+from study_output import aligned
+
+# Changed only after Rawiri approves this source. The price provider's own lock applies as well.
+ACTIVE = False
+SOURCE = "Alpaca corporate actions"
+# Alpaca searches by the day it processes a record. Its examples process a dividend when it is paid, about two weeks after the shares trade
+# without it. So the search looks ahead as well. Its documents do not say whether a day after today is accepted.
+BACK, AHEAD = timedelta(days=75), timedelta(days=120)
+GROUP, LIMIT, PAGES, ROUNDS = 50, 1000, 20, 5
+REPEAT = inputs.REPEAT
+SYMBOL, CUSIP = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}"), re.compile(r"[0-9A-Z*@#]{9}")
+# type: (group in the answer, the share it happens to, its CUSIP, the day that decides who receives it, its numbers, other needed names)
+SHAPES = {
+    "cash_dividend": ("cash_dividends", "symbol", "cusip", "ex_date", ("rate",), ()),
+    "forward_split": ("forward_splits", "symbol", "cusip", "ex_date", ("old_rate", "new_rate"), ()),
+    "reverse_split": ("reverse_splits", "symbol", "old_cusip", "ex_date", ("old_rate", "new_rate"), ("new_cusip",)),
+    "stock_dividend": ("stock_dividends", "symbol", "cusip", "ex_date", ("rate",), ()),
+    "spin_off": ("spin_offs", "source_symbol", "source_cusip", "ex_date", ("source_rate", "new_rate"), ("new_symbol", "new_cusip")),
+    "cash_merger": ("cash_mergers", "acquiree_symbol", "acquiree_cusip", "effective_date", ("rate",), ()),
+    "stock_merger": ("stock_mergers", "acquiree_symbol", "acquiree_cusip", "effective_date", ("acquirer_rate", "acquiree_rate"), ("acquirer_symbol", "acquirer_cusip")),
+    "stock_and_cash_merger": ("stock_and_cash_mergers", "acquiree_symbol", "acquiree_cusip", "effective_date", ("acquirer_rate", "acquiree_rate", "cash_rate"), ("acquirer_symbol", "acquirer_cusip")),
+    "name_change": ("name_changes", "old_symbol", "old_cusip", "process_date", (), ("new_symbol", "new_cusip")),
+    # Read and dated, but always settled by a person. Their terms do not say enough about what one share became.
+    "unit_split": ("unit_splits", "old_symbol", "old_cusip", "effective_date", (), ()),
+    "redemption": ("redemptions", "symbol", "cusip", "process_date", ("rate",), ()),
+    "worthless_removal": ("worthless_removals", "symbol", "cusip", "process_date", (), ()),
+    "rights_distribution": ("rights_distributions", "source_symbol", "source_cusip", "ex_date", ("rate",), ()),
+    "partial_call": ("partial_calls", "symbol", "cusip", "process_date", (), ()),
+    "reorganization": ("reorganizations", "symbol", "cusip", "effective_date", (), ()),
+    "capital_gains_distribution": ("capital_gains_distributions", "symbol", "cusip", "ex_date", (), ())}
+KINDS = {shape[0]: kind for kind, shape in SHAPES.items()}
+SPLITS = ("forward_split", "reverse_split", "stock_dividend")
+MERGERS = ("stock_merger", "stock_and_cash_merger")
+AUTOMATIC = ("cash_dividend", *SPLITS, "spin_off", "cash_merger", *MERGERS)
+OPTIONAL = ("payable_date", "record_date", "sub_type", "due_bill_on_date", "due_bill_off_date", "due_bill_redemption_date", "expiration_date")
+LEAVE, SEPARATE, REPLACE = "leave out", "separate", "replace"  # What a person can settle about one record.
+FINDINGS = (LEAVE, SEPARATE, REPLACE)
+
+
+def _symbol(value):
+    if not isinstance(value, str) or not SYMBOL.fullmatch(value):
+        raise ValueError
+    return value
+
+
+def _cusip(value):
+    if not isinstance(value, str) or not CUSIP.fullmatch(value):
+        raise ValueError
+    return value
+
+
+def _date(value):
+    if not isinstance(value, str) or str(date.fromisoformat(value)) != value:
+        raise ValueError
+    return value
+
+
+def _rate(value):
+    if isinstance(value, (str, bool)) or (amount := feeds.number(value)) <= 0:
+        raise ValueError
+    return format(amount.normalize(), "f")
+
+
+def _currency(value):
+    if not isinstance(value, str) or not re.fullmatch("[A-Z]{3}", value):
+        raise ValueError
+    return value
+
+
+def _flag(value):
+    if type(value) is not bool:
+        raise ValueError
+    return value
+
+
+def parse(kind, item):
+    """One record in plain fields. Without a usable ID and share the whole answer is refused. Any other gap is listed in `missing`."""
+    _, symbol, cusip, day, numbers, names = SHAPES[kind]
+    record = dict(id=str(UUID(item["id"])), kind=kind, symbol=_symbol(item[symbol]), missing=[])
+
+    def take(name, field, read, needed=True):
+        value = item.get(field)
+        try:
+            record[name] = None if value in (None, "") and not needed else read(value)
+        except (TypeError, ValueError, ArithmeticError):
+            record[name] = None
+            record["missing"].append(field)
+
+    take("cusip", cusip, _cusip, kind != "partial_call")
+    take("process", "process_date", _date)
+    take("day", day, _date)
+    for field in numbers:
+        take(field, field, _rate)
+    for field in names:
+        take(field, field, _cusip if field.endswith("cusip") else _symbol)
+    if kind == "reverse_split":
+        take("new_symbol", "new_symbol", _symbol, False)
+    if kind == "stock_dividend":
+        take("additional_rate", "additional_rate", _rate, False)
+    if kind == "cash_dividend":
+        for field in ("special", "foreign"):
+            take(field, field, _flag)
+    take("currency", "currency", _currency, False)
+    record["details"] = {k: str(item[k]) for k in OPTIONAL if item.get(k) not in (None, "")}
+    return record
+
+
+def terms(record):
+    """What decides the money and the shares. A changed payment date alone does not count, nor does "USD" filled in later."""
+    kept = {k: v for k, v in record.items() if k not in ("id", "process", "details", "currency", "missing")}
+    return dict(kept, currency=record["currency"] or "USD")
+
+
+def stamp(record):
+    return sha256(v1.encode(terms(record)).encode()).hexdigest()
+
+
+def span(marked, today):
+    """The processing days to search. It goes back far enough to see whether a record from the month before was changed or withdrawn."""
+    first, last = min(marked)-BACK, today+AHEAD
+    if first <= date(2026, 4, 30) and last >= date(2026, 4, 1):
+        raise ValueError("Refused. The April 2026 reserve stays closed")
+    return first, last
+
+
+class Alpaca:
+    """The real source. It refuses to exist until Rawiri approves it."""
+    def __init__(self, paper):
+        if not (ACTIVE and inputs.ACTIVE):
+            raise ValueError("Locked. Rawiri has not approved corporate action records")
+        if not paper:
+            raise ValueError("Paper credentials are needed")
+        self.paper = paper
+
+    def __call__(self, query, token):
+        return feeds.download(feeds.ALPACA_HOST, "/v1/corporate-actions?"+urlencode(dict(query, **({"page_token": token} if token else {}))), paper=self.paper)
+
+
+def read(send, symbols, first, last, clock):
+    """Every record for these symbols, and for the names they lead to. All of it or nothing.
+
+    `data_quality=all` also returns announced records that still lack a date or CUSIP. They are kept, and marked as incomplete.
+    """
+    if first <= date(2026, 4, 30) and last >= date(2026, 4, 1) or first > last:
+        raise ValueError("Refused. Expected a period that leaves the April 2026 reserve closed")
+    records, asked, todo, done = {}, [], sorted(set(map(_symbol, symbols))), set()
+    started = v1.check_time(clock())
+    for _ in range(ROUNDS):
+        if not todo:
+            break
+        for i in range(0, len(todo), GROUP):
+            _group(send, todo[i:i+GROUP], first, last, clock, records, asked)
+        done |= set(todo)
+        # A renamed share, a buyer or a new company can have records of its own under another symbol.
+        found = {r.get(k) for r in records.values() if r["symbol"] in done for k in ("new_symbol", "acquirer_symbol")}
+        found |= {r["symbol"] for r in records.values() if r["kind"] == "name_change" and r["new_symbol"] in done}
+        todo = sorted(found-done-{None})
+    if todo:
+        raise feeds.FeedError("The records lead to too many other names. Nothing was kept")
+    return dict(source=SOURCE, first=str(first), last=str(last), symbols=sorted(done), asked=asked, started=started.isoformat(), finished=v1.check_time(clock()).isoformat(),
+                records=sorted(records.values(), key=lambda r: (r["process"] or "", r["id"])))
+
+
+def _group(send, symbols, first, last, clock, records, asked):
+    query = dict(symbols=",".join(symbols), start=str(first), end=str(last), data_quality="all", sort="asc", limit=LIMIT)
+    token, seen, wanted = None, set(), set(symbols)
+    for _ in range(PAGES):
+        asked.append([len(symbols), symbols[0], v1.check_time(clock()).isoformat()])
+        raw = send(query, token)
+        try:
+            data = feeds.decode(raw)
+            groups = data["corporate_actions"]
+            if not isinstance(groups, dict) or not groups.keys() <= KINDS.keys():
+                raise ValueError
+            for group, items in groups.items():
+                for item in items or ():
+                    r = parse(KINDS[group], item)
+                    if not {r["symbol"], r.get("new_symbol"), r.get("acquirer_symbol")} & wanted:
+                        raise ValueError
+                    if records.setdefault(r["id"], r) != r:       # One ID in two versions within one reading.
+                        raise ValueError
+            token = data.get("next_page_token")
+            if token is not None and (not isinstance(token, str) or not 1 <= len(token) <= 2048 or not token.isprintable() or token in seen):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
+            raise feeds.FeedError("Invalid corporate action answer. Nothing was kept") from None
+        if token is None:
+            return
+        seen.add(token)
+    raise feeds.FeedError("Corporate action page limit reached. Nothing was kept")
+
+
+def changes(before, after):
+    """What the source changed since an earlier reading: [(change, record ID, holding's symbol, in plain words)].
+
+    `late` means the event had already happened when the earlier reading was made. A record that is gone counts as withdrawn only if the new search would have shown it.
+    """
+    old, new = ({r["id"]: r for r in c["records"]} for c in (before, after))
+    found = []
+    for key, r in new.items():
+        if key not in old:
+            twin = next((o for o in old.values() if o["id"] not in new and terms(o) == terms(r)), None)
+            late = r["day"] and r["day"] <= before["finished"][:10] and r["symbol"] in before["symbols"]
+            found.append(("reissued", key, r["symbol"], f"the same record had the ID {twin['id']}") if twin else ("late" if late else "new", key, r["symbol"], describe(r)))
+        elif old[key] != r:
+            gone = [k for k in sorted(terms(r)) if terms(r)[k] != terms(old[key]).get(k)]
+            found.append(("corrected" if gone else "details", key, r["symbol"], ", ".join(f"{k} {terms(old[key]).get(k)} is now {terms(r)[k]}" for k in gone) or "nothing that changes money or shares"))
+    for key, r in old.items():
+        if key not in new and seen(r, after) and not any(n["id"] not in old and terms(n) == terms(r) for n in new.values()):
+            found.append(("withdrawn", key, r["symbol"], describe(r)))
+    return sorted(found, key=lambda f: (f[2], f[0], f[1]))
+
+
+def seen(record, capture):
+    """Whether this search would have shown the record, had the source still held it."""
+    return record["symbol"] in capture["symbols"] and record["process"] is not None and capture["first"] <= record["process"] <= capture["last"]
+
+
+def describe(r):
+    rate = {"cash_dividend": "pays {rate} a share", "stock_dividend": "{rate} shares for each one", "forward_split": "{new_rate} for {old_rate}", "reverse_split": "{new_rate} for {old_rate}",
+            "spin_off": "{new_rate} {new_symbol} for {source_rate}", "cash_merger": "bought for {rate} a share", "stock_merger": "{acquirer_rate} {acquirer_symbol} for {acquiree_rate}",
+            "stock_and_cash_merger": "{acquirer_rate} {acquirer_symbol} and {cash_rate} for {acquiree_rate}", "name_change": "becomes {new_symbol}"}.get(r["kind"], "")
+    return f"{r['kind'].replace('_', ' ')} of {r['symbol']} on {r['day'] or 'an unknown day'} · {rate.format(**r)}".rstrip(" ·")
+
+
+def positions(history, labels=None):
+    """What must be known about each holding: its symbol then and now, since when it is held, and its last real price and day."""
+    done = [e for e in history if e["kind"] == "rebalance"]
+    if not done:
+        return {}
+    names = lambda events: rules._labels(events, "symbols")
+    last, latest, found = done[-1], {**names(history), **(labels or {})}, {}
+    then = {**names(history[:next(i for i, e in enumerate(history) if e is last)]), **(labels or {})}
+    for key in sorted({k for b in last["books"].values() for k in b["holdings"]}):
+        since = None
+        for e in reversed(done):
+            if not any(key in b["holdings"] for b in e["books"].values()):
+                break
+            since = e["session"]
+        found[key] = dict(symbols=[then[key], latest[key]], since=since, marked=last["marked"][key], mark=last["marks"][key])
+    return found
+
+
+def check_note(note):
+    """What a person settled about one record, tied to its exact terms. If the source changes the record, the note no longer counts."""
+    if not isinstance(note, dict) or set(note)-{"event"} != {"id", "of", "finding", "evidence"} or note["finding"] not in FINDINGS or ("event" in note) != (note["finding"] == REPLACE):
+        raise ValueError(f"A settled record needs id, of, finding and evidence. The finding is {', '.join(FINDINGS)}, and {REPLACE} also needs the event")
+    if not isinstance(note["evidence"], str) or not 10 <= len(note["evidence"].strip()) <= 2000 or not re.fullmatch("[0-9a-f]{64}", str(note["of"])):
+        raise ValueError("A settled record needs its fingerprint, and evidence of 10 to 2,000 characters")
+    return note
+
+
+class Path:
+    """The symbols and CUSIPs one holding had, from dated renames only."""
+    def __init__(self, records, place, until):
+        self.reasons, self.links, (then, latest) = [], [], place["symbols"]
+        moves = sorted((r for r in records if r.get("new_symbol") and r["kind"] in ("name_change", "reverse_split") and r["day"]), key=lambda r: (r["day"], r["id"]))
+        self.spans, name, start = [], then, place["marked"]
+        for r in reversed(moves):                                # Back to when it was first held.
+            if place["since"] < r["day"] <= place["marked"] and r["new_symbol"] == name and r["symbol"] != name:
+                self.spans.append((name, r["day"], start))
+                self.links.append((r["cusip"], r["new_cusip"]))
+                name, start = r["symbol"], r["day"]
+        self.spans.append((name, "", start))
+        name, start = then, place["marked"]
+        for r in moves:
+            if not place["marked"] < r["day"] <= str(until) or r["new_symbol"] == r["symbol"]:
+                continue
+            if r["symbol"] == name:
+                self.spans.append((name, start, r["day"]))
+                self.links.append((r["cusip"], r["new_cusip"]))
+                name, start = r["new_symbol"], r["day"]
+            elif r["new_symbol"] == name and r["day"] != start:
+                again = any(s == r["symbol"] for s, *_ in self.spans)
+                self.reasons.append(f"its rename to {name} is recorded on two days" if again else f"{r['symbol']} takes the symbol {name} on {r['day']}, which this holding still uses")
+        self.spans.append((name, start, "9999"))
+        self.symbol, self.undated = name, None
+        if latest not in (then, name) and name != then:
+            self.reasons.append(f"the stock list calls it {latest}, but the dated renames lead to {name}")
+        elif latest not in (then, name):
+            self.symbol, self.undated = latest, f"{then} is now {latest} in the stock list, with no dated rename"
+            self.spans.append((latest, place["marked"], "9999"))
+
+    def cusips(self, records):
+        """Groups of CUSIPs that a record links to each other. More than one group means more than one security."""
+        groups = []
+        for pair in [*self.links, *((r["cusip"], r["new_cusip"]) for r in records if r["kind"] == "reverse_split"), *((r["cusip"],) for r in records)]:
+            joined = {c for c in pair if c}
+            if not joined:
+                continue
+            touching = [g for g in groups if g & joined]
+            groups = [g for g in groups if not g & joined]+[joined.union(*touching)]
+        return groups
+
+    def ours(self, r):
+        """Whether a record is about this holding. A symbol can belong to another company before or after."""
+        known = {c for pair in self.links for c in pair if c}
+        names = [s for s, first, last in self.spans if s == r["symbol"]]
+        inside = any(s == r["symbol"] and (r["day"] is None or first <= r["day"] <= last) for s, first, last in self.spans)
+        return bool(names) and (inside or r["cusip"] in known)
+
+
+def _near(a, b):
+    """Within ten sessions of each other. Days that are not sessions count by the calendar."""
+    if a in DAY_SET and b in DAY_SET:
+        return abs(DAYS.index(a)-DAYS.index(b)) < REPEAT
+    return abs((a-b).days) < REPEAT*7/5
+
+
+def _twins(a, b, factors=()):
+    """Two records that may be one event: the same kind of change with the same terms, close together. Different IDs prove nothing.
+
+    `factors` are the splits of this share. One payout can be written in the share units before or after a split.
+    """
+    if a["id"] == b["id"] or not a["day"] or not b["day"] or not _near(date.fromisoformat(a["day"]), date.fromisoformat(b["day"])):
+        return False
+    if a["kind"] == b["kind"] == "cash_dividend":
+        x, y = (round(Fraction(r["rate"])*1_000_000) for r in (a, b))
+        return x == y or any(inputs.restated(x, y*f) or inputs.restated(x, y/f) for f in factors)
+    if a["kind"] in SPLITS and b["kind"] in SPLITS:
+        return ratio(a) == ratio(b)
+    if a["kind"] == b["kind"] == "spin_off":
+        return a["new_symbol"] == b["new_symbol"]
+    return a["kind"] == b["kind"] or {a["kind"], b["kind"]} <= {"cash_merger", *MERGERS}
+
+
+def ratio(r):
+    """Shares afterwards for each share before, or None if the record contradicts itself."""
+    if r["kind"] == "stock_dividend":
+        each = Fraction(r["rate"])                              # Alpaca: a 5% stock dividend is 1.05, and `additional_rate` is then 0.05.
+        return each if each > 1 and (r["additional_rate"] is None or Fraction(r["additional_rate"]) == each-1) else None
+    each = Fraction(r["new_rate"])/Fraction(r["old_rate"])
+    return each if (each > 1) == (r["kind"] == "forward_split") and each != 1 else None
+
+
+def event(r, ids, evidence=None):
+    """One record as a dated event for `paper_inputs.compose`. Raises if its terms are not enough.
+
+    Every record of this source has the same evidence. So `compose` refuses two payouts that may be one, whatever their IDs say, until a
+    person adds separate evidence.
+    """
+    base = dict(ex=r["day"], cash=0, into=None, ratio=[1, 1], evidence=evidence or (SOURCE if r["kind"] == "cash_dividend" else f"{SOURCE} {r['id']}"))
+    if r["currency"] not in (None, "USD"):
+        raise ValueError(f"paid in {r['currency']}, not US dollars")
+    if r["kind"] == "cash_dividend":
+        if r["foreign"] and r["currency"] is None:
+            raise ValueError("a foreign payout without a currency")
+        cash = round(Fraction(r["rate"])*1_000_000)
+        if not cash:
+            raise ValueError("a payout too small to count")
+        return dict(base, kind="dividend", cash=cash, ref=f"ALPACA:{r['id']}")
+    if r["kind"] in SPLITS:
+        if (each := ratio(r)) is None:
+            raise ValueError("its share numbers contradict each other")
+        return dict(base, kind="split", ratio=[each.numerator, each.denominator])
+    if r["kind"] != "spin_off" and r["kind"] != "stock_merger" and r["currency"] is None:
+        raise ValueError("cash without a currency. Nothing else can check a takeover's price")
+    if r["kind"] == "cash_merger":
+        return dict(base, kind="takeover", ratio=[0, 1], cash=round(Fraction(r["rate"])*1_000_000))
+    symbol, top, bottom = (r["new_symbol"], r["new_rate"], r["source_rate"]) if r["kind"] == "spin_off" else (r["acquirer_symbol"], r["acquirer_rate"], r["acquiree_rate"])
+    if symbol not in ids:
+        raise ValueError(f"{symbol} is not in the stock list, so it has no company ID")
+    each = Fraction(top)/Fraction(bottom)
+    if r["kind"] == "stock_and_cash_merger" and Fraction(bottom) != 1:
+        raise ValueError("it does not say how many shares the cash is for")
+    cash = round(Fraction(r["cash_rate"])*1_000_000) if r["kind"] == "stock_and_cash_merger" else 0
+    return dict(base, kind="spin" if r["kind"] == "spin_off" else "merger", ratio=[each.numerator, each.denominator], into=ids[symbol], cash=cash)
+
+
+def entitled(records):
+    """What one share received, worked out from the source's own numbers. It shares no step with `event` or `paper_inputs.compose`.
+
+    Returns (shares left, {other symbol: shares}, [(payable day, USD for that one original share, shares it was paid on)]).
+    """
+    left, others, paid = Fraction(1), {}, []
+    for r in sorted(records, key=lambda r: r["day"]):
+        n = lambda field: Fraction(r[field])
+        pay = lambda field: paid.append((r["details"].get("payable_date"), left*n(field), left))
+        match r["kind"]:
+            case "cash_dividend":
+                pay("rate")
+            case "stock_dividend":
+                left += left*(n("rate")-1)
+            case "forward_split" | "reverse_split":
+                left = left*n("new_rate")/n("old_rate")
+            case "spin_off":
+                others[r["new_symbol"]] = others.get(r["new_symbol"], 0)+left/n("source_rate")*n("new_rate")
+            case "cash_merger":
+                pay("rate")
+                left = Fraction(0)
+            case "stock_merger" | "stock_and_cash_merger":
+                if r["kind"] == "stock_and_cash_merger":
+                    pay("cash_rate")
+                others[r["acquirer_symbol"]] = others.get(r["acquirer_symbol"], 0)+left/n("acquiree_rate")*n("acquirer_rate")
+                left = Fraction(0)
+    return left, others, paid
+
+
+def agrees(key, action, records, ids):
+    """Shares and cash, each compared on its own with the second calculation. Returns the reasons they differ."""
+    left, others, paid = entitled(records)
+    shares = {k: Fraction(*r) for k, r in action.get("spun", {}).items()}
+    if action["into"]:
+        shares[action["into"]] = Fraction(*action["ratio"])
+    expected = {ids[s]: n for s, n in others.items()}
+    if left:
+        expected[key] = left
+    cash, slack, reasons = sum(x for _, x, _ in paid), 1+sum(n for *_, n in paid), []  # Every amount is rounded to a millionth once, and the total again.
+    if shares != expected:
+        reasons.append("two calculations of its shares differ")
+    if abs(Fraction(action["cash"], 1_000_000)-cash) > Fraction(slack)/2_000_000:
+        reasons.append("two calculations of its cash differ")
+    return reasons
+
+
+def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
+    """Dated events for each holding, and the holdings that must be withheld.
+
+    held     from `positions`
+    until    the session of the open being recorded
+    ids      {symbol: company ID} from the checked stock list
+    booked   {record ID: {"holding", "record"}} for records already counted in an earlier month
+    used     from `paper_rules.counted`, payouts already counted, also those entered by hand
+    settled  what a person decided, see `check_note`
+
+    The past is never rewritten. A record that arrives, changes or disappears after its month was saved withholds the holding.
+    """
+    notes, booked, used, until = {}, booked or {}, used or {}, str(until)
+    for note in map(check_note, settled):
+        if notes.setdefault(note["id"], note) is not note:
+            raise ValueError(f"Two settled notes for the record {note['id']}")
+    records, taken = capture["records"], {}
+    result = dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[])
+    for key, place in sorted(held.items()):
+        path = Path(records, place, until)
+        reasons, events, using, by_hand = list(path.reasons), [], [], False
+        mine = sorted((r for r in records if path.ours(r)), key=lambda r: (r["day"] or "9999", r["id"]))
+        say = lambda r, status: result["lines"].append((key, r["id"], describe(r), status))
+        if path.undated:
+            result["lines"].append((key, "", path.undated, "accepted, because the company ID is the same"))
+        for r in mine:
+            if taken.setdefault(r["id"], key) != key:
+                reasons.append(f"the record {r['id']} also belongs to {taken[r['id']]}")
+        factors = {f for r in mine if r["kind"] in SPLITS and r["day"] and not r["missing"] and (f := ratio(r))}
+        now = [r for r in mine if r["day"] and place["marked"] < r["day"] <= until and notes.get(r["id"], {}).get("finding") != LEAVE]
+        if len(path.cusips([r for r in mine if r["day"] and place["since"] < r["day"] <= until and r["kind"] != "name_change"])) > 1:
+            reasons.append("its records name more than one security (CUSIP)")
+        for r in mine:
+            note, old, why = notes.get(r["id"]), booked.get(r["id"]), None
+            if note and note["of"] != stamp(r):
+                reasons.append(f"{describe(r)}: changed since a person settled it")
+                say(r, "WITHHELD")
+                continue
+            if note and note["finding"] == LEAVE:
+                say(r, "left out by a person")
+                continue
+            if old and stamp(old["record"]) == stamp(r):
+                say(r, "already counted")
+                continue
+            if old:
+                why = "changed after it was counted in an earlier month"
+            elif r["day"] is None:
+                if r["process"] and r["process"] > until:
+                    say(r, "waiting for its date")            # If it did happen already, the adjusted prices show it.
+                    continue
+                why = "no usable "+", ".join(r["missing"])
+            elif r["day"] > until:
+                say(r, "still to come")
+                continue
+            elif r["day"] <= place["since"]:
+                say(r, "before it was held")
+                continue
+            elif r["day"] <= place["marked"]:
+                same = [b for b in booked.values() if b["holding"] == key and terms(b["record"]) == terms(r)]
+                if same and not any(x["id"] == same[0]["record"]["id"] for x in records) or r["kind"] == "name_change":
+                    say(r, "already counted under another ID" if same else "used for its name")
+                    continue
+                if r["kind"] == "cash_dividend" and any(k == key and ex == r["day"] for k, ex, _ in used.values()):
+                    say(r, "already counted, entered by hand")
+                    continue
+                why = "arrived after its month was saved"
+            elif note and note["finding"] == REPLACE:
+                events.append(dict(note["event"], evidence=note["evidence"].strip()))
+                by_hand = True
+                say(r, "replaced by a person's event")
+                continue
+            elif r["missing"]:
+                why = "no usable "+", ".join(r["missing"])
+            elif r["kind"] == "name_change":
+                say(r, "used for its name")
+                continue
+            elif r["kind"] not in AUTOMATIC:
+                why = "a person must settle this kind"
+            elif date.fromisoformat(r["day"]) not in DAY_SET:
+                why = "its day is not a US session"
+            elif any(b["holding"] == key and _twins(b["record"], r, factors) for b in booked.values()) and not (note and note["finding"] == SEPARATE):
+                why = "may be a payout or change that was already counted under another ID"
+            elif any(_twins(x, r, factors) and SEPARATE not in (notes.get(y["id"], {}).get("finding") for y in (x, r)) for x in now):
+                why = "may be one event recorded twice"
+            else:
+                try:
+                    events.append(event(r, ids, note["evidence"].strip() if note else None))
+                    using.append(r)
+                except ValueError as exc:
+                    why = str(exc)
+            if why:
+                reasons.append(f"{describe(r)}: {why}")
+            say(r, "WITHHELD" if why else "used")
+        for number, b in booked.items():
+            gone = b["holding"] == key and number not in {r["id"] for r in records} and seen(b["record"], capture)
+            again = any(terms(r) == terms(b["record"]) for r in mine)
+            if gone and not again and not (number in notes and notes[number]["finding"] == LEAVE and notes[number]["of"] == stamp(b["record"])):
+                reasons.append(f"{describe(b['record'])}: withdrawn after it was counted")
+                say(b["record"], "WITHHELD")
+        if ids.get(path.symbol, key) != key and not any(e["kind"] in ("merger", "takeover") for e in events):
+            reasons.append(f"its symbol {path.symbol} belongs to {ids[path.symbol]} in the stock list")
+        if not reasons and events:
+            reasons += _sound(key, events, using, place, until, ids, records, by_hand)
+        if reasons:
+            result["withheld"][key] = reasons
+            continue
+        if events:
+            result["events"][key] = events
+        if path.symbol != place["symbols"][1]:
+            result["renamed"][key] = path.symbol
+        result["renamed"].update({e["into"]: next(s for s, k in ids.items() if k == e["into"]) for e in events if e["into"]})
+        result["booked"].update({r["id"]: dict(holding=key, record=r) for r in using})
+        result["by_hand"] += [key] if by_hand else []
+    now = {r["id"]: r for r in records}
+    for number, b in sorted(booked.items()):                     # A share that was replaced or sold since. Its past value is still in the books.
+        if b["holding"] in held or number in notes and notes[number]["finding"] == LEAVE and notes[number]["of"] == stamp(now.get(number, b["record"])):
+            continue
+        gone = number not in now and seen(b["record"], capture) and not any(terms(r) == terms(b["record"]) for r in records)
+        if gone or number in now and stamp(now[number]) != stamp(b["record"]):
+            result["withheld"].setdefault(b["holding"], []).append(f"{describe(b['record'])}: {'withdrawn' if gone else 'changed'} after it was counted")
+    if odd := sorted(set(notes)-{r["id"] for r in records}-set(booked)):
+        raise ValueError("Settled notes for records that do not exist · "+", ".join(odd[:3]))
+    return result
+
+
+def _sound(key, events, using, place, until, ids, records, by_hand):
+    """The last checks on one holding whose records were each readable."""
+    try:
+        action = inputs.compose(key, events, date.fromisoformat(place["marked"]), date.fromisoformat(until))
+    except ValueError as exc:
+        return [str(exc)]
+    reasons = [] if by_hand else agrees(key, action, using, ids)
+    for r in using:                                              # New shares can have a split or payout of their own before the open.
+        if (symbol := r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])) and (
+                later := [x for x in records if x["symbol"] == symbol and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
+            reasons.append(f"{describe(later[0])}: the new shares had an event of their own before the open")
+    if action["into"] is None and not action.get("spun") and not Fraction(place["mark"], 2) <= action["cash"] <= 2*place["mark"]:
+        reasons.append(f"the takeover pays {action['cash']/1e6:,.2f} for a share last priced {place['mark']/1e6:,.2f}. Check it")
+    return reasons
+
+
+def require(result):
+    """Stop before any price is requested if a holding is withheld. The rule that one unexplained holding stops the month is unchanged."""
+    if held := result["withheld"]:
+        raise ValueError(f"{len(held)} holdings withheld, records are not enough · "+" · ".join(f"{k}: {'; '.join(why)}" for k, why in sorted(held.items())[:5]))
+    return result["events"], result["renamed"]
+
+
+def reconcile(before, after, records, today, renamed=None):
+    """Compare a statement with what the records say it should be. Shares and cash are judged separately, so neither can hide the other.
+
+    before, after  {"shares": {symbol: whole or fractional number as text}, "cash": USD as text}, with nothing bought or sold between them
+    records        the records used, from `collect`. `today` is the day of the second statement
+    renamed        {old symbol: new symbol}
+    Returns [(item, expected, stated, state)], where state is OK, FRACTION, DUE LATER or DIFFERENT.
+    """
+    shares, cash, later, unclear, payouts, renamed = Counter(), Fraction(before["cash"]), Fraction(0), False, 0, renamed or {}
+    for symbol, n in before["shares"].items():
+        left, others, paid = entitled([r for r in records if r["symbol"] in (symbol, renamed.get(symbol))])
+        shares.update({renamed.get(symbol, symbol): left*Fraction(n)})
+        shares.update({s: x*Fraction(n) for s, x in others.items()})
+        for payable, each, _ in paid:
+            payouts += 1
+            if payable is None:
+                unclear = True
+            if payable is not None and payable <= str(today):
+                cash += each*Fraction(n)
+            else:
+                later += each*Fraction(n)
+    rows = []
+    for symbol in sorted({s for s, n in shares.items() if n} | set(after["shares"])):
+        want, got = Fraction(shares.get(symbol, 0)), Fraction(after["shares"].get(symbol, "0"))
+        rows.append((symbol, want, got, "OK" if want == got else "FRACTION" if want.denominator > 1 and got == want.numerator//want.denominator else "DIFFERENT"))
+    got, slack = Fraction(after["cash"]), Fraction(payouts, 200)  # Each payout is rounded to a cent.
+    rows.append(("cash", cash, got, "OK" if abs(got-cash) <= slack and not unclear else "DIFFERENT"))
+    if later:
+        rows.append(("cash not paid yet" if not unclear else "cash without a payment date", later, Fraction(0), "DUE LATER" if not unclear else "DIFFERENT"))
+    return rows
+
+
+def terminal(result):
+    print("\nCorporate actions · INVENTED RECORDS · nothing requested or saved\n")
+    aligned([("Holding", "Record", "What happens to it")]+[(key, what, status) for key, _, what, status in result["lines"]])
+    for key, why in sorted(result["withheld"].items()):
+        print(f"\nWITHHELD · {key}\n  "+"\n  ".join(why))
+
+
+def example():
+    """One invented holding for each case a person will meet."""
+    from paper_fakes import Notices
+    feed = Notices()
+    feed.add("cash_dividend", "AAA", "2027-01-15", rate=0.25, payable_date="2027-01-29", process_date="2027-01-29")
+    feed.add("forward_split", "AAA", "2027-01-20", old_rate=1, new_rate=2)
+    feed.add("stock_dividend", "BBB", "2027-01-12", rate=1.05)
+    feed.add("stock_dividend", "BBB", "2027-01-12", rate=1.05, process_date="2027-01-13")
+    feed.add("name_change", "CCC", "2027-01-19", new_symbol="CCX")
+    feed.add("cash_merger", "DDD", "2027-01-21", rate=31.5, currency="USD")
+    feed.add("cash_dividend", "EEE", "2027-02-10", rate=0.4)
+    places = {f"CIK-{i}": dict(symbols=[s, s], since="2027-01-04", marked="2027-01-04", mark=30_000_000) for i, s in enumerate(("AAA", "BBB", "CCC", "DDD", "EEE"), 1)}
+    at = v1.datetime(2027, 2, 1, 17, tzinfo=NY)
+    first, last = span([date(2027, 1, 4)], at.date())
+    capture = read(feed, [s for p in places.values() for s in p["symbols"]], first, last, lambda: at)
+    return collect(capture, places, date(2027, 2, 1), {p["symbols"][0]: k for k, p in places.items()})
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--demo", action="store_true", required=True, help="Show each case with invented records. Offline")
+    parser.parse_args(argv)
+    terminal(example())
+    print(f"\nReal source · {'open' if ACTIVE and inputs.ACTIVE else 'LOCKED'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
