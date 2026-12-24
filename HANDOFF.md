@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). `feature/wide-history` was at `3e8d1d0` before this update. 1,332 tests pass there, none skipped. What is still missing for paper trading is in [one list](#what-paper-trading-still-needs). It is switched off.
+**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). `feature/wide-history` is at `88c56b5` with 1,332 tests, none skipped. The test for HTTP 101 makes it 1,333. What is still missing for paper trading is in [one list](#what-paper-trading-still-needs). It is switched off.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -28,7 +28,7 @@ There are 1,332 test runs and 1,331 different tests, because `test_handoff_arith
 - [ ] **T43 · Persistence assessment** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · `f51994e` · a design only, not run. **Your calls before it runs:** is 3.5% the right mark for false alarms at exactly zero, against the 7% that the registered 93% would allow? And must the whole range of the *benefit* over
   the unfiltered strategy be above zero too? I assumed yes to both. Try to find a lasting condition that the cases leave out.
 - [ ] **T44 · Broker plan** · [#73](https://github.com/RawiriJ21/AEGIS/pull/73) · `c3ece67` · a proposal only. Try to get two open orders under one intention, a link to a trade that came before its recommendation, or a permission that is neither expected nor refused.
-- [ ] **T45 · One missing test** · Your patch refuses an HTTP 101 whatever follows it. Without that rule, a 503 after it would be the provider's, and no test noticed (U53). Rawiri approved the test on 24 December. It comes as its own pull request, right after these records.
+- [ ] **T45 · Test for HTTP 101** · branch `test/http-101`. One test, no engine change. An HTTP 101 followed by a whole 503 must stay unclear, and so must one followed by 429, 401 or good prices. Try to break the rule in `feeds.py` without this test noticing.
 
 ### Earlier list
 
@@ -127,7 +127,7 @@ Written on 24 December 2026 NZ. **Nothing here starts it.** The code is ready fo
 
 ### Waiting for Rawiri
 
-1. **Paper rules, draft 4.** Stage D is merged, so all of it can be read on `feature/wide-history`. The test for HTTP 101 comes as its own small pull request.
+1. **Paper rules, draft 4.** Stage D is merged, so all of it can be read on `feature/wide-history`. The test for HTTP 101 waits as its own small pull request.
    [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) are proposals for later. [#73](https://github.com/RawiriJ21/AEGIS/pull/73) asks you: whether you agree with Thena's order (Alpaca practice, IBKR reports, a separate CMC model), whether CMC is meant for CFDs, whether statement files are enough at first, and your limits.
    Merging did not approve draft 4. Thena has checked #45, #46, #54, #61 and #66.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
@@ -238,6 +238,16 @@ Do not paste market data or long terminal output.
   error. That was corrected before the first merge.
 - **Records** The T40 to T42 entry and Thena's note of 23 December moved to the [archive](docs/archive/2026-12.md).
 - **Next** The test for HTTP 101 (T45). Then the approvals and sources in [one list](#what-paper-trading-still-needs). Thena has T43 and T44.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-24 NZ · T45, the test for HTTP 101 · Claude Code · Ready for review
+
+- **#71** merged as `88c56b5` at 11.27 am, tree `5e86f46`, 1,332 tests, none skipped. Four documents changed.
+- **Changed** One test in `test_paper_tries.py`. The engine is untouched. It sends an HTTP 101 and then a 503, a hint and a 503, a 429, a 401 or good prices through the real reader. Each must be unclear. A month with only that try cannot be excused, while a 503 alone still can.
+- **Planted faults** Three: the rule removed, moved to HTTP 102, or bypassed. All caught, each in six ways. With the first two, the older test still passed. That was the gap.
+- **Failed and corrected** The first copies for the planted faults were incomplete, so the tests failed to load and looked "caught". They were repeated on complete copies, with an unchanged one that had to pass.
+- **Checks** 1,333 of 1,333, none skipped. `rehearsal.py` agrees at every step, paper rehearsal 18 of 18, recovery 11 of 11, and Thena's scripts as before.
+- **Next** Rawiri decides on the merge. Thena checks T45.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

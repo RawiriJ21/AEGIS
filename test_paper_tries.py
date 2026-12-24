@@ -640,6 +640,24 @@ class Refused(Answers):
         self.assertEqual(self.closed(self.local, self.raw(hint+busy)), rules.WITHHELD)
         self.assertIn("503", rules.report(self.j.history())["attempts"][-1]["error"])
 
+    def test_a_change_of_protocol_is_unclear_whatever_follows_it(self):
+        """Thena's T45. AEGIS never asks to change protocol, so nothing after an HTTP 101 answers its request."""
+        switch = b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: other\r\n\r\n"
+        busy = b"HTTP/1.1 503 Busy\r\nContent-Length: 4\r\n\r\nbusy"
+        self.assertEqual(pi.blame("FeedError: HTTP 503"), rules.PROVIDER)      # On its own, a whole 503 is the provider's.
+        for name, after in {"503": busy, "a hint, then 503": b"HTTP/1.1 103 Early Hints\r\n\r\n"+busy, "429": b"HTTP/1.1 429 Slow\r\nContent-Length: 0\r\n\r\n",
+                            "401": b"HTTP/1.1 401 Unauthorized\r\n\r\n", "good prices": b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"}.items():
+            with self.subTest(name):
+                with self.assertRaises(feeds.FeedError) as caught:
+                    self.raw(switch+after)()
+                said = pi.told(caught.exception)
+                self.assertEqual(pi.blame(said), rules.UNCLEAR)
+                self.assertNotRegex(said, "503|429|401")
+        with self.subTest("the month"):
+            self.assertEqual(self.closed(self.raw(busy)), rules.WITHHELD)
+            self.assertIn("does not show that the provider failed", self.closed(self.raw(switch+busy)))
+            self.assertEqual(rules.report(self.j.history())["attempts"][-1]["cause"], rules.UNCLEAR)
+
     def test_a_declared_end_is_checked_before_an_answer_is_evidence(self):
         """Thena's T38. The status and headers must be whole, and so must the body if the answer says where it ends."""
         ok, busy, slow = b"HTTP/1.1 200 OK\r\n", b"HTTP/1.1 503 Busy\r\n", b"HTTP/1.1 429 Slow\r\n"
