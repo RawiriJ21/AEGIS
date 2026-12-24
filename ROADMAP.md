@@ -12,7 +12,7 @@ workflow working before investing in a dashboard.
 
 **Start here if this is your only file.** Read the handoff and working agreement
 above. Fetch GitHub, check what has changed and pick a ready item. The last
-verified base for this work was `feature/wide-history` at `3e8d1d0`. Check the
+verified base for this work was `feature/wide-history` at `56d5d81`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
 
@@ -20,8 +20,8 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Paper trading, approvals and sources | Everything still needed is in [one list](HANDOFF.md#what-paper-trading-still-needs), with who decides and by when. The first date is 31 December | Each row is done, then a separate change switches it on |
-| Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged. Left over: the test for HTTP 101 (T45) | 1,332 tests pass, none skipped |
+| **Now** | Paper trading, approvals and sources | Everything still needed is in the [readiness checklist](PAPER_READINESS.md), with sources, permissions, missing code and a recommendation for each. The first date is 31 December | Its final check is complete, then a separate change switches it on |
+| Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged, and so is the test for HTTP 101 ([#74](https://github.com/RawiriJ21/AEGIS/pull/74)) | 1,333 tests pass, none skipped |
 | Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | Designs for later | Thena reviews the persistence assessment in [#72](https://github.com/RawiriJ21/AEGIS/pull/72) (T43) and the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |

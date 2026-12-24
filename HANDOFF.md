@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). `feature/wide-history` is at `88c56b5` with 1,332 tests, none skipped. The test for HTTP 101 makes it 1,333. What is still missing for paper trading is in [one list](#what-paper-trading-still-needs). It is switched off.
+**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). So is the test for HTTP 101, [#74](https://github.com/RawiriJ21/AEGIS/pull/74). `feature/wide-history` is at `56d5d81` with 1,333 tests, none skipped. What is still missing for paper trading is in the [readiness checklist](PAPER_READINESS.md). It is switched off.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -15,7 +15,7 @@
 | Merged in stage C | #26, #27, #28, #29, #33, #43, #44, #48, #49, #50, #51, #52, #53, #56, #58, #60, #62, #65 |
 | Proposals, not merged | [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) |
 | Merged in stage D | #21, #35, #36, #37, #38, #39, #40, #41, #42, #45, #46, #47, #54, #55, #57, #59, #61, #66, #70 |
-| Merged after it | #69, the rule for loss filters. #71 brought these records |
+| Merged after it | #69, the rule for loss filters. #71 brought these records. #74, the test for HTTP 101 |
 
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
 `main` is more than 250 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
@@ -28,7 +28,10 @@ There are 1,332 test runs and 1,331 different tests, because `test_handoff_arith
 - [ ] **T43 · Persistence assessment** · [#72](https://github.com/RawiriJ21/AEGIS/pull/72) · `f51994e` · a design only, not run. **Your calls before it runs:** is 3.5% the right mark for false alarms at exactly zero, against the 7% that the registered 93% would allow? And must the whole range of the *benefit* over
   the unfiltered strategy be above zero too? I assumed yes to both. Try to find a lasting condition that the cases leave out.
 - [ ] **T44 · Broker plan** · [#73](https://github.com/RawiriJ21/AEGIS/pull/73) · `c3ece67` · a proposal only. Try to get two open orders under one intention, a link to a trade that came before its recommendation, or a permission that is neither expected nor refused.
-- [ ] **T45 · Test for HTTP 101** · branch `test/http-101`. One test, no engine change. An HTTP 101 followed by a whole 503 must stay unclear, and so must one followed by 429, 401 or good prices. Try to break the rule in `feeds.py` without this test noticing.
+- [ ] **T45 · Test for HTTP 101** · [#74](https://github.com/RawiriJ21/AEGIS/pull/74), merged as `56d5d81`. One test, no engine change. An HTTP 101 followed by a whole 503 must stay unclear, and so must one followed by 429, 401 or good prices. Try to break the rule in `feeds.py` without this test noticing.
+- [ ] **T46 · HTTP 103, then 101, then 503** · Thena's case, asked for by Rawiri on 24 December. **Recorded, test not written yet.** Expected: unclear, with no trace of the 503 in the saved reason, and a month with only that try cannot be excused. The merged code already does this. I tried it once by hand on `56d5d81`.
+  The next test should add this sequence to `test_a_change_of_protocol_is_unclear_whatever_follows_it`, and fail if the rule for 101 applies only to the first reply.
+- [ ] **T47 · Readiness checklist** · [PAPER_READINESS.md](PAPER_READINESS.md). **Your call:** may a bar dated on a day without a session be set aside visibly, instead of refusing the whole answer (item 15)? Is one hour after the close too early for a volume that still grows until 8 pm New York time? Try to find a missing step.
 
 ### Earlier list
 
@@ -99,35 +102,16 @@ evidence notices, coverage report or draft sizing yet. Each has its own tests.
 
 ## What paper trading still needs
 
-Written on 24 December 2026 NZ. **Nothing here starts it.** The code is ready for invented data. The gaps are approvals, sources and one check with real data.
+**The full list is the [readiness checklist](PAPER_READINESS.md)**, written on 24 December 2026 NZ. It replaces the table that stood here. Nothing in it starts paper trading.
 
-**First decision:** between 1 January 2027 at 11.00 am and 5 January at 3.30 am, New Zealand time. If anything marked "first decision" is open by then, it moves to 30 January at 11.00 am. Nothing is rushed or filled in later.
-
-| # | Needed | Who | By |
-| ---: | --- | --- | --- |
-| 1 | ~~Merge stage D~~ | **Done, 24 December 2026** | |
-| 2 | **Approve the paper rules, draft 4.** Then the rule ID becomes final and the file is frozen | Rawiri, then a small change | First decision |
-| 3 | **Approve 2026 daily prices for ranking only.** The provider's terms for this use must be checked. April 2026 stays closed | Rawiri | 31 December |
-| 4 | **Company IDs.** We have them for 4 common stocks. The SEC's ticker and company ID list should supply many more | Rawiri approves the list, and can download it in a browser | First decision |
-| 5 | **Company types from 2026.** The SEC file for July to September would be 92 days old, and 100 is the limit. New listings from 2026 need research by hand | Rawiri approves, for types only | First decision |
-| 6 | **Dividends, mergers, halts and splits**, with dates and evidence. No source is chosen | Rawiri and Thena choose | Halts for the first decision, because an unexplained missing day can stop the ranking. The rest by early February |
-| 7 | **A place outside this Mac for receipts.** Without one, the time of a decision cannot be proven | Rawiri chooses | First decision |
-| 8 | **A first real backup** to an encrypted drive, and a practised restore | Rawiri | First decision |
-| 9 | **A check of the whole path with real 2026 inputs**, after 3 to 5. The run for 31 December 2025 cannot pass the strict check | Claude Code and Rawiri | First decision |
-| 10 | **Switch it on.** A separate reviewed change to `ACTIVE`, after all of the above | Rawiri approves | First decision |
-
-**Also needed, but later or not blocking**
-
-- The 29 January decision needs a newer SEC type file. It may not be out in time, and no source for the bridge to 125 days is chosen.
-- Marsh changes its legal name on 1 January, and may change symbol on 4 January.
-- The broker's fee page, to check the assumed 5 bp a side.
-- Daily prices, Treasury bill returns and exchange rates for the reports.
-
-**My view:** January 1 to 5 is possible only if 2 to 5 are approved within days. Items 4, 5 and 6 are the most likely to slip. 30 January is safer, and then it also needs the newer type file. Missing the first date costs nothing except a month.
+- **Not ready.** Missing are Rawiri's decisions, a command for a real decision with a reader for corporate actions, and one check with real 2026 inputs.
+- **Recommended first decision:** 30 January to 2 February NZ. Use 1 to 5 January only for the check with real inputs.
+- **First date:** 31 December, for the approval of 2026 daily prices for ranking.
+- **New on 24 December:** US exchanges now trade overnight, which can affect dates and volume. The SEC's type file for July to September 2026 is out. Marsh keeps its ticker.
 
 ### Waiting for Rawiri
 
-1. **Paper rules, draft 4.** Stage D is merged, so all of it can be read on `feature/wide-history`. The test for HTTP 101 waits as its own small pull request.
+1. **Paper rules, draft 4.** Stage D is merged, so all of it can be read on `feature/wide-history`.
    [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) are proposals for later. [#73](https://github.com/RawiriJ21/AEGIS/pull/73) asks you: whether you agree with Thena's order (Alpaca practice, IBKR reports, a separate CMC model), whether CMC is meant for CFDs, whether statement files are enough at first, and your limits.
    Merging did not approve draft 4. Thena has checked #45, #46, #54, #61 and #66.
 2. Approve 2026 daily prices as ranking inputs only. Needed by 31 December. April 2026 stays closed.
@@ -247,7 +231,19 @@ Do not paste market data or long terminal output.
 - **Planted faults** Three: the rule removed, moved to HTTP 102, or bypassed. All caught, each in six ways. With the first two, the older test still passed. That was the gap.
 - **Failed and corrected** The first copies for the planted faults were incomplete, so the tests failed to load and looked "caught". They were repeated on complete copies, with an unchanged one that had to pass.
 - **Checks** 1,333 of 1,333, none skipped. `rehearsal.py` agrees at every step, paper rehearsal 18 of 18, recovery 11 of 11, and Thena's scripts as before.
-- **Next** Rawiri decides on the merge. Thena checks T45.
+- **Merged** as `56d5d81` on 24 December, 9.13 pm. See the next entry. Thena checks T45.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-24 NZ · #74 merged, readiness checklist · Claude Code · Ready for review
+
+- **Approved by Rawiri**, 24 December: merge #74 at `aa661c7` with a merge commit, record Thena's case of HTTP 103, 101 and 503, and prepare one readiness checklist. Paper trading stays off, protected data closed, `main` untouched.
+- **#74** merged as `56d5d81`, tree `e06faf6`, the same files as the reviewed head. 1,333 of 1,333 tests pass, none skipped. `rehearsal.py` agrees at every step, paper rehearsal 18 of 18, recovery 11 of 11. All branches are kept.
+- **T46** recorded, not written. The merged code already gives the expected answer.
+- **[PAPER_READINESS.md](PAPER_READINESS.md)** replaces the table under "What paper trading still needs". Branch `docs/paper-readiness`. Documents only.
+- **Found on the way** No command takes a real decision. One bar dated on a Sunday, tried with invented data, makes the reader refuse everything. The rest is U55 to U60 in [CONSOLIDATION.md](CONSOLIDATION.md).
+- **Corrected** We had written that Marsh may change its ticker. It does not. Our statement that the code was ready for invented data was true, but it hid that a real run has no command.
+- **Sources** Public documentation only. No data files, prices, halt records or account pages. One Alpaca help page refused automated reading and was left alone.
+- **Next** Rawiri: permissions 1 to 5 in the checklist, the first by 31 December. Claude Code: items 13 to 15 with invented data, once approved. Thena: T43 to T45 and T47.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

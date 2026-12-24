@@ -1,6 +1,6 @@
 # Consolidation, 24 December 2026 NZ
 
-**Stages A to D are merged, and so is the rule for loss filters.** All code is now together on `feature/wide-history`, at `3e8d1d0` before this update. Rawiri did stage A on 23 December, 5.30 to 5.33 pm NZ, then approved [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and stage B the same evening, and stage C around midnight.
+**Stages A to D are merged, and so is the rule for loss filters.** All code is now together on `feature/wide-history`, at `56d5d81`. Rawiri did stage A on 23 December, 5.30 to 5.33 pm NZ, then approved [#68](https://github.com/RawiriJ21/AEGIS/pull/68) and stage B the same evening, and stage C around midnight.
 Stage D followed on 24 December, 10.51 to 11.09 am, after Thena checked it herself. **Nothing was activated.** `main` did not move.
 
 Thena has checked the corrections five times on 23 December. Those from her review through #56 are in [#61](https://github.com/RawiriJ21/AEGIS/pull/61) (paper) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62) (ledger). Later ones are in [#65](https://github.com/RawiriJ21/AEGIS/pull/65) (ledger), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) (paper),
@@ -10,7 +10,7 @@ Thena has checked the corrections five times on 23 December. Those from her revi
 
 | # | Question | Suggested | If nothing is decided |
 | ---: | --- | --- | --- |
-| 1 | Merge the test for HTTP 101 (T45)? It changes no engine code | Yes, once its own checks pass | The rule works, but nobody would notice if it broke |
+| 1 | ~~Merge the test for HTTP 101 (T45)?~~ | **Merged** as `56d5d81` in [#74](https://github.com/RawiriJ21/AEGIS/pull/74), 24 December | None |
 | 2 | Evidence for a type may be up to 125 days old, with dated proof that nothing changed | Yes, once a source for that proof exists | The 100-day limit stands in practice, because no source is chosen |
 | 3 | Moves of -40% and +70% need an explanation, also for the total terms of a merger, takeover or spin-off | Yes, Thena recommends it. The two are about equal as growth, 0.60 and 1.70 | They stay a draft |
 | 4 | A smaller split-like move is pointed out but still counts | Yes. Real falls of 20 to 33% are far more common than those splits | It stays a draft |
@@ -149,13 +149,13 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | ID | Finding | Needs |
 | --- | --- | --- |
 | U01 | No source of company IDs is approved. IDs exist for 4 common stocks | Rawiri's approval of the SEC list |
-| U02 | No SEC type file from 2026 is approved | Rawiri's approval, for types only |
+| U02 | No SEC type file from 2026 is approved. The one for July to September 2026 is out | Rawiri's approval, for types only |
 | U03 | The SEC gives no release schedule for the type file. One measured release took 27 days. January, April, July and October month-ends need the new file within about 30 days | A continuity source, or an accepted risk of missing a month |
 | U04 | No source for the continuity records in #61, nor for the separate listing record #66 needs. Two snapshots cannot show a change that was reversed in between | One source that reports changes, and a different one for current listings |
 | U05 | No dated source for dividends, mergers and halts | A choice, and a check of its terms |
 | U06 | No agreed place for receipts, so the time of a decision cannot be proven | Rawiri chooses a pull request |
 | U07 | 2026 prices as ranking inputs are not approved, and Alpaca's terms for this use are unchecked | Rawiri, by 31 December for a January start |
-| U08 | Marsh changes its legal name on 1 January 2027 and may change symbol on 4 January | A check that week |
+| U08 | **Corrected.** Marsh keeps its ticker MRSH. Only its legal name changes, on 1 January 2027. The SEC and Nasdaq may use different names for a while, and then AEGIS cannot match it | A dated note, ready before the first decision |
 | U09 | No real backup exists | Rawiri's encrypted drive |
 
 **Known limits in the code**
@@ -199,8 +199,14 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U50 | A correction that changes only the evidence text also asks for a new confirmation | One extra question, never a missing one |
 | U51 | A complete HTTP 503 that declares no body still counts as the provider's, as before. Its body cannot be checked, because nothing says there is one | Thena kept this rule in T38 |
 | U52 | A refusal of our key (HTTP 401) whose headers are cut off is unclear, not ours. An earlier provider failure can then still excuse the month | **Decided by Thena, 24 December:** an incomplete refusal is unclear, a complete one is ours. This is how it works now |
-| U53 | An HTTP 101 is unclear whatever follows it. The code does this, but no test notices if the rule is removed | **Test written** (T45). It fails in six ways without the rule. Its own pull request waits for a merge |
+| U53 | An HTTP 101 is unclear whatever follows it. The code does this, but no test notices if the rule is removed | **Resolved.** The test (T45) is merged. It fails in six ways without the rule. Thena's further case, HTTP 103 then 101 then 503, already comes out as unclear. Its own test is T46 |
 | U54 | An improvement that is not there looks real in 35.5% of generated tests when conditions last a year, even with 20 blocks | No range is called validated before the persistence assessment in #72 |
+| U55 | No command takes a real decision or records real opening prices. The code runs only from tests and the rehearsal | Must be built, see the [checklist](PAPER_READINESS.md#3-what-must-be-built) |
+| U56 | US exchanges trade overnight since 6 December 2026, also on Sunday evenings. One bar dated on a day without a session makes AEGIS refuse the whole answer | A ranking could be impossible. Not known whether the provider sends such bars |
+| U57 | A day's volume keeps growing until 8 pm New York time. Our window opens at 5 pm | Decide at least four hours after the window opens |
+| U58 | The provider once listed one payout under two IDs. As a reference, each ID would look like a payout of its own | Its ID alone must not count as proof that two payouts are different |
+| U59 | `readiness.py` cannot say READY before the first decision, because an empty journal counts as unknown | Correct it with the final switch |
+| U60 | No source gives sectors. All would show as "Not checked", with a warning about 100% in one sector | Reports only |
 
 **Evidence and review**
 
