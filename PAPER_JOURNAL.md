@@ -8,12 +8,43 @@ Private, on Rawiri's Mac, append only. **Not switched on.** It stores decisions 
 .venv/bin/python -B paper_journal.py --verify
 ```
 
+## The monthly steps
+
+`paper_run.py` does one step at a time. Every step that asks for real data or writes to the real journal is locked, and the real journal itself also
+refuses to save while `paper_inputs.ACTIVE` is false. `--demo` runs two whole invented months.
+
+| Step | What it does | Lock |
+| --- | --- | --- |
+| `--status` | What is saved and what is due. Reads only | None |
+| `--check 2026-12-31` | Builds that month's stock list and asks for its planned prices. Says how many stocks are complete and what is missing | `paper_run.CHECK`, for one month at a time |
+| `--start 2027-01-29` | Chooses the first month | `paper_inputs.ACTIVE` |
+| `--decide` | Builds the stock list, asks for the planned prices and freezes the ranking | `paper_inputs.ACTIVE` |
+| `--record` | Reads corporate actions, then opening prices, then rebalances | That one, and `corporate_actions.ACTIVE` |
+| `--miss`, `--review` | Logs a missed month, or a review of a holding without a price | `paper_inputs.ACTIVE` |
+
+**A check cannot become a decision.** It is given no journal and never compares scores. Its provider refuses anything outside that month's plan, and
+the journal refuses that provider. The result holds counts and problems, never picks, scores, prices or returns.
+
+**Two limits apply to a check and to a decision, and the first one counts.** The stock list must be made inside the decision window. The type file
+may be no more than 100 days old that day. For 31 December the window closes on Tuesday 5 January, 3.30 am NZ. The file for July to September only becomes too old
+at the end of 8 January in New York. So the limit is **5 January**. The command works out both and shows the first.
+
+**The day's volume must be final.** Nothing is asked before 1 am New York time on the next day, which is 7 pm NZ from November to March.
+
+**The first month is chosen once**, before anything else is saved and before that month's window closes. Months before it are "not started". They are
+never counted as missed. After that, every month that is left out is a miss, as before. Without a choice the test begins with December, as before.
+
+**An empty journal is not the same as a missing one.** A note beside the folder, `paper-journal-v1.json`, holds the number of records and the latest
+receipt. If the journal is gone, shorter or replaced, everything stops and no new one is made. Leftover files and the last backup are looked at too. If the
+note and every trace are deleted together, only a backup or a receipt kept elsewhere can show it.
+
 ## What each record keeps
 
 | Record | Inputs | Audit trail |
 | --- | --- | --- |
 | Decision | Every row the ranking used | The full stock list with its source, capture time and evidence, halts, requests made, refused symbols and rejected bars |
-| Opening prices | Opening prices and corporate actions | Raw, split and fully adjusted prices, dated events with evidence, changed past prices, requests, refusals and rejected bars |
+| First month | None | The chosen month and the months that were not started |
+| Opening prices | Opening prices and corporate actions | Raw, split and fully adjusted prices, dated events with evidence, the corporate action records they came from, changed past prices, requests, refusals and rejected bars |
 | Failed try at opening prices | None | The exact error, every request that was sent, when, and whether the provider, the prices or our own side failed, or that it is unclear. The month stays open |
 | Missed month | None | The reason, whether a decision existed, how many tries failed and whether it was a choice |
 

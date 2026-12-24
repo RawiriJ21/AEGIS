@@ -301,7 +301,12 @@ class Checking(Case):
                 self.j.verify()
             self.j.path.write_bytes(original)
         self.damage("DELETE FROM events WHERE seq=2")
-        self.assertEqual(self.j.verify(first)["records"], 1)   # A shorter journal looks fine without the later receipt.
+        with self.assertRaisesRegex(pj.Missing, "shorter than before"):
+            self.j.verify(first)
+        note = self.j.marker.read_bytes()
+        self.j.marker.unlink()
+        self.assertEqual(self.j.verify(first)["records"], 1)   # Without that note and the later receipt, a shorter journal looks fine.
+        self.j.marker.write_bytes(note)
         self.j.path.write_bytes(original)
         last = self.j.verify()["receipt"]
         self.damage("DELETE FROM events WHERE seq=2")

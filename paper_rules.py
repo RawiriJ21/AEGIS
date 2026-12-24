@@ -156,7 +156,12 @@ def _state(history):
     """Check the order of events. Return the next month due, any open decision and the last rebalance."""
     months, plan, last = _months(), None, None
     due = 0
-    for event in history:
+    for n, event in enumerate(history):
+        if event["kind"] == "start":                         # Where this test begins. Only ever the first record.
+            if n or event["rule"] != RULE or date.fromisoformat(event["day"]) not in months:
+                raise ValueError("The starting month is wrong, or was not recorded first")
+            due = months.index(date.fromisoformat(event["day"]))
+            continue
         if event["kind"] in ("review", "attempt"):  # Facts about a month. They never complete one.
             continue
         if due == len(months):
@@ -179,6 +184,25 @@ def _due(history, day):
     if day != due:
         raise ValueError(f"The next month to record is {due}")
     return v1.schedule(day), plan, last
+
+
+def begin(history, day, now):
+    """Choose the first month of the test, once, before anything else is recorded. Without it the test begins with FIRST.
+
+    Months before it were never part of the test. They are listed as not started, and never counted as missed. It is refused once that
+    month's open has passed, so nobody can choose a month after seeing how it began.
+    """
+    months = _months()
+    if history:
+        raise ValueError("The paper journal has already begun. Its first month cannot change")
+    if day not in months:
+        raise ValueError(f"Expected the last session of a month, from {FIRST} on")
+    w = v1.schedule(day)
+    if v1.protected(w):
+        raise ValueError("That month needs a protected April 2026 price. It can only be a planned miss, so the test cannot begin with it")
+    if v1.check_time(now) >= w["opening"]:
+        raise ValueError("Too late. That month's decision window has closed")
+    return dict(rule=RULE, kind="start", day=str(day), not_started=[str(m) for m in months[:months.index(day)]], logged=now.isoformat())
 
 
 def overdue(history, day):
@@ -507,6 +531,8 @@ def report(history):
     doc = dict(schema="aegis.paper-report.v2", rule=RULE, next=str(due), awaiting_open=plan is not None, rebalances=len(done),
                missed=[{k: e[k] for k in ("day", "reason", "planned", "discretionary", "decided", "attempts")} for e in missed], warnings=[], books={},
                attempts=[dict({k: e[k] for k in ("day", "error", "cause", "requests", "started")}, technical=technical(e["error"])) for e in history if e["kind"] == "attempt"])
+    if history and history[0]["kind"] == "start":
+        doc["started"] = history[0]["day"]
     doc["discretionary"] = sum(e["discretionary"] for e in missed)
     if doc["discretionary"]:
         doc["warnings"].append(f"{doc['discretionary']} discretionary misses. Results after them depend partly on a choice")
