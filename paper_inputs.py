@@ -17,7 +17,7 @@ from aegis import NY, NZ
 import feeds
 import forward_paper as v1
 import paper_rules as rules
-from sessions import DAYS, DAY_SET, close
+from sessions import DAYS, DAY_SET, close, no_session
 import stock_list
 from study_output import aligned
 
@@ -106,6 +106,7 @@ class Reader:
         self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
         self.fault = None  # Why the last request failed, in the words of `paper_rules.CAUSES`.
         self.idle = set()  # (symbol, session) the provider reports with no trading at all.
+        self.outside, self._dated = [], set()  # Sound bars dated on a day without a regular session. Kept apart and never used.
 
     def fetch(self, request, symbols):
         """{symbol: {session: (open, close, volume)}} in USD millionths. Missing stays missing."""
@@ -199,8 +200,10 @@ class Reader:
         local = stamp.astimezone(NY)
         day = local.date()
         rows = found.setdefault(symbol, {})
-        if (local.hour, local.minute, local.second) != (0, 0, 0) or not request.first <= day <= request.last or day not in DAY_SET or day in rows:
+        if (local.hour, local.minute, local.second) != (0, 0, 0) or not request.first <= day <= request.last or day in rows:
             raise ValueError
+        if day not in DAY_SET:
+            return self._aside(request, symbol, day, bar)
         try:
             opening, high, low, last, volume = (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
             # Adjusted volume is never used, and a split can leave it with a fraction.
@@ -223,10 +226,37 @@ class Reader:
             return
         rows[day] = (*values, int(volume))
 
+    def _aside(self, request, symbol, day, bar):
+        """Keep a sound bar dated on a weekend or holiday apart. Its prices and volume are never used, and never moved to another day.
+
+        Evening trading can explain such a bar. `expected` says whether it does. Anything damaged, repeated or outside the request still
+        makes the whole answer unusable, as before.
+        """
+        key, (opening, high, low, last, volume) = (request, symbol, day), (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
+        if key in self._dated or not (0 < low <= opening <= high and low <= last <= high) or volume <= 0 or request.adjustment == "raw" and volume != int(volume):
+            raise ValueError
+        self._dated.add(key)
+        name, expected = no_session(day)
+        self.outside.append(dict(symbol=symbol, date=str(day), day=name, expected=expected, adjustment=request.adjustment, bar={k: str(bar[k])[:40] for k in ("o", "h", "l", "c", "v")}))
 
     def facts(self):
-        """What was asked for, refused or thrown away. Saved with the record it led to."""
-        return dict(asked=self.asked, refused=sorted(self.refused), rejected=self.rejected)
+        """What was asked for, refused, thrown away or set aside. Saved with the record it led to."""
+        return dict(asked=self.asked, refused=sorted(self.refused), rejected=self.rejected, outside=self.outside)
+
+
+def set_aside(outside):
+    """[(date, day, expected, bars, symbols)] for the bars kept apart, oldest first. One line for each date."""
+    found = {}
+    for b in outside:
+        found.setdefault((b["date"], b["day"], b["expected"]), []).append(b["symbol"])
+    return [(*k, len(names), len(set(names))) for k, names in sorted(found.items())]
+
+
+def outside_lines(outside):
+    """The bars kept apart, in plain words. Empty when there are none."""
+    return [f"Set aside, not used · {day} is a {name} without a regular session · {bars:,} bars for {symbols:,} stocks · "
+            + ("evening trading explains it" if expected else "NOT EXPLAINED by evening trading. Ask the provider")
+            for day, name, expected, bars, symbols in set_aside(outside)]
 
 
 class Alpaca:

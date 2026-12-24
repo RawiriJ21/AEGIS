@@ -32,12 +32,34 @@ DAYS = tuple(d for d in (FIRST + timedelta(days=n) for n in range((LAST - FIRST)
 DAY_SET = frozenset(DAYS)
 # Policy buffer, not a promise of vendor finality.
 BUFFER = timedelta(hours=1)
+# Nasdaq, NYSE Arca and others trade from 9 pm to 4 am New York time since this evening. A session starts only on the evening before a
+# regular one. Source: UTP SIP Extended Trading Hours FAQ 1.2, August 2026, questions 7, 8, 11 and 12.
+OVERNIGHT = date(2026, 12, 6)
 
 
 def close(day):
     if day not in DAY_SET:
         raise ValueError("No supported regular session on this date")
     return datetime.combine(day, time(13 if day in SHORT else 16), NY).astimezone(timezone.utc)
+
+
+def volume_final(day):
+    """The earliest time a regular session's volume is treated as finished. A policy with room to spare, not a promise by the provider.
+
+    Trading after the close counts as volume until 8 pm New York time. The evening session from 9 pm belongs to the next trading day, but
+    the provider dates each trade by the New York calendar day, so it adds to this day's bar until midnight. One more hour is for late
+    reports and the provider's own delay. Early closes and changes to daylight saving time do not move it.
+    """
+    close(day)  # Refuses a day without a session.
+    return datetime.combine(day+timedelta(days=1), time(0), NY).astimezone(timezone.utc)+BUFFER
+
+
+def no_session(day):
+    """Why the calendar has no regular session on this day, and whether an evening session could explain trades dated on it."""
+    if day in DAY_SET or not FIRST <= day <= LAST:
+        raise ValueError("Expected a day without a regular session, inside the calendar")
+    name = "Saturday" if day.weekday() == 5 else "Sunday" if day.weekday() == 6 else "holiday"
+    return name, day >= OVERNIGHT and day+timedelta(days=1) in DAY_SET
 
 
 def expected(now):

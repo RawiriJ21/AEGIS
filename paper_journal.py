@@ -16,7 +16,7 @@ from aegis import NZ
 import forward_paper as v1
 import paper_inputs as inputs
 import paper_rules as rules
-from sessions import DAYS
+from sessions import DAYS, no_session, volume_final
 import snapshots
 
 FOLDER = "paper-journal-v1"
@@ -352,6 +352,11 @@ def check_audit(past, event, data, audit):
         same = same and all((s, d) in shown for s, found in bars.items() for d, bar in found.items() if bar == [0, 0])
         same = same and not any(bars[s] for s in audit["refused"])
         same = same and all(bars[b["symbol"]].get(b["session"], [0, 0]) == [0, 0] for b in audit["rejected"] if b["adjustment"] == "raw")
+        # Bars dated on a day without a session were kept apart. None may hide a regular session, or have found its way into the inputs.
+        same = same and all((b["day"], b["expected"]) == no_session(datetime.fromisoformat(b["date"]).date()) and b["date"] not in bars.get(b["symbol"], {})
+                            for b in audit.get("outside", ()))
+        if "volume_final" in audit and (audit["volume_final"] != volume_final(day).isoformat() or datetime.fromisoformat(audit["started"]) < volume_final(day)):
+            raise ValueError("The ranking was made before the day's volume was final")
     else:
         opening = v1.schedule(day)["opening"].date()
         days, opens = inputs.mark_days(past), data["opens"]
@@ -368,14 +373,19 @@ def check_audit(past, event, data, audit):
         raise ValueError(f"The audit trail for the {event['kind']} of {day} does not lead to its saved inputs")
 
 
-def take_decision(journal, day, stock_list, send, halts=None):
-    """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider."""
+def take_decision(journal, day, stock_list, send, halts=None, *, settled=False):
+    """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider.
+
+    With `settled` nothing is asked before the day's volume is final, see `sessions.volume_final`. The real provider always waits for that.
+    """
     journal.recover()
     w, started = v1.schedule(day), journal.clock()
-    listings = inputs.roster(stock_list, day, started)
+    listings, final = inputs.roster(stock_list, day, started), volume_final(day) if settled or isinstance(send, inputs.Alpaca) else None
+    if final and started < final:
+        raise ValueError(f"Too early. The day's volume can still grow until {final.astimezone(NZ):%d %b %Y %H:%M} NZ. No request was made")
     reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock, w["opening"])
     rows, finished = inputs.ranking_rows(day, listings, reader, halts=halts), journal.clock()
-    audit = dict(reader.facts(), roster=stock_list, halts=halts or {}, started=started.isoformat(), finished=finished.isoformat())
+    audit = dict(reader.facts(), roster=stock_list, halts=halts or {}, started=started.isoformat(), finished=finished.isoformat(), **({"volume_final": final.isoformat()} if final else {}))
     return journal.decide(day, rows, source=stock_list["source"], captured=finished, audit=audit), reader.rejected
 
 
@@ -576,6 +586,9 @@ def main(argv=None):
             if not history:
                 raise ValueError("No paper decisions yet")
             rules.terminal(history)
+            if latest := next((r["digest"] for r in reversed(journal.records()) if r["event"]["kind"] == "decision" and r["audit"]), None):
+                for line in inputs.outside_lines(journal.audit(latest).get("outside", ())):
+                    print(line)
     except (ValueError, OSError, sqlite3.Error) as exc:
         print(f"Paper journal stopped · {exc}", file=sys.stderr)
         return 1
