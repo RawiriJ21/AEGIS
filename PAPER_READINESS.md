@@ -1,28 +1,27 @@
 # Paper trading readiness checklist
 
-**24 December 2026 NZ · by Claude Code · not yet reviewed by Thena.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
+**24 December 2026 NZ, evening · by Claude Code · Thena reviewed the first version in [#75](https://github.com/RawiriJ21/AEGIS/pull/75). This update is not reviewed yet.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
 
 ## Answer: not ready yet
 
-The rules, the journal and the rehearsals work with invented data: 1,333 tests pass, the paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
+The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,428 tests pass, none skipped. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
 
-1. **Decisions from Rawiri**, on the rules, the data and where receipts are kept.
-2. **Some code.** AEGIS can rehearse a decision, but no command takes a real one. See [what must be built](#3-what-must-be-built).
-3. **One check with real 2026 inputs.** It has never been done, because those prices are not approved.
+1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79).
+2. **Decisions from Rawiri**, on the rules, the data and where receipts are kept.
+3. **One check with real 2026 inputs.** It has never been done, because those prices are not approved. The command for it exists and is locked.
 
-**Recommended start: the 29 January decision, 30 January to 2 February NZ.** Use 1 to 5 January only for the check with real inputs. It is not a decision and does not count. Rushing the first decision would mean new code, new data and a real deadline in the same few days.
-Waiting costs one month. If the SEC's next type file is late (item 7), start with the 26 February decision instead.
+**There is no fixed start date.** Rawiri decided on 24 December to finish first. The test can begin with any month-end after everything below is done. The command records that first month, and earlier months are "not started", not missed. The table shows the next windows.
 
 | Decision for | Decide between (NZ) | Record opening prices between (NZ) | Type evidence |
 | --- | --- | --- | --- |
-| 31 December | Fri 1 Jan 11.00 am to Tue 5 Jan 3.30 am | Tue 5 Jan 11.00 am to Tue 12 Jan 11.00 am | The July to September file is 92 to 96 days old. The limit is 100 |
-| **29 January, recommended** | Sat 30 Jan 11.00 am to Tue 2 Feb 3.30 am | Tue 2 Feb 11.00 am to Tue 9 Feb 11.00 am | That file is too old alone (121 days). Needs the October to December file |
-| 26 February | Sat 27 Feb 11.00 am to Tue 2 Mar 3.30 am | Tue 2 Mar 11.00 am to Tue 9 Mar 11.00 am | The October to December file should be out |
+| 31 December | Fri 1 Jan 7 pm to Tue 5 Jan 3.30 am | Tue 5 Jan 11.00 am to Tue 12 Jan 11.00 am | The July to September file is 92 to 96 days old. The limit is 100 |
+| 29 January | Sat 30 Jan 7 pm to Tue 2 Feb 3.30 am | Tue 2 Feb 11.00 am to Tue 9 Feb 11.00 am | That file is too old alone (121 days). Needs the October to December file |
+| 26 February | Sat 27 Feb 7 pm to Tue 2 Mar 3.30 am | Tue 2 Mar 11.00 am to Tue 9 Mar 11.00 am | The October to December file should be out |
 
 ## 1. Permissions, all from Rawiri
 
 - [ ] **1 · The paper rules, draft 4.** Recommended: approve. Thena has checked it. The rule ID then becomes final and the file is frozen.
-- [ ] **2 · 2026 daily prices, for ranking and recording only.** Recommended: approve by **31 December**, so the check can run from 1 January. A ranking may ask for only three things: raw close and volume for 60 sessions, and one adjusted close on each of two days.
+- [ ] **2 · 2026 daily prices, for ranking and recording only.** Recommended: approve once the new code is reviewed. A ranking may ask for only three things: raw close and volume for 60 sessions, and one adjusted close on each of two days.
   For the check: 7 October to 31 December 2026, 30 December 2025 and 1 December 2026. For the 29 January decision: 3 November 2026 to 29 January 2027, 28 January 2026 and 29 December 2026.
   Recording also needs opening prices on the rebalance day, and on the day each holding was last priced. April 2026 is refused in the code.
 - [ ] **3 · The SEC files** for company types and company IDs, and halt notices looked up by hand (items 7, 8 and 10). The type files also hold 2026 volumes, which are not used. Recommended: approve. Rawiri downloads the files in a browser, so no contact address is sent.
@@ -32,7 +31,7 @@ Waiting costs one month. If the SEC's next type file is late (item 7), start wit
 
 **Text Rawiri can copy, change or shorten.** It covers 1 to 5 and leaves the switch off:
 
-> I approve paper rules draft 4, and 2026 daily prices from Alpaca for the monthly ranking and for recording opening prices only. April 2026 stays closed. I approve the SEC's type files for July to September and October to December 2026, and its company list, for types and IDs only. Halt notices may be looked up by hand on the exchanges' public pages. I approve Alpaca's corporate actions for held shares and their successors only. Receipts go to one private GitHub issue, and I post them myself. The first decision is for 29 January 2027.
+> I approve paper rules draft 4, and 2026 daily prices from Alpaca for the monthly ranking and for recording opening prices only. April 2026 stays closed. I approve the SEC's type files for July to September and October to December 2026, and its company list, for types and IDs only. Halt notices may be looked up by hand on the exchanges' public pages. I approve Alpaca's corporate actions for held shares and their successors only. Receipts go to one private GitHub issue, and I post them myself. The first decision is for the first month-end after everything is ready.
 > A check with real inputs may run before that, and does not count. Paper trading stays switched off until I approve that separately.
 
 ## 2. Data sources
@@ -52,16 +51,18 @@ Waiting costs one month. If the SEC's next type file is late (item 7), start wit
 
 ## 3. What must be built
 
-All of this can be built and tested with invented data, without any approval of real data. None of it is built.
+Built with invented data and waiting for Thena. A box is ticked when she has reviewed it and it is merged.
 
-- [ ] **13 · A command for a real decision and a real recording.** Today the code runs only from tests and the rehearsal. The command must build the dated stock list from the files in items 7 and 8, keep a copy, show every unresolved share, ask for the keys at the hidden prompt, and refuse while `ACTIVE` is false.
-  The check with real inputs comes before the switch, so it needs a narrow opening of its own, as the dry run has for past dates: only the planned requests of one month, only after permission 2 is recorded, and with no way to save a decision.
-- [ ] **14 · A reader for corporate actions.** The current one knows splits only. **An Alpaca ID must not count as proof that two payouts are different.** Its [forum](https://forum.alpaca.markets/t/duplicates-in-stock-dividend-corporate-actions/18004) shows one stock dividend listed twice under two IDs. Those were removed, but it shows the risk.
-- [ ] **15 · Bars dated on a day without a session.** US exchanges have traded overnight since 6 December 2026, starting on Sunday evenings [8]. Alpaca dates each trade by the New York calendar day [5]. **If it sends one bar dated on a Sunday, AEGIS throws away the whole answer and no ranking is possible.** I confirmed this with an invented bar. We do not know whether Alpaca sends such bars.
-  Suggested: set such a bar aside visibly, never add its volume to another day, and never use it as a price. Thena should agree first.
-- [ ] **16 · The final switch**, as its own small change: final rule ID, first date, settled items removed from `readiness.py`, and `ACTIVE`. `readiness.py` cannot say READY before the first decision, because an empty journal counts as "unknown". Correct that, or a green light will never come.
+- [ ] **13 · Commands for a real decision and recording.** **Built in [#78](https://github.com/RawiriJ21/AEGIS/pull/78)**, `paper_run.py`. It builds the dated stock list from the files in items 7 and 8, shows what is unresolved, asks for the keys at the hidden prompt and refuses while locked.
+  The journal keeps every row of the list and the checksum of each file. It does not keep the files, so keep those yourself.
+  - The check with real inputs is a separate mode with its own lock, open for one named month at a time. It has no way to save, rank or measure anything.
+  - The first month is chosen once. A missing or shortened journal stops everything, while a true first time is accepted.
+  - The SEC type reader refused every 2026 date, so the real file could not have been read. Corrected, for this command only. April stays refused.
+- [ ] **14 · A reader for corporate actions.** **Built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77)**, `corporate_actions.py`, with a lock of its own. Two records of the same change within ten sessions are withheld, whatever their IDs. Shares and cash are each calculated twice. Unclear evidence withholds the holding, and one withheld holding still stops the month.
+- [ ] **15 · Bars dated on a day without a session.** **Built in [#76](https://github.com/RawiriJ21/AEGIS/pull/76).** They are set aside and shown. Their price is never used and their volume never moves to another day. Whether Alpaca sends such bars is still not known.
+- [ ] **16 · The final switch**, as its own small change: final rule ID, first date, settled items removed from `readiness.py`, and `ACTIVE`. An empty first journal now counts as ready, and a missing one as blocked ([#78](https://github.com/RawiriJ21/AEGIS/pull/78)). The other items are still fixed as open in `readiness.py` and must be settled in this change, or a green light will never come.
 
-**Overnight trading, the rest.** Trades outside 9.30 am to 4 pm do not set the opening or closing price, but they do count as volume [5, 8]. So the prices we use keep their meaning. Volume keeps growing until 8 pm New York time, three hours after our window opens. **Decide at least four hours after the window opens**, so the list of the 500 can be repeated.
+**Overnight trading, the rest.** Trades outside 9.30 am to 4 pm do not set the opening or closing price, but they do count as volume [5, 8]. So the prices we use keep their meaning. Alpaca dates trades by the calendar day, so a day's volume can grow until midnight in New York. **A decision and a check now wait until 1 am there, 7 pm NZ from November to March** ([#76](https://github.com/RawiriJ21/AEGIS/pull/76)), so the list of the 500 can be repeated. One hour for late data is a judgement.
 Volume since 6 December also includes night trading, which early reports put at about 1% [9]. That is unlikely to change the 500 much. It has not been measured.
 
 ## 4. Operations
@@ -93,10 +94,10 @@ Volume since 6 December also includes night trading, which early reports put at 
 
 | When (NZ, for the 29 January decision) | What | Evidence |
 | --- | --- | --- |
-| By Thu 28 Jan | Newest SEC files saved, backup made, `readiness.py` read | Dates and times of both files |
-| Sat 30 Jan from **3 pm** | Stock list, prices, check of blocked shares, decision | The journal record |
+| By Thu 28 Jan | Newest SEC files saved, backup made, `readiness.py` read, first month recorded with `--start` | Dates and times of both files |
+| Sat 30 Jan from **7 pm** | `--decide`: stock list, prices, check of blocked shares, decision | The journal record |
 | Straight after, before Tue 2 Feb 3.30 am | `--verify`, post the receipt, backup | Receipt with GitHub's own time |
-| Tue 2 Feb from 11 am, by Tue 9 Feb 11 am | Dated events, opening prices, recording | The second record and receipt |
+| Tue 2 Feb from 11 am, by Tue 9 Feb 11 am | `--record`: corporate actions, opening prices, rebalance | The second record and receipt |
 | Then | `--report`, notes on anything odd, handoff entry | No change to the rules because of results |
 
 If a deadline passes, log the month as missed. The [rules](PAPER_RULES.md#when-something-goes-wrong) say what to do for halts, failed requests and missing prices.
@@ -106,7 +107,7 @@ If a deadline passes, log the month as missed. The [rules](PAPER_RULES.md#when-s
 All must be true. A good result in a rehearsal replaces none of them.
 
 - [ ] Permissions 1 to 5 are given and recorded in the handoff, with their dates and limits.
-- [ ] Items 13 to 15 are built, tested, reviewed by Thena and merged.
+- [ ] Items 13 to 15 are reviewed by Thena and merged. They are built and tested.
 - [ ] The full suite passes with no skips. Both rehearsals and the recovery drill pass on that exact version.
 - [ ] A **check with real inputs** reached a complete ranking of 500 with nothing unresolved, and saved no decision. No returns were looked at.
 - [ ] Every request in that check was in the approved plan, and none touched April 2026.
@@ -116,14 +117,20 @@ All must be true. A good result in a rehearsal replaces none of them.
 
 ## Order of work
 
-| When | Rawiri | Claude Code | Thena |
-| --- | --- | --- | --- |
-| By 31 December | Permissions 1 to 5, both SEC files, folder update, backup | Items 13 to 15 with invented data, if approved | Reviews this list and the suggestion in item 15 |
-| 1 to 5 January | Runs the check with real inputs, if the code is reviewed by then | Corrects what the check finds | Reviews items 13 to 15 |
-| By 28 January | The new SEC file, a second backup | Item 16 as a draft | Reviews item 16 |
-| 30 January | Final check, approves the switch, first decision | Helps with blocked shares | Keeps the second copy of the receipt |
+| Step | Rawiri | Claude Code | Thena |
+| ---: | --- | --- | --- |
+| 1 | Folder update and first backup, any time | Corrects what the review finds | Reviews [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78) and [#79](https://github.com/RawiriJ21/AEGIS/pull/79), in that order |
+| 2 | Approves the merges, then permissions 1 to 5 | Merges in order, with every check after each step | Confirms the merged version |
+| 3 | Saves both SEC files and runs the check with real inputs | Opens the lock for that one month, corrects what the check finds | Reads the result |
+| 4 | Restores a backup, tests a receipt | Item 16 as a draft | Reviews item 16 |
+| 5 | Approves the switch, chooses the first month | Helps with blocked shares | Keeps the second copy of the receipt |
 
-**The check has its own deadline.** After 8 January the July to September type file is more than 100 days old, and too many types would be unknown. If the check misses that date, it must wait for the next file, expected around 27 January. That leaves only a few days before the first decision.
+**The two dates for a check on December inputs, 5 or 8 January.** Thena found that this list and the code disagreed. Both limits are real, and the earlier one counts:
+
+- **Tuesday 5 January, 3.30 am NZ.** The decision window closes, and a stock list made later is refused.
+- **Saturday 9 January, 6 pm NZ**, the end of 8 January in New York. After that the July to September type file is more than 100 days old.
+
+So a check on December inputs must be finished by **5 January, 3.30 am NZ**. The earlier version of this page said 8 January, which was wrong. The command now works out both limits and shows the first. If it is missed, the check waits for the next month-end and the newer type file.
 
 ## Sources, read on 24 December 2026 NZ
 

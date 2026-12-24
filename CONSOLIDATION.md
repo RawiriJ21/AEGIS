@@ -152,7 +152,7 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U02 | No SEC type file from 2026 is approved. The one for July to September 2026 is out | Rawiri's approval, for types only |
 | U03 | The SEC gives no release schedule for the type file. One measured release took 27 days. January, April, July and October month-ends need the new file within about 30 days | A continuity source, or an accepted risk of missing a month |
 | U04 | No source for the continuity records in #61, nor for the separate listing record #66 needs. Two snapshots cannot show a change that was reversed in between | One source that reports changes, and a different one for current listings |
-| U05 | No dated source for dividends, mergers and halts | A choice, and a check of its terms |
+| U05 | No approved source for dividends, mergers and halts. The reader for Alpaca's records is built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77) and locked | Rawiri's approval. Halts are still looked up by hand |
 | U06 | No agreed place for receipts, so the time of a decision cannot be proven | Rawiri chooses a pull request |
 | U07 | 2026 prices as ranking inputs are not approved, and Alpaca's terms for this use are unchecked | Rawiri, by 31 December for a January start |
 | U08 | **Corrected.** Marsh keeps its ticker MRSH. Only its legal name changes, on 1 January 2027. The SEC and Nasdaq may use different names for a while, and then AEGIS cannot match it | A dated note, ready before the first decision |
@@ -178,7 +178,7 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U29 | **Resolved in #65.** Cash takeovers use the same limits | None |
 | U30 | **Mostly resolved in #66.** Any error that is not a known failure of the service counts as ours. A connection that ends without a complete answer is unclear | The exact error is kept. Read it before trusting the reason |
 | U31 | One real outage early in the window is enough, even if nobody tries again | The number of tries and their times are kept |
-| U32 | In the paper test, a dividend the new company pays after a merger, but before the rebalance, cannot be entered for the old holding | The adjusted-price check has nothing to compare for a merged share. Needs a design |
+| U32 | In the paper test, a dividend the new company pays after a merger, but before the rebalance, cannot be entered for the old holding | [#77](https://github.com/RawiriJ21/AEGIS/pull/77) now notices it and withholds the holding. Carrying it still needs a design |
 | U33 | An unplugged backup drive shows as unknown. File sizes are checked, not contents | `backup.py verify` reads the contents |
 | U34 | Someone who can run the code could build a perfect copy of a failed try without sending a request | Only a record held by the provider could show it |
 | U35 | The note of a try that crashed could be removed before the next record is saved | After that, the next record would show it |
@@ -199,14 +199,18 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U50 | A correction that changes only the evidence text also asks for a new confirmation | One extra question, never a missing one |
 | U51 | A complete HTTP 503 that declares no body still counts as the provider's, as before. Its body cannot be checked, because nothing says there is one | Thena kept this rule in T38 |
 | U52 | A refusal of our key (HTTP 401) whose headers are cut off is unclear, not ours. An earlier provider failure can then still excuse the month | **Decided by Thena, 24 December:** an incomplete refusal is unclear, a complete one is ours. This is how it works now |
-| U53 | An HTTP 101 is unclear whatever follows it. The code does this, but no test notices if the rule is removed | **Resolved.** The test (T45) is merged. It fails in six ways without the rule. Thena's further case, HTTP 103 then 101 then 503, already comes out as unclear. Its own test is T46 |
+| U53 | An HTTP 101 is unclear whatever follows it. The code does this, but no test noticed if the rule was removed | **Resolved** by T45. Thena's further case, HTTP 103 then 101 then 503, is tested in [#79](https://github.com/RawiriJ21/AEGIS/pull/79) (T46) |
 | U54 | An improvement that is not there looks real in 35.5% of generated tests when conditions last a year, even with 20 blocks | No range is called validated before the persistence assessment in #72 |
-| U55 | No command takes a real decision or records real opening prices. The code runs only from tests and the rehearsal | Must be built, see the [checklist](PAPER_READINESS.md#3-what-must-be-built) |
-| U56 | US exchanges trade overnight since 6 December 2026, also on Sunday evenings. One bar dated on a day without a session makes AEGIS refuse the whole answer | A ranking could be impossible. Not known whether the provider sends such bars |
-| U57 | A day's volume keeps growing until 8 pm New York time. Our window opens at 5 pm | Decide at least four hours after the window opens |
-| U58 | The provider once listed one payout under two IDs. As a reference, each ID would look like a payout of its own | Its ID alone must not count as proof that two payouts are different |
-| U59 | `readiness.py` cannot say READY before the first decision, because an empty journal counts as unknown | Correct it with the final switch |
+| U55 | No command took a real decision or recorded real opening prices | **Built** in [#78](https://github.com/RawiriJ21/AEGIS/pull/78), locked. Awaiting review |
+| U56 | One bar dated on a day without a session made AEGIS refuse the whole answer | **Built** in [#76](https://github.com/RawiriJ21/AEGIS/pull/76): set aside and shown. Not known whether the provider sends such bars |
+| U57 | A day's volume can grow until midnight in New York | **Built** in [#76](https://github.com/RawiriJ21/AEGIS/pull/76): a real decision waits until 1 am there. The one hour for late data is a judgement |
+| U58 | The provider once listed one payout under two IDs | **Built** in [#77](https://github.com/RawiriJ21/AEGIS/pull/77): both are withheld until a person settles them |
+| U59 | `readiness.py` could not say READY before the first decision, because an empty journal counted as unknown | **Built** in [#78](https://github.com/RawiriJ21/AEGIS/pull/78) for the journal. Its other items are settled with the final switch |
 | U60 | No source gives sectors. All would show as "Not checked", with a warning about 100% in one sector | Reports only |
+| U61 | The SEC type reader refused every 2026 date, so a real decision could not have used the file it needs | **Corrected** in [#78](https://github.com/RawiriJ21/AEGIS/pull/78), for the monthly command only. April stays refused |
+| U62 | Alpaca searches corporate actions by the day it processes them, which can be weeks after the ex-date. Its documents do not say whether an end date after today is accepted | The first approved request shows it. If refused, the adjusted-price check stops the month |
+| U63 | One holding with unclear corporate actions stops the whole month. That is the present rule | Carrying only that holding at its last price would be a rule change, so it is a proposal for Rawiri and Thena |
+| U64 | If the journal, its note, leftover files and the backup are all gone, a new journal cannot be told from a first one | Only a receipt kept outside this Mac shows it (item 17) |
 
 **Evidence and review**
 
