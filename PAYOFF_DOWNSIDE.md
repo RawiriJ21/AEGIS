@@ -34,6 +34,18 @@ Abstentions, capacity and no entry are counted outside the taken sample.
 Use M3 to examine skipped trades. The ledger cannot reveal a missing
 candidate never submitted by its caller.
 
+## Added in the independent review
+
+- `per_fill` gives every fill one vote. Ten losers on one date and eleven
+  single winners show +14 bp by date and −60 bp by fill. Read both. If their
+  signs differ, `sign_depends_on_weight` is true and neither may be quoted alone.
+- Pass the frozen candidate IDs as `roster`. A trade that is missing is then
+  refused. Without it the report says `not checked`.
+- Every part carries `overall`, the status of the whole ledger. A complete
+  long side beside an unresolved short side is not a result.
+- `repeated` counts entries of one security on one date. `standard_costs`
+  is false when other costs than the standard ones were used.
+
 ## Independent check for Claude
 
 Ten dates gain 40 bp gross, one loses 120 bp and one loses 150 bp. At a
