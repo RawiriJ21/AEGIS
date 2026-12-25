@@ -391,7 +391,9 @@ class Later(Case):
                 self.assertEqual("CIK-2" in got["withheld"], bool(held))     # The share it moved to is not settled either.
                 now = next(r for r in self.capture(self.next, booked=self.first["booked"])["records"] if r["id"] == self.row["id"])
                 note = dict(id=now["id"], of=ca.stamp(now), finding=ca.LEAVE, evidence="The company says the first record was right")
-                self.assertEqual(self.collect(held={**self.next, **held}, until=date(2027, 3, 1), booked=self.first["booked"], settled=[note])["withheld"], {})
+                judge = lambda note: self.collect(held={**self.next, **held}, until=date(2027, 3, 1), booked=self.first["booked"], settled=[note])["withheld"]
+                self.assertEqual(judge(note), {})
+                self.assertIn("CIK-1", judge(dict(note, of=ca.stamp(self.first["booked"][now["id"]]["record"]))))    # A note about the old terms does not settle the new ones.
 
     def test_two_equal_payouts_and_one_is_withdrawn(self):
         """The one that stays must not hide the one that is gone."""
@@ -402,11 +404,12 @@ class Later(Case):
         self.assertEqual(self.then()["withheld"], {})
         self.feed.drop(two)
         self.withheld("withdrawn after it was counted", **self.later())
-        again = self.add("cash_dividend", "AAA", "2027-01-15", rate=1)
+        self.add("cash_dividend", "AAA", "2027-01-15", rate=1)
         self.assertEqual(self.then()["withheld"], {})                       # One gone, one back: the same payout under a new ID.
         self.feed.drop(one)
         self.withheld("withdrawn after it was counted", **self.later())       # Two gone and one back is still one short.
-        self.assertIsNotNone(again)
+        self.add("cash_dividend", "AAA", "2027-01-15", rate=1)               # Two gone and two back is complete again.
+        self.assertEqual((self.then()["withheld"], len(self.capture()["records"])), ({}, 2))
 
     def test_a_record_replaced_by_a_person_is_remembered(self):
         """Without that, the record would look late in the next month, and a later change would go unseen."""
