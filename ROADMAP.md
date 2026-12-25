@@ -83,6 +83,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
     normal and doubled costs. Trade means are +6.50 and −3.50 bp. Test
     empty, all-flat, all-win, all-loss, mirrored and unknown cases. Verify
     output against a second calculation and leave existing reports intact.
+- [ ] **M1 downside** · [Generated distribution and omission checks](PAYOFF_DOWNSIDE.md) built for independent review. Verify the mean, fractional tail and exclusions. No strategy promotion.
 - [x] **M2 · Uncertainty.** Built in [#27](https://github.com/RawiriJ21/AEGIS/pull/27). Reviewed at `24ddecf`. Apply the guards in [#28](https://github.com/RawiriJ21/AEGIS/pull/28) before integration. Fix the calendar anchor and block length in
   advance. Start with 20 scheduled sessions and specify longer blocks for
   longer holds. Preserve the date-weighted estimate when block occupancy
