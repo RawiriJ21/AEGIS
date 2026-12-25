@@ -35,11 +35,16 @@ assumption applied to the full spread on each leg. No extra filter fee,
 commissions or market impact are modelled. If these differ, this comparison
 is insufficient.
 
+**Two weights.** `delta` gives every date the same weight. `per_slot` gives every fill the same weight. A loss avoided on a thin day can outweigh
+several winners missed on a busy one, so the two can have opposite signs. `sign_depends_on_weight` then says so, and neither may be quoted alone.
+
 ## Evidence required
 
 Use the full frozen roster for one experiment and rule. A ledger alone
-cannot detect a candidate omitted before ingestion. The report refuses
-mixed stages and rules. Missing or unknown outcomes and capacity exclusions
+cannot detect a candidate omitted before ingestion. Pass `roster`, the candidate IDs
+frozen before any outcome, and a missing or extra one is refused. Without it the report says `not checked`.
+`repeated` counts candidates that share an instrument and session with another, and `standard_costs` is false if other costs were given.
+The report refuses mixed stages and rules. Missing or unknown outcomes and capacity exclusions
 suppress the affected paired estimate. Missing shadow results never count
 as a win. A known no-entry is distinct from a lost opportunity. There is no
 estimate without an executable skip. The overall status takes precedence
