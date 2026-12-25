@@ -93,3 +93,44 @@ class Downside(unittest.TestCase):
         self.assertAlmostEqual(d["worst_tenth"], (-159.925 - .2*129.94)/1.2, places=5)
         self.assertLess(d["without_one_best"], 0)
         self.assertLess(cases["doubled"]["distribution"]["mean"], 0)
+
+
+class ReviewOfTheReport(unittest.TestCase):
+    """Added in the independent review. Each case once looked better than it was."""
+
+    def test_a_crowded_bad_date_cannot_hide_behind_its_single_vote(self):
+        # Ten fills lose 150 on one date. Eleven other dates gain 30 with one fill each.
+        s = stats(book([(A, -150)]*10 + [(d, 30) for d in DAYS[1:]]))
+        self.assertEqual((s["mean"], s["per_fill"]), (0, -90))
+        self.assertTrue(s["sign_depends_on_weight"])
+        self.assertEqual((s["fills"], s["largest_date_fills"], s["dates"]), (15, 10, 6))
+        better = stats(book([(A, -150)]*10 + [(d, 40) for d in DAYS[1:]]))
+        self.assertGreater(better["mean"], 0)
+        self.assertLess(better["per_fill"], 0)
+        self.assertTrue(better["sign_depends_on_weight"])
+        self.assertFalse(stats(book([(A, 10), (A, 20), (B, 5)]))["sign_depends_on_weight"])
+        self.assertFalse(stats(book([(A, -10), (A, -20), (B, -5)]))["sign_depends_on_weight"])
+
+    def test_a_complete_part_names_an_incomplete_whole(self):
+        ledger = book([(A, 300), (B, 200)])
+        ledger.decide(**facts(B, 9, "short"))
+        sections = pd.report(ledger, FREE)["sections"]
+        self.assertEqual((sections["long"]["status"], sections["long"]["overall"]), ("known fills", "incomplete"))
+        self.assertEqual((sections["all"]["status"], sections["short"]["status"]), ("incomplete", "incomplete"))
+        self.assertEqual({s["overall"] for s in pd.report(book([(A, 1)]), FREE)["sections"].values()}, {"known fills"})
+
+    def test_a_loser_left_out_is_noticed_with_the_frozen_roster(self):
+        full, part = book([(A, 100), (B, 50), (C, -900)]), book([(A, 100), (B, 50)])
+        roster = [r["id"] for r in full.rows()]
+        self.assertGreater(stats(part)["mean"], 0)
+        self.assertEqual(pd.report(part, FREE)["roster"], "not checked")
+        self.assertEqual(pd.report(full, FREE, roster)["roster"], "complete")
+        for ledger, ids in ((part, roster), (full, roster[:2]), (full, roster + roster[:1]), (full, [])):
+            with self.assertRaisesRegex(ValueError, "frozen candidates"):
+                pd.report(ledger, FREE, ids)
+
+    def test_repeats_and_other_costs_are_named(self):
+        ledger = book([(A, 100)])
+        self.assertEqual((pd.report(ledger, FREE)["repeated"], pd.report(ledger, FREE)["standard_costs"], pd.report(ledger)["standard_costs"]), (0, False, True))
+        ledger.resolve(ledger.decide(**facts(A, 0, decided=A+"T10:00:01-05:00")), **done())
+        self.assertEqual(pd.report(ledger, FREE)["repeated"], 2)

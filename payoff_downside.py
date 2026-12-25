@@ -1,6 +1,6 @@
 """Generated M1 payoffs. Date-weighted downside and sensitivity to individual securities."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from fractions import Fraction
 import json
 from statistics import median
@@ -54,7 +54,11 @@ def _distribution(trades):
     n = len(ordered)
     losses = [-x for x in ordered if x < 0]
     total = sum(ordered, ZERO)
-    return dict(dates=n, mean=total/n, median=median(ordered),
+    # The same fills with one vote each. One crowded bad date can pull the two means apart.
+    per_fill = sum((x for _, _, x in trades), ZERO)/len(trades)
+    return dict(dates=n, mean=total/n, median=median(ordered), fills=len(trades), per_fill=per_fill,
+                sign_depends_on_weight=(total > 0) - (total < 0) != (per_fill > 0) - (per_fill < 0),
+                largest_date_fills=max(Counter(day for day, _, _ in trades).values()),
                 positive=sum(x > 0 for x in ordered), flat=ordered.count(0), negative=len(losses),
                 mean_loss=sum(losses, ZERO)/len(losses) if losses else None,
                 worst=ordered[0], worst_dates=[d for d, v in means.items() if v == ordered[0]],
@@ -90,13 +94,19 @@ def _section(rows, costs):
     return result
 
 
-def report(ledger, costs=None):
-    """One generated strategy ledger. Membership and outcomes come from its recorded events."""
+def report(ledger, costs=None, roster=None):
+    """One generated strategy ledger. Membership and outcomes come from its recorded events.
+
+    `roster` holds the candidate IDs that were frozen before any outcome. A ledger that lacks one, or has another, is refused.
+    Without it a losing trade left out earlier cannot be noticed, and the report says so.
+    """
     costs = dict(payoffs.COSTS if costs is None else costs)
     payoffs.check_costs(costs)
     rows = ledger.rows()
     if not rows or len({(r["decision"]["experiment"], r["decision"]["rule"]) for r in rows}) != 1:
         raise ValueError("Use a single nonempty experiment and rule")
+    if roster is not None and (len(set(roster)) != len(roster) or {r["id"] for r in rows} != set(roster)):
+        raise ValueError("The ledger does not hold exactly the frozen candidates")
     groups = {k: [] for k in ("all", *SIDES)}
     regimes = {}
     for row in rows:
@@ -112,12 +122,18 @@ def report(ledger, costs=None):
         groups[d["side"]].append(row)
         groups.setdefault(d["side"] + "/" + label, []).append(row)
     first = rows[0]["decision"]
-    return payoffs.plain(dict(schema="aegis.payoff-downside.v1", stage="generated", costs=costs,
+    seen = Counter((r["decision"]["security_id"], r["decision"]["session"]) for r in rows)
+    sections = {k: _section(group, costs) for k, group in sorted(groups.items())}
+    for part in sections.values():
+        part["overall"] = sections["all"]["status"]  # So a complete part never hides an incomplete whole.
+    return payoffs.plain(dict(schema="aegis.payoff-downside.v1", stage="generated", costs=costs, standard_costs=costs == payoffs.COSTS,
+                              roster="complete" if roster is not None else "not checked",
+                              repeated=sum(n for n in seen.values() if n > 1),
                               experiment=first["experiment"], rule=first["rule"],
                               regime_definition=abstention.DEFINITION,
                               unit="net bp of entry value per scored decision date",
                               probability="No calibrated probability", promotion=False,
-                              sections={k: _section(group, costs) for k, group in sorted(groups.items())}))
+                              sections=sections))
 
 
 def demo():
@@ -153,4 +169,5 @@ if __name__ == "__main__":
             r = case["distribution"]
             print(f"{name:17}{r['mean']:+7.2f} {r['median']:+8.2f} {r['worst']:+8.2f}"
                   f" {r['worst_tenth']:+12.2f} {r['without_one_best']:+21.2f}")
+        print(f"With one vote per fill the baseline mean is {section['cases']['baseline']['distribution']['per_fill']:+.2f} bp.")
         print("Descriptive only. No calibrated probability. No portfolio return.")
