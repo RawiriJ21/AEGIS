@@ -110,6 +110,21 @@ class Apart(unittest.TestCase):
         with self.assertRaisesRegex(feeds.FeedError, "Invalid price response"):
             ask(None, pages=[[bar(SUN)], [bar(SUN)]])                         # Repeated on a second page.
 
+    def test_a_bar_must_start_at_midnight_exactly(self):
+        """Thena's T48. A fraction of a second was ignored, on a session and on a Sunday."""
+        for good in (MON, SUN):
+            for text in (".999", ".000001", ".000000001", ",5"):            # Python drops the third without a word.
+                with self.subTest(good=good, text=text), self.assertRaisesRegex(feeds.FeedError, "Invalid price response"):
+                    ask([bar(good.replace("00:00:00", "00:00:00"+text))])
+            got, reader = ask([bar(good.replace("00:00:00", "00:00:00.000"))])     # A fraction of zero is still midnight.
+            self.assertEqual(len(got)+len(reader.outside), 1)
+
+    def test_prices_must_come_as_a_list(self):
+        for damaged in (False, 0, "", {}, None):
+            with self.subTest(damaged=damaged), self.assertRaisesRegex(feeds.FeedError, "Invalid price response"):
+                ask(damaged, pages=[damaged])
+        self.assertEqual(ask([])[0], {})                                    # An empty list does mean no prices.
+
     def test_a_request_for_one_session_accepts_no_other_day(self):
         for day in ("2026-12-06", "2026-12-05", "2026-12-08"):
             with self.subTest(day), self.assertRaisesRegex(feeds.FeedError, "Invalid price response"):
