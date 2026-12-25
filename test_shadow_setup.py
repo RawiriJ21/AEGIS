@@ -1,6 +1,9 @@
 from dataclasses import replace
 import unittest
+from unittest.mock import patch
 
+import payoffs
+import shadow_setup
 from shadow_setup import Bar, Plan, freeze, replay, demo
 from trade_ledger import Ledger
 
@@ -87,6 +90,33 @@ class Setup(unittest.TestCase):
         ledger, _ = replay(batch, freeze(batch), [], recorded=NOW)
         self.assertFalse(ledger.shadows())
         self.assertEqual(ledger.rows()[0]["state"], "capacity")
+
+    def test_a_split_is_never_a_profit(self):
+        """Two shares at 50 are worth one at 100. A short had looked like a 20% win."""
+        short = replace(P, side="short", stop="110", target="80")
+        half = replace(C, opening="50", high="51", low="49", close="50")
+        self.assertEqual(run(short, B, half)[1], "gap target")           # What the bars alone say.
+        for p in (P, short):
+            settle = lambda *days: replay([p], freeze([p]), [B, half], recorded=NOW, actions=[("SIM", d) for d in days])
+            for days, doubt in ((("2025-03-11",), "payoff"), (("2025-03-10",), "participation")):
+                ledger, why = settle(*days)
+                self.assertEqual((ledger.rows()[0]["outcome"]["doubt"], *why.values()), (doubt, "corporate action"))
+        early = replay([P], freeze([P]), [replace(B, low="89")], recorded=NOW, actions=[("SIM", "2025-03-11")])
+        self.assertEqual(list(early[1].values()), ["stop"])                # It was closed the day before.
+        with self.assertRaisesRegex(ValueError, "unexpected instrument"):
+            replay([P], freeze([P]), [B], recorded=NOW, actions=[("SIM", "2025-03-12")])
+
+    def test_two_touches_leave_two_possible_exits(self):
+        for p, worst, best in ((P, -1000, 1000), (replace(P, side="short", stop="110", target="80"), -1000, 2000)):
+            out, _ = run(p, replace(B, high="112", low="79", carry="0"))
+            self.assertEqual((out["result"], out["doubt"]), ("unknown", "payoff"))
+            rows = [dict(decision=p.decision(), outcome=out)]
+            self.assertEqual(payoffs.bounds([], rows, 1, False, dict(spread_bps=0, slippage_bps=0)), dict(worst=worst, best=best))
+
+    def test_the_receipt_names_the_fill_model(self):
+        ref = freeze([P])
+        with patch.object(shadow_setup, "MODEL", "other.v2"), self.assertRaisesRegex(ValueError, "changed after freeze"):
+            replay([P], ref, [B, C], recorded=NOW)
 
     def test_hypothetical_kept_apart(self):
         d = demo()

@@ -140,3 +140,64 @@ class ExitAudit(unittest.TestCase):
         r = first(P, B, replace(C, opening="109", high="109.5", low="82"))
         self.assertEqual(r["favourable_r"], [.9, .95])
         self.assertEqual(r["giveback_r"], [1.9, 1.95])
+
+
+class ReviewOfTheControl(unittest.TestCase):
+    """Added in the independent review. A control must be as trustworthy as the trade it is compared with."""
+    LAST = replace(C, day="2025-03-12")
+
+    def three(self, p, *bars, **more):
+        p = replace(p, hold=3)
+        doc = ea.report([p], freeze([p]), bars, recorded="2025-03-12T20:00:00Z", **more)
+        return doc["rows"][0], doc["groups"]["taken"], doc
+
+    def test_a_split_after_the_exit_is_never_a_loss_avoided(self):
+        first_day, second = replace(B, high="111", close="110"), replace(C, opening="110", high="111", low="109", close="110")
+        halved = replace(self.LAST, opening="55", high="56", low="54", close="55")
+        for p, why in ((P, "target"), (SHORT, "stop")):
+            for actions, words in (([("SIM", halved.day)], "Corporate action"), (None, "at least 25%"), ([], "at least 25%")):
+                row, group, doc = self.three(p, first_day, second, halved, actions=actions)
+                self.assertEqual((row["exit_reason"], group["status"], group["missing_control"], group["cases"]), (why, "incomplete", 1, {}))
+                self.assertIn(words, row["control_doubt"])
+                self.assertIsNone(row["cases"]["baseline"]["paired"])
+                self.assertIsNotNone(row["cases"]["baseline"]["net"])      # The trade itself was over before the split.
+                self.assertEqual(doc["corporate_actions"], "not checked" if actions is None else "supplied")
+
+    def test_a_small_action_after_the_exit_counts_only_when_it_is_named(self):
+        bars = replace(B, high="111", close="110"), replace(C, opening="108", close="108"), replace(self.LAST, opening="108", close="107")
+        self.assertEqual(self.three(P, *bars, actions=[])[1]["status"], "paired")
+        self.assertEqual(self.three(P, *bars, actions=[("SIM", C.day)])[1]["status"], "incomplete")
+        with self.assertRaisesRegex(ValueError, "Corporate action"):
+            self.three(P, *bars, actions=[("OTHER", C.day)])
+
+    def test_a_split_during_the_trade_is_unknown_as_in_the_replay(self):
+        halved = replace(C, opening="52", high="53", low="51", close="52")
+        batch = [SHORT]
+        doc = ea.report(batch, freeze(batch), [B, halved], recorded=NOW, actions=[("SIM", C.day)])
+        self.assertEqual((doc["rows"][0]["status"], doc["rows"][0]["exit_reason"]), ("unknown", "corporate action"))
+        self.assertEqual(doc["groups"]["taken"]["status"], "incomplete")
+
+    def test_the_gap_limit_is_exact_and_ignores_days_before_the_exit(self):
+        start = replace(B, high="111", close="100")
+        for opening, status in (("75", "incomplete"), ("75.01", "paired"), ("125", "incomplete"), ("124.99", "paired")):
+            day = replace(C, opening=opening, high="130", low="70", close=opening)
+            self.assertEqual(self.three(P, start, day, replace(self.LAST, opening=opening, high="130", low="70", close=opening))[1]["status"], status)
+        fall = replace(C, opening="70", high="80", low="60", close="70")       # The stop itself gapped. That is the trade, not the control.
+        row, group, _ = self.three(P, B, fall, replace(self.LAST, opening="70", high="75", low="65", close="70"))
+        self.assertEqual((row["exit_reason"], group["status"]), ("gap stop", "paired"))
+
+    def test_a_hole_in_the_middle_of_the_control_is_missing(self):
+        row, group, _ = self.three(P, replace(B, high="111"), self.LAST)
+        self.assertEqual((row["missing_control_days"], group["status"], row["cases"]["baseline"]["paired"]), ([C.day], "incomplete", None))
+
+    def test_a_complete_side_names_an_incomplete_whole(self):
+        batch = [P, replace(SHORT, security_id="S")]
+        groups = ea.report(batch, freeze(batch), [B, C], recorded=NOW)["groups"]
+        self.assertEqual((groups["taken/long"]["status"], groups["taken/long"]["overall"], groups["taken"]["overall"]), ("paired", "incomplete", "incomplete"))
+
+    def test_time_in_the_market_is_shown_beside_the_difference(self):
+        batch = [P, replace(P, security_id="Z")]
+        bars = [replace(B, high="111"), C, replace(B, security_id="Z"), replace(C, security_id="Z")]
+        doc = ea.report(batch, freeze(batch), bars, recorded=NOW)
+        self.assertEqual([(r["sessions_held"], r["control_sessions"]) for r in doc["rows"]], [(1, 2), (2, 2)])
+        self.assertEqual((doc["groups"]["taken"]["sessions_held"], doc["groups"]["taken"]["control_sessions"]), (1.5, 2))
