@@ -1,0 +1,679 @@
+{
+ "seed": 20261228,
+ "trades": 60000,
+ "rows": [
+  {
+   "kind": "no skill",
+   "drift": -100,
+   "levels": "even",
+   "hold": 5,
+   "number": 0,
+   "matched": {
+    "mean": -0.3758374472907882,
+    "error": 0.6497647869397137
+   },
+   "to_the_end": {
+    "mean": 268.56333333333333,
+    "error": 1.2089252526444643
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 2.7415666666666665
+  },
+  {
+   "kind": "no skill",
+   "drift": -100,
+   "levels": "even",
+   "hold": 10,
+   "number": 1,
+   "matched": {
+    "mean": -1.278495730484397,
+    "error": 0.7178077023090201
+   },
+   "to_the_end": {
+    "mean": 756.2189999999999,
+    "error": 1.9284500571371357
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 2.9528666666666665
+  },
+  {
+   "kind": "no skill",
+   "drift": -100,
+   "levels": "1.5R",
+   "hold": 5,
+   "number": 2,
+   "matched": {
+    "mean": -3.3463531614415793,
+    "error": 0.6747710544897826
+   },
+   "to_the_end": {
+    "mean": 235.05400000000003,
+    "error": 1.1673688630896024
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 3.02685
+  },
+  {
+   "kind": "no skill",
+   "drift": -100,
+   "levels": "1.5R",
+   "hold": 10,
+   "number": 3,
+   "matched": {
+    "mean": -3.158115824152625,
+    "error": 0.8109284367124454
+   },
+   "to_the_end": {
+    "mean": 704.394,
+    "error": 1.949168481247552
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 3.4385
+  },
+  {
+   "kind": "no skill",
+   "drift": -100,
+   "levels": "tight stop",
+   "hold": 5,
+   "number": 4,
+   "matched": {
+    "mean": -0.17308711256298714,
+    "error": 0.5080517308089098
+   },
+   "to_the_end": {
+    "mean": 356.69733333333335,
+    "error": 1.3401679769895072
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 1.9103833333333333
+  },
+  {
+   "kind": "no skill",
+   "drift": -100,
+   "levels": "tight stop",
+   "hold": 10,
+   "number": 5,
+   "matched": {
+    "mean": 0.20753421445912992,
+    "error": 0.5423981189898188
+   },
+   "to_the_end": {
+    "mean": 839.8766666666667,
+    "error": 2.02354215611946
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 2.05765
+  },
+  {
+   "kind": "no skill",
+   "drift": -50,
+   "levels": "even",
+   "hold": 5,
+   "number": 6,
+   "matched": {
+    "mean": 0.09557890409284593,
+    "error": 0.6305381923849506
+   },
+   "to_the_end": {
+    "mean": 113.98333333333333,
+    "error": 1.029184356573114
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.1214
+  },
+  {
+   "kind": "no skill",
+   "drift": -50,
+   "levels": "even",
+   "hold": 10,
+   "number": 7,
+   "matched": {
+    "mean": -0.0023616171380633844,
+    "error": 0.7512430396577136
+   },
+   "to_the_end": {
+    "mean": 346.93533333333335,
+    "error": 1.774417249337976
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.5795
+  },
+  {
+   "kind": "no skill",
+   "drift": -50,
+   "levels": "1.5R",
+   "hold": 5,
+   "number": 8,
+   "matched": {
+    "mean": -1.0499118374195124,
+    "error": 0.6269133239349683
+   },
+   "to_the_end": {
+    "mean": 86.70733333333332,
+    "error": 0.916287664190754
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.5843666666666665
+  },
+  {
+   "kind": "no skill",
+   "drift": -50,
+   "levels": "1.5R",
+   "hold": 10,
+   "number": 9,
+   "matched": {
+    "mean": -1.5076232270537844,
+    "error": 0.8568917474407176
+   },
+   "to_the_end": {
+    "mean": 289.0933333333333,
+    "error": 1.6796810773124407
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 4.617533333333333
+  },
+  {
+   "kind": "no skill",
+   "drift": -50,
+   "levels": "tight stop",
+   "hold": 5,
+   "number": 10,
+   "matched": {
+    "mean": 0.49887484791413195,
+    "error": 0.5741626254828276
+   },
+   "to_the_end": {
+    "mean": 152.27533333333332,
+    "error": 1.186529085129926
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 2.4082
+  },
+  {
+   "kind": "no skill",
+   "drift": -50,
+   "levels": "tight stop",
+   "hold": 10,
+   "number": 11,
+   "matched": {
+    "mean": -1.1393458168747257,
+    "error": 0.6690950302059175
+   },
+   "to_the_end": {
+    "mean": 378.67600000000004,
+    "error": 1.8781906498187733
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 2.932
+  },
+  {
+   "kind": "no skill",
+   "drift": 0,
+   "levels": "even",
+   "hold": 5,
+   "number": 12,
+   "matched": {
+    "mean": 1.3663694950471397,
+    "error": 0.6188760390012193
+   },
+   "to_the_end": {
+    "mean": 1.434,
+    "error": 0.9498549331696218
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.2630833333333333
+  },
+  {
+   "kind": "no skill",
+   "drift": 0,
+   "levels": "even",
+   "hold": 10,
+   "number": 13,
+   "matched": {
+    "mean": 1.771295249365267,
+    "error": 0.7595726974385969
+   },
+   "to_the_end": {
+    "mean": 3.0763333333333334,
+    "error": 1.6830389652181532
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.883
+  },
+  {
+   "kind": "no skill",
+   "drift": 0,
+   "levels": "1.5R",
+   "hold": 5,
+   "number": 14,
+   "matched": {
+    "mean": -0.3411086073656783,
+    "error": 0.5805823147133699
+   },
+   "to_the_end": {
+    "mean": 1.034,
+    "error": 0.7384719679175371
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.9735833333333335
+  },
+  {
+   "kind": "no skill",
+   "drift": 0,
+   "levels": "1.5R",
+   "hold": 10,
+   "number": 15,
+   "matched": {
+    "mean": -0.7425443701839475,
+    "error": 0.8723118899302046
+   },
+   "to_the_end": {
+    "mean": 0.2373333333333333,
+    "error": 1.4345715407951112
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 5.564633333333333
+  },
+  {
+   "kind": "no skill",
+   "drift": 0,
+   "levels": "tight stop",
+   "hold": 5,
+   "number": 16,
+   "matched": {
+    "mean": 0.6070604621188131,
+    "error": 0.6780217935785037
+   },
+   "to_the_end": {
+    "mean": -0.09466666666666666,
+    "error": 0.9923233487199699
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.00385
+  },
+  {
+   "kind": "no skill",
+   "drift": 0,
+   "levels": "tight stop",
+   "hold": 10,
+   "number": 17,
+   "matched": {
+    "mean": -0.7856172436207269,
+    "error": 0.9166708270027283
+   },
+   "to_the_end": {
+    "mean": -1.0433333333333334,
+    "error": 1.631182008998837
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 4.24045
+  },
+  {
+   "kind": "no skill",
+   "drift": 50,
+   "levels": "even",
+   "hold": 5,
+   "number": 18,
+   "matched": {
+    "mean": 1.0447777851853086,
+    "error": 0.6344383626104189
+   },
+   "to_the_end": {
+    "mean": -113.36066666666667,
+    "error": 1.0332468720781396
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.1298833333333334
+  },
+  {
+   "kind": "no skill",
+   "drift": 50,
+   "levels": "even",
+   "hold": 10,
+   "number": 19,
+   "matched": {
+    "mean": 0.8506262104368405,
+    "error": 0.7484861415337982
+   },
+   "to_the_end": {
+    "mean": -344.889,
+    "error": 1.7629858401098342
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.5709166666666667
+  },
+  {
+   "kind": "no skill",
+   "drift": 50,
+   "levels": "1.5R",
+   "hold": 5,
+   "number": 20,
+   "matched": {
+    "mean": 0.5662658044300737,
+    "error": 0.6096200275378197
+   },
+   "to_the_end": {
+    "mean": -61.33733333333333,
+    "error": 0.7767559126788038
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 4.03695
+  },
+  {
+   "kind": "no skill",
+   "drift": 50,
+   "levels": "1.5R",
+   "hold": 10,
+   "number": 21,
+   "matched": {
+    "mean": -0.09736039489547044,
+    "error": 0.9228931803894641
+   },
+   "to_the_end": {
+    "mean": -249.084,
+    "error": 1.5726941548254774
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 5.450033333333334
+  },
+  {
+   "kind": "no skill",
+   "drift": 50,
+   "levels": "tight stop",
+   "hold": 5,
+   "number": 22,
+   "matched": {
+    "mean": -0.030204542297927177,
+    "error": 0.8152985348517138
+   },
+   "to_the_end": {
+    "mean": -85.64,
+    "error": 0.9439560112161537
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.5372333333333335
+  },
+  {
+   "kind": "no skill",
+   "drift": 50,
+   "levels": "tight stop",
+   "hold": 10,
+   "number": 23,
+   "matched": {
+    "mean": -0.5458443307388456,
+    "error": 1.2038859855715562
+   },
+   "to_the_end": {
+    "mean": -258.472,
+    "error": 1.664197697337135
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 5.23735
+  },
+  {
+   "kind": "no skill",
+   "drift": 100,
+   "levels": "even",
+   "hold": 5,
+   "number": 24,
+   "matched": {
+    "mean": 1.0162462652155315,
+    "error": 0.6497223530836138
+   },
+   "to_the_end": {
+    "mean": -268.69733333333335,
+    "error": 1.20926127398936
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 2.7545
+  },
+  {
+   "kind": "no skill",
+   "drift": 100,
+   "levels": "even",
+   "hold": 10,
+   "number": 25,
+   "matched": {
+    "mean": 0.950213659116541,
+    "error": 0.7201938071176294
+   },
+   "to_the_end": {
+    "mean": -753.8253333333332,
+    "error": 1.9310115663308969
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 2.9518666666666666
+  },
+  {
+   "kind": "no skill",
+   "drift": 100,
+   "levels": "1.5R",
+   "hold": 5,
+   "number": 26,
+   "matched": {
+    "mean": 2.315778379639661,
+    "error": 0.7010799000871453
+   },
+   "to_the_end": {
+    "mean": -156.57933333333335,
+    "error": 0.9840063717009906
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 3.766583333333333
+  },
+  {
+   "kind": "no skill",
+   "drift": 100,
+   "levels": "1.5R",
+   "hold": 10,
+   "number": 27,
+   "matched": {
+    "mean": 1.5490433118329747,
+    "error": 0.9484118640039069
+   },
+   "to_the_end": {
+    "mean": -595.058,
+    "error": 1.8577938079405427
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 4.514166666666667
+  },
+  {
+   "kind": "no skill",
+   "drift": 100,
+   "levels": "tight stop",
+   "hold": 5,
+   "number": 28,
+   "matched": {
+    "mean": 2.570688761479358,
+    "error": 0.9235325684092415
+   },
+   "to_the_end": {
+    "mean": -132.76866666666666,
+    "error": 1.0205791478226323
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 3.910616666666667
+  },
+  {
+   "kind": "no skill",
+   "drift": 100,
+   "levels": "tight stop",
+   "hold": 10,
+   "number": 29,
+   "matched": {
+    "mean": 0.1855089251487525,
+    "error": 1.3653820351872676
+   },
+   "to_the_end": {
+    "mean": -506.476,
+    "error": 1.9447450907966777
+   },
+   "limit": 10,
+   "passed": true,
+   "held": 5.373633333333333
+  },
+  {
+   "kind": "skill",
+   "drift": 0,
+   "levels": "tight stop",
+   "hold": 5,
+   "hidden": 100,
+   "number": 30,
+   "matched": {
+    "mean": 112.05462147702461,
+    "error": 0.8597892673297666
+   },
+   "to_the_end": {
+    "mean": 113.08466666666666,
+    "error": 1.563810116518603
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 2.899983333333333
+  },
+  {
+   "kind": "skill",
+   "drift": 0,
+   "levels": "tight stop",
+   "hold": 10,
+   "hidden": 100,
+   "number": 31,
+   "matched": {
+    "mean": 165.53383625838208,
+    "error": 1.1007822199158694
+   },
+   "to_the_end": {
+    "mean": 169.008,
+    "error": 3.4044386123999946
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.69565
+  },
+  {
+   "kind": "harm",
+   "drift": 0,
+   "levels": "tight stop",
+   "hold": 5,
+   "pull": 0.4,
+   "number": 32,
+   "matched": {
+    "mean": -77.73821403134497,
+    "error": 0.431650749818237
+   },
+   "to_the_end": {
+    "mean": -77.90733333333334,
+    "error": 0.6136219530997289
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 3.0319166666666666
+  },
+  {
+   "kind": "harm",
+   "drift": 0,
+   "levels": "tight stop",
+   "hold": 10,
+   "pull": 0.4,
+   "number": 33,
+   "matched": {
+    "mean": -125.09102262815492,
+    "error": 0.3991330392607063
+   },
+   "to_the_end": {
+    "mean": -124.634,
+    "error": 0.7030750636865013
+   },
+   "limit": 5,
+   "passed": true,
+   "held": 4.1226666666666665
+  },
+  {
+   "kind": "gaps",
+   "drift": -50,
+   "levels": "1.5R",
+   "hold": 5,
+   "night": 4,
+   "number": 34,
+   "matched": {
+    "mean": -1.5339985499758328,
+    "error": 0.6872822202085322
+   },
+   "to_the_end": {
+    "mean": 94.17866666666667,
+    "error": 1.0395045193495545
+   },
+   "limit": 5,
+   "passed": null,
+   "held": 3.4787166666666667
+  },
+  {
+   "kind": "gaps",
+   "drift": 0,
+   "levels": "1.5R",
+   "hold": 5,
+   "night": 4,
+   "number": 35,
+   "matched": {
+    "mean": 0.5473870120057557,
+    "error": 0.6613896887940901
+   },
+   "to_the_end": {
+    "mean": 0.474,
+    "error": 0.8862189532941495
+   },
+   "limit": 5,
+   "passed": null,
+   "held": 3.8148166666666667
+  },
+  {
+   "kind": "gaps",
+   "drift": 50,
+   "levels": "1.5R",
+   "hold": 5,
+   "night": 4,
+   "number": 36,
+   "matched": {
+    "mean": -1.8301944587965355,
+    "error": 0.6843085853849878
+   },
+   "to_the_end": {
+    "mean": -75.70333333333333,
+    "error": 0.910244460347105
+   },
+   "limit": 5,
+   "passed": null,
+   "held": 3.882616666666667
+  }
+ ]
+}

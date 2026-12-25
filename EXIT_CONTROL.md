@@ -39,3 +39,28 @@ exact mirror, so only longs are generated.
 **It passes only if all 34 marked cases pass.** The three gap cases have no mark. Otherwise the
 control is not used, and this page says so. A pass means that the comparison is
 fair on average. It gives no range and proves nothing about a real rule.
+
+## Result of the only run
+
+Run once on 26 December 2026 NZ from `c24e797`. **All 34 marks passed.** All cases
+are in [results/exit-control.json](results/exit-control.json).
+
+| | Fairer control | Held to the last day |
+| --- | ---: | ---: |
+| No skill, market falls 1% a day | −3.3 to +0.2 bp | +235 to +840 bp |
+| No skill, no drift | −0.8 to +1.8 bp | −1.0 to +3.1 bp |
+| No skill, market rises 1% a day | +0.2 to +2.6 bp | −754 to −133 bp |
+| A stop that finds hidden bad trends | +112 and +166 bp | +113 and +169 bp |
+| A stop that sells before the recovery | −78 and −125 bp | −78 and −125 bp |
+
+So the false benefit is gone, and real skill and real harm are still seen.
+
+**A mistake in the process.** One of the 39 related tests was failing when the
+registration was committed and the run began. The command did not stop on it.
+That test had set the smallest pool to one trade, which has no others to be
+compared with. Neither `matched`, `moments` nor the generator was involved, and
+they are unchanged since `c24e797`. The run was not repeated.
+
+**What a pass does not mean.** The generated markets have one constant drift.
+It says nothing about real prices, and there is still no range for a benefit.
+A stop can only be judged on trades that were not used to choose it.

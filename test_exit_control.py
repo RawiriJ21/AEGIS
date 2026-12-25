@@ -1,6 +1,7 @@
 """The fairer exit control. Hand examples, and invented journals in temporary folders."""
 from datetime import date, timedelta
 from fractions import Fraction as F
+import json
 import random
 import sys
 from pathlib import Path
@@ -64,6 +65,31 @@ class Control(Case):
         self.assertAlmostEqual(c["per_fill"], float(sum(gaps)/3), 5)
         self.assertAlmostEqual(c["planned"], shadow_audit.audit(self.j)["exits"]["taken"]["cases"]["baseline"]["planned_net"], 5)
 
+    def test_gaps_carry_sides_and_costs_by_a_separate_calculation(self):
+        self.begin()
+        self.decide(0, [plan(D[0], "SIM-A"), plan(D[0], "SIM-B"), plan(D[0], "SIM-C", side="short"), plan(D[0], "SIM-D", side="short")])
+        days = {"SIM-A": [(100, 103, 98, 102, "0.01"), (90, 97, 89, 96, "0.02")], "SIM-B": [(100, 103, 98, 101, "0"), (102, 104, 100, 103, "0.03")],
+                "SIM-C": [(100, 106, 99, 104, "0.04"), (103, 104, 101, 102, "0.05")], "SIM-D": [(100, 102, 97, 98, "0"), (88, 93, 87, 92, "0.06")]}
+        self.settle(0, [bar(k, D[n+1], *b[:4], carry=b[4]) for k, v in days.items() for n, b in enumerate(v)])
+        with patch.object(ec, "ENOUGH", 2):
+            part = ec.report(self.j)["groups"]["taken"]
+        def net(key, at, n, times, floor):                                      # n = sessions of carry
+            side, carry = 1 if key in ("SIM-A", "SIM-B") else -1, sum(F(b[4]) for b in days[key][:n])
+            fee = sum((max(p*F(4, 10000), F(1, 100)) if floor else p*F(4, 10000))/2+p*F(3, 10000) for p in (F(100), F(at)))
+            return 100*(side*(at-100)-times*(fee+carry))
+        for case, (times, floor) in {"baseline": (1, False), "doubled": (2, False), "one_cent": (1, True), "one_cent_doubled": (2, True)}.items():
+            n = lambda *x: net(*x, times, floor)
+            # A gaps through its stop on day 2. B leaves at the end. C is stopped on day 1. D gaps to its target on day 2.
+            gaps = [n("SIM-A", 90, 2)-n("SIM-A", 96, 2), n("SIM-B", 103, 2)-n("SIM-B", 102, 2), n("SIM-C", 105, 1)-n("SIM-C", 103, 2), n("SIM-D", 90, 2)-(n("SIM-D", 100, 1)+n("SIM-D", 98, 1))/2]
+            self.assertAlmostEqual(part["cases"][case]["benefit"], float(sum(gaps)/4), 5)
+
+    def test_a_missing_control_day_withholds_the_group(self):
+        self.begin()
+        self.decide(0, [plan(D[0], k) for k in ("SIM-A", "SIM-B", "SIM-C")])
+        self.settle(0, [bar("SIM-A", D[1], 100, 111, 99, 106)]+[bar(k, d, 100, 103, 99, 102) for k in ("SIM-B", "SIM-C") for d in (D[1], D[2])])
+        with patch.object(ec, "ENOUGH", 2):
+            self.assertEqual(ec.report(self.j)["groups"]["taken"], dict(status="incomplete", too_few=[], fills=2, cases={}))
+
     def test_too_few_or_unresolved_is_never_a_result(self):
         self.assertEqual({k: (v["status"], v["cases"]) for k, v in self.many(20).items()}, {"taken": ("too few trades", {}), "shadow": ("no fills", {})})
         for n in (2, 3):
@@ -71,8 +97,19 @@ class Control(Case):
             self.j.miss("Not needed here")
         self.decide(4, [plan(D[4], "SIM-A"), plan(D[4], "SIM-B", "abstain")])
         self.settle(4, [bar("SIM-B", D[5], 100, 111, 99, 106), bar("SIM-B", D[6], 107, 108, 100, 101)])
-        with patch.object(ec, "ENOUGH", 1):
-            self.assertEqual(ec.report(self.j)["groups"]["taken"]["status"], "incomplete")
+        with patch.object(ec, "ENOUGH", 2):                                    # One trade has no others to be compared with.
+            groups = ec.report(self.j)["groups"]
+        self.assertEqual((groups["taken"]["status"], groups["taken"]["cases"], groups["shadow"]["status"]), ("incomplete", {}, "too few trades"))
+
+    def test_the_registered_result_is_complete_and_stands(self):
+        doc = json.loads(study.OUT.read_text())
+        self.assertEqual((doc["seed"], doc["trades"], [{k: r[k] for k in c} for r, c in zip(doc["rows"], study.cases(), strict=True)]), (20261228, 60_000, study.cases()))
+        for r in doc["rows"]:
+            mean, limit = r["matched"]["mean"], 10 if abs(r["drift"]) == 100 else 5
+            self.assertEqual(r["passed"], {"no skill": abs(mean) <= limit, "skill": mean >= 10, "harm": mean <= -10, "gaps": None}[r["kind"]])
+        self.assertEqual(sum(r["passed"] is True for r in doc["rows"]), 34)
+        with patch.object(sys, "argv", ["x", "--run"]), self.assertRaisesRegex(SystemExit, "never repeated"):
+            study.main()
 
 
 class Late(Case):
