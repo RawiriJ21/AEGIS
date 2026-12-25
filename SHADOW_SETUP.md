@@ -25,6 +25,10 @@ changes, learned probabilities or new strategy rules are enabled.
    bar means uncertain participation and a later gap in coverage means
    uncertain payoff. These remain distinct.
 
+Two touches leave exactly two possible exits. Both are kept as limits, so M1 can show the worst and best result.
+Name every split, payout or other corporate action in `actions`. A trade still open on that day has an unknown payoff. Daily bars alone
+make a 2 for 1 split look like a 50% fall, and a win for a short. The receipt also names the fill model, so a later change to it is noticed.
+
 ## Review boundary
 
 Freeze one batch before seeing prices. Keep its receipt and the exact
