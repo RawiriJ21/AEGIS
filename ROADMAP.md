@@ -24,7 +24,7 @@ finish it. Record a checkpoint before switching tasks or going offline.
 | Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged, and so is the test for HTTP 101 ([#74](https://github.com/RawiriJ21/AEGIS/pull/74)) | 1,333 tests pass, none skipped |
 | Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | Designs for later | Thena reviews the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |
-| **Now** | Research · shadow journal, swing adapter, confidence | Thena reviews T51 to T55 in the [handoff](HANDOFF.md#for-thenas-next-review). Invented data only | Her own checks agree, then Rawiri decides about merging |
+| **Now** | Research · shadow journal, swing adapter, confidence, one joined audit | Thena reviews T51 to T58 in the [handoff](HANDOFF.md#for-thenas-next-review). Invented data only | Her own checks agree, then Rawiri decides about merging |
 | Third | M4 and P4 · Ledger and returns | Thena reviews [#48](https://github.com/RawiriJ21/AEGIS/pull/48) to [#52](https://github.com/RawiriJ21/AEGIS/pull/52), then [#56](https://github.com/RawiriJ21/AEGIS/pull/56), [#58](https://github.com/RawiriJ21/AEGIS/pull/58) and [#60](https://github.com/RawiriJ21/AEGIS/pull/60) | Her own checks agree with the second calculation |
 
 An open box is unfinished. Tick a build item only after its acceptance check
@@ -114,7 +114,8 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
   Monthly momentum would need about 13 years before a Sharpe ratio can be shown.
 - [ ] **M6 · Shadow journal.** Save every opportunity before its outcome, also the rejected ones and empty days. Built with
   invented data in [#87](https://github.com/RawiriJ21/AEGIS/pull/87) (T53), on top of Thena's [#82](https://github.com/RawiriJ21/AEGIS/pull/82). The first adapter, daily swing long and short, is in
-  [#88](https://github.com/RawiriJ21/AEGIS/pull/88) (T54). **Still needed:** review, two complete books for an exact comparison, and approval of any real prices.
+  [#88](https://github.com/RawiriJ21/AEGIS/pull/88) (T54). [#92](https://github.com/RawiriJ21/AEGIS/pull/92) (T58) reports skipped trades, downside and exits on the same frozen trades, with Thena's [#83](https://github.com/RawiriJ21/AEGIS/pull/83) and [#84](https://github.com/RawiriJ21/AEGIS/pull/84)
+  and my corrections in [#90](https://github.com/RawiriJ21/AEGIS/pull/90) and [#91](https://github.com/RawiriJ21/AEGIS/pull/91). **Still needed:** review, a fair control for exits (T57), two complete books for an exact comparison, and approval of any real prices.
 - [ ] **M5 · Calibration.** Wait for frozen forward forecasts with an event,
   horizon and earlier training cutoff. Check reliability and Brier skill
   against the training base rate. Require a valid interval before displaying
