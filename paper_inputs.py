@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from aegis import NY, NZ
 import feeds
 import forward_paper as v1
+import paper_identity
 import paper_rules as rules
 from sessions import DAYS, DAY_SET, close, no_session
 import stock_list
@@ -297,9 +298,10 @@ def roster(doc, day, now):
     Old evidence, or a common stock known only by its symbol, is treated as an unknown type. Symbols get reused.
     `continuity` is optional: {symbol: proof that the share is unchanged since evidence that is 101 to 125 days old}. Such a
     row also needs `listing`, today's record of the same share from another source. See `stock_list.LISTING`.
+    `given` is optional too: the company IDs that a person added, each with its evidence. See `paper_identity`.
     """
     w = v1.schedule(day)
-    if not isinstance(doc, dict) or set(doc)-{"continuity"} != {"schema", "source", "captured", "rows"} or not isinstance(doc.get("continuity", {}), dict) or doc["schema"] != 1:
+    if not isinstance(doc, dict) or set(doc)-{"continuity", "given"} != {"schema", "source", "captured", "rows"} or not isinstance(doc.get("continuity", {}), dict) or doc["schema"] != 1:
         raise ValueError("Unexpected stock list format")
     if not isinstance(doc["source"], str) or not doc["source"].strip():
         raise ValueError("The stock list needs a source")
@@ -312,6 +314,7 @@ def roster(doc, day, now):
             raise ValueError(f"No evidence for the type of {row['symbol']}")
     if len({r["symbol"] for r in doc["rows"]}) != len(doc["rows"]) or len({r["id"] for r in doc["rows"]}) != len(doc["rows"]):
         raise ValueError("Duplicate listing")
+    paper_identity.check_roster(doc.get("given", {}), doc["rows"], v1.datetime.fromisoformat(doc["captured"]), day)
     captured, unchanged = v1.datetime.fromisoformat(doc["captured"]), doc.get("continuity", {})
     if odd := sorted(set(unchanged)-{r["symbol"] for r in doc["rows"]}):
         raise ValueError("Continuity records for symbols that are not listed · "+", ".join(odd[:5]))

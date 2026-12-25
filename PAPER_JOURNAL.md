@@ -26,8 +26,14 @@ refuses to save while `paper_inputs.ACTIVE` is false. `--demo` runs two whole in
 the journal refuses that provider. The result holds counts and problems, never picks, scores, prices or returns. Bars set aside are counted without their prices. The clock is read again at the end, so a check that finishes
 after the window is refused. The command ends with 0 if everything was complete, 3 if something was missing and 1 if it stopped.
 
-**Company IDs come from the checked stock list.** One given by hand can only add a share the list has no ID for. It cannot replace an ID, and it cannot give
-one company to a second symbol without a dated rename. `--verify` checks this again. The SEC company list must have been saved before it is used.
+**Company IDs come from the checked stock list.** One given by hand can only add a share the list has no ID for. It cannot replace an ID.
+It needs four facts: `id`, a written `source`, the `effective` day from which the symbol meant that company, and `available`, the exact time that evidence
+could be read. Evidence from after its use is refused, and so is an effective day after the event that needs it. The same goes for a note that adds an ID to a
+decision's stock list, under `identity`. `paper_notes.json` was made for the 2025 dry run and does not have it yet.
+
+One company gets a second symbol only through complete renames: a day, both CUSIPs, each step later than the one before, the CUSIP carried on from step to
+step, and all of it before the symbol was used. The opening price is then asked for under the symbol valid at that open. Saving and `--verify` check all
+this again from the saved evidence. The SEC company list must have been saved before it is used.
 
 **Two limits apply to a check and to a decision, and the first one counts.** The stock list must be made inside the decision window. The type file
 may be no more than 100 days old that day. For 31 December the window closes on Tuesday 5 January, 3.30 am NZ. The file for July to September only becomes too old

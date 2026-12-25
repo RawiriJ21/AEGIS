@@ -274,6 +274,19 @@ def check_note(note):
     return note
 
 
+def current(key, ids, records, until):
+    """The symbol of a company at the open. If it is known by two, the dated renames must lead from both to one."""
+    names = [s for s, k in ids.items() if k == key]
+    if len(names) < 2:
+        return names[0] if names else None
+    moves, ends = sorted((r["day"], r["id"], r["symbol"], r["new_symbol"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol") and r["day"] and r["day"] <= until), set()
+    for name in names:
+        for _, _, old, new in moves:
+            name = new if old == name else name
+        ends.add(name)
+    return ends.pop() if len(ends) == 1 else None
+
+
 class Path:
     """The symbols and CUSIPs one holding had, from dated renames only."""
     def __init__(self, records, place, until):
@@ -478,11 +491,11 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         if notes.setdefault(note["id"], note) is not note:
             raise ValueError(f"Two settled notes for the record {note['id']}")
     records, taken = capture["records"], {}
-    current, again = {r["id"]: r for r in records}, paired(booked, records)
+    present, again = {r["id"]: r for r in records}, paired(booked, records)
 
     def lost(number, b):
         """Why a record that is already in the books no longer stands, or None. A person's note about its present terms settles it."""
-        r = current.get(number)
+        r = present.get(number)
         note = notes.get(number)
         if note and note["finding"] == LEAVE and note["of"] == stamp(r or b["record"]):
             return None
@@ -565,12 +578,15 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
             say(r, "WITHHELD" if why else "used")
         for number, b in booked.items():                         # Also a record that was moved to another share, held or not.
             if b["holding"] == key and number not in {r["id"] for r in mine} and (why := lost(number, b)):
-                reasons.append(f"{describe(b['record'])}: {why}"+(f". It is now: {describe(current[number])}" if number in current else ""))
+                reasons.append(f"{describe(b['record'])}: {why}"+(f". It is now: {describe(present[number])}" if number in present else ""))
                 say(b["record"], "WITHHELD")
         if odd := sorted({e["into"] for e in events if e["into"]}-set(ids.values())):
             reasons.append(f"{odd[0]} is not a company in the stock list")
         if ids.get(path.symbol, key) != key and not any(e["kind"] in ("merger", "takeover") for e in events):
             reasons.append(f"its symbol {path.symbol} belongs to {ids[path.symbol]} in the stock list")
+        after = {e["into"]: current(e["into"], ids, records, until) for e in events if e["into"]}
+        if odd := sorted(k for k, s in after.items() if s is None and k in ids.values()):
+            reasons.append(f"{odd[0]} has more than one symbol, and the dated renames do not say which one it has at the open")
         if not reasons and events:
             reasons += _sound(key, events, using, place, until, ids, records, by_hand)
         if reasons:
@@ -580,7 +596,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
             result["events"][key] = events
         if path.symbol != place["symbols"][1]:
             result["renamed"][key] = path.symbol
-        result["renamed"].update({e["into"]: next(s for s, k in ids.items() if k == e["into"]) for e in events if e["into"]})
+        result["renamed"].update(after)
         result["booked"].update({r["id"]: dict(holding=key, record=r) for r in (*using, *(r for r, _ in by_hand))})
         result["by_hand"] += [key] if by_hand else []
     for number, b in sorted(booked.items()):                     # A share that was replaced or sold since. Its past value is still in the books.

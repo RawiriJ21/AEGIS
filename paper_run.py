@@ -24,8 +24,9 @@ import corporate_actions as ca
 import feeds
 import forward_paper as v1
 import market
+import paper_identity
 import paper_inputs as inputs
-from paper_journal import Journal, check_ids, counted_after, take_decision, take_opening
+from paper_journal import Journal, counted_after, take_decision, take_opening
 import paper_rules as rules
 from sessions import DAYS, volume_final
 import snapshots
@@ -109,12 +110,15 @@ def stocks(day, listing, midas, companies, saved, now, notes=None):
     found, last, digest = midas
     listed = stock_list.settle(listed, found, now)
     listed, problems = company_ids.identify(listed, company_ids.read(companies, saved), now)
+    given = {}
     if notes:
+        before = listed
         listed, unused = stock_list.apply_notes(listed, notes, now)
+        given = paper_identity.from_notes(before, listed, notes, now, day)
         problems.update({p.split()[0] if not p.startswith("the note for ") else p.split()[3]: "note not used, "+p for p in unused})
     source = (f"Nasdaq files made {info['created'].isoformat()}, sha256 {sha256(b''.join(listing)).hexdigest()} · SEC types to {last}, sha256 {digest} · "
               f"SEC companies saved {saved.isoformat()}, sha256 {sha256(companies).hexdigest()}"+(f" · notes, sha256 {sha256(v1.encode(notes).encode()).hexdigest()}" if notes else ""))
-    return dict(schema=1, source=source, captured=now.isoformat(), rows=[{k: r[k] for k in inputs.ROSTER} for r in listed]), problems
+    return dict(schema=1, source=source, captured=now.isoformat(), rows=[{k: r[k] for k in inputs.ROSTER} for r in listed], **({"given": given} if given else {})), problems
 
 
 def check(day, doc, send, clock, halts=None, types_to=None):
@@ -168,7 +172,8 @@ def counted(journal):
 def actions(journal, feed, settled=(), extra=None):
     """Read and judge the corporate actions for every holding. Returns (result, trail). Nothing is saved.
 
-    `extra` gives the company ID of a new share that the stock list did not have yet, {symbol: ID}. It can never replace one from that list.
+    `extra` gives the company ID of a new share that the stock list did not have yet, {symbol: {id, source, effective, available}}. It can never
+    replace one from that list. See `paper_identity`.
     """
     day, plan = due(journal)
     if plan is None:
@@ -183,15 +188,16 @@ def actions(journal, feed, settled=(), extra=None):
     if not held:
         return dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[]), None
     listed = journal.audit(next(r["digest"] for r in reversed(records) if r["event"]["kind"] == "decision"))["roster"]["rows"]
-    check_ids(extra or {}, listed)                           # Before anything is requested.
-    ids = {**{r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}, **(extra or {})}
+    extra = extra or {}
+    paper_identity.check_ids(extra, listed, now, until=opening)   # Before anything is requested.
+    ids = {**{r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}, **{s: item["id"] for s, item in extra.items()}}
     since, until = ca.span([date.fromisoformat(p["marked"]) for p in held.values()], now.astimezone(NY).date())
     symbols = {s for p in held.values() for s in p["symbols"]} | {b["record"]["symbol"] for b in booked.values() if (b["record"]["process"] or "") >= str(since)}
     capture = ca.read(feed, symbols, since, until, journal.clock)
-    check_ids(ids, listed, capture["records"])
+    paper_identity.check_ids(extra, listed, datetime.fromisoformat(capture["started"]), capture, opening)
     result = ca.collect(capture, held, opening, ids, booked=booked, used=rules.counted(history), settled=settled)
     named = {s for r in capture["records"] for s in (r["symbol"], r.get("new_symbol"), r.get("acquirer_symbol"))} | symbols
-    return result, dict(capture=capture, ids={s: k for s, k in ids.items() if s in named}, settled=list(settled), booked=booked, using=result["booked"])
+    return result, dict(capture=capture, ids={s: k for s, k in ids.items() if s in named}, given={s: item for s, item in extra.items() if s in named}, settled=list(settled), booked=booked, using=result["booked"])
 
 
 def record(journal, send, feed, settled=(), extra=None):

@@ -31,7 +31,7 @@ One withheld holding still stops the month, before any price is requested. That 
 | A missing date, CUSIP, number or currency, or a payout not in US dollars | It cannot be valued |
 | Two events on one day | Their order changes who is paid |
 | An event of the new share between a merger and the open | The books cannot carry it yet (U32) |
-| A buyer or new company that is not in the stock list | It has no company ID, so no price can be tied to it |
+| A buyer or new company that is not in the stock list | It has no company ID, so no price can be tied to it. A person can add one with dated evidence, see [PAPER_JOURNAL.md](PAPER_JOURNAL.md) |
 | A takeover paying less than half or more than twice the last price | Nothing else checks a share that no longer trades |
 
 A person settles one record with a note: `leave out`, `separate` (a second real payout, with its own evidence) or `replace` (with a dated event).

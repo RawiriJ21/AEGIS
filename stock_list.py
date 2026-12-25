@@ -278,6 +278,7 @@ def settle(listings, midas, as_of=None, limit=RECENT):
 def apply_notes(listings, notes, as_of=None):
     """Types, identities and first trading dates settled by a person. Returns (listings, problems).
 
+    `identity` is optional: the evidence for its company ID. A paper decision needs it, see `paper_identity`.
     A note describes one company. If the ticker now belongs to another name, the note is old, or the listing itself says
     it is another type of security, the note is not used and the type is unknown. A company name cannot settle which of
     its securities this is.
@@ -285,7 +286,7 @@ def apply_notes(listings, notes, as_of=None):
     rows, problems = [dict(r) for r in listings], []
     at = {r["symbol"]: r for r in rows}
     for symbol, note in sorted(notes.items()):
-        if set(note) != NOTE or not all(isinstance(note[k], str) and note[k].strip() for k in ("kind", "evidence", "name", "checked")):
+        if set(note)-{"identity"} != NOTE or not all(isinstance(note[k], str) and note[k].strip() for k in ("kind", "evidence", "name", "checked")):
             raise ValueError(f"The note for {symbol} needs {', '.join(sorted(NOTE))}")
         checked = moment(note["checked"])
         if note["listed"]:

@@ -7,7 +7,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import re
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
@@ -17,6 +16,7 @@ from aegis import NZ
 import backup
 import forward_paper as v1
 import corporate_actions
+import paper_identity
 import paper_inputs as inputs
 import paper_rules as rules
 from sessions import DAYS, no_session, volume_final
@@ -24,9 +24,6 @@ import snapshots
 
 FOLDER = "paper-journal-v1"
 REGIME = 220  # The daily closes our regime definition needs.
-
-
-COMPANY = re.compile(r"CIK-[1-9]\d{0,9}-COMMON(?:-[A-Z])?")
 
 
 def regime_note(day):
@@ -266,7 +263,7 @@ class Journal:
             if audit is not None:  # An incomplete trail is never saved.
                 check_audit(history, event, *(json.loads(v1.encode(x)) for x in (saved_inputs, audit)))
                 if audit.get("trail") and (listed := next((r["audit"] for r in reversed(records) if r["event"]["kind"] == "decision"), None)):
-                    check_ids(audit["trail"]["ids"], json.loads(self._stored(db)[listed])["roster"]["rows"], audit["trail"]["capture"]["records"])
+                    trail_ids(json.loads(v1.encode(audit["trail"])), json.loads(self._stored(db)[listed])["roster"]["rows"], event["day"])
             content = {"inputs": None, "audit": None}
             for name, value in (("inputs", saved_inputs), ("audit", audit)):
                 if value is not None:
@@ -391,7 +388,7 @@ class Journal:
                 if e["kind"] == "decision":
                     listed = audit["roster"]["rows"]
                 elif audit.get("trail") and listed is not None:
-                    check_ids(audit["trail"]["ids"], listed, audit["trail"]["capture"]["records"])
+                    trail_ids(audit["trail"], listed, e["day"])
             elif e["kind"] in ("decision", "rebalance", "attempt"):
                 unaudited += 1
             if e["kind"] == "rebalance" and r["audit"]:
@@ -401,31 +398,10 @@ class Journal:
         return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
 
 
-def check_ids(ids, listed, records=None):
-    """{symbol: company ID} must agree with the checked stock list of the decision. A person can add an ID it lacks, never change one.
-
-    One ID means one share. A second symbol for it needs a dated rename in `records`. Without `records` that is left for later.
-    """
-    known = {r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}
-    if not isinstance(ids, dict):
-        raise ValueError("Company IDs are given as {symbol: ID}")
-    for symbol, key in ids.items():
-        if known.get(symbol, key) != key:
-            raise ValueError(f"{symbol} is {known[symbol]} in the checked stock list, not {key}. A company ID given by hand cannot replace it")
-        if symbol not in known and not (isinstance(key, str) and COMPANY.fullmatch(key)):
-            raise ValueError(f"The company ID for {symbol} must look like CIK-1234567-COMMON or CIK-1234567-COMMON-A")
-    if records is None:
-        return
-    links = [(r["symbol"], r["new_symbol"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol")]
-    owners = {}
-    for symbol, key in {**known, **ids}.items():
-        owners.setdefault(key, []).append(symbol)
-    for key, symbols in owners.items():
-        same = {symbols[0]}                                  # Follow the renames from one symbol to every other one.
-        while more := {s for pair in links if same & set(pair) for s in pair}-same:
-            same |= more
-        if odd := sorted(set(symbols)-same):
-            raise ValueError(f"{key} is the company ID of {symbols[0]}, and no dated rename leads from there to {odd[0]}")
+def trail_ids(trail, listed, day):
+    """The company IDs behind a saved rebalance, checked again with the evidence that was there when its records were read."""
+    capture = trail["capture"]
+    paper_identity.check_ids(trail.get("given", {}), listed, datetime.fromisoformat(capture["started"]), capture, v1.schedule(datetime.fromisoformat(day).date())["opening"].date(), trail["ids"])
 
 
 def counted_after(counted, event, audit):

@@ -34,6 +34,11 @@ DEC, JAN, FEB, MAR, APR = rules._months()[:5]
 UTC = timezone.utc
 
 
+def proof(key, **change):
+    """Invented evidence for a company ID given by hand."""
+    return dict(dict(id=key, source="Invented exchange notice, read by hand", effective="2027-01-20", available="2027-01-20T09:00:00-05:00"), **change)
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         for target in ("socket.socket", "feeds.download", "market.paper_credentials"):
@@ -476,8 +481,8 @@ class Month(Case):
         with self.assertRaisesRegex(ValueError, "changed after it was counted"):
             self.record(MAR)
 
-    def test_a_company_id_given_by_hand_cannot_replace_a_checked_one(self):
-        """Thena's T50. A merger could be booked into the wrong company."""
+    def january(self):
+        """Ready to record January: (a holding, a listed company we do not hold, and a merger of the holding into NEWCO)."""
         self.j.start(DEC)
         self.decide(DEC)
         self.record(DEC)
@@ -486,20 +491,142 @@ class Month(Case):
         rows, held = self.j.audit(self.j.records()[-1]["digest"])["roster"]["rows"], ca.positions(self.j.history())
         key = sorted(held)[0]
         buyer = next(r for r in rows if r["kind"] == "common" and r["id"] not in held)
-        self.feed.add("stock_merger", held[key]["symbols"][1], "2027-01-22", acquirer_symbol="NEWCO", acquirer_rate=1, acquiree_rate=1)
-        for extra, words in (({buyer["symbol"]: "CIK-9999999-COMMON"}, "cannot replace it"), ({"NEWCO": "CIK-WRONG"}, "must look like"), ({"NEWCO": 5}, "must look like"), (["NEWCO"], "given as")):
+        merger = self.feed.add("stock_merger", held[key]["symbols"][1], "2027-01-22", acquirer_symbol="NEWCO", acquirer_rate=1, acquiree_rate=1)
+        return key, buyer, merger
+
+    def test_a_company_id_given_by_hand_cannot_replace_a_checked_one(self):
+        """Thena's T50. A merger could be booked into the wrong company."""
+        key, buyer, _ = self.january()
+        for extra, words in (({buyer["symbol"]: proof("CIK-9999999-COMMON")}, "cannot replace it"), ({"NEWCO": proof("CIK-WRONG")}, "must look like"), ({"NEWCO": proof(5)}, "must look like"), (["NEWCO"], "given as")):
             with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, words):
                 run.actions(self.j, self.feed, extra=extra)
         self.assertEqual(self.feed.log, [])                                # Refused before anything was asked.
         self.assertIn("NEWCO is not in the stock list", str(run.actions(self.j, self.feed)[0]["withheld"]))
         with self.assertRaisesRegex(ValueError, f"company ID of {buyer['symbol']}, and no dated rename"):
-            run.actions(self.j, self.feed, extra={"NEWCO": buyer["id"]})
+            run.actions(self.j, self.feed, extra={"NEWCO": proof(buyer["id"])})
         with self.assertRaisesRegex(ValueError, "no dated rename"):          # Nor one new ID for two shares.
-            run.actions(self.j, self.feed, extra={"NEWCO": "CIK-9999999-COMMON", "OTHER": "CIK-9999999-COMMON"})
-        self.assertEqual(run.actions(self.j, self.feed, extra={"NEWCO": "CIK-9999999-COMMON"})[0]["withheld"], {})
+            run.actions(self.j, self.feed, extra={"NEWCO": proof("CIK-9999999-COMMON"), "OTHER": proof("CIK-9999999-COMMON")})
+        self.assertEqual(run.actions(self.j, self.feed, extra={"NEWCO": proof("CIK-9999999-COMMON")})[0]["withheld"], {})
         self.feed.add("name_change", buyer["symbol"], "2027-01-20", new_symbol="NEWCO")    # A dated rename explains the second symbol.
-        result, trail = run.actions(self.j, self.feed, extra={"NEWCO": buyer["id"]})
-        self.assertEqual((result["withheld"], result["events"][key][0]["into"], trail["ids"]["NEWCO"]), ({}, buyer["id"], buyer["id"]))
+        result, trail = run.actions(self.j, self.feed, extra={"NEWCO": proof(buyer["id"])})
+        self.assertEqual((result["withheld"], result["events"][key][0]["into"], trail["ids"]["NEWCO"], trail["given"]["NEWCO"]), ({}, buyer["id"], buyer["id"], proof(buyer["id"])))
+        with self.assertRaisesRegex(ValueError, f"say NEWCO was {buyer['symbol']}"):       # And then another ID contradicts it.
+            run.actions(self.j, self.feed, extra={"NEWCO": proof("CIK-9999999-COMMON")})
+
+    def test_only_a_complete_rename_that_had_happened_proves_an_id(self):
+        """Thena's second look at T50: a later, undated, damaged or backwards rename had counted as proof."""
+        key, buyer, merger = self.january()
+        old, extra = buyer["symbol"], {"NEWCO": proof(buyer["id"])}
+        good = lambda **k: dict(dict(symbol=old, day="2027-01-20", new_symbol="NEWCO"), **k)
+        mid = lambda first, second, **k: (good(day=first, new_symbol="MID"), good(symbol="MID", day=second, **k))
+        cases = (("plain", (good(),), True), ("on the day of the merger", (good(day="2027-01-22"),), True), ("two steps", mid("2027-01-11", "2027-01-20"), True),
+                 ("after the merger", (good(day="2027-01-25"),), False), ("after the open", (good(day="2027-03-29"),), False), ("undated", (good(day=None),), False),
+                 ("new CUSIP damaged", (good(new_cusip="BAD"),), False), ("old CUSIP missing", (good(old_cusip=None),), False),
+                 ("steps the wrong way round", mid("2027-01-20", "2027-01-11"), False), ("two steps on one day", mid("2027-01-20", "2027-01-20"), False),
+                 ("the CUSIP does not carry on", mid("2027-01-11", "2027-01-20", old_cusip="000000XYZ"), False), ("another CUSIP than the merger", (good(new_cusip="000000XYZ"),), False),
+                 ("the other way round", (good(symbol="NEWCO", new_symbol=old, day="2027-01-25"),), True), ("renamed away before the merger", (good(symbol="NEWCO", new_symbol=old),), False))
+        for name, renames, fine in cases:
+            rows = [self.feed.add("name_change", r.pop("symbol"), r.pop("day"), **r) for r in map(dict, renames)]
+            with self.subTest(name=name):
+                if fine:
+                    self.assertEqual(run.actions(self.j, self.feed, extra=extra)[0]["events"][key][0]["into"], buyer["id"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "no dated rename that had happened"):
+                        run.actions(self.j, self.feed, extra=extra)
+            for r in rows:
+                self.feed.drop(r)
+        self.feed.add("name_change", old, "2027-01-11", new_symbol="NEWCO")                # A split under the new name changes the CUSIP once more.
+        merger["acquirer_cusip"] = "000NEWCO9"
+        with self.assertRaisesRegex(ValueError, "no dated rename"):
+            run.actions(self.j, self.feed, extra=extra)
+        self.feed.add("reverse_split", "NEWCO", "2027-01-15", old_rate=2, new_rate=1, new_cusip="000NEWCO9")
+        self.assertEqual(run.actions(self.j, self.feed, extra=extra)[0]["withheld"], {})
+
+    def test_the_symbol_at_the_open_follows_the_renames(self):
+        ids, move = {"AAA": "CIK-1", "NEWCO": "CIK-1", "ZZZ": "CIK-2"}, lambda day, old, new: dict(id=old+day, kind="name_change", day=day, symbol=old, new_symbol=new)
+        for renames, want in (([move("2027-01-20", "AAA", "NEWCO")], "NEWCO"), ([move("2027-01-20", "NEWCO", "AAA")], "AAA"), ([], None), ([move("2027-02-02", "AAA", "NEWCO")], None),
+                              ([move("2027-01-11", "AAA", "MID"), move("2027-01-20", "MID", "NEWCO")], "NEWCO"), ([move("2027-01-11", "AAA", "NEWCO"), move("2027-01-20", "NEWCO", "LAST")], "LAST"),
+                              ([dict(move("2027-01-20", "AAA", "NEWCO"), day=None)], None)):
+            with self.subTest(renames=renames):
+                self.assertEqual(ca.current("CIK-1", ids, renames, "2027-02-01"), want)
+        self.assertEqual(ca.current("CIK-2", ids, [move("2027-01-20", "ZZZ", "YYY")], "2027-02-01"), "ZZZ")     # The checked list alone decides.
+
+    def test_a_company_id_needs_dated_evidence(self):
+        key, buyer, _ = self.january()
+        fine = proof("CIK-9999999-COMMON")
+        for change, words in ((None, "needs available, effective, id, source"), ("CIK-9999999-COMMON", "needs available"), ({k: v for k, v in fine.items() if k != "source"}, "needs available"), (dict(fine, extra=1), "needs available"),
+                              (dict(fine, source=" "*20), "written source"), (dict(fine, source=5), "written source"), (dict(fine, effective="soon"), "effective day"), (dict(fine, effective="20270120"), "effective day"),
+                              (dict(fine, effective=None), "effective day"), (dict(fine, available="2027-01-20"), "exact time"), (dict(fine, available="2027-01-20T09:00:00"), "exact time"),
+                              (dict(fine, available=(self.now+timedelta(seconds=1)).isoformat()), "after it was used"), (dict(fine, effective="2027-02-02"), "in force only from")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, words):
+                run.actions(self.j, self.feed, extra={"NEWCO": change})
+        self.assertEqual(self.feed.log, [])
+        with self.assertRaisesRegex(ValueError, "in force only from 2027-01-25, after 2027-01-22"):     # Before the open, but after the merger that needs it.
+            run.actions(self.j, self.feed, extra={"NEWCO": dict(fine, effective="2027-01-25")})
+        self.assertEqual(run.actions(self.j, self.feed, extra={"NEWCO": dict(fine, available=self.now.isoformat(), effective="2027-01-22")})[0]["withheld"], {})
+
+    def test_the_evidence_is_saved_and_checked_again(self):
+        key, buyer, _ = self.january()
+        self.feed.add("name_change", buyer["symbol"], "2027-01-20", new_symbol="NEWCO")
+        self.market.today = v1.schedule(JAN)["opening"].date()
+        real = run.actions
+        for change, words in ((lambda t: t.pop("given"), "neither in the stock list nor given"), (lambda t: t["given"]["NEWCO"].update(available="2027-02-20T09:00:00-05:00"), "after it was used"),
+                              (lambda t: t["given"]["NEWCO"].update(effective="2027-01-25"), "in force only from"), (lambda t: t["given"]["NEWCO"].update(source=""), "written source"),
+                              (lambda t: next(r for r in t["capture"]["records"] if r["kind"] == "name_change").update(day="2027-01-29"), "no dated rename that had happened")):
+            def altered(*a, **k):
+                result, trail = real(*a, **k)
+                trail = json.loads(json.dumps(trail))
+                change(trail)
+                return result, trail
+            with self.subTest(words=words), patch.object(run, "actions", altered), patch.object(pj, "check_trail"), self.assertRaisesRegex(ValueError, words):
+                run.record(self.j, self.other(buyer), self.feed, extra={"NEWCO": proof(buyer["id"])})
+            self.now += timedelta(seconds=1)
+        with patch.object(run, "actions", altered), patch.object(pj, "check_trail"), patch.object(pj, "trail_ids"):
+            run.record(self.j, self.other(buyer), self.feed, extra={"NEWCO": proof(buyer["id"])})
+        with patch.object(pj, "check_trail"), self.assertRaisesRegex(ValueError, "no dated rename that had happened"):
+            self.j.verify()
+
+    def test_a_supported_rename_is_recorded_and_verified(self):
+        key, buyer, _ = self.january()
+        self.feed.add("name_change", buyer["symbol"], "2027-01-20", new_symbol="NEWCO")
+        self.market.today = v1.schedule(JAN)["opening"].date()
+        digest, *_ = run.record(self.j, self.other(buyer), self.feed, extra={"NEWCO": proof(buyer["id"])})
+        audit = self.j.audit(digest)
+        self.assertEqual((audit["trail"]["given"], audit["renamed"][buyer["id"]]), ({"NEWCO": proof(buyer["id"])}, "NEWCO"))     # Its price is asked for under the new symbol.
+        self.assertEqual(self.j.verify()["unaudited"], 0)
+
+    def other(self, buyer):
+        """The invented market, which also knows the listed company by its new symbol."""
+        def send(request, symbols, token):
+            return self.market(request, [buyer["symbol"] if s == "NEWCO" else s for s in symbols], token).replace(f'"{buyer["symbol"]}"'.encode(), b'"NEWCO"')
+        return send
+
+    def test_a_note_needs_evidence_for_the_id_it_adds_to_a_decision(self):
+        files = Files(self.market, DEC)
+        rows = {r["symbol"]: r for r in self.doc(DEC)["rows"]}
+        symbol = next(s for s, r in rows.items() if r["kind"] == "common")
+        lost = json.loads(files.companies)
+        at = lost["fields"].index("ticker")
+        lost["data"] = [r for r in lost["data"] if r[at] != symbol]                         # The SEC list lacks it, so only a note can name it.
+        key, companies = rows[symbol]["id"], json.dumps(lost).encode()
+        note = dict(kind="common", listed=None, evidence="Invented annual report", checked=self.now.isoformat(), name="Invented", id=key)
+        build = lambda **k: run.stocks(DEC, files.listing, files.midas, companies, self.now, self.now, {symbol: dict(note, **k)})[0]
+        for change, words in (({}, "needs available"), (dict(identity=proof("CIK-9999999-COMMON", available=self.now.isoformat(), effective="2026-12-31")), "its evidence is for"),
+                              (dict(identity=proof(key)), "after it was used"), (dict(identity=proof(key, available=self.now.isoformat(), effective="2027-01-04")), "in force only from")):
+            with self.subTest(words=words), self.assertRaisesRegex(ValueError, words):
+                build(**change)
+        item = proof(key, available=self.now.isoformat(), effective="2026-12-31")
+        doc = build(identity=item)
+        self.assertEqual((doc["given"], next(r["id"] for r in doc["rows"] if r["symbol"] == symbol)), ({symbol: item}, key))
+        self.assertNotIn("given", self.doc(DEC))                            # A note without an ID, or no note, needs nothing.
+        self.assertNotIn("given", build(id=None))
+        self.j.start(DEC)
+        for bad in ({symbol: dict(item, source="")}, {symbol: dict(item, id="CIK-9999999-COMMON")}, {"NOTLISTED": item}, [], {symbol: proof(key)}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                run.decide(self.j, dict(doc, given=bad), self.market)
+        self.assertEqual(self.market.log, [])
+        run.decide(self.j, doc, self.market)
+        self.assertEqual(self.j.verify()["unaudited"], 0)
 
     def test_a_saved_company_id_is_compared_with_the_stock_list_again(self):
         self.j.start(DEC)
@@ -512,11 +639,11 @@ class Month(Case):
             result, trail = real(*a, **k)
             symbol = sorted(trail["ids"])[-1]
             return result, dict(trail, ids={**trail["ids"], "OTHER": trail["ids"][symbol]})
-        with patch.object(run, "actions", swapped), self.assertRaisesRegex(ValueError, "no dated rename"):
+        with patch.object(run, "actions", swapped), self.assertRaisesRegex(ValueError, "nor given with evidence"):
             self.record(day)
-        with patch.object(run, "actions", swapped), patch.object(pj, "check_ids", lambda *a: None):
+        with patch.object(run, "actions", swapped), patch.object(pj, "trail_ids", lambda *a: None):
             self.record(day)
-        with self.assertRaisesRegex(ValueError, "no dated rename"):          # And once more when the journal is verified.
+        with self.assertRaisesRegex(ValueError, "nor given with evidence"):  # And once more when the journal is verified.
             self.j.verify()
 
     def test_an_edited_trail_is_noticed(self):
