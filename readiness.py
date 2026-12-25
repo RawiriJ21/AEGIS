@@ -65,11 +65,22 @@ def deadline(history, now):
     return dict(doc, state="open now" if now >= start else "ahead", detail="")
 
 
-def journal_facts(journal, receipt=None):
-    """Recalculate the saved journal. Reads only. `error` means it cannot be trusted."""
+def backed_up(root, now):
+    """Whether the last backup holds a paper journal. Then an empty one here is not a new one."""
+    try:
+        files = backup.receipt(root, now)["files"]
+    except (AttributeError, OSError, ValueError, KeyError, TypeError):
+        return False
+    return any(name.startswith("paper-journal") for name in files or ())
+
+
+def journal_facts(journal, receipt=None, earlier=False):
+    """Recalculate the saved journal. Reads only. `error` means it cannot be trusted. `earlier` says a backup of one exists."""
     try:
         records = journal.records()
         checked = journal.verify(receipt)
+        if earlier and not records:
+            raise ValueError("The paper journal is empty, but the last backup holds one. Do not start a new one. Restore a checked backup")
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
         return dict(records=None, history=[], error=str(exc) or type(exc).__name__, interrupted=type(exc).__name__ == "Interrupted")
     return dict(records=records, history=journal._history(records), error=None, receipt=checked["receipt"], unaudited=checked.get("unaudited", 0), compared=receipt)
@@ -105,8 +116,10 @@ def build(facts, now, *, saved, coverage=None, rehearsal=None, invented=False):
                  _item("Price provider", BLOCKED, "Locked in the code", "Stays locked until everything above is settled and Rawiri says so"))
     if facts["error"]:
         items.append(_item("Journal", BLOCKED, facts["error"], "Run paper_journal.py --recover" if facts.get("interrupted") else "Stop. Keep the file and restore a checked backup into a new folder"))
+    elif not facts["records"] and saved["state"] == UNKNOWN:
+        items.append(_item("Journal", UNKNOWN, "It is empty, and the last backup could not be read to see whether there was one before", "Settle the backup first. Until then no journal can be started"))
     elif not facts["records"]:
-        items.append(_item("Journal", UNKNOWN, "It is empty, so there is no receipt to check", "The first decision creates one"))
+        items.append(_item("Journal", READY, "Nothing recorded yet, and no note, leftover file or backup says there ever was. The first record creates it"))
     elif not facts["compared"]:
         items.append(_item("Journal", UNKNOWN, "It recalculates correctly, but no outside receipt was given. Records removed from the end would not show", "Run again with --receipt"))
     elif facts["compared"] != facts["receipt"]:
@@ -205,7 +218,7 @@ def main(argv=None, root=snapshots.ROOT, now=None):
         doc = demo()
     else:
         from paper_journal import Journal
-        facts = journal_facts(Journal(root), args.receipt)
+        facts = journal_facts(Journal(root), args.receipt, backed_up(root, now))
         if args.preview_receipt:
             try:
                 if facts["error"]:

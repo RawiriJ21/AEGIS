@@ -62,20 +62,22 @@ def read_member(path):
         raise FileProblem(f"cannot read the zip ({type(exc).__name__})") from None
 
 
-def parse_day(text):
+def parse_day(text, end=wide.END):
     try:
         day = date.fromisoformat(text)
     except ValueError:
         raise FileProblem("invalid date") from None
     if day not in sessions.DAY_SET:
         raise FileProblem("date is not a trading session")
-    if day > wide.END:
-        raise FileProblem("2026 data stays closed")
+    if day > end:
+        raise FileProblem("2026 data stays closed" if end == wide.END else f"the file has a date after {end}")
     return day
 
 
-def read_midas(text):
+def read_midas(text, end=wide.END):
     """{ticker: {day: (type, thousands of shares)}} plus rows repeated with the same type and volume.
+
+    Every date after `end` is refused. Only `paper_run.types` passes a later one, once that is approved.
 
     The SEC README says TradeVolForOddLots is all on-exchange trade volume in the quarterly file.
     """
@@ -92,7 +94,7 @@ def read_midas(text):
         if len(row) != len(header):
             raise FileProblem("MIDAS row has the wrong number of columns")
         when, kind, ticker, vol = (row[i].strip() for i in at)
-        day = days.get(when) or days.setdefault(when, parse_day(when))
+        day = days.get(when) or days.setdefault(when, parse_day(when, end))
         if not TICKER.fullmatch(ticker) or kind not in ("Stock", "ETF"):
             raise FileProblem("unknown MIDAS ticker or type")
         if not re.fullmatch(r"\d+(\.\d+)?(E[+-]?\d+)?", vol):

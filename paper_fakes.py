@@ -1,5 +1,5 @@
 """An invented stock market for testing paper trading. No real company, price or event."""
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from fractions import Fraction
 from functools import cache
 import json
@@ -127,6 +127,15 @@ class Notices:
         self.count = getattr(self, "count", 0)+1
         return self.count
 
+    def follow(self, market, paid_after=14):
+        """The splits and dividends of an invented market, filed as Alpaca files them: a dividend under its payment day."""
+        for symbol, (day, new) in market.splits.items():
+            self.add("forward_split", symbol, str(day), old_rate=1, new_rate=new)
+        for symbol, (day, _) in market.dividends.items():
+            cash = next(e["cash"] for e in market.events(symbol) if e["kind"] == "dividend")
+            later = str(day+timedelta(days=paid_after))
+            self.add("cash_dividend", symbol, str(day), rate=cash/1e6, process_date=later, payable_date=later)
+
     def drop(self, row):
         self.rows = [(k, r) for k, r in self.rows if r is not row]
 
@@ -142,3 +151,22 @@ class Notices:
         if self.edit:
             self.edit(doc)
         return json.dumps(doc).encode()
+
+
+class Files:
+    """The public files behind one month's stock list, for the invented market. Company names and IDs match across them."""
+    def __init__(self, market, day):
+        rows = market.listings()
+        name = lambda r: "Invented "+r["issuer"]
+        said = dict(common=" Common Stock", fund=" Fund", reit=" REIT Common Stock", depositary=" American Depositary Shares")
+        line = {r["symbol"]: name(r)+said[r["kind"]] for r in rows}
+        end = f"File Creation Time: {day:%m%d%Y}22:01|||||||\n"
+        head = "Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares\n"
+        other = "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol\n"
+        etf = {r["symbol"]: "Y" if r["kind"] == "fund" else "N" for r in rows}
+        self.listing = [(head+"".join(f"{s}|{n}|Q|N|N|100|{etf[s]}|N\n" for s, n in list(line.items())[:300])+end).encode(),
+                        (other+"".join(f"{s}|{n}|N|{s}|{etf[s]}|100|N|{s}\n" for s, n in list(line.items())[300:])+end).encode()]
+        self.companies = json.dumps(dict(fields=["cik", "name", "ticker", "exchange"], data=[[9_000_000+int(r["issuer"][1:]), name(r), r["symbol"], "NYSE"] for r in rows])).encode()
+        last = [d for d in DAYS if d <= day][-3:]
+        self.types = {r["symbol"]: "ETF" if r["kind"] == "fund" else "Stock" for r in rows if r["kind"] in ("common", "fund")}
+        self.midas = ({s: {d: (kind, 1.0) for d in last} for s, kind in self.types.items()}, last[-1], "0"*64)

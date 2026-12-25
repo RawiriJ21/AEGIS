@@ -46,7 +46,7 @@ class Report(Offline):
         code, text = self.run_main()
         self.assertEqual(code, 1)
         self.assertFalse(self.root.exists())
-        for part in ("NOT READY", "LOCKED", "UNKNOWN · Journal", "Draft limits, not approved", "not run for this report", "Latest receipt · none"):
+        for part in ("NOT READY", "LOCKED", "READY · Journal", "Draft limits, not approved", "not run for this report", "Latest receipt · none"):
             self.assertIn(part, text)
         doc = json.loads(self.run_main("--format", "json")[1])
         self.assertTrue(all(i["reason"] and i["action"] for i in doc["requirements"] if i["state"] != rd.READY))
