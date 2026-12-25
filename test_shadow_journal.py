@@ -386,5 +386,47 @@ class SameMoment(Case):
         self.j.verify()
 
 
+class Uncertainty(Case):
+    """Found in review on 26 December 2026: a saved split could be left out later, and an unknown result became a profit."""
+    BARS = [bar("SIM-A", D[1], 100, 111, 99, 109), bar("SIM-A", D[2], 109, 110, 108, 109)]
+
+    def again(self, bars, actions=()):
+        self.now += timedelta(minutes=5)
+        self.j.settle(D[0], bars, actions=actions, evidence=dict(source="Invented daily bars", available=self.now.isoformat()))
+
+    def results(self):
+        return {r["decision"]["security_id"]: r["outcome"]["result"] for r in self.j.ledger()[0].rows()}
+
+    def test_a_saved_split_cannot_be_left_out(self):
+        self.begin()
+        self.decide(0, [plan(D[0], "SIM-A"), plan(D[0], "SIM-B")])
+        self.settle(0, self.BARS, actions=[("SIM-A", D[1])])
+        other = [bar("SIM-B", D[1], 100, 111, 99, 109)]
+        for actions in ((), [("SIM-A", D[2])], [("SIM-B", D[1])]):
+            with self.subTest(actions=actions), self.assertRaisesRegex(ValueError, "stays unknown"):
+                self.again([*self.BARS, *other], actions)
+        self.assertEqual(self.results(), {"SIM-A": "unknown", "SIM-B": "unknown"})
+        self.again([*self.BARS, *other], [("SIM-A", D[1])])
+        self.assertEqual(self.results(), {"SIM-A": "unknown", "SIM-B": "traded"})
+        self.j.verify()
+
+    def test_a_saved_price_cannot_be_swapped_to_settle_a_doubt(self):
+        self.begin()
+        self.decide(0, [plan(D[0], "SIM-A")])
+        self.settle(0, [bar("SIM-A", D[1], 100, 111, 94, 100)])                 # Both levels were touched.
+        for bars in ([bar("SIM-A", D[1], 100, 111, 96, 100)], self.BARS, []):
+            with self.subTest(bars=len(bars)), self.assertRaisesRegex(ValueError, "stays unknown"):
+                self.again(bars)
+        self.assertEqual(self.results(), {"SIM-A": "unknown"})
+
+    def test_a_missing_price_can_still_be_added(self):
+        self.begin()
+        self.decide(0, [plan(D[0], "SIM-A", target="120")])
+        self.settle(0, self.BARS[:1])
+        self.again(self.BARS)
+        self.assertEqual(self.results(), {"SIM-A": "traded"})
+        self.j.verify()
+
+
 if __name__ == "__main__":
     unittest.main()
