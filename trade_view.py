@@ -67,6 +67,9 @@ def build(book, bars, now, size=SIZE, actions=()):
     index = {(b.security_id, b.day): b for rows in bars.values() for b in rows}
     if any(day > str(today) for _, day in index):
         raise ValueError("A price from a later session was given")
+    # A split that the journal saved counts here as well, also when the caller does not mention it.
+    inputs = book._inputs()
+    actions = set(map(tuple, actions)) | {tuple(a) for e in history if e["kind"] in ("results", "late") for a in inputs[e["inputs"]]["actions"]}
     settled = {k: o for e in history if e["kind"] == "results" for k, o in (e["entered"] | e["hypothetical"]).items()}
     active, done, waiting, other = [], [], [], []
     for e in history:
@@ -85,7 +88,10 @@ def build(book, bars, now, size=SIZE, actions=()):
                 continue                                    # A skipped trade was never made. It belongs to the engine's own study.
             why, o = setup._result(p, index, now.isoformat(), frozenset(actions))
             known = settled.get(candidate_id(p.decision()))
-            if known and known["result"] != "unknown" and {k: v for k, v in known.items() if k != "recorded"} != {k: v for k, v in o.items() if k != "recorded"}:
+            if known and known["result"] == "unknown":       # The journal decides. A price given only to this page settles nothing.
+                other.append(dict(base, opened=str(days[0]), state="Unclear", why=known["reason"]))
+                continue
+            if known and {k: v for k, v in known.items() if k != "recorded"} != {k: v for k, v in o.items() if k != "recorded"}:
                 raise ValueError(f"{p.security_id} of {e['session']} differs from the result in the journal")
             seen = [index[p.security_id, str(d)] for d in days if (p.security_id, str(d)) in index]
             later = next((d for d in days if d > today), None)
