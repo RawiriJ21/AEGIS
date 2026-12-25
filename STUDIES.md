@@ -28,10 +28,11 @@ unfinished. `audit` tested the software or data, not a strategy.
 | S16 | Does monthly momentum work going forward? | Prices that do not exist yet | 1 | paused | Rehearsed with made-up prices only. Not activated and not approved. The rules are now draft 4: [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#61](https://github.com/RawiriJ21/AEGIS/pull/61) |
 | S17 | Do our 95% ranges stay honest when market conditions last? | Generated numbers, 214 cases | 6 methods | failed | For money results no method passes beyond conditions of one session. False alarms reach 5.0% at 5 sessions and 37.7% at a year, against a mark of 3.5%. The same-day ranking passes up to a year. Registered at `078343f`, run once. [#89](https://github.com/RawiriJ21/AEGIS/pull/89) |
 | S18 | Can we test an exit without rewarding it for leaving early? | Generated prices, 37 cases | 1 | audit | Yes, on average. All 34 marks passed: without skill within 3.3 bp, where the old control was wrong by up to 840 bp. It says nothing about a real stop. Registered at `c24e797`, run once. [#93](https://github.com/RawiriJ21/AEGIS/pull/93) |
+| S19 | Can we test how well AEGIS chooses, in markets that last? | Generated numbers, 104 cases | 1 | audit | Yes, against peers of the same day, side and sector. No failure in 82 cases with a mark: worst false alarms 2.7%, mark 3.5%. About 90 practice cases shaped the method. It says nothing about any real choice or profit. Registered at `295e2a6`, run once. [#98](https://github.com/RawiriJ21/AEGIS/pull/98) |
 
 ## What this adds up to
 
-- **One study in 18 passed a mark set in advance.** It is a published result about broad portfolios, before
+- **One study in 19 passed a mark set in advance.** It is a published result about broad portfolios, before
   costs. It is not evidence about any AEGIS trade list.
 - Versions counts the rule variants looked at. With about 20 looked at, roughly one would clear a
   1-in-20 bar by luck alone, even if none worked.

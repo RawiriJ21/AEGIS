@@ -219,8 +219,11 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U70 | Skipped trades are followed, but shares removed by the first scan are not, so the profits that scan gives up are unknown | A later step for the shadow journal |
 | U71 | The exit comparison favours leaving early in a trending market, whatever the skill of the levels | **Corrected** in [#93](https://github.com/RawiriJ21/AEGIS/pull/93) with a control that has the same time in the market. It passed 34 of 34 marks. Use that one to judge a stop |
 | U72 | A missing bar after an exit cannot be added once every result of that session is known | **Corrected** in [#93](https://github.com/RawiriJ21/AEGIS/pull/93). Late prices serve comparisons only, decided by Rawiri |
-| U73 | A real move of 25% after an exit stays withheld, and nobody can release it yet | Rawiri or Thena decides on the suggestion in the handoff of 26 December |
-| U74 | The trade table needs a real size for each trade. $1,000 is an example | Rawiri decides, together with the most to risk at once |
+| U73 | A real move of 25% after an exit stays withheld, and nobody can release it yet | **Built** in [#96](https://github.com/RawiriJ21/AEGIS/pull/96), two sources and a corporate actions check. Thena reviews it (T62) |
+| U74 | The trade table needs a real size for each trade. $1,000 is an example | Rawiri is making the limits. [#95](https://github.com/RawiriJ21/AEGIS/pull/95) is a proposal |
+| U75 | A saved split or an unknown result could disappear in the journal and the trade table | **Corrected** in [#87](https://github.com/RawiriJ21/AEGIS/pull/87) and [#94](https://github.com/RawiriJ21/AEGIS/pull/94) |
+| U76 | The shadow journal does not save the sector of a candidate, so peers cannot be compared | Next piece of work |
+| U77 | The forms of IBKR and Tiger prices come from documents only | One real answer of each, once Rawiri approves a source |
 
 **Evidence and review**
 
