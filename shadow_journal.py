@@ -150,8 +150,11 @@ def ready(plans):
     return max(sessions.close(p.days()[-1]) for p in plans)+sessions.BUFFER
 
 
-def _settled(history, day, found, now):
-    """Results for one session, worked out from the bars. `found` = {bars, actions, evidence}. A known result never changes."""
+def _settled(history, inputs, day, found, now):
+    """Results for one session, worked out from the bars. `found` = {bars, actions, evidence}. A known result never changes.
+
+    An unknown one becomes known only by adding evidence. What was saved before, a split above all, may not be left out or changed.
+    """
     event = next((e for e in history if e["kind"] == "session" and e["session"] == day), None)
     if event is None or not event["plans"]:
         raise ValueError(f"{day} has no plans to settle")
@@ -182,6 +185,9 @@ def _settled(history, day, found, now):
                 raise ValueError(f"A known result of {day} would change. The first one stands")
             if old and (old["result"] != "unknown" or same(old) == same(group[key])):
                 del group[key]
+    for old in (inputs[e["inputs"]] for e in history if e["kind"] in ("results", "late") and e["session"] == day):
+        if any(b not in found["bars"] for b in old["bars"]) or any(a not in found["actions"] for a in old["actions"]):
+            raise ValueError(f"A price or corporate action saved for {day} is missing or changed. Give everything saved before as well. Until then it stays unknown")
     if earlier and not entered and not hypothetical:
         raise ValueError(f"Nothing new is known about {day}")
     return dict(kind="results", session=day, evidence=found["evidence"], entered=entered, hypothetical=hypothetical, reasons=why, inputs=digest_of(found))
@@ -401,7 +407,8 @@ class Journal:
     def settle(self, day, bars, *, actions, evidence):
         """Add results after the longest trade of that session is over. Skipped setups are kept apart as hypothetical."""
         found = json.loads(encode(dict(bars=[asdict(b) for b in bars], actions=sorted(map(list, actions)), evidence=evidence)))
-        return self._append(lambda h, now: _settled(h, str(day), found, now), found)
+        saved = self._inputs()
+        return self._append(lambda h, now: _settled(h, saved, str(day), found, now), found)
 
     def late(self, day, bars, *, actions, evidence):
         """Add prices that were missing after an exit, for comparisons only. Give everything saved before as well."""
@@ -450,7 +457,7 @@ class Journal:
             elif e["kind"] == "release":
                 again = _release(history, inputs, {k: v for k, v in e.items() if k not in ("kind", "saved")}, now)
             else:
-                again = _settled(history, e["session"], inputs[e["inputs"]], now)
+                again = _settled(history, inputs, e["session"], inputs[e["inputs"]], now)
             if encode(again) != encode(e):
                 raise ValueError(f"The {e['kind']} record of {e.get('session', 'the strategy')} does not follow from its inputs")
             history.append(e)
