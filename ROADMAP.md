@@ -259,6 +259,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261222-05 · Currency conversion and account fees in the cost model · A NZD account may pay more to convert than the 5 bp a side assumed now · Results shown in USD and NZD with dated fees · Rawiri's broker fee schedule · Approved 22 December 2026 · P4, R1 · Built in [#31](https://github.com/RawiriJ21/AEGIS/pull/31). Tick after Rawiri supplies the broker's dated fees
 - [x] I-20261222-06 · One register of every study, its rule, verdict and number of versions tried · Parked ideas should not be retested by accident · Each past study has one row linked to its PR · None · Approved 22 December 2026 · M, B · Built in [#34](https://github.com/RawiriJ21/AEGIS/pull/34)
 
+- [ ] I-20261226-01 · M3 · Compare losses avoided and gains sacrificed with fixed slots. Never select or promote by a win-rate target. Generated audit built, validation and portfolio comparisons pending · [method](OPPORTUNITY_VALUE.md)
+
 **Rawiri's product questions, 23 December 2026 NZ.** Proposed for planning after consolidation. These entries grant no data, delivery or trading permissions.
 
 - [ ] I-20261223-01 · R4 · Private desktop dashboard with direct exports. Check that a PDF report and spreadsheet-friendly CSV match the selected date, filters, currency, missing values and totals in the engine. Depends on stable reports.
