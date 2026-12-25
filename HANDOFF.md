@@ -203,6 +203,15 @@ Do not paste market data or long terminal output.
 - **Next** Thena's own priority list when it arrives. Research on listings from 2026 waits for Rawiri's approval.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-26 NZ · R2 shadow decisions · Thena · Draft for review
+
+- Branch `feature/shadow-setup` from `feature/wide-history` at `56d5d81`. See [workflow](SHADOW_SETUP.md).
+- Rāwiri wants to compare historical work to decisions made before outcomes. The rehearsal uses generated examples only.
+- Python 3.13 offline. Eleven new tests passed. The combined demo with the fixed allocation report withheld the whole comparison on one ambiguous bar.
+- No real journal, data permission, switch or orders. Keep strategy development, historical evaluation and forward measurement distinct.
+- Next · Claude to review timing and mirrored outcomes independently, then design receipt storage and a complete opportunity register.
+- [ ] Independent catch-up · review the exact head and record findings
+
 ### 2026-12-23 NZ · Work queue priorities 1 to 8 · Claude Code · Ready for review
 
 - **Scope** Invented data and offline only. No downloads, keys, orders, activation or merges. The queue asked for no test runs before 2 pm. Rawiri lifted that
