@@ -217,8 +217,10 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U68 | No range for money results is validated for conditions longer than one session | Every range and probability stays withheld (T55) |
 | U69 | The short side of the swing strategy is a breakdown, and a related breakdown short failed (S08) | Thena and Rawiri decide whether to follow it further |
 | U70 | Skipped trades are followed, but shares removed by the first scan are not, so the profits that scan gives up are unknown | A later step for the shadow journal |
-| U71 | The exit comparison favours leaving early in a trending market, whatever the skill of the levels | A control with the same time in the market, registered first (T57). Until then no stop is judged by it |
-| U72 | A missing bar after an exit cannot be added once every result of that session is known | Thena's call (T58). Until then that comparison stays incomplete |
+| U71 | The exit comparison favours leaving early in a trending market, whatever the skill of the levels | **Corrected** in [#93](https://github.com/RawiriJ21/AEGIS/pull/93) with a control that has the same time in the market. It passed 34 of 34 marks. Use that one to judge a stop |
+| U72 | A missing bar after an exit cannot be added once every result of that session is known | **Corrected** in [#93](https://github.com/RawiriJ21/AEGIS/pull/93). Late prices serve comparisons only, decided by Rawiri |
+| U73 | A real move of 25% after an exit stays withheld, and nobody can release it yet | Rawiri or Thena decides on the suggestion in the handoff of 26 December |
+| U74 | The trade table needs a real size for each trade. $1,000 is an example | Rawiri decides, together with the most to risk at once |
 
 **Evidence and review**
 
