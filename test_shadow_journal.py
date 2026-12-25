@@ -372,5 +372,19 @@ sj.Journal({str(self.base/'data')!r}, {str(self.base/'drive')!r}, clock).decide(
             self.j.miss("x")
 
 
+class SameMoment(Case):
+    def test_two_results_at_one_moment_cannot_make_the_journal_unreadable(self):
+        self.begin()
+        self.decide(0, [plan(D[0], "SIM-A"), plan(D[0], "SIM-B")])
+        a, b = bar("SIM-A", D[1], 100, 111, 99, 108), bar("SIM-B", D[1], 100, 111, 99, 108)
+        self.settle(0, [a])
+        with self.assertRaisesRegex(ValueError, "same moment"):
+            self.settle(0, [a, b])
+        self.assertEqual(self.j.report()["m1"]["blocks"][0]["all"]["states"]["unknown"], 1)
+        self.settle(0, [a, b], when=self.now+timedelta(microseconds=1))
+        self.assertEqual(self.j.report()["m1"]["blocks"][0]["all"]["states"]["traded"], 2)
+        self.j.verify()
+
+
 if __name__ == "__main__":
     unittest.main()
