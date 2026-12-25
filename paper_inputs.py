@@ -45,6 +45,7 @@ OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" 
 # this Mac, its network or a firewall can cause it too. "network error" is in neither. `feeds` says it for whatever it does not recognise.
 SERVICE_FAULT = re.compile(r"(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited"
                            r"|unexpected compression|empty or oversized|Invalid price response|Invalid page token|Page limit reached)")
+FINER = re.compile(r"[.,]\d*[1-9]")  # A fraction of a second that is not zero.
 MORE, DONE, REFUSED, FAILED, UNSENT = "more", "done", "refused", "failed", "unsent"  # How one request ended.
 
 
@@ -169,6 +170,8 @@ class Reader:
                 if not isinstance(groups, dict) or not groups.keys() <= set(symbols):
                     raise ValueError
                 for symbol, bars in groups.items():
+                    if not isinstance(bars, list):               # An empty text or group is damage, not "no prices".
+                        raise ValueError
                     for bar in bars:
                         self._bar(request, symbol, bar, found)
                 token = data.get("next_page_token")
@@ -200,7 +203,8 @@ class Reader:
         local = stamp.astimezone(NY)
         day = local.date()
         rows = found.setdefault(symbol, {})
-        if (local.hour, local.minute, local.second) != (0, 0, 0) or not request.first <= day <= request.last or day in rows:
+        # A day's bar starts at midnight exactly. Python drops anything finer than a millionth of a second, so the text is checked too.
+        if (local.hour, local.minute, local.second, local.microsecond) != (0, 0, 0, 0) or FINER.search(bar["t"]) or not request.first <= day <= request.last or day in rows:
             raise ValueError
         if day not in DAY_SET:
             return self._aside(request, symbol, day, bar)

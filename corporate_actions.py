@@ -193,6 +193,8 @@ def _group(send, symbols, first, last, clock, records, asked):
             if not isinstance(groups, dict) or not groups.keys() <= KINDS.keys():
                 raise ValueError
             for group, items in groups.items():
+                if items is not None and not isinstance(items, list):    # Only a list, or null, can say that there are none.
+                    raise ValueError
                 for item in items or ():
                     r = parse(KINDS[group], item)
                     if not {r["symbol"], r.get("new_symbol"), r.get("acquirer_symbol")} & wanted:
@@ -267,6 +269,8 @@ def check_note(note):
         raise ValueError(f"A settled record needs id, of, finding and evidence. The finding is {', '.join(FINDINGS)}, and {REPLACE} also needs the event")
     if not isinstance(note["evidence"], str) or not 10 <= len(note["evidence"].strip()) <= 2000 or not re.fullmatch("[0-9a-f]{64}", str(note["of"])):
         raise ValueError("A settled record needs its fingerprint, and evidence of 10 to 2,000 characters")
+    if "event" in note and (not isinstance(note["event"], dict) or set(note["event"])-{"ref", "evidence"} != inputs.EVENT-{"evidence"} or not isinstance(note["event"]["ex"], str)):
+        raise ValueError(f"The event of a settled record needs {', '.join(sorted(inputs.EVENT-{'evidence'}))}")
     return note
 
 
@@ -405,6 +409,8 @@ def entitled(records):
                 left = left*n("new_rate")/n("old_rate")
             case "spin_off":
                 others[r["new_symbol"]] = others.get(r["new_symbol"], 0)+left/n("source_rate")*n("new_rate")
+                if r.get("cash_rate"):                       # Only an event entered by a person has it: cash for fractions.
+                    pay("cash_rate")
             case "cash_merger":
                 pay("rate")
                 left = Fraction(0)
@@ -414,6 +420,28 @@ def entitled(records):
                 others[r["acquirer_symbol"]] = others.get(r["acquirer_symbol"], 0)+left/n("acquiree_rate")*n("acquirer_rate")
                 left = Fraction(0)
     return left, others, paid
+
+
+def as_record(e, names):
+    """An event entered by a person, in the shape `entitled` reads. So one such event does not switch the second calculation off for the rest.
+
+    `names` gives the symbol of each company ID.
+    """
+    (top, bottom), cash = e["ratio"], Fraction(e["cash"], 1_000_000)
+    kind, numbers = {"dividend": ("cash_dividend", dict(rate=cash)), "split": ("forward_split", dict(old_rate=bottom, new_rate=top)), "takeover": ("cash_merger", dict(rate=cash)),
+                     "spin": ("spin_off", dict(source_rate=bottom, new_rate=top, cash_rate=cash, new_symbol=names.get(e["into"]))),
+                     "merger": ("stock_and_cash_merger", dict(acquiree_rate=bottom, acquirer_rate=top, cash_rate=cash, acquirer_symbol=names.get(e["into"])))}[e["kind"]]
+    return dict(numbers, kind=kind, day=e["ex"], details={})
+
+
+def paired(booked, records):
+    """{new record ID: old record ID} where the source gave the same record another ID. One for one, so a withdrawn payout cannot hide behind an equal one."""
+    known, found = {r["id"] for r in records}, {}
+    fresh = [r for r in records if r["id"] not in booked]
+    for number, b in sorted(booked.items()):
+        if number not in known and (again := next((r for r in fresh if r["id"] not in found and terms(r) == terms(b["record"])), None)):
+            found[again["id"]] = number
+    return found
 
 
 def agrees(key, action, records, ids):
@@ -450,10 +478,21 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         if notes.setdefault(note["id"], note) is not note:
             raise ValueError(f"Two settled notes for the record {note['id']}")
     records, taken = capture["records"], {}
+    current, again = {r["id"]: r for r in records}, paired(booked, records)
+
+    def lost(number, b):
+        """Why a record that is already in the books no longer stands, or None. A person's note about its present terms settles it."""
+        r = current.get(number)
+        note = notes.get(number)
+        if note and note["finding"] == LEAVE and note["of"] == stamp(r or b["record"]):
+            return None
+        if r is None:
+            return "withdrawn after it was counted" if seen(b["record"], capture) and number not in again.values() else None
+        return "changed after it was counted" if stamp(r) != stamp(b["record"]) else None
     result = dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[])
     for key, place in sorted(held.items()):
         path = Path(records, place, until)
-        reasons, events, using, by_hand = list(path.reasons), [], [], False
+        reasons, events, using, by_hand = list(path.reasons), [], [], []
         mine = sorted((r for r in records if path.ours(r)), key=lambda r: (r["day"] or "9999", r["id"]))
         say = lambda r, status: result["lines"].append((key, r["id"], describe(r), status))
         if path.undated:
@@ -479,6 +518,11 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
                 continue
             if old:
                 why = "changed after it was counted in an earlier month"
+            elif note and note["finding"] == REPLACE and (r["day"] is None or place["marked"] < r["day"] <= until):
+                events.append(dict(note["event"], evidence=note["evidence"].strip()))
+                by_hand.append((r, events[-1]))
+                say(r, "replaced by a person's event")
+                continue
             elif r["day"] is None:
                 if r["process"] and r["process"] > until:
                     say(r, "waiting for its date")            # If it did happen already, the adjusted prices show it.
@@ -491,19 +535,12 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
                 say(r, "before it was held")
                 continue
             elif r["day"] <= place["marked"]:
-                same = [b for b in booked.values() if b["holding"] == key and terms(b["record"]) == terms(r)]
-                if same and not any(x["id"] == same[0]["record"]["id"] for x in records) or r["kind"] == "name_change":
-                    say(r, "already counted under another ID" if same else "used for its name")
-                    continue
-                if r["kind"] == "cash_dividend" and any(k == key and ex == r["day"] for k, ex, _ in used.values()):
-                    say(r, "already counted, entered by hand")
+                if r["id"] in again or r["kind"] == "name_change":
+                    say(r, "already counted under another ID" if r["id"] in again else "used for its name")
                     continue
                 why = "arrived after its month was saved"
-            elif note and note["finding"] == REPLACE:
-                events.append(dict(note["event"], evidence=note["evidence"].strip()))
-                by_hand = True
-                say(r, "replaced by a person's event")
-                continue
+                if r["kind"] == "cash_dividend" and any(k == key and ex == r["day"] for k, ex, _ in used.values()):
+                    why += ". A payout of that day is already in the books, and it may be this one, a correction or a second one"
             elif r["missing"]:
                 why = "no usable "+", ".join(r["missing"])
             elif r["kind"] == "name_change":
@@ -526,12 +563,12 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
             if why:
                 reasons.append(f"{describe(r)}: {why}")
             say(r, "WITHHELD" if why else "used")
-        for number, b in booked.items():
-            gone = b["holding"] == key and number not in {r["id"] for r in records} and seen(b["record"], capture)
-            again = any(terms(r) == terms(b["record"]) for r in mine)
-            if gone and not again and not (number in notes and notes[number]["finding"] == LEAVE and notes[number]["of"] == stamp(b["record"])):
-                reasons.append(f"{describe(b['record'])}: withdrawn after it was counted")
+        for number, b in booked.items():                         # Also a record that was moved to another share, held or not.
+            if b["holding"] == key and number not in {r["id"] for r in mine} and (why := lost(number, b)):
+                reasons.append(f"{describe(b['record'])}: {why}"+(f". It is now: {describe(current[number])}" if number in current else ""))
                 say(b["record"], "WITHHELD")
+        if odd := sorted({e["into"] for e in events if e["into"]}-set(ids.values())):
+            reasons.append(f"{odd[0]} is not a company in the stock list")
         if ids.get(path.symbol, key) != key and not any(e["kind"] in ("merger", "takeover") for e in events):
             reasons.append(f"its symbol {path.symbol} belongs to {ids[path.symbol]} in the stock list")
         if not reasons and events:
@@ -544,15 +581,11 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         if path.symbol != place["symbols"][1]:
             result["renamed"][key] = path.symbol
         result["renamed"].update({e["into"]: next(s for s, k in ids.items() if k == e["into"]) for e in events if e["into"]})
-        result["booked"].update({r["id"]: dict(holding=key, record=r) for r in using})
+        result["booked"].update({r["id"]: dict(holding=key, record=r) for r in (*using, *(r for r, _ in by_hand))})
         result["by_hand"] += [key] if by_hand else []
-    now = {r["id"]: r for r in records}
     for number, b in sorted(booked.items()):                     # A share that was replaced or sold since. Its past value is still in the books.
-        if b["holding"] in held or number in notes and notes[number]["finding"] == LEAVE and notes[number]["of"] == stamp(now.get(number, b["record"])):
-            continue
-        gone = number not in now and seen(b["record"], capture) and not any(terms(r) == terms(b["record"]) for r in records)
-        if gone or number in now and stamp(now[number]) != stamp(b["record"]):
-            result["withheld"].setdefault(b["holding"], []).append(f"{describe(b['record'])}: {'withdrawn' if gone else 'changed'} after it was counted")
+        if b["holding"] not in held and (why := lost(number, b)):
+            result["withheld"].setdefault(b["holding"], []).append(f"{describe(b['record'])}: {why}")
     if odd := sorted(set(notes)-{r["id"] for r in records}-set(booked)):
         raise ValueError("Settled notes for records that do not exist · "+", ".join(odd[:3]))
     return result
@@ -564,7 +597,8 @@ def _sound(key, events, using, place, until, ids, records, by_hand):
         action = inputs.compose(key, events, date.fromisoformat(place["marked"]), date.fromisoformat(until))
     except ValueError as exc:
         return [str(exc)]
-    reasons = [] if by_hand else agrees(key, action, using, ids)
+    using = [*using, *(as_record(e, {k: s for s, k in ids.items()}) for _, e in by_hand)]
+    reasons = agrees(key, action, using, ids)
     for r in using:                                              # New shares can have a split or payout of their own before the open.
         if (symbol := r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])) and (
                 later := [x for x in records if x["symbol"] == symbol and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):

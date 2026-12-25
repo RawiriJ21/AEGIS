@@ -26,8 +26,8 @@ One withheld holding still stops the month, before any price is requested. That 
 | Case | Why |
 |---|---|
 | Two records for the same change within ten sessions, whatever their IDs | They may be one event. Alpaca's forum shows a stock dividend listed twice under two IDs |
-| A record changed or withdrawn after its month was saved | The saved month is never rewritten, so a person decides what it means |
-| A record that arrives after its month was saved | The same |
+| A record changed, moved to another share or withdrawn after its month was saved | The saved month is never rewritten, so a person decides what it means |
+| A record that arrives after its month was saved, also on a day that already has a payout | The same. It may be that payout, a correction or a second one |
 | A missing date, CUSIP, number or currency, or a payout not in US dollars | It cannot be valued |
 | Two events on one day | Their order changes who is paid |
 | An event of the new share between a merger and the open | The books cannot carry it yet (U32) |
@@ -36,6 +36,8 @@ One withheld holding still stops the month, before any price is requested. That 
 
 A person settles one record with a note: `leave out`, `separate` (a second real payout, with its own evidence) or `replace` (with a dated event).
 The note holds a fingerprint of the terms. If the source changes the record later, the note stops counting.
+A replaced record is remembered as counted. The second calculation covers a person's event together with all the others, so one note never switches it off.
+A company named in a note must be in the stock list. A record without a date can only be used with a note that gives one.
 
 ## Dates
 

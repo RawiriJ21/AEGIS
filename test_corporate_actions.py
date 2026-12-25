@@ -217,6 +217,53 @@ class Unsure(Case):
         got = self.collect(settled=[self.note(row, ca.REPLACE, event=dict(change, cash=60_000_000))])
         self.assertEqual((got["events"]["CIK-1"][0]["evidence"], got["by_hand"]), ("Invented company notice, read by hand", ["CIK-1"]))
 
+    def test_a_persons_event_does_not_switch_off_the_second_calculation(self):
+        """Thena's T49. One settled dividend used to let a wrong split of the same share through."""
+        row = self.add("cash_dividend", "AAA", "2027-01-08", rate=1)
+        note = self.note(row, ca.REPLACE, event=dict(kind="dividend", ex="2027-01-08", cash=1_000_000, into=None, ratio=[1, 1], ref="NOTICE-1"))
+        self.add("forward_split", "AAA", "2027-01-22", old_rate=1, new_rate=2)
+        self.assertEqual((self.action(settled=[note])["ratio"], self.action(settled=[note])["cash"]), ([2, 1], 1_000_000))
+        real = ca.event
+        for name, wrong, words in (("shares", dict(ratio=[3, 1]), "two calculations of its shares"), ("day", dict(ex="2027-01-07"), "two calculations of its cash")):
+            with self.subTest(name), patch.object(ca, "event", lambda r, *a, **k: dict(real(r, *a, **k), **wrong)):
+                self.withheld(words, settled=[note])
+
+    def test_every_kind_of_event_from_a_person_is_calculated_twice(self):
+        """Expected by hand: 2 for 1 first, so every amount after it counts twice."""
+        self.add("forward_split", "AAA", "2027-01-08", old_rate=1, new_rate=2)
+        cases = (("dividend", dict(ratio=[1, 1], cash=3_000_000, into=None), (2, 6_000_000, {})), ("split", dict(ratio=[1, 4], cash=0, into=None), (Fraction(1, 2), 0, {})),
+                 ("spin", dict(ratio=[1, 4], cash=500_000, into="CIK-3"), (2, 1_000_000, {"CIK-3": Fraction(1, 2)})), ("merger", dict(ratio=[3, 2], cash=7_000_000, into="CIK-4"), (3, 14_000_000, {})),
+                 ("takeover", dict(ratio=[0, 1], cash=50_000_000, into=None), (0, 100_000_000, {})))
+        for kind, fields, (shares, cash, spun) in cases:
+            with self.subTest(kind):
+                row = self.add("reorganization", "AAA", "2027-01-20")
+                note = self.note(row, ca.REPLACE, event=dict(fields, kind=kind, ex="2027-01-20"))
+                got = self.action(settled=[note])
+                self.assertEqual((Fraction(*got["ratio"]), got["cash"], {k: Fraction(*v) for k, v in got.get("spun", {}).items()}), (shares, cash, spun))
+                real = ca.as_record
+                with patch.object(ca, "as_record", lambda e, n: {**real(e, n), **{k: v*2 for k, v in real(e, n).items() if k in ("rate", "new_rate", "acquirer_rate")}}):
+                    self.withheld("two calculations", settled=[note])
+                self.feed.drop(row)
+
+    def test_a_persons_event_needs_a_known_company_and_every_field(self):
+        row = self.add("reorganization", "AAA", "2027-01-20")
+        event = dict(kind="merger", ex="2027-01-20", ratio=[1, 1], cash=0, into="CIK-9")
+        self.withheld("CIK-9 is not a company in the stock list", settled=[self.note(row, ca.REPLACE, event=event)])
+        self.add("cash_dividend", "BUY", "2027-01-22", rate=1)
+        self.add("stock_merger", "AAA", "2027-04-20", acquirer_rate=1, acquiree_rate=1, acquirer_symbol="BUY")      # So its records are read too.
+        self.withheld("the new shares had an event of their own", settled=[self.note(row, ca.REPLACE, event=dict(event, into="CIK-4"))])
+        for bad in ("merger", {}, {k: v for k, v in event.items() if k != "cash"}, dict(event, extra=1), dict(event, ex=None)):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "event of a settled record needs"):
+                self.collect(settled=[self.note(row, ca.REPLACE, event=bad)])
+
+    def test_a_record_without_a_date_can_be_settled_with_a_dated_event(self):
+        row = self.add("cash_dividend", "AAA", "2027-01-15", rate=1, ex_date=None)
+        self.withheld("no usable ex_date")
+        event = dict(kind="dividend", ex="2027-01-15", ratio=[1, 1], cash=1_000_000, into=None, ref="NOTICE-1")
+        self.assertEqual(self.action(settled=[self.note(row, ca.REPLACE, event=event)])["cash"], 1_000_000)
+        for day in ("2027-01-04", "2027-02-02"):                              # On the last price day, and after this open.
+            self.withheld("not dated between", settled=[self.note(row, ca.REPLACE, event=dict(event, ex=day))])
+
     def test_terms_that_do_not_say_enough(self):
         cases = {"not US dollars": ("cash_dividend", dict(rate=1, currency="CAD")), "foreign payout without": ("cash_dividend", dict(rate=1, foreign=True)),
                  "contradict each other": ("forward_split", dict(old_rate=2, new_rate=1)), "contradict": ("stock_dividend", dict(rate=1.05, additional_rate=0.5)),
@@ -321,10 +368,54 @@ class Later(Case):
         self.add("cash_dividend", "AAA", "2027-02-01", rate=3)
         self.withheld("arrived after its month was saved", **self.later())
 
-    def test_late_but_already_entered_by_hand(self):
-        self.add("cash_dividend", "AAA", "2027-01-25", rate=3)
-        got = self.then(used={"NOTICE-7": ("CIK-1", "2027-01-25", "2027-02-01")})
-        self.assertEqual((got["withheld"], got["lines"][1][3]), ({}, "already counted, entered by hand"))
+    def test_late_on_a_day_that_already_has_a_payout(self):
+        """Thena's T49. The same day alone used to settle it, whatever the amount. Now a person says which one it is."""
+        for ref, day in (("NOTICE-7", "2027-01-25"), ("ALPACA:"+self.row["id"], "2027-01-15")):
+            for rate in (1, 3):
+                with self.subTest(ref=ref, rate=rate):
+                    row = self.add("cash_dividend", "AAA", day, rate=rate)
+                    used = {ref: ("CIK-1", day, "2027-02-01")}
+                    self.withheld("already in the books, and it may be this one, a correction or a second one", **self.later(), used=used)
+                    got = self.then(settled=[self.note(row, ca.LEAVE)], used=used)
+                    self.assertEqual((got["withheld"], got["events"]), ({}, {}))
+                    self.feed.drop(row)
+
+    def test_a_counted_record_that_moves_to_another_share(self):
+        """Thena's T49. Its ID was still there, so it did not look withdrawn, and it was no longer ours, so it did not look changed."""
+        for symbol, held in (("BBB", {}), ("BBB", {"CIK-2": place("BBB", marked="2027-02-01")})):
+            with self.subTest(held=bool(held)):
+                self.row.update(symbol=symbol, cusip=self.feed.cusip(symbol))
+                self.first["booked"]["11111111-1111-4111-8111-111111111111"] = dict(holding="CIK-9", record=dict(next(iter(self.first["booked"].values()))["record"], id="11111111-1111-4111-8111-111111111111", symbol="BBB", cusip=self.feed.cusip("BBB"), day="2027-01-12", process="2026-01-12"))
+                got = self.collect(held={**self.next, **held}, until=date(2027, 3, 1), booked=self.first["booked"])
+                self.assertRegex(got["withheld"]["CIK-1"][0], "changed after it was counted. It is now: cash dividend of BBB")
+                self.assertEqual("CIK-2" in got["withheld"], bool(held))     # The share it moved to is not settled either.
+                now = next(r for r in self.capture(self.next, booked=self.first["booked"])["records"] if r["id"] == self.row["id"])
+                note = dict(id=now["id"], of=ca.stamp(now), finding=ca.LEAVE, evidence="The company says the first record was right")
+                self.assertEqual(self.collect(held={**self.next, **held}, until=date(2027, 3, 1), booked=self.first["booked"], settled=[note])["withheld"], {})
+
+    def test_two_equal_payouts_and_one_is_withdrawn(self):
+        """The one that stays must not hide the one that is gone."""
+        self.feed.rows.clear()
+        one, two = (self.add("cash_dividend", "AAA", day, rate=1) for day in ("2027-01-15", "2027-01-15"))
+        self.first = self.collect(settled=[self.note(one, ca.SEPARATE), dict(self.note(two, ca.SEPARATE), evidence="A second invented notice for the same day")])
+        self.assertEqual(len(self.first["booked"]), 2)
+        self.assertEqual(self.then()["withheld"], {})
+        self.feed.drop(two)
+        self.withheld("withdrawn after it was counted", **self.later())
+        again = self.add("cash_dividend", "AAA", "2027-01-15", rate=1)
+        self.assertEqual(self.then()["withheld"], {})                       # One gone, one back: the same payout under a new ID.
+        self.feed.drop(one)
+        self.withheld("withdrawn after it was counted", **self.later())       # Two gone and one back is still one short.
+        self.assertIsNotNone(again)
+
+    def test_a_record_replaced_by_a_person_is_remembered(self):
+        """Without that, the record would look late in the next month, and a later change would go unseen."""
+        event = dict(kind="dividend", ex="2027-01-15", ratio=[1, 1], cash=2_000_000, into=None, ref="NOTICE-1")
+        self.first = self.collect(settled=[self.note(self.row, ca.REPLACE, event=event)])
+        self.assertEqual((self.first["withheld"], set(self.first["booked"]), self.first["by_hand"]), ({}, {self.row["id"]}, ["CIK-1"]))
+        self.assertEqual((self.then()["withheld"], self.then()["events"]), ({}, {}))
+        self.row["rate"] = 2
+        self.withheld("changed after it was counted", **self.later())
 
     def test_corrected_before_it_was_counted_uses_the_latest(self):
         self.row["rate"] = 2
@@ -348,7 +439,7 @@ class Reading(Case):
         group = lambda d: d["corporate_actions"]["cash_dividends"]
         for name, edit in dict(symbol=lambda d: group(d)[0].update(symbol="ZZZ"), id=lambda d: group(d)[0].update(id="7"), no_id=lambda d: group(d)[0].pop("id"), group=lambda d: d["corporate_actions"].update(gifts=[]),
                                no_group=lambda d: d.pop("corporate_actions"), token=lambda d: d.update(next_page_token=5), loop=lambda d: d.update(next_page_token="same"),
-                               versions=lambda d: group(d).append(dict(group(d)[0], rate=2)), items=lambda d: group(d).append(None)).items():
+                               versions=lambda d: group(d).append(dict(group(d)[0], rate=2)), **{f"container {x!r}": lambda d, x=x: d["corporate_actions"].update(cash_dividends=x) for x in (False, 0, "", {})}, items=lambda d: group(d).append(None)).items():
             self.feed.edit = edit
             with self.subTest(name), self.assertRaisesRegex(feeds.FeedError, "Nothing was kept"):
                 ca.read(lambda q, t: self.feed(q, None), ["AAA"], date(2026, 12, 1), date(2027, 3, 1), lambda: NOW)
