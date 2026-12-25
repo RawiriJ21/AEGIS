@@ -246,6 +246,14 @@ Do not paste market data or long terminal output.
 - **Next** Thena reviews T11 to T19. Rawiri's list below "Waiting for Rawiri" has not changed.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-26 NZ · M1 downside · Thena · Draft for independent review
+
+- `feature/payoff-downside` from `feature/wide-history` at `56d5d81`. See [method and review examples](PAYOFF_DOWNSIDE.md).
+- Rāwiri asked for parallel development on 26 December. Generated M1 reports only. No study, probability, switch or trading rule changed.
+- Checked the Python 3.13 base by class, 1,333 runs including the existing duplicate, plus 9 new tests. The 12-date example reverses after one omission or doubled costs.
+- Next · verify the tail by hand and recompute security omissions from scratch.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
 ### 2026-12-24 NZ · Stage D and #69 merged · Claude Code · Ready for review
 
 - **Approved by Rawiri** after Thena verified stage D herself: all 19 merges, then #69, then #71 with these results, then the test for HTTP 101 as a separate change. No broker, credentials, orders, protected data, activation, force push or change to `main`.
@@ -257,6 +265,14 @@ Do not paste market data or long terminal output.
 - **Records** The T40 to T42 entry and Thena's note of 23 December moved to the [archive](docs/archive/2026-12.md).
 - **Next** The test for HTTP 101 (T45). Then the approvals and sources in [one list](#what-paper-trading-still-needs). Thena has T43 and T44.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-26 NZ · R2 exit attribution · Thena · Draft for independent review
+
+- `feature/exit-attribution` on #82 at `ee8328d`. Review that parent first. See [method and review examples](EXIT_ATTRIBUTION.md).
+- Rāwiri asked for parallel development on 26 December. The daily control isolates the combined exit effect on identical opening fills. Generated only. No change to monthly paper trading.
+- Python 3.13 parent suite by class, 1,344 runs including the existing duplicate, plus 16 new tests. Demo shows a loss avoided and a larger deterioration despite identical stop prices.
+- Next · challenge exit-day ordering and recalculate the two cash paths independently.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
 
 ### 2026-12-24 NZ · T45, the test for HTTP 101 · Claude Code · Ready for review
 
