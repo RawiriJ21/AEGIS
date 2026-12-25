@@ -90,9 +90,53 @@ class Opportunities(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.section()
 
+    def test_a_thin_day_cannot_hide_what_was_given_up(self):
+        """One loss avoided alone on its day outweighs five missed winners on a busy one."""
+        self.add(1, -100, "abstain")
+        for i in range(2, 7):
+            self.add(i, 30, "abstain", day=DAYS[1])
+            self.add(i+10, 10, day=DAYS[1])
+        c = self.section()["cases"]["baseline"]
+        self.assertEqual((c["avoided_sum"], c["missed_sum"]), (100, 150))
+        self.assertEqual((c["paired"]["delta"], c["paired"]["per_slot"], c["paired"]["sign_depends_on_weight"]), (42.5, -4.545455, True))
+        self.setUp()
+        self.add(1, -100, "abstain")
+        self.add(2, 40)
+        paired = self.section()["cases"]["baseline"]["paired"]
+        self.assertEqual((paired["delta"], paired["per_slot"], paired["sign_depends_on_weight"]), (50, 50, False))
+
+    def test_a_candidate_left_out_is_noticed_against_the_frozen_roster(self):
+        keys = [self.add(1, -100, "abstain"), self.add(2, 400, "abstain"), self.add(3, 100)]
+        self.assertEqual(ov.report(self.book, FREE)["roster"], "not checked")
+        self.assertEqual(ov.report(self.book, FREE, keys)["roster"], "complete")
+        self.assertEqual(self.section()["cases"]["baseline"]["paired"]["delta"], -100)
+        self.setUp()
+        self.add(1, -100, "abstain")
+        self.add(3, 100)
+        self.assertEqual(self.section()["cases"]["baseline"]["paired"]["delta"], 50)    # The missed winner is gone, and nothing shows it.
+        for roster in (keys, keys[:1], [keys[0], keys[2], keys[2]], []):
+            with self.subTest(roster=len(roster)), self.assertRaisesRegex(ValueError, "exactly the frozen candidates"):
+                ov.report(self.book, FREE, roster)
+
+    def test_repeats_and_other_costs_are_visible(self):
+        self.add(1, -100, "abstain")
+        self.add(1, -100, "abstain", decided=f"{DAYS[0]}T09:59:00-05:00")               # The same loss, avoided twice.
+        self.add(2, 10)
+        doc = ov.report(self.book, FREE)
+        self.assertEqual((doc["repeated"], doc["standard_costs"]), (2, False))
+        self.assertEqual((ov.demo()["repeated"], ov.demo()["standard_costs"]), (0, True))
+
     def test_cost_floor_and_carry(self):
         key = self.add(1, action="abstain", side="short")
         self.book.shadow(key, **done(entry="5", exit="5", carry="0.01"))
         cases = ov.report(self.book)["sections"]["all"]["cases"]
         self.assertEqual([cases[k]["paired"]["delta"] for k in
                           ("baseline", "doubled", "one_cent", "one_cent_doubled")], [30, 60, 46, 92])
+
+    def test_a_complete_part_names_an_incomplete_whole(self):
+        self.add(1, 300)
+        self.add(2, -100, "abstain")
+        self.assertEqual({s["overall"] for s in ov.report(self.book, FREE)["sections"].values()}, {"descriptive only"})
+        self.add(3, action="abstain", side="short")
+        sections = ov.report(self.book, FREE)["sections"]
+        self.assertEqual((sections["long"]["status"], sections["long"]["overall"]), ("descriptive only", "incomplete"))

@@ -61,7 +61,10 @@ def _case(fills, case, costs, complete):
     random_delta = None if forced else _mean(list(expected.values()))
     total, n = sum(deltas), len(deltas)
     omit = [(total - x)/(n - 1) for x in deltas] if n > 1 else []
-    result["paired"] = dict(baseline=_mean(base), filtered=_mean(filtered), delta=_mean(deltas),
+    # The same change with every fill weighted alike. A thin date and a busy one can pull the two apart.
+    per_slot = (sum(losses, ZERO) - sum(gains, ZERO)) / len(all_trades)
+    result["paired"] = dict(baseline=_mean(base), filtered=_mean(filtered), delta=_mean(deltas), per_slot=per_slot,
+                            sign_depends_on_weight=_mean(deltas) * per_slot < 0 or (not per_slot) != (not _mean(deltas)),
                             omit_day=[min(omit), max(omit)] if omit else None,
                             forced_cells=forced, random_delta=random_delta,
                             over_random=None if forced else _mean(deltas)-random_delta)
@@ -89,14 +92,21 @@ def _section(rows, costs):
                 cases={c: _case(fills, c, costs, status == "descriptive only") for c in payoffs.CASES})
 
 
-def report(ledger, costs=None):
-    """One generated experiment and rule. The caller supplies the complete frozen opportunity set."""
+def report(ledger, costs=None, roster=None):
+    """One generated experiment and rule. The caller supplies the complete frozen opportunity set.
+
+    `roster` holds the candidate IDs that were frozen before any outcome. A ledger that lacks one, or has another, is refused.
+    Without it a candidate left out earlier cannot be noticed, and the report says so.
+    """
     costs = payoffs.COSTS if costs is None else costs
     payoffs.check_costs(costs)
     rows, shadows = ledger.rows(), ledger.shadows()
     if not rows or len({(r["decision"]["experiment"], r["decision"]["rule"]) for r in rows}) != 1:
         raise ValueError("Supply one non-empty experiment and rule")
+    if roster is not None and (len(set(roster)) != len(roster) or {r["id"] for r in rows} != set(roster)):
+        raise ValueError("The ledger does not hold exactly the frozen candidates")
     labels, groups = {}, defaultdict(list)
+    seen = Counter((r["decision"]["security_id"], r["decision"]["session"]) for r in rows)
     for row in rows:
         d = row["decision"]
         if d["stage"] != "generated":
@@ -109,12 +119,17 @@ def report(ledger, costs=None):
         row["shadow"] = shadows.get(row["id"])
         for section in ("all", d["side"], d["side"] + "/" + label):
             groups[section].append(row)
+    sections = {k: _section(v, costs) for k, v in sorted(groups.items())}
+    for part in sections.values():
+        part["overall"] = sections["all"]["status"]  # So a complete part never hides an incomplete whole.
     first = rows[0]["decision"]
     return payoffs.plain(dict(schema="aegis.opportunity-value.v1", experiment=first["experiment"],
-                              rule=first["rule"], stage="generated", costs=costs,
+                              rule=first["rule"], stage="generated", costs=costs, standard_costs=costs == payoffs.COSTS,
+                              roster="complete" if roster is not None else "not checked",
+                              repeated=sum(n for n in seen.values() if n > 1),
                               unit="net bp per original fill slot, equal weight per filled date",
                               probability="No calibrated probability", promotion=False,
-                              sections={k: _section(v, costs) for k, v in sorted(groups.items())}))
+                              sections=sections))
 
 
 def demo():
