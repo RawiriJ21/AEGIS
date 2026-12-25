@@ -39,8 +39,9 @@ def exits(book):
             continue
         given, plans = found[e["session"]], [setup.Plan(**p) for p in e["plans"]]
         recorded = given["evidence"]["available"]
+        released = [(x["security_id"], x["day"]) for x in history if x["kind"] == "release" and x["session"] == e["session"]]
         bars, actions = [setup.Bar(**b) for b in given["bars"]], [tuple(a) for a in given["actions"]]
-        doc = exit_attribution.report(plans, e["frozen"], bars, recorded=recorded, actions=actions)
+        doc = exit_attribution.report(plans, e["frozen"], bars, recorded=recorded, actions=actions, released=released)
         ledger, _ = setup.replay(plans, e["frozen"], bars, recorded=recorded, actions=actions)
         again = {r["id"]: r["outcome"] for r in ledger.rows() if r["decision"]["action"] == "enter"} | ledger.shadows()
         if {k: _same(v) for k, v in again.items()} != {k: _same(v) for k, v in saved[e["session"]].items()}:

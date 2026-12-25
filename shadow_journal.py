@@ -25,7 +25,7 @@ import payoffs
 import sessions
 import shadow_setup as setup
 import snapshots
-from trade_ledger import Ledger, candidate_id
+from trade_ledger import Ledger, candidate_id, price
 
 FOLDER, SCHEMA = "shadow-journal-v1", "aegis.shadow-journal.v1"
 STRATEGY = {"experiment", "rule", "adapter", "code", "score_version", "universe", "hold", "first"}
@@ -214,6 +214,49 @@ def _late(history, inputs, day, found, now):
     return dict(kind="late", session=day, evidence=found["evidence"], added=sorted(added), inputs=digest_of(found))
 
 
+def _release(history, inputs, facts, now):
+    """A move of 25% or more after an exit may be real, or a split in disguise. It joins the comparison only when two things agree.
+
+    A second price source shows the same two prices, and a list or notice of corporate actions shows none that day. No result changes.
+    """
+    if not isinstance(facts, dict) or set(facts) != {"session", "security_id", "day", "second", "actions", "by"} or not isinstance(facts["second"], dict) or set(facts["second"]) != {"source", "previous_close", "open", "seen"} \
+            or not isinstance(facts["actions"], dict) or set(facts["actions"]) != {"source", "covers", "found", "seen"}:
+        raise ValueError("A release needs the trade, the day, a second price source, a corporate actions check and who decided it")
+    session, name, day, second, check = (facts[k] for k in ("session", "security_id", "day", "second", "actions"))
+    _text(facts["by"], "name")
+    event = next((e for e in history if e["kind"] == "session" and e["session"] == session), None)
+    before = [e for e in history if e["kind"] in ("results", "late") and e["session"] == session]
+    plan = next((setup.Plan(**p) for p in event["plans"] if p["security_id"] == name), None) if event else None
+    if plan is None or not before:
+        raise ValueError(f"{name} of {session} has no result yet")
+    known = {k: v for e in before if e["kind"] == "results" for k, v in (e["entered"] | e["hypothetical"]).items()}.get(candidate_id(plan.decision()))
+    if not known or known["result"] != "traded" or str(datetime.fromisoformat(known["exited"]).astimezone(NY).date()) >= day:
+        raise ValueError("Only a move after a known exit can be released. One before it decides the result, and stays unknown")
+    saved, days = inputs[before[-1]["inputs"]], [str(d) for d in plan.days()]
+    bars = {b["day"]: b for b in saved["bars"] if b["security_id"] == name}
+    if day not in days or day not in bars or days.index(day) == 0 or days[days.index(day)-1] not in bars:
+        raise ValueError(f"The saved prices do not show {name} on {day} and the session before")
+    old, new = price(bars[days[days.index(day)-1]]["close"], "close"), price(bars[day]["opening"], "open")
+    if 4*abs(new-old) < old:
+        raise ValueError("That move is below 25%. Nothing is withheld")
+    if any(e["kind"] == "release" and (e["session"], e["security_id"], e["day"]) == (session, name, day) for e in history):
+        raise ValueError("Already released")
+    if any(a == [name, day] for a in saved["actions"]) or check["found"] != "none":
+        raise ValueError("A corporate action on that day explains the move. It stays withheld")
+    if check["covers"] != day:
+        raise ValueError("The corporate actions check must cover that very day")
+    plain = lambda s: "".join(c for c in _text(s, "source").casefold() if c.isalnum())
+    first, other = {plain(e["evidence"]["source"]) for e in before}, plain(second["source"])
+    if any(other in f or f in other for f in first):
+        raise ValueError("The second price must come from another source than the saved one")
+    if any(abs(price(second[k], k)-have)*100 > have for k, have in (("previous_close", old), ("open", new))):
+        raise ValueError("The two sources differ by more than 1%. It stays withheld")
+    _text(check["source"], "source")
+    if any(not sessions.close(date.fromisoformat(day)) <= _time(x["seen"], "seen") <= now for x in (second, check)):
+        raise ValueError("Both checks must be made after that session has closed, and not in the future")
+    return dict(kind="release", **facts, saved=dict(previous_close=bars[days[days.index(day)-1]]["close"], open=bars[day]["opening"]))
+
+
 class Journal:
     """`receipts` should be on another drive. One small file per record shows later that nothing was removed or rewritten."""
     def __init__(self, root, receipts=None, clock=lambda: datetime.now(timezone.utc)):
@@ -365,6 +408,11 @@ class Journal:
         found, saved = json.loads(encode(dict(bars=[asdict(b) for b in bars], actions=sorted(map(list, actions)), evidence=evidence))), self._inputs()
         return self._append(lambda h, now: _late(h, saved, str(day), found, now), found)
 
+    def release(self, facts):
+        """Let a proven large move after an exit into the comparisons. The trade's own result stays as it is."""
+        facts, saved = json.loads(encode(facts)), self._inputs()
+        return self._append(lambda h, now: _release(h, saved, facts, now))
+
     def _inputs(self):
         with snapshots.database(self.folder, False) as db:
             found = {}
@@ -399,6 +447,8 @@ class Journal:
                     repeated += 1
             elif e["kind"] == "late":
                 again = _late(history, inputs, e["session"], inputs[e["inputs"]], now)
+            elif e["kind"] == "release":
+                again = _release(history, inputs, {k: v for k, v in e.items() if k not in ("kind", "saved")}, now)
             else:
                 again = _settled(history, e["session"], inputs[e["inputs"]], now)
             if encode(again) != encode(e):

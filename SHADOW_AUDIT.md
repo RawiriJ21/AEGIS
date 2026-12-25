@@ -44,3 +44,13 @@ vote. If the signs differ, `sign_depends_on_weight` is true.
   range here. The method for one failed its test, see S17.
 - The demo uses seed 3, the first market in which a taken setup is filled. In
   seeds 1 and 2 none is, and the shared averages have nothing to compare.
+
+## A large move after an exit
+
+When a share opens 25% or more away from its last close after we have left it, the comparison stops. It may be a real move, or a split in disguise. **`journal.release(...)`** lets a real one in, when both of these agree:
+
+1. **Another price source** shows the same two prices, within 1%. A source with the same name does not count.
+2. **A list or notice of corporate actions** that covers that very day shows none.
+
+It saves both, their times and who decided. A split found later withholds the move again. Only a move *after* a known exit can be released, so **no result of a trade ever changes**. One source alone is never enough.
+Suggested on 26 December 2026 and built when Rawiri asked to build what can be built. The 1% limit is a choice for Thena to challenge: the smallest common split that hides here (4 for 3) moves a price by 25%.
