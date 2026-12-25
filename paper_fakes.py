@@ -88,3 +88,57 @@ class Market:
         for i, kind in ((3, "fund"), (4, "reit"), (5, "depositary")):
             rows[i]["kind"] = kind
         return [r for r in rows if r["symbol"] not in self.gone or self.today < self.gone[r["symbol"]]]
+
+
+class Notices:
+    """Invented corporate action records in Alpaca's format. `log` keeps every request."""
+    GROUPS = dict(cash_dividend="cash_dividends", forward_split="forward_splits", reverse_split="reverse_splits", stock_dividend="stock_dividends", spin_off="spin_offs",
+                  cash_merger="cash_mergers", stock_merger="stock_mergers", stock_and_cash_merger="stock_and_cash_mergers", name_change="name_changes",
+                  unit_split="unit_splits", redemption="redemptions", worthless_removal="worthless_removals", rights_distribution="rights_distributions",
+                  partial_call="partial_calls", reorganization="reorganizations", capital_gains_distribution="capital_gains_distributions")
+
+    def __init__(self, page=1000):
+        self.rows, self.page, self.log, self.edit = [], page, [], None
+
+    @staticmethod
+    def cusip(symbol):
+        return ("0"*9+symbol.replace(".", "").replace("-", ""))[-9:]
+
+    def add(self, kind, symbol, day, **fields):
+        """`day` is the day that decides who receives it. Returns the record, so a test can change or remove it."""
+        owner = {"spin_off": "source_", "rights_distribution": "source_", "name_change": "old_", "unit_split": "old_"}.get(kind, "acquiree_" if "merger" in kind else "")
+        row = dict(id=f"00000000-0000-4000-8000-{self._next():012}", process_date=day)
+        row[owner+"symbol"], row["old_cusip" if kind == "reverse_split" else owner+"cusip"] = symbol, self.cusip(symbol)
+        if kind == "reverse_split":
+            row["new_cusip"] = self.cusip(symbol)[:-1]+"9"
+        if day_field := {"redemption": None, "worthless_removal": None, "partial_call": None, "name_change": None, "reorganization": "effective_date", "unit_split": "effective_date"}.get(
+                kind, "effective_date" if "merger" in kind else "ex_date"):
+            row[day_field] = day
+        if kind == "cash_dividend":
+            row.update(special=False, foreign=False)
+        for other in ("new_symbol", "acquirer_symbol"):
+            if other in fields and kind != "reverse_split":
+                row[other.replace("symbol", "cusip")] = self.cusip(fields[other])
+        row.update(fields)
+        self.rows.append((kind, row))
+        return row
+
+    def _next(self):
+        self.count = getattr(self, "count", 0)+1
+        return self.count
+
+    def drop(self, row):
+        self.rows = [(k, r) for k, r in self.rows if r is not row]
+
+    def __call__(self, query, token):
+        self.log.append((dict(query), token))
+        wanted, at = set(query["symbols"].split(",")), int(token or 0)
+        found = [(k, r) for k, r in self.rows if wanted & {v for f, v in r.items() if f.endswith("symbol")} and query["start"] <= (r.get("process_date") or query["start"]) <= query["end"]]
+        found.sort(key=lambda x: x[1].get("process_date") or "")
+        groups = {}
+        for kind, r in found[at:at+self.page]:
+            groups.setdefault(self.GROUPS[kind], []).append(dict(r))
+        doc = dict(corporate_actions=groups, next_page_token=str(at+self.page) if len(found) > at+self.page else None)
+        if self.edit:
+            self.edit(doc)
+        return json.dumps(doc).encode()
