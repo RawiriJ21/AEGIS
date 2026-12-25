@@ -1,4 +1,5 @@
 """The swing adapter against the existing backtest, on invented prices only."""
+import atexit
 from contextlib import redirect_stdout
 from copy import deepcopy
 from datetime import date, timedelta
@@ -23,7 +24,7 @@ FIRST = "2025-02-03"
 START = sessions.DAYS.index(date.fromisoformat(FIRST))
 SINCE = str(sessions.DAYS[START-33])                         # The same first bar every day, so the backtest sees the same averages.
 FOLDER = TemporaryDirectory()
-unittest.addModuleCleanup(FOLDER.cleanup)
+atexit.register(FOLDER.cleanup)                             # Not per module: another module's tests may run in between, and the books are shared.
 
 
 @lru_cache(None)
