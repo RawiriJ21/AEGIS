@@ -133,7 +133,7 @@ def _session(history, facts, made, now):
         if not isinstance(v, list) or len(v) != 2 or v[0] not in PASSED:
             raise ValueError(f"The verdict for {key} must be [{' or '.join(PASSED)}, reason]")
         _text(v[1], "reason")
-    rows = [asdict(p) for p in sorted(plans, key=lambda p: p.security_id)]
+    rows = [setup.row(p) for p in sorted(plans, key=lambda p: p.security_id)]
     return dict(kind="session", session=str(day), as_of=close.isoformat(), decided=now.isoformat(), available=made["available"], universe=universe, changes=made["changes"], regime=made["regime"],
                 plans=rows, passed=passed, frozen=setup.freeze(plans) if plans else None, candidates={p.security_id: candidate_id(p.decision()) for p in plans}, facts=digest_of(facts))
 
