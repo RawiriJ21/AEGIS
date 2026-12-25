@@ -249,6 +249,14 @@ Do not paste market data or long terminal output.
 - **Next** The test for HTTP 101 (T45). Then the approvals and sources in [one list](#what-paper-trading-still-needs). Thena has T43 and T44.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-26 NZ · R2 exit attribution · Thena · Draft for independent review
+
+- `feature/exit-attribution` on #82 at `ee8328d`. Review that parent first. See [method and review examples](EXIT_ATTRIBUTION.md).
+- Rāwiri asked for parallel development on 26 December. The daily control isolates the combined exit effect on identical opening fills. Generated only. No change to monthly paper trading.
+- Python 3.13 parent suite by class, 1,344 runs including the existing duplicate, plus 16 new tests. Demo shows a loss avoided and a larger deterioration despite identical stop prices.
+- Next · challenge exit-day ordering and recalculate the two cash paths independently.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
 ### 2026-12-24 NZ · T45, the test for HTTP 101 · Claude Code · Ready for review
 
 - **#71** merged as `88c56b5` at 11.27 am, tree `5e86f46`, 1,332 tests, none skipped. Four documents changed.

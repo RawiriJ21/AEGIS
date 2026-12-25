@@ -208,6 +208,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **R2** · Revisit swing, pairs and spread research when independent
   samples can answer the question. Model both legs, borrow and funding.
   Investigate carry separately with its own instruments and costs.
+- [ ] **R2 exit attribution** · [Generated frozen exits against time exits](EXIT_ATTRIBUTION.md) built on #82. Verify opening gaps, uncertain paths and forgone gains independently.
 - [ ] **R3** · Expand liquidity, fundamentals and investment research with
   dated filings, source evidence, valuation, dilution and cash generation.
   Track feed interruptions and stale data before live observation.
