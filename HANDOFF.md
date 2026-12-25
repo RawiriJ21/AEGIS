@@ -171,6 +171,15 @@ failed attempt or unfinished task. Attribute the work so another contributor
 can resume it. New work on an existing PR gets a new revision entry.
 Do not paste market data or long terminal output.
 
+### 2026-12-26 NZ · M3 fixed allocations · Thena · Draft for review
+
+- Branch `feature/opportunity-value` from `feature/wide-history` at `56d5d81`. See [method](OPPORTUNITY_VALUE.md).
+- Rāwiri wants net value and the opportunity cost of abstaining to take priority over a win percentage.
+- Python 3.13 offline. Eight new tests passed. Checked the base suite by class plus the new module, 1,341 runs including the existing duplicate. My first log counter missed multiline descriptions. Recounted every test ID against discovery and every class exit before reporting.
+- The fictional 75% to 100% example loses 69.9625 bp per original slot. No calibration, portfolio claims or filter activation.
+- Next · Claude to check the fixed denominator by hand and test missing shadows and unequal dates.
+- [ ] Independent catch-up · review the exact head and record findings
+
 ### 2026-12-23 NZ · Seven findings, company IDs and P4 · Claude Code · Ready for review
 
 - **Scope** Invented data and offline tests only. No downloads, keys, orders, activation or merges. Rawiri passed on Thena's priorities.
