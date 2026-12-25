@@ -56,6 +56,9 @@ the original date's total fills, averaged over all filled dates. Withhold it
 if any skipped cell has no alternative. The omit-one-date span describes
 sensitivity, never a confidence interval.
 
+Every side and regime also carries `overall`, the status of the whole ledger.
+A complete long side beside an unresolved short side is not a result.
+
 ## Before any change in behaviour
 
 A positive point estimate cannot enable a filter. Require fresh, separately
