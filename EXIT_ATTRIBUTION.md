@@ -31,6 +31,19 @@ one relevant outcome or control bar is missing or unresolved. An unknown
 shadow does not invalidate a complete taken book. An incomplete combined
 side group cannot be replaced with its more favourable subgroup.
 
+## Added in the independent review
+
+- Pass `actions`, the list of splits, payouts and other corporate actions. An
+  empty list means someone looked. A 2 for 1 split after a target once showed
+  5,497 bp of loss avoided. The control is now withheld for such a day, and
+  for an open that moves at least 25% after the exit until someone checks it.
+- Each side carries `overall`, the status of its whole group.
+- `sessions_held` and `control_sessions` show the time in the market. The
+  control is not a fair test of where the levels are. Levels placed without
+  any skill gained about 260 bp for longs in an invented market that fell 1%
+  a day, and lost about 285 bp when it rose 1% a day, only by leaving sooner.
+  A positive difference is therefore no evidence that a stop is well placed.
+
 ## Limits on what the bars tell us
 
 Initial R is the distance from the actual simulated open to the stop

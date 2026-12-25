@@ -58,7 +58,21 @@ def _case(side, entry, exit_, carry, stress):
     return gross, stress[0]*cost
 
 
-def _audit(p, row, outcome, reason, path):
+def _control_gap(p, last, path, actions):
+    """Why the days after the exit cannot price the control. A split there would look like a large gain or loss avoided."""
+    before = None
+    for day in p.days():
+        b = path[str(day)]
+        if day > last:
+            if (p.security_id, str(day)) in actions:
+                return f"Corporate action on {day}"
+            if 4*abs(price(b.opening, "open") - before) >= before:
+                return f"Open moved at least 25% on {day}. Check for a corporate action"
+        before = price(b.close, "close")
+    return None
+
+
+def _audit(p, row, outcome, reason, path, actions):
     status = outcome["result"] if outcome else "capacity"
     result = dict(id=row["id"], security_id=p.security_id, action=p.action, side=p.side,
                   status=status, exit_reason=reason, hold=p.hold, cases={})
@@ -68,7 +82,11 @@ def _audit(p, row, outcome, reason, path):
     result.update(metrics, entry=entry, exit=exit_)
     missing = [str(d) for d in p.days() if str(d) not in path]
     result["missing_control_days"] = missing
-    if not missing:
+    last = stamp(outcome["exited"], "exited").astimezone(NY).date()
+    result["control_doubt"] = None if missing else _control_gap(p, last, path, actions)
+    result["sessions_held"], result["control_sessions"] = p.days().index(last) + 1, p.hold
+    known = not missing and not result["control_doubt"]
+    if known:
         final = price(path[str(p.days()[-1])].close, "final close")
         full_carry = sum(price(path[str(d)].carry, "carry", zero=True) for d in p.days())
     carry = price(outcome["carry"], "carry", zero=True)
@@ -76,7 +94,7 @@ def _audit(p, row, outcome, reason, path):
         gross, cost = _case(p.side, entry, exit_, carry, stress)
         net = gross - cost
         paired = None
-        if not missing:
+        if known:
             end_gross, end_cost = _case(p.side, entry, final, full_carry, stress)
             control = end_gross - end_cost
             # Compare the two positive parts and the two negative parts separately.
@@ -94,12 +112,15 @@ def _summary(rows):
     """One decision date. Equal original notionals within this group. No capital reuse."""
     counts = Counter(r["status"] for r in rows)
     filled = [r for r in rows if r["status"] == "traded"]
-    missing = sum(bool(r["missing_control_days"]) for r in filled)
+    missing = sum(bool(r["missing_control_days"] or r["control_doubt"]) for r in filled)
     state = "incomplete" if counts["unknown"] or missing else "paired" if filled else "no fills"
     result = dict(status=state, counts=dict(counts), missing_control=missing, cases={})
     if state != "paired":
         return result
     n = len(filled)
+    # Leaving sooner also means less exposure. In a trending market that alone moves the difference.
+    result.update(sessions_held=Fraction(sum(r["sessions_held"] for r in filled), n),
+                  control_sessions=Fraction(sum(r["control_sessions"] for r in filled), n))
     for key in payoffs.CASES:
         values = [r["cases"][key] for r in filled]
         pairs = [v["paired"] for v in values]
@@ -121,10 +142,15 @@ def _summary(rows):
     return result
 
 
-def report(plans, receipt, bars, *, recorded):
-    """Replay first. Future bars after each exit enter only the separate control calculation."""
+def report(plans, receipt, bars, *, recorded, actions=None):
+    """Replay first. Future bars after each exit enter only the separate control calculation.
+
+    `actions` lists every (security ID, day) with a split, payout or other corporate action, as in `replay`. An empty list says
+    that someone looked and found none. Without it the report says that nobody did.
+    """
     plans, bars = tuple(plans), tuple(bars)
-    ledger, reasons = replay(plans, receipt, bars, recorded=recorded)
+    checked, actions = actions is not None, frozenset(actions or ())
+    ledger, reasons = replay(plans, receipt, bars, recorded=recorded, actions=actions)
     paths = defaultdict(dict)
     for bar in bars:
         paths[bar.security_id][bar.day] = bar
@@ -134,7 +160,7 @@ def report(plans, receipt, bars, *, recorded):
     for row in ledger.rows():
         p = indexed[row["decision"]["security_id"]]
         outcome = shadows[row["id"]] if p.action == "abstain" else row["outcome"]
-        rows.append(_audit(p, row, outcome, reasons[row["id"]], paths[p.security_id]))
+        rows.append(_audit(p, row, outcome, reasons[row["id"]], paths[p.security_id], actions))
     groups = defaultdict(list)
     for r in rows:
         if r["action"] == "capacity":
@@ -142,13 +168,16 @@ def report(plans, receipt, bars, *, recorded):
         group = "taken" if r["action"] == "enter" else "shadow"
         groups[group].append(r)
         groups[group + "/" + r["side"]].append(r)
+    summaries = {k: _summary(v) for k, v in sorted(groups.items())}
+    for name, part in summaries.items():
+        part["overall"] = summaries[name.split("/")[0]]["status"]  # So a complete side never hides an incomplete whole.
     first = plans[0]
     return payoffs.plain(dict(schema="aegis.exit-attribution.v1", stage="generated",
                               experiment=first.experiment, rule=first.rule, session=first.session,
                               receipt=receipt, regime=first.regime, costs=payoffs.COSTS.copy(),
                               unit="payoffs in bp of entry value, excursions in R, initial risk in USD per share",
                               capacity=sum(r["action"] == "capacity" for r in rows),
-                              rows=rows, groups={k: _summary(v) for k, v in sorted(groups.items())},
+                              rows=rows, groups=summaries, corporate_actions="supplied" if checked else "not checked",
                               probability="No calibrated probability", promotion=False))
 
 
