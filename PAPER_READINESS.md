@@ -4,7 +4,7 @@
 
 ## Answer: not ready yet
 
-The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,444 tests pass, none skipped, and so do all 15 of Thena's newest checks. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
+The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,450 tests pass, none skipped, and so do Thena's 15 checks and her six about company IDs, once her valid example carries the evidence that is now required. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
 
 1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79).
 2. **Decisions from Rawiri**, on the rules, the data and where receipts are kept.

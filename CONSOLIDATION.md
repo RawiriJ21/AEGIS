@@ -212,7 +212,11 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U63 | One holding with unclear corporate actions stops the whole month. That is the present rule | Carrying only that holding at its last price would be a rule change, so it is a proposal for Rawiri and Thena |
 | U64 | If the journal, its note, leftover files and the note of the last backup are all gone, a new journal cannot be told from a first one. Only the last backup is looked at, so with two drives an older one could hold a journal nobody asks about | Only a receipt kept outside this Mac shows it (item 17) |
 | U65 | The automatic checks on GitHub were cut off at ten minutes. The suite there needs about as long as that, against one minute on Rawiri's Mac | **Corrected** in [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#79](https://github.com/RawiriJ21/AEGIS/pull/79) and the documents: 25 minutes. [#75](https://github.com/RawiriJ21/AEGIS/pull/75) still has the old limit until it is merged with them |
-| U66 | A company ID given by hand carries no evidence. It is saved, and checked against the stock list and dated renames, but nobody has to say where it came from | Thena decides whether it needs a source, like the other notes |
+| U66 | A company ID given by hand carried no evidence | **Corrected** in [#78](https://github.com/RawiriJ21/AEGIS/pull/78) at `5a840ed`. It needs a source, an effective day and the time it was available |
+| U67 | The 29 notes from the December dry run have no such evidence for the IDs they add | Add it before any real decision. Without it the decision is refused |
+| U68 | No range for money results is validated for conditions longer than one session | Every range and probability stays withheld (T55) |
+| U69 | The short side of the swing strategy is a breakdown, and a related breakdown short failed (S08) | Thena and Rawiri decide whether to follow it further |
+| U70 | Skipped trades are followed, but shares removed by the first scan are not, so the profits that scan gives up are unknown | A later step for the shadow journal |
 
 **Evidence and review**
 
