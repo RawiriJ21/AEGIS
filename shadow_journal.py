@@ -172,6 +172,8 @@ def _settled(history, day, found, now):
             earlier.update({**e["entered"], **e["hypothetical"]})
     if earlier and all(o["result"] != "unknown" for o in earlier.values()):
         raise ValueError(f"The results of {day} are already complete")
+    if any(now <= _time(o["recorded"], "recorded") for o in earlier.values()):
+        raise ValueError(f"The results of {day} were saved at this same moment. Later results need a later time")   # The ledger could not be read again.
     same = lambda o: {k: v for k, v in o.items() if k != "recorded"}
     for group in (entered, hypothetical):
         for key in list(group):
