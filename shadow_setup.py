@@ -73,6 +73,9 @@ class Bar:
         price(self.carry, "carry", zero=True)
 
 
+MODEL = "next-open.daily-touch.v1"  # Part of the receipt. Give it a new name whenever `_result` changes.
+
+
 def _open(day):
     return datetime.combine(day, time(9, 30), NY).astimezone(timezone.utc).isoformat()
 
@@ -86,12 +89,17 @@ def freeze(plans):
         raise ValueError("One experiment, rule, score version and decision session per batch")
     if len({p.security_id for p in plans}) != len(plans):
         raise ValueError("One plan per instrument per batch")
-    data = dict(schema="aegis.shadow-setup.v1", stage="generated", costs=payoffs.COSTS,
+    data = dict(schema="aegis.shadow-setup.v1", model=MODEL, stage="generated", costs=payoffs.COSTS,
                 plans=[asdict(p) for p in sorted(plans, key=lambda p: p.security_id)])
     return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def _result(p, bars, recorded):
+def _usd(value):
+    micros = int(value*1_000_000)
+    return f"{micros//1_000_000}.{micros%1_000_000:06d}"
+
+
+def _result(p, bars, recorded, actions=frozenset()):
     sign = 1 if p.side == "long" else -1
     stop, target = sign*price(p.stop, "stop"), sign*price(p.target, "target")
     carry = 0
@@ -100,6 +108,10 @@ def _result(p, bars, recorded):
         if b is None:
             return "missing session", dict(result="unknown", recorded=recorded, reason=f"Missing {day}",
                                            doubt="payoff" if i else "participation")
+        if (p.security_id, str(day)) in actions:
+            # The levels and the entry are in old shares. A 2 for 1 split would look like a 50% fall, and a profit for a short.
+            return "corporate action", dict(result="unknown", recorded=recorded, reason=f"Corporate action on {day}",
+                                            doubt="payoff" if i else "participation")
         opening = sign*price(b.opening, "open")
         if not i:
             if not stop < opening < target:
@@ -115,8 +127,10 @@ def _result(p, bars, recorded):
         else:
             lo, hi = sorted([sign*price(b.low, "low"), sign*price(b.high, "high")])
             if lo <= stop and hi >= target:
-                return "order unknown", dict(result="unknown", recorded=recorded, reason="Both levels touched",
-                                              doubt="payoff")
+                low, high = sorted((p.stop, p.target), key=lambda x: price(x, "level"))
+                return "order unknown", dict(result="unknown", recorded=recorded, reason="Both levels touched", doubt="payoff",
+                                             entry=entry, exit_low=low, exit_high=high, carry=_usd(carry),
+                                             basis="One of the two frozen levels was filled first")
             if lo <= stop:
                 why, value = "stop", p.stop
             elif hi >= target:
@@ -126,14 +140,16 @@ def _result(p, bars, recorded):
             else:
                 continue
         # Times for intraday touches are upper bounds, never observed fill times.
-        micros = int(carry*1_000_000)
-        amount = f"{micros//1_000_000}.{micros%1_000_000:06d}"
         return why, dict(result="traded", entered=_open(p.days()[0]), exited=end,
-                         entry=entry, exit=value, carry=amount, recorded=recorded)
+                         entry=entry, exit=value, carry=_usd(carry), recorded=recorded)
 
 
-def replay(plans, receipt, bars, *, recorded):
-    """Settle one batch after its longest horizon. Missing bars never imply a zero return."""
+def replay(plans, receipt, bars, *, recorded, actions=()):
+    """Settle one batch after its longest horizon. Missing bars never imply a zero return.
+
+    `actions` lists every (security ID, day) with a split, payout or other corporate action. A trade still open then has an unknown
+    payoff. The bars cannot show this themselves, so the caller must have looked.
+    """
     plans = tuple(plans)
     if freeze(plans) != receipt:
         raise ValueError("Plans or costs changed after freeze")
@@ -151,12 +167,15 @@ def replay(plans, receipt, bars, *, recorded):
         if key in index or key not in allowed:
             raise ValueError("Duplicate or unexpected instrument/session")
         index[key] = b
+    actions = frozenset(actions)
+    if odd := actions - allowed:
+        raise ValueError(f"Corporate action for an unexpected instrument/session: {sorted(odd)[0]}")
     for p in plans:
         key = keys[p.security_id]
         if p.action == "capacity":
             reasons[key] = "capacity"
             continue
-        reasons[key], result = _result(p, index, recorded)
+        reasons[key], result = _result(p, index, recorded, actions)
         settle = ledger.shadow if p.action == "abstain" else ledger.resolve
         settle(key, **result)
     return ledger, reasons
