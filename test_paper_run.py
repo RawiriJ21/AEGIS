@@ -14,6 +14,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import zipfile
 
+import backup
 import book_match
 import corporate_actions as ca
 import dashboard
@@ -204,6 +205,69 @@ class EmptyOrMissing(Case):
         self.assertEqual(json.loads(self.j.marker.read_text()), dict(records=3, receipt=self.j.records()[-1]["digest"]))
         self.assertEqual(self.j.marker.stat().st_mode & 0o777, 0o600)
 
+    def test_a_lost_journal_is_not_started_again_while_a_backup_holds_it(self):
+        """Thena's T50. Only `readiness.py` looked at the backup. The command that starts a journal did not."""
+        drive, more = self.base/"drive", self.base/"other"
+        for folder in (drive, more):
+            folder.mkdir()
+        self.begun()
+        self.root.chmod(0o700)
+        saved, _ = backup.create(drive, self.root, self.now)
+        shutil.rmtree(self.j.folder)
+        self.j.marker.unlink()                                          # Every trace here is gone, and only the backup knows.
+        (self.root/"other").mkdir(mode=0o700)
+        with closing(sqlite3.connect(self.root/"other"/"daily.sqlite3")) as db:
+            db.execute("CREATE TABLE x(y)")
+        (self.root/"other"/"daily.sqlite3").chmod(0o600)
+        calls = (lambda: self.j.start(JAN), self.j.records, self.j.verify, self.j.recover, lambda: run.due(self.j), lambda: self.j.miss(DEC, "deadline passed"))
+        for call in calls:
+            with self.assertRaisesRegex(pj.Missing, "the last backup holds one"):
+                call()
+        with self.assertRaisesRegex(ValueError, "would replace the only note"):     # Nor may a new backup wipe out that evidence.
+            backup.create(more, self.root, self.now+timedelta(hours=1))
+        self.assertEqual((list(more.iterdir()), self.j.folder.exists()), ([], False))
+        away = self.base/"away"
+        saved.rename(away)                                               # The drive is not connected, so nobody can tell.
+        self.assertEqual(self.j.records(), [])
+        with self.assertRaisesRegex(pj.Missing, "could not be read.*not connected.*Nothing was started"):
+            self.j.start(JAN)
+        built = readiness.build(readiness.journal_facts(self.j), self.now, saved=readiness.backup_facts(self.root, self.now+timedelta(days=1)))
+        self.assertEqual({i["name"]: i["state"] for i in built["requirements"] if i["name"] in ("Journal", "Backup")}, dict(Journal=readiness.UNKNOWN, Backup=readiness.UNKNOWN))
+        away.rename(saved)
+        receipt = self.root/backup.RECEIPT
+        good = receipt.read_text()
+        receipt.write_text("{}")
+        with self.assertRaisesRegex(pj.Missing, "could not be read.*damaged"):
+            self.j.start(JAN)
+        self.assertFalse(self.j.folder.exists())
+        receipt.write_text(good)
+        (self.base/"new").mkdir()
+        backup.restore(saved, self.base/"new"/"AEGIS")
+        self.assertEqual(pj.Journal(self.base/"new"/"AEGIS", lambda: self.now).verify()["records"], 2)
+
+    def test_a_journal_that_was_emptied_is_not_started_again_either(self):
+        self.begun()
+        self.root.chmod(0o700)
+        (self.base/"drive").mkdir()
+        backup.create(self.base/"drive", self.root, self.now)
+        with closing(sqlite3.connect(self.j.path)) as db:
+            db.executescript("DROP TRIGGER events_delete; DELETE FROM events")
+        self.j.marker.unlink()
+        for call in (self.j.verify, lambda: run.due(self.j), lambda: self.j.start(JAN)):
+            with self.assertRaisesRegex(pj.Missing, "the last backup holds one"):
+                call()
+
+    def test_a_backup_from_before_the_first_journal_is_no_obstacle(self):
+        (self.root/"other").mkdir(parents=True, mode=0o700)
+        self.root.chmod(0o700)
+        with closing(sqlite3.connect(self.root/"other"/"daily.sqlite3")) as db:
+            db.execute("CREATE TABLE x(y)")
+        (self.root/"other"/"daily.sqlite3").chmod(0o600)
+        (self.base/"drive").mkdir()
+        backup.create(self.base/"drive", self.root, self.now)
+        self.begun()
+        self.assertEqual(self.j.verify()["records"], 2)
+
     def test_a_backup_or_receipt_shows_there_was_one(self):
         with patch.object(readiness.backup, "receipt", lambda *_: dict(files={"paper-journal-v1/daily.sqlite3": {}})):
             self.assertTrue(readiness.backed_up(self.root, self.now))
@@ -234,6 +298,41 @@ class CheckMode(Case):
         for name in ("__init__", "_append", "_write", "records"):
             stack.enter_context(patch.object(pj.Journal, name, side_effect=AssertionError(name)))
         return stack
+
+    def test_no_price_of_a_bar_set_aside_is_shown(self):
+        """Thena's T50. The bar itself was in the result."""
+        def add(page):
+            if len(rows := page["bars"].get("AAA", [])) > 1:
+                rows.append(dict(t="2026-12-06T00:00:00-05:00", o=9876, h=9877, l=9875, c=9876, v=43210))
+        self.market.edit = add
+        got = run.check(DEC, self.doc(DEC), self.market, lambda: self.now)
+        self.assertEqual(got["outside"], [dict(symbol="AAA", date="2026-12-06", day="Sunday", expected=True, adjustment="raw")])
+        out = StringIO()
+        with redirect_stdout(out):
+            run.say_check(got)
+        self.assertIn("2026-12-06 is a Sunday", out.getvalue())
+        self.assertNotRegex(json.dumps(got)+out.getvalue(), "987[567]|43210")
+
+    def test_answers_that_come_too_late_do_not_complete_it(self):
+        """Thena's T50. The clock was read before each request, but not after the last answer."""
+        doc = self.doc(DEC)
+        run.check(DEC, doc, self.market, lambda: self.now)
+        pages, left = len(self.market.log), []
+        opening, start = v1.schedule(DEC)["opening"], self.now
+        for end, types_to, words in ((opening, None, "the US market opens"), (opening-timedelta(seconds=1), None, None), (opening-timedelta(seconds=1), date(2026, 9, 23), "more than 100 days old")):
+            self.now, left[:] = start, range(pages)
+            def slow(request, symbols, token):
+                raw = self.market(request, symbols, token)
+                left.pop()
+                if not left:                                             # The very last page.
+                    self.now = end
+                return raw
+            with self.subTest(end=end, types_to=types_to):
+                if words is None:
+                    self.assertTrue(run.check(DEC, doc, slow, lambda: self.now)["complete"])
+                else:
+                    with self.assertRaisesRegex(ValueError, words):
+                        run.check(DEC, doc, slow, lambda: self.now, types_to=types_to)
 
     def test_it_says_what_is_missing(self):
         gone = [s for s in (self.market.symbol(i) for i in range(20, 60))]
@@ -377,6 +476,49 @@ class Month(Case):
         with self.assertRaisesRegex(ValueError, "changed after it was counted"):
             self.record(MAR)
 
+    def test_a_company_id_given_by_hand_cannot_replace_a_checked_one(self):
+        """Thena's T50. A merger could be booked into the wrong company."""
+        self.j.start(DEC)
+        self.decide(DEC)
+        self.record(DEC)
+        self.decide(JAN)
+        self.now = rules.marks_window(v1.schedule(JAN))[0]
+        rows, held = self.j.audit(self.j.records()[-1]["digest"])["roster"]["rows"], ca.positions(self.j.history())
+        key = sorted(held)[0]
+        buyer = next(r for r in rows if r["kind"] == "common" and r["id"] not in held)
+        self.feed.add("stock_merger", held[key]["symbols"][1], "2027-01-22", acquirer_symbol="NEWCO", acquirer_rate=1, acquiree_rate=1)
+        for extra, words in (({buyer["symbol"]: "CIK-9999999-COMMON"}, "cannot replace it"), ({"NEWCO": "CIK-WRONG"}, "must look like"), ({"NEWCO": 5}, "must look like"), (["NEWCO"], "given as")):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, words):
+                run.actions(self.j, self.feed, extra=extra)
+        self.assertEqual(self.feed.log, [])                                # Refused before anything was asked.
+        self.assertIn("NEWCO is not in the stock list", str(run.actions(self.j, self.feed)[0]["withheld"]))
+        with self.assertRaisesRegex(ValueError, f"company ID of {buyer['symbol']}, and no dated rename"):
+            run.actions(self.j, self.feed, extra={"NEWCO": buyer["id"]})
+        with self.assertRaisesRegex(ValueError, "no dated rename"):          # Nor one new ID for two shares.
+            run.actions(self.j, self.feed, extra={"NEWCO": "CIK-9999999-COMMON", "OTHER": "CIK-9999999-COMMON"})
+        self.assertEqual(run.actions(self.j, self.feed, extra={"NEWCO": "CIK-9999999-COMMON"})[0]["withheld"], {})
+        self.feed.add("name_change", buyer["symbol"], "2027-01-20", new_symbol="NEWCO")    # A dated rename explains the second symbol.
+        result, trail = run.actions(self.j, self.feed, extra={"NEWCO": buyer["id"]})
+        self.assertEqual((result["withheld"], result["events"][key][0]["into"], trail["ids"]["NEWCO"]), ({}, buyer["id"], buyer["id"]))
+
+    def test_a_saved_company_id_is_compared_with_the_stock_list_again(self):
+        self.j.start(DEC)
+        self.decide(DEC)
+        self.record(DEC)
+        self.decide(JAN)
+        self.change(JAN)
+        real, day = run.actions, JAN
+        def swapped(*a, **k):
+            result, trail = real(*a, **k)
+            symbol = sorted(trail["ids"])[-1]
+            return result, dict(trail, ids={**trail["ids"], "OTHER": trail["ids"][symbol]})
+        with patch.object(run, "actions", swapped), self.assertRaisesRegex(ValueError, "no dated rename"):
+            self.record(day)
+        with patch.object(run, "actions", swapped), patch.object(pj, "check_ids", lambda *a: None):
+            self.record(day)
+        with self.assertRaisesRegex(ValueError, "no dated rename"):          # And once more when the journal is verified.
+            self.j.verify()
+
     def test_an_edited_trail_is_noticed(self):
         self.j.start(DEC)
         self.decide(DEC)
@@ -422,6 +564,9 @@ class Lists(Case):
         self.assertEqual((problems, sum(k == "common" for k in kinds.values()), kinds["AAD"]), ({}, 517, "fund"))
         self.assertTrue(all(r["id"].startswith("CIK-") for r in doc["rows"] if r["kind"] == "common"))
         self.assertIn("sha256", doc["source"])
+        for ahead in (timedelta(seconds=1), timedelta(hours=6), timedelta(hours=24)):    # Thena's T50. Up to a day ahead was accepted.
+            with self.assertRaisesRegex(ValueError, "still to come"):
+                make(saved=self.now+ahead)
         old = Files(self.market, DAYS[DAYS.index(DEC)-1])
         for change in (dict(listing=old.listing), dict(now=v1.schedule(DEC)["ready"]-timedelta(hours=1))):
             with self.assertRaisesRegex(ValueError, "must be from 2026-12-31 US or later"):
@@ -531,6 +676,10 @@ class Commands(Case):
         self.assertIn("COMPLETE · 517 stocks", text)
         self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.root.rglob("*") if p.is_file()}, before)
         self.assertEqual({(r.adjustment, r.first, r.last) for r, _, _ in self.market.log}, {tuple(r) for r in pi.ranking_plan(DEC)})
+        self.market.edit = lambda page: page.update(bars={})
+        code, text = self.run_main("--check", str(DEC), *self.files(DEC), price=False, actions=False, check=str(DEC))
+        self.assertEqual((code, "NOT COMPLETE" in text), (3, True))        # Thena's T50. It ended as if all was well.
+        self.market.edit, self.prompts = None, 1
         self.now = v1.schedule(DEC)["opening"]
         code, text = self.run_main("--check", str(DEC), *self.files(DEC), price=False, actions=False, check=str(DEC))
         self.assertEqual((code, self.prompts), (1, 1))                    # Too late, and noticed before the keys are asked for.

@@ -7,12 +7,14 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
 import zlib
 
 from aegis import NZ
+import backup
 import forward_paper as v1
 import corporate_actions
 import paper_inputs as inputs
@@ -22,6 +24,9 @@ import snapshots
 
 FOLDER = "paper-journal-v1"
 REGIME = 220  # The daily closes our regime definition needs.
+
+
+COMPANY = re.compile(r"CIK-[1-9]\d{0,9}-COMMON(?:-[A-Z])?")
 
 
 def regime_note(day):
@@ -70,8 +75,24 @@ class Journal:
             raise Missing(f"The note {self.marker.name} about the paper journal cannot be read. Compare the journal with your outside receipt")
         return doc
 
-    def _present(self):
-        """Refuse to treat a journal that was deleted or moved as a new one. False means there really never was one here."""
+    def _backed_up(self, new):
+        """Refuse if the last backup holds a journal. Before a `new` one is made, that backup must also be readable, or nobody knows."""
+        try:
+            files = backup.receipt(self.folder.parent, backup.EVER)["files"]   # A wrong clock must not hide it.
+        except FileNotFoundError:                            # No backup was ever recorded.
+            return
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            files, why = None, str(exc)
+        else:
+            why = "Its drive is not connected, or its folder was moved"
+        if files is None:
+            if new:
+                raise Missing(f"There is no paper journal here, and the last backup could not be read to see whether there was one. {why}. Nothing was started")
+        elif any(name.startswith("paper-journal") for name in files):
+            raise Missing("The paper journal is missing, but the last backup holds one. Do not start a new one. Restore a checked backup")
+
+    def _present(self, new=False):
+        """Refuse to treat a journal that was deleted or moved as a new one. False means nothing says there ever was one here."""
         if self.path.exists():
             return True
         doc = self._expected()
@@ -79,10 +100,16 @@ class Journal:
         if doc or left:
             had = f"It had {doc['records']} records, latest receipt {doc['receipt']}" if doc else f"Its folder still holds {', '.join(left[:3])}"
             raise Missing(f"The paper journal is missing. {had}. Do not start a new one. Restore a checked backup")
+        self._backed_up(new)
         return False
 
-    def _whole(self, records):
-        """The journal must still hold what the note says it held. It may be longer, if a crash came just after a save."""
+    def _whole(self, records, new=False):
+        """The journal must still hold what the note says it held. It may be longer, if a crash came just after a save.
+
+        One without any record is compared with the last backup too. `new` says its first record is about to be made.
+        """
+        if not records and self.path.exists():
+            self._backed_up(new)
         doc = self._expected()
         if doc and (len(records) < doc["records"] or records[doc["records"]-1]["digest"] != doc["receipt"]):
             raise Missing(f"The paper journal is shorter than before, or was replaced. It had {doc['records']} records, latest receipt {doc['receipt']}. Restore a checked backup")
@@ -167,7 +194,7 @@ class Journal:
         """The only write lock. Everything inside is saved together or not at all."""
         if self.live and not inputs.ACTIVE:
             raise ValueError("The real paper journal stays closed. Paper trading is not switched on")
-        self._present()
+        self._present(new=True)
         with snapshots.database(self.folder, True) as db:
             db.isolation_level = None
             db.execute("PRAGMA synchronous=FULL")
@@ -228,7 +255,7 @@ class Journal:
         """
         with self._write() as db:
             records, previous = self._load(db)
-            self._whole(records)
+            self._whole(records, new=True)
             notes = self._sent(db)
             now = v1.check_time(self.clock())
             if records and now < datetime.fromisoformat(records[-1]["saved"]):
@@ -238,6 +265,8 @@ class Journal:
             check_try(records, notes, event, sent, audit, now)
             if audit is not None:  # An incomplete trail is never saved.
                 check_audit(history, event, *(json.loads(v1.encode(x)) for x in (saved_inputs, audit)))
+                if audit.get("trail") and (listed := next((r["audit"] for r in reversed(records) if r["event"]["kind"] == "decision"), None)):
+                    check_ids(audit["trail"]["ids"], json.loads(self._stored(db)[listed])["roster"]["rows"], audit["trail"]["capture"]["records"])
             content = {"inputs": None, "audit": None}
             for name, value in (("inputs", saved_inputs), ("audit", audit)):
                 if value is not None:
@@ -328,7 +357,7 @@ class Journal:
             return dict(records=0, receipt=None)
         with self._read() as db:
             stored, notes = self._stored(db), self._sent(db)
-        past, unaudited, known, counted = [], 0, {}, {}
+        past, unaudited, known, counted, listed = [], 0, {}, {}, None
         for n, r in enumerate(records):
             for digest in r.get("sent", ()):
                 if digest not in notes or notes[digest]["number"] != len(known)+1:
@@ -357,7 +386,12 @@ class Journal:
                 raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
             check_try(records[:n], known, e, r.get("try"), json.loads(stored[r["audit"]]) if r["audit"] else None, now)
             if r["audit"]:
-                check_audit(past, e, data, json.loads(stored[r["audit"]]))
+                audit = json.loads(stored[r["audit"]])
+                check_audit(past, e, data, audit)
+                if e["kind"] == "decision":
+                    listed = audit["roster"]["rows"]
+                elif audit.get("trail") and listed is not None:
+                    check_ids(audit["trail"]["ids"], listed, audit["trail"]["capture"]["records"])
             elif e["kind"] in ("decision", "rebalance", "attempt"):
                 unaudited += 1
             if e["kind"] == "rebalance" and r["audit"]:
@@ -365,6 +399,33 @@ class Journal:
             past.append(e)
         self._whole(records)                                 # Last, so a more exact reason is given first.
         return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
+
+
+def check_ids(ids, listed, records=None):
+    """{symbol: company ID} must agree with the checked stock list of the decision. A person can add an ID it lacks, never change one.
+
+    One ID means one share. A second symbol for it needs a dated rename in `records`. Without `records` that is left for later.
+    """
+    known = {r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}
+    if not isinstance(ids, dict):
+        raise ValueError("Company IDs are given as {symbol: ID}")
+    for symbol, key in ids.items():
+        if known.get(symbol, key) != key:
+            raise ValueError(f"{symbol} is {known[symbol]} in the checked stock list, not {key}. A company ID given by hand cannot replace it")
+        if symbol not in known and not (isinstance(key, str) and COMPANY.fullmatch(key)):
+            raise ValueError(f"The company ID for {symbol} must look like CIK-1234567-COMMON or CIK-1234567-COMMON-A")
+    if records is None:
+        return
+    links = [(r["symbol"], r["new_symbol"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol")]
+    owners = {}
+    for symbol, key in {**known, **ids}.items():
+        owners.setdefault(key, []).append(symbol)
+    for key, symbols in owners.items():
+        same = {symbols[0]}                                  # Follow the renames from one symbol to every other one.
+        while more := {s for pair in links if same & set(pair) for s in pair}-same:
+            same |= more
+        if odd := sorted(set(symbols)-same):
+            raise ValueError(f"{key} is the company ID of {symbols[0]}, and no dated rename leads from there to {odd[0]}")
 
 
 def counted_after(counted, event, audit):

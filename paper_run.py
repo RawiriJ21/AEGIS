@@ -25,7 +25,7 @@ import feeds
 import forward_paper as v1
 import market
 import paper_inputs as inputs
-from paper_journal import Journal, counted_after, take_decision, take_opening
+from paper_journal import Journal, check_ids, counted_after, take_decision, take_opening
 import paper_rules as rules
 from sessions import DAYS, volume_final
 import snapshots
@@ -35,6 +35,7 @@ import universe_check
 # The month-end whose real inputs may be checked, as text such as "2026-12-31". Set only after Rawiri approves that one check. It never opens
 # the journal, and the main switch in paper_inputs stays as it is.
 CHECK = None
+INCOMPLETE = 3  # Exit code of a check that ran to its end and found something missing. 1 means it stopped.
 EARLIEST = date(2026, 7, 1)  # Nothing older is needed from a type file, and the April 2026 reserve stays closed.
 
 
@@ -103,6 +104,8 @@ def stocks(day, listing, midas, companies, saved, now, notes=None):
     listed, info = stock_list.build(*listing)
     if not day <= info["created"].astimezone(NY).date() or info["created"] > now:
         raise ValueError(f"The Nasdaq files were made {nz(info['created'])}. They must be from {day} US or later")
+    if v1.check_time(saved) > now:                           # `company_ids` allows a day, for lists that are put together afterwards.
+        raise ValueError(f"The SEC company list is said to be saved {nz(saved)}, which is still to come. Give the time it was really downloaded")
     found, last, digest = midas
     listed = stock_list.settle(listed, found, now)
     listed, problems = company_ids.identify(listed, company_ids.read(companies, saved), now)
@@ -114,19 +117,21 @@ def stocks(day, listing, midas, companies, saved, now, notes=None):
     return dict(schema=1, source=source, captured=now.isoformat(), rows=[{k: r[k] for k in inputs.ROSTER} for r in listed]), problems
 
 
-def check(day, doc, send, clock, halts=None):
+def check(day, doc, send, clock, halts=None, types_to=None):
     """Whether one month's real inputs are complete. It cannot save, rank or measure anything.
 
     It is given no journal and opens no file. Scores are never compared, and no name that would be picked, score, price or return is in the result.
+    The clock is read again at the end. A decision with these answers would come too late, so the check may not call them complete.
     """
-    in_time(day, v1.check_time(clock()))
+    in_time(day, v1.check_time(clock()), types_to)
     w = v1.schedule(day)
     listings = inputs.roster(doc, day, clock())
     reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], clock, w["opening"])
     full, unresolved, _ = rules.screen(w, inputs.ranking_rows(day, listings, reader, halts=halts))
     stop = rules.blocking(full, unresolved)
+    in_time(day, v1.check_time(clock()), types_to)
     return dict(check_only=True, day=str(day), complete=len(full) >= rules.POOL and not stop, enough=len(full) >= rules.POOL, settled=len(full),
-                blocking=[(symbol, reason) for _, symbol, reason, _ in stop], refused=sorted(reader.refused), rejected=len(reader.rejected), outside=reader.outside,
+                blocking=[(symbol, reason) for _, symbol, reason, _ in stop], refused=sorted(reader.refused), rejected=len(reader.rejected), outside=[{k: v for k, v in b.items() if k != "bar"} for b in reader.outside],
                 requests=[(a[0], a[1], a[2]) for a in reader.asked])
 
 
@@ -163,7 +168,7 @@ def counted(journal):
 def actions(journal, feed, settled=(), extra=None):
     """Read and judge the corporate actions for every holding. Returns (result, trail). Nothing is saved.
 
-    `extra` gives the company ID of a new share that the stock list did not have yet, {symbol: ID}.
+    `extra` gives the company ID of a new share that the stock list did not have yet, {symbol: ID}. It can never replace one from that list.
     """
     day, plan = due(journal)
     if plan is None:
@@ -178,10 +183,12 @@ def actions(journal, feed, settled=(), extra=None):
     if not held:
         return dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[]), None
     listed = journal.audit(next(r["digest"] for r in reversed(records) if r["event"]["kind"] == "decision"))["roster"]["rows"]
+    check_ids(extra or {}, listed)                           # Before anything is requested.
     ids = {**{r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}, **(extra or {})}
     since, until = ca.span([date.fromisoformat(p["marked"]) for p in held.values()], now.astimezone(NY).date())
     symbols = {s for p in held.values() for s in p["symbols"]} | {b["record"]["symbol"] for b in booked.values() if (b["record"]["process"] or "") >= str(since)}
     capture = ca.read(feed, symbols, since, until, journal.clock)
+    check_ids(ids, listed, capture["records"])
     result = ca.collect(capture, held, opening, ids, booked=booked, used=rules.counted(history), settled=settled)
     named = {s for r in capture["records"] for s in (r["symbol"], r.get("new_symbol"), r.get("acquirer_symbol"))} | symbols
     return result, dict(capture=capture, ids={s: k for s, k in ids.items() if s in named}, settled=list(settled), booked=booked, using=result["booked"])
@@ -294,7 +301,7 @@ def _stock_list(args, day, clock):
     listing = [feeds.download(feeds.LISTING_HOST, path) for path in feeds.LISTING_PATHS]
     doc, problems = stocks(day, listing, midas, companies, saved, clock(), notes)
     print(f"{len(doc['rows']):,} listings · {len(problems):,} common stocks not matched to a company")
-    return doc, paper
+    return doc, paper, midas[1]
 
 
 def main(argv=None, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc)):
@@ -324,8 +331,10 @@ def main(argv=None, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc
         elif args.check:                                         # Before the journal is touched, and it never is.
             if CHECK != str(args.check):
                 raise ValueError(f"Locked. Rawiri has not approved a check with real inputs for {args.check}")
-            doc, paper = _stock_list(args, args.check, clock)
-            say_check(check(args.check, doc, CheckOnly(args.check, paper), clock, _plain(args.halts)))
+            doc, paper, last = _stock_list(args, args.check, clock)
+            result = check(args.check, doc, CheckOnly(args.check, paper), clock, _plain(args.halts), last)
+            say_check(result)
+            return 0 if result["complete"] else INCOMPLETE
         elif not inputs.ACTIVE:
             raise ValueError("Locked. Paper trading is not switched on. Nothing was read, requested or saved")
         elif args.start:
@@ -338,7 +347,7 @@ def main(argv=None, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc
             day, plan = due(journal)
             if plan is not None:
                 raise ValueError(f"{day} is already decided. Record its opening prices next")
-            doc, paper = _stock_list(args, day, clock)
+            doc, paper, _ = _stock_list(args, day, clock)
             digest, rejected, outside = decide(journal, doc, inputs.Alpaca(paper), _plain(args.halts))
             print(f"Decided {day} · {len(rejected):,} bars left out\nReceipt {digest}\nKeep that receipt outside this computer before the US market opens")
             for line in inputs.outside_lines(outside):

@@ -23,7 +23,11 @@ refuses to save while `paper_inputs.ACTIVE` is false. `--demo` runs two whole in
 | `--miss`, `--review` | Logs a missed month, or a review of a holding without a price | `paper_inputs.ACTIVE` |
 
 **A check cannot become a decision.** It is given no journal and never compares scores. Its provider refuses anything outside that month's plan, and
-the journal refuses that provider. The result holds counts and problems, never picks, scores, prices or returns.
+the journal refuses that provider. The result holds counts and problems, never picks, scores, prices or returns. Bars set aside are counted without their prices. The clock is read again at the end, so a check that finishes
+after the window is refused. The command ends with 0 if everything was complete, 3 if something was missing and 1 if it stopped.
+
+**Company IDs come from the checked stock list.** One given by hand can only add a share the list has no ID for. It cannot replace an ID, and it cannot give
+one company to a second symbol without a dated rename. `--verify` checks this again. The SEC company list must have been saved before it is used.
 
 **Two limits apply to a check and to a decision, and the first one counts.** The stock list must be made inside the decision window. The type file
 may be no more than 100 days old that day. For 31 December the window closes on Tuesday 5 January, 3.30 am NZ. The file for July to September only becomes too old
@@ -35,7 +39,8 @@ at the end of 8 January in New York. So the limit is **5 January**. The command 
 never counted as missed. After that, every month that is left out is a miss, as before. Without a choice the test begins with December, as before.
 
 **An empty journal is not the same as a missing one.** A note beside the folder, `paper-journal-v1.json`, holds the number of records and the latest
-receipt. If the journal is gone, shorter or replaced, everything stops and no new one is made. Leftover files and the last backup are looked at too. If the
+receipt. If the journal is gone, shorter or replaced, everything stops and no new one is made. Leftover files and the last backup are looked at too, also by `--start`. If the backup drive is not
+connected or its receipt is damaged, a first journal is refused until it can be read. A new backup cannot replace the note of one that holds a journal, while the journal itself is gone. If the
 note and every trace are deleted together, only a backup or a receipt kept elsewhere can show it.
 
 ## What each record keeps

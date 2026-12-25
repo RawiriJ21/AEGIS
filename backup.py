@@ -16,6 +16,7 @@ import snapshots
 
 SCHEMA = "aegis.backup.v1"
 RECEIPT, MANIFEST = "last-backup.json", "manifest.json"
+EVER = datetime.max.replace(tzinfo=timezone.utc)
 FIELDS = {"schema", "created", "folder", "files"}
 FACTS = {"rows", "bytes", "sha256"}
 HEADER, SMALLEST = b"SQLite format 3\0", 512  # How every SQLite database starts, and the least it can hold.
@@ -164,6 +165,17 @@ def _destination(folder, root):
     return folder
 
 
+def _journal(name):
+    return name.startswith("paper-journal")
+
+
+def _held_journal(root):
+    try:                                                     # A wrong clock must not hide it, so every date counts here.
+        return any(map(_journal, receipt(root, EVER)["files"] or ()))
+    except (OSError, ValueError, KeyError, TypeError):       # No backup yet, or one that cannot be read.
+        return False
+
+
 def create(to, root=snapshots.ROOT, now=None):
     now = now or datetime.now(timezone.utc)
     names, to = stores(root), _destination(Path(to), root)
@@ -171,6 +183,8 @@ def create(to, root=snapshots.ROOT, now=None):
     partial = to/(final.name+".partial")
     if final.exists() or partial.exists():
         raise ValueError("A backup with this time already exists")
+    if not any(map(_journal, names)) and _held_journal(root):
+        raise ValueError("The last backup holds a paper journal, and this data folder has none. A new backup would replace the only note of it. Restore that journal first")
     if empty := [n for n in names if (root/n).stat().st_size < SMALLEST]:   # SQLite would copy it as a valid database with nothing in it.
         raise ValueError(f"Empty file where a database should be · {empty[0]}. Find out why before relying on any backup")
     partial.mkdir(mode=0o700)

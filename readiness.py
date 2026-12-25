@@ -116,6 +116,8 @@ def build(facts, now, *, saved, coverage=None, rehearsal=None, invented=False):
                  _item("Price provider", BLOCKED, "Locked in the code", "Stays locked until everything above is settled and Rawiri says so"))
     if facts["error"]:
         items.append(_item("Journal", BLOCKED, facts["error"], "Run paper_journal.py --recover" if facts.get("interrupted") else "Stop. Keep the file and restore a checked backup into a new folder"))
+    elif not facts["records"] and saved["state"] == UNKNOWN:
+        items.append(_item("Journal", UNKNOWN, "It is empty, and the last backup could not be read to see whether there was one before", "Settle the backup first. Until then no journal can be started"))
     elif not facts["records"]:
         items.append(_item("Journal", READY, "Nothing recorded yet, and no note, leftover file or backup says there ever was. The first record creates it"))
     elif not facts["compared"]:
