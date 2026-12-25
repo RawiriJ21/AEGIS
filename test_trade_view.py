@@ -87,6 +87,29 @@ class View(Case):
         self.assertEqual((doc["active"], doc["completed"], doc["unclear"]), ([], [], 3))
         self.assertIn("3 trades have no clear result and are in no total", "".join(Words(tv.page(doc)).words))
 
+    def test_an_uncertainty_the_journal_saved_never_disappears(self):
+        """Found in review on 26 December 2026: the table showed a profit where the journal said unknown."""
+        whole = [bar("SIM-A", D[1], 100, 111, 99, 109), bar("SIM-A", D[2], 109, 110, 108, 109)]
+        for name, saved, actions in (("a split", whole, [("SIM-A", D[1])]), ("a missing price", [], [])):
+            with self.subTest(name):
+                self.setUp()
+                self.begin()
+                self.decide(0, [plan(D[0], "SIM-A")])
+                self.settle(0, saved, actions=actions)
+                self.bars = {"SIM-A": whole}
+                doc = self.build()
+                self.assertEqual((doc["completed"], doc["active"], doc["unclear"], doc["other"][0]["why"]), ([], [], 1, next(iter(self.j.records()[-1]["event"]["entered"].values()))["reason"]))
+                self.assertIn("1 trade has no clear result", "".join(Words(tv.page(doc)).words))
+
+    def test_a_saved_split_also_counts_for_a_trade_that_is_not_settled(self):
+        self.begin()
+        self.decide(0, [plan(D[0], "SIM-A")])
+        self.decide(1, [plan(D[1], "SIM-A")])
+        self.bars = {"SIM-A": [bar("SIM-A", D[1], 100, 103, 99, 101), bar("SIM-A", D[2], 100, 103, 99, 101)]}
+        self.settle(0, self.bars["SIM-A"], actions=[("SIM-A", D[2])])
+        doc = self.build()
+        self.assertEqual((doc["active"], doc["completed"], doc["unclear"]), ([], [], 2))
+
     def test_no_later_price_and_no_real_journal(self):
         self.book()
         with self.assertRaisesRegex(ValueError, "later session"):
