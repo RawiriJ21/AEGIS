@@ -58,7 +58,7 @@ def _case(side, entry, exit_, carry, stress):
     return gross, stress[0]*cost
 
 
-def _control_gap(p, last, path, actions):
+def _control_gap(p, last, path, actions, released=()):
     """Why the days after the exit cannot price the control. A split there would look like a large gain or loss avoided."""
     before = None
     for day in p.days():
@@ -66,13 +66,13 @@ def _control_gap(p, last, path, actions):
         if day > last:
             if (p.security_id, str(day)) in actions:
                 return f"Corporate action on {day}"
-            if 4*abs(price(b.opening, "open") - before) >= before:
+            if 4*abs(price(b.opening, "open") - before) >= before and (p.security_id, str(day)) not in released:
                 return f"Open moved at least 25% on {day}. Check for a corporate action"
         before = price(b.close, "close")
     return None
 
 
-def _audit(p, row, outcome, reason, path, actions):
+def _audit(p, row, outcome, reason, path, actions, released=()):
     status = outcome["result"] if outcome else "capacity"
     result = dict(id=row["id"], security_id=p.security_id, action=p.action, side=p.side,
                   status=status, exit_reason=reason, hold=p.hold, cases={})
@@ -83,7 +83,7 @@ def _audit(p, row, outcome, reason, path, actions):
     missing = [str(d) for d in p.days() if str(d) not in path]
     result["missing_control_days"] = missing
     last = stamp(outcome["exited"], "exited").astimezone(NY).date()
-    result["control_doubt"] = None if missing else _control_gap(p, last, path, actions)
+    result["control_doubt"] = None if missing else _control_gap(p, last, path, actions, released)
     result["sessions_held"], result["control_sessions"] = p.days().index(last) + 1, p.hold
     known = not missing and not result["control_doubt"]
     if known:
@@ -142,11 +142,13 @@ def _summary(rows):
     return result
 
 
-def report(plans, receipt, bars, *, recorded, actions=None):
+def report(plans, receipt, bars, *, recorded, actions=None, released=()):
     """Replay first. Future bars after each exit enter only the separate control calculation.
 
     `actions` lists every (security ID, day) with a split, payout or other corporate action, as in `replay`. An empty list says
     that someone looked and found none. Without it the report says that nobody did.
+    `released` lists every (security ID, day) with a large move after the exit that was proven to be a real price.
+    A corporate action on that day still withholds it.
     """
     plans, bars = tuple(plans), tuple(bars)
     checked, actions = actions is not None, frozenset(actions or ())
@@ -160,7 +162,7 @@ def report(plans, receipt, bars, *, recorded, actions=None):
     for row in ledger.rows():
         p = indexed[row["decision"]["security_id"]]
         outcome = shadows[row["id"]] if p.action == "abstain" else row["outcome"]
-        rows.append(_audit(p, row, outcome, reasons[row["id"]], paths[p.security_id], actions))
+        rows.append(_audit(p, row, outcome, reasons[row["id"]], paths[p.security_id], actions, frozenset(released)))
     groups = defaultdict(list)
     for r in rows:
         if r["action"] == "capacity":
