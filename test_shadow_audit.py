@@ -82,6 +82,20 @@ class Audit(Case):
         doc = sa.audit(self.j)
         self.assertEqual((doc["candidates"], doc["exits"], doc["downside"]), (0, {}, None))
 
+    def test_a_session_after_a_waiting_one_gets_no_head_start(self):
+        self.begin()
+        for n in range(3):
+            self.decide(n, [plan(D[n], "SIM-A")])
+        for n in (0, 2):                                                   # The session between them still waits.
+            self.settle(n, [bar("SIM-A", D[n+1], 100, 111, 99, 109), bar("SIM-A", D[n+2], 109, 110, 108, 109)])
+        doc = sa.audit(self.j)
+        self.assertEqual((doc["through"], doc["candidates"], doc["exits"]["taken"]["fills"], len(sa.exits(self.j))), (D[0], 1, 1, 1))
+
+    def test_a_journal_that_does_not_repeat_is_not_audited(self):
+        self.three_trades()
+        with patch.object(self.j, "verify", side_effect=ValueError("does not follow from its inputs")), self.assertRaisesRegex(ValueError, "does not follow"):
+            sa.audit(self.j)
+
     def test_a_disagreement_or_other_costs_stop_the_audit(self):
         self.three_trades()
         real = payoff_downside.report
