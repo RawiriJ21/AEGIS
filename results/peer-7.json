@@ -1,0 +1,97 @@
+{
+ "seed": 20261229,
+ "runs": 5000,
+ "part": 7,
+ "results": {
+  "094 800 sessions \u00b7 random 60 \u00b7 market 0 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0204,
+    "cover": 0.954,
+    "verdict": "SHOWN"
+   }
+  },
+  "095 800 sessions \u00b7 random 60 \u00b7 market 5 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0366,
+    "cover": 0.9324,
+    "verdict": "SHOWN"
+   }
+  },
+  "096 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0662,
+    "cover": 0.8732,
+    "verdict": "SHOWN"
+   }
+  },
+  "097 800 sessions \u00b7 random 60 \u00b7 market 20 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.1222,
+    "cover": 0.7534,
+    "verdict": "SHOWN"
+   }
+  },
+  "098 800 sessions \u00b7 random 60 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.2058,
+    "cover": 0.598,
+    "verdict": "SHOWN"
+   }
+  },
+  "099 800 sessions \u00b7 random 252 \u00b7 market 0 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.026,
+    "cover": 0.9526,
+    "verdict": "SHOWN"
+   }
+  },
+  "100 800 sessions \u00b7 random 252 \u00b7 market 5 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0632,
+    "cover": 0.8702,
+    "verdict": "SHOWN"
+   }
+  },
+  "101 800 sessions \u00b7 random 252 \u00b7 market 10 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.1366,
+    "cover": 0.7282,
+    "verdict": "SHOWN"
+   }
+  },
+  "102 800 sessions \u00b7 random 252 \u00b7 market 20 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.238,
+    "cover": 0.522,
+    "verdict": "SHOWN"
+   }
+  },
+  "103 800 sessions \u00b7 random 252 \u00b7 sector 0 \u00b7 share 0": {
+   "money": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.3468,
+    "cover": 0.3126,
+    "verdict": "SHOWN"
+   }
+  }
+ }
+}

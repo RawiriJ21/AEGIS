@@ -37,6 +37,49 @@ Written on 26 December 2026 NZ. Seed 20261229, 5,000 generated tests in each of 
 **Marks**, the same as before: false alarms at most **3.5%**, and the range holds the truth in 93% to 97%. `PASS` is both. `SAFE` has few false alarms and a range wider than it promises. It is listed apart. Fewer than 500 ranges is `WITHHELD`.
 **The method is accepted for review only if no case with a mark fails.** One failure is a failure. Even then nothing is switched on: `VALIDATED` stays 0 until Thena and Rawiri decide.
 
-## Result
+## Result of the only run
 
-Not run yet.
+Run once on 26 December 2026 NZ from `295e2a6`. All 104 cases are in [results/](results/), as `peer-1.json` to `peer-7.json`.
+
+**No case failed.** 82 cases had a mark, for two measures each: 86 times `PASS`, 78 times `SAFE`, no `FAIL`, no `WITHHELD`.
+
+| | Better pairs | Gain | Mark |
+| --- | ---: | ---: | ---: |
+| Worst rate of false alarms | 2.7% | 2.6% | at most 3.5% |
+| Worst rate of holding the truth | 95.0% | 94.8% | at least 93% |
+
+`SAFE` is common with 160 and 400 sessions. The range is then a little wider than it needs to be, which costs some power and hides no risk.
+
+**The old question still fails, and now we know how little it takes.** 800 sessions, and nothing but a market drift that lasts:
+
+| Drift a session, typical size | Lasts about 60 sessions | Lasts about a year |
+| ---: | ---: | ---: |
+| none | 2.0% | 2.6% |
+| 5 bp | **3.7%** | **6.3%** |
+| 10 bp | **6.6%** | **13.7%** |
+| 20 bp | **12.2%** | **23.8%** |
+| 55 bp, as in the first study | **20.6%** | **34.7%** |
+
+A drift of 10 bp a session is about 25% a year. Nothing unusual. So "did it make money?" cannot get an honest range from this kind of data, and S17 stays failed.
+
+**How often real skill is found.** Weaker lasting effects, 200 shares in 11 sectors:
+
+| Real advantage over peers | Few candidates, 400 sessions | Few, 800 | 20 a day, 400 | 20 a day, 800 |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 bp | 7% | 16% | 83% | 99% |
+| 20 bp | 25% | 52% | 100% | 100% |
+| 30 bp | 54% | 86% | 100% | 100% |
+
+This is for the gain. Better pairs finds less: 40% and 73% at 10 bp with 20 a day. **More candidates on the same day help far more than more years.** With a few candidates a day, a real edge of 10 bp stays invisible for years.
+
+## What it needs next
+
+1. Thena checks the method, and tries to break it with a market I did not think of. `VALIDATED` stays 0 until then.
+2. The shadow journal must save the sector of every candidate. It does not yet, and without it nothing can be compared.
+3. At least 160 sessions of frozen, forward decisions on 50 or more shares. No old data can stand in for that.
+
+## Limits
+
+- A generated market. Two shares of one sector can also share a theme, such as chips within technology. A theme that lasts for months and that AEGIS prefers is only covered by the cases with wrong sectors.
+- The method was found with practice runs on the same kind of generator. Another generator would be a stronger test.
+- Thresholds of 50 shares and a quarter of the comparisons are choices.

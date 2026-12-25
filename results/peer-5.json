@@ -1,0 +1,231 @@
+{
+ "seed": 20261229,
+ "runs": 5000,
+ "part": 5,
+ "results": {
+  "054 800 sessions \u00b7 random 60 \u00b7 shares 50 \u00b7 counts (20,)": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0182,
+    "cover": 0.9588,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0232,
+    "cover": 0.9594,
+    "verdict": "PASS"
+   }
+  },
+  "055 800 sessions \u00b7 random 252 \u00b7 shares 50 \u00b7 counts (20,)": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0274,
+    "cover": 0.9496,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0256,
+    "cover": 0.9518,
+    "verdict": "PASS"
+   }
+  },
+  "058 800 sessions \u00b7 random 60 \u00b7 shares 100 \u00b7 sectors 11 \u00b7 counts (20,)": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0206,
+    "cover": 0.9604,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0186,
+    "cover": 0.9568,
+    "verdict": "PASS"
+   }
+  },
+  "059 800 sessions \u00b7 random 252 \u00b7 shares 100 \u00b7 sectors 11 \u00b7 counts (20,)": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.021,
+    "cover": 0.956,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0182,
+    "cover": 0.962,
+    "verdict": "PASS"
+   }
+  },
+  "062 800 sessions \u00b7 random 60 \u00b7 hold 5": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.011,
+    "cover": 0.9732,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0148,
+    "cover": 0.9672,
+    "verdict": "PASS"
+   }
+  },
+  "063 800 sessions \u00b7 random 252 \u00b7 hold 5": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0182,
+    "cover": 0.9644,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0192,
+    "cover": 0.9622,
+    "verdict": "PASS"
+   }
+  },
+  "066 800 sessions \u00b7 random 60 \u00b7 wrong 0.1": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0154,
+    "cover": 0.9714,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0168,
+    "cover": 0.9662,
+    "verdict": "PASS"
+   }
+  },
+  "067 800 sessions \u00b7 random 252 \u00b7 wrong 0.1": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0198,
+    "cover": 0.9598,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0208,
+    "cover": 0.96,
+    "verdict": "PASS"
+   }
+  },
+  "070 800 sessions \u00b7 random 60 \u00b7 habit 3": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0142,
+    "cover": 0.9706,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0182,
+    "cover": 0.9648,
+    "verdict": "PASS"
+   }
+  },
+  "071 800 sessions \u00b7 random 252 \u00b7 habit 3": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0208,
+    "cover": 0.96,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0188,
+    "cover": 0.9642,
+    "verdict": "PASS"
+   }
+  },
+  "074 800 sessions \u00b7 random 60 \u00b7 tails True": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0166,
+    "cover": 0.9652,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0148,
+    "cover": 0.9694,
+    "verdict": "PASS"
+   }
+  },
+  "075 800 sessions \u00b7 random 252 \u00b7 tails True": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0164,
+    "cover": 0.9646,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0188,
+    "cover": 0.9608,
+    "verdict": "PASS"
+   }
+  },
+  "078 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0148,
+    "cover": 0.9684,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0142,
+    "cover": 0.967,
+    "verdict": "PASS"
+   }
+  },
+  "079 800 sessions \u00b7 random 252 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0128,
+    "cover": 0.9702,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 4999,
+    "withheld": 1,
+    "false": 0.017003400680136026,
+    "cover": 0.9671934386877376,
+    "verdict": "PASS"
+   }
+  }
+ }
+}

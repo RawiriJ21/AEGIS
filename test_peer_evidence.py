@@ -1,4 +1,6 @@
 """Hand examples for the comparison with peers. Generated data only."""
+import json
+from pathlib import Path
 import random
 import unittest
 
@@ -141,6 +143,19 @@ class Peers(unittest.TestCase):
         for false, cover, want in ((0.035, 0.93, "PASS"), (0.036, 0.95, "FAIL"), (0.02, 0.929, "FAIL"), (0.01, 0.98, "SAFE")):
             self.assertEqual(study.verdict(c, dict(shown=500, false=false, cover=cover)), want)
         self.assertEqual(study.verdict(c, dict(shown=499, false=0, cover=1)), "WITHHELD")
+
+    def test_the_registered_result_is_complete_and_stands(self):
+        docs = [json.loads((Path(__file__).parent/f"results/peer-{n}.json").read_text()) for n in range(1, 8)]
+        self.assertEqual([(d["seed"], d["runs"], d["part"]) for d in docs], [(20261229, 5000, n) for n in range(1, 8)])
+        found, count = {k: v for d in docs for k, v in d["results"].items()}, {}
+        self.assertEqual(set(found), {n for n, _ in study.cases()})
+        for name, c in study.cases():
+            for measure, row in found[name].items():
+                self.assertEqual((row["verdict"], row["shown"]+row["withheld"]), (study.verdict(c, row), 5000))
+                count[row["verdict"]] = count.get(row["verdict"], 0)+1
+        self.assertEqual(count, dict(PASS=86, SAFE=78, SHOWN=34))
+        with self.assertRaisesRegex(SystemExit, "never replaced"):
+            study.main(["--part", "1", "--save", str(Path(__file__).parent/"results/peer-1.json")])
 
     def test_the_generated_market_has_no_skill_unless_planted(self):
         base = dict(study.PLAIN, sessions=400, length=1, counts=(20,), sectors=2, shares=200)

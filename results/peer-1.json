@@ -1,0 +1,295 @@
+{
+ "seed": 20261229,
+ "runs": 5000,
+ "part": 1,
+ "results": {
+  "000 160 sessions \u00b7 fixed 1": {
+   "rate": {
+    "shown": 4997,
+    "withheld": 3,
+    "false": 0.00640384230538323,
+    "cover": 0.9867920752451471,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3263,
+    "withheld": 1737,
+    "false": 0.007661661048115232,
+    "cover": 0.9837572785779957,
+    "verdict": "SAFE"
+   }
+  },
+  "001 160 sessions \u00b7 random 1": {
+   "rate": {
+    "shown": 4997,
+    "withheld": 3,
+    "false": 0.010406243746247748,
+    "cover": 0.9817890734440664,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3321,
+    "withheld": 1679,
+    "false": 0.008130081300813009,
+    "cover": 0.9843420656428786,
+    "verdict": "SAFE"
+   }
+  },
+  "002 160 sessions \u00b7 fading 1": {
+   "rate": {
+    "shown": 4995,
+    "withheld": 5,
+    "false": 0.00960960960960961,
+    "cover": 0.9821821821821822,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3237,
+    "withheld": 1763,
+    "false": 0.009576768612913192,
+    "cover": 0.982700030892802,
+    "verdict": "SAFE"
+   }
+  },
+  "003 160 sessions \u00b7 fixed 5": {
+   "rate": {
+    "shown": 4992,
+    "withheld": 8,
+    "false": 0.008012820512820512,
+    "cover": 0.9833733974358975,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3228,
+    "withheld": 1772,
+    "false": 0.006505576208178439,
+    "cover": 0.9842007434944238,
+    "verdict": "SAFE"
+   }
+  },
+  "004 160 sessions \u00b7 random 5": {
+   "rate": {
+    "shown": 4998,
+    "withheld": 2,
+    "false": 0.006802721088435374,
+    "cover": 0.9861944777911165,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3200,
+    "withheld": 1800,
+    "false": 0.008125,
+    "cover": 0.9834375,
+    "verdict": "SAFE"
+   }
+  },
+  "005 160 sessions \u00b7 fading 5": {
+   "rate": {
+    "shown": 4994,
+    "withheld": 6,
+    "false": 0.006407689227072487,
+    "cover": 0.985983179815779,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3241,
+    "withheld": 1759,
+    "false": 0.007405121875964209,
+    "cover": 0.9858068497377352,
+    "verdict": "SAFE"
+   }
+  },
+  "006 160 sessions \u00b7 fixed 20": {
+   "rate": {
+    "shown": 4990,
+    "withheld": 10,
+    "false": 0.009819639278557115,
+    "cover": 0.9819639278557114,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3101,
+    "withheld": 1899,
+    "false": 0.00838439213157046,
+    "cover": 0.9809738793937439,
+    "verdict": "SAFE"
+   }
+  },
+  "007 160 sessions \u00b7 random 20": {
+   "rate": {
+    "shown": 4990,
+    "withheld": 10,
+    "false": 0.008216432865731463,
+    "cover": 0.986372745490982,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3051,
+    "withheld": 1949,
+    "false": 0.00819403474270731,
+    "cover": 0.984267453294002,
+    "verdict": "SAFE"
+   }
+  },
+  "008 160 sessions \u00b7 fading 20": {
+   "rate": {
+    "shown": 4995,
+    "withheld": 5,
+    "false": 0.007807807807807808,
+    "cover": 0.9833833833833834,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 3076,
+    "withheld": 1924,
+    "false": 0.0068270481144343306,
+    "cover": 0.9869960988296489,
+    "verdict": "SAFE"
+   }
+  },
+  "009 160 sessions \u00b7 fixed 60": {
+   "rate": {
+    "shown": 4994,
+    "withheld": 6,
+    "false": 0.010412494993992792,
+    "cover": 0.9805766920304365,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2912,
+    "withheld": 2088,
+    "false": 0.008585164835164836,
+    "cover": 0.9831730769230769,
+    "verdict": "SAFE"
+   }
+  },
+  "010 160 sessions \u00b7 random 60": {
+   "rate": {
+    "shown": 4998,
+    "withheld": 2,
+    "false": 0.00860344137655062,
+    "cover": 0.9833933573429372,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2716,
+    "withheld": 2284,
+    "false": 0.007731958762886598,
+    "cover": 0.9819587628865979,
+    "verdict": "SAFE"
+   }
+  },
+  "011 160 sessions \u00b7 fading 60": {
+   "rate": {
+    "shown": 4991,
+    "withheld": 9,
+    "false": 0.007212983370066119,
+    "cover": 0.9845722300140253,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2832,
+    "withheld": 2168,
+    "false": 0.0049435028248587575,
+    "cover": 0.986228813559322,
+    "verdict": "SAFE"
+   }
+  },
+  "012 160 sessions \u00b7 fixed 126": {
+   "rate": {
+    "shown": 4993,
+    "withheld": 7,
+    "false": 0.009613458842379331,
+    "cover": 0.9815742038854396,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2715,
+    "withheld": 2285,
+    "false": 0.007366482504604052,
+    "cover": 0.9823204419889503,
+    "verdict": "SAFE"
+   }
+  },
+  "013 160 sessions \u00b7 random 126": {
+   "rate": {
+    "shown": 4989,
+    "withheld": 11,
+    "false": 0.006213670074163159,
+    "cover": 0.9865704550010022,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2500,
+    "withheld": 2500,
+    "false": 0.0076,
+    "cover": 0.9828,
+    "verdict": "SAFE"
+   }
+  },
+  "014 160 sessions \u00b7 fading 126": {
+   "rate": {
+    "shown": 4995,
+    "withheld": 5,
+    "false": 0.007607607607607607,
+    "cover": 0.9871871871871872,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2558,
+    "withheld": 2442,
+    "false": 0.007036747458952306,
+    "cover": 0.9863174354964817,
+    "verdict": "SAFE"
+   }
+  },
+  "015 160 sessions \u00b7 fixed 252": {
+   "rate": {
+    "shown": 4992,
+    "withheld": 8,
+    "false": 0.008413461538461538,
+    "cover": 0.9819711538461539,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2480,
+    "withheld": 2520,
+    "false": 0.00564516129032258,
+    "cover": 0.9858870967741935,
+    "verdict": "SAFE"
+   }
+  },
+  "016 160 sessions \u00b7 random 252": {
+   "rate": {
+    "shown": 4995,
+    "withheld": 5,
+    "false": 0.007807807807807808,
+    "cover": 0.983983983983984,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2471,
+    "withheld": 2529,
+    "false": 0.006475111290975314,
+    "cover": 0.9870497774180493,
+    "verdict": "SAFE"
+   }
+  },
+  "017 160 sessions \u00b7 fading 252": {
+   "rate": {
+    "shown": 4993,
+    "withheld": 7,
+    "false": 0.00680953334668536,
+    "cover": 0.9865812136991788,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 2401,
+    "withheld": 2599,
+    "false": 0.008329862557267805,
+    "cover": 0.9845897542690546,
+    "verdict": "SAFE"
+   }
+  }
+ }
+}

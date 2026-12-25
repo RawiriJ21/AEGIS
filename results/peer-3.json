@@ -1,0 +1,295 @@
+{
+ "seed": 20261229,
+ "runs": 5000,
+ "part": 3,
+ "results": {
+  "036 800 sessions \u00b7 fixed 1": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.014,
+    "cover": 0.9738,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0184,
+    "cover": 0.965,
+    "verdict": "PASS"
+   }
+  },
+  "037 800 sessions \u00b7 random 1": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.017,
+    "cover": 0.9644,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.015,
+    "cover": 0.9688,
+    "verdict": "PASS"
+   }
+  },
+  "038 800 sessions \u00b7 fading 1": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0172,
+    "cover": 0.9692,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0172,
+    "cover": 0.9688,
+    "verdict": "PASS"
+   }
+  },
+  "039 800 sessions \u00b7 fixed 5": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0144,
+    "cover": 0.9732,
+    "verdict": "SAFE"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0168,
+    "cover": 0.968,
+    "verdict": "PASS"
+   }
+  },
+  "040 800 sessions \u00b7 random 5": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0142,
+    "cover": 0.9698,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0142,
+    "cover": 0.9684,
+    "verdict": "PASS"
+   }
+  },
+  "041 800 sessions \u00b7 fading 5": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0136,
+    "cover": 0.9694,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0222,
+    "cover": 0.9622,
+    "verdict": "PASS"
+   }
+  },
+  "042 800 sessions \u00b7 fixed 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.015,
+    "cover": 0.9676,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0156,
+    "cover": 0.9646,
+    "verdict": "PASS"
+   }
+  },
+  "043 800 sessions \u00b7 random 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0148,
+    "cover": 0.9636,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0134,
+    "cover": 0.9724,
+    "verdict": "SAFE"
+   }
+  },
+  "044 800 sessions \u00b7 fading 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0166,
+    "cover": 0.9674,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0188,
+    "cover": 0.9628,
+    "verdict": "PASS"
+   }
+  },
+  "045 800 sessions \u00b7 fixed 60": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0162,
+    "cover": 0.9674,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0184,
+    "cover": 0.967,
+    "verdict": "PASS"
+   }
+  },
+  "046 800 sessions \u00b7 random 60": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0158,
+    "cover": 0.9686,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0166,
+    "cover": 0.9656,
+    "verdict": "PASS"
+   }
+  },
+  "047 800 sessions \u00b7 fading 60": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0186,
+    "cover": 0.967,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0198,
+    "cover": 0.965,
+    "verdict": "PASS"
+   }
+  },
+  "048 800 sessions \u00b7 fixed 126": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0206,
+    "cover": 0.9616,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0202,
+    "cover": 0.9634,
+    "verdict": "PASS"
+   }
+  },
+  "049 800 sessions \u00b7 random 126": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0146,
+    "cover": 0.9672,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0164,
+    "cover": 0.9684,
+    "verdict": "PASS"
+   }
+  },
+  "050 800 sessions \u00b7 fading 126": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0146,
+    "cover": 0.969,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0164,
+    "cover": 0.964,
+    "verdict": "PASS"
+   }
+  },
+  "051 800 sessions \u00b7 fixed 252": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0154,
+    "cover": 0.9684,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0158,
+    "cover": 0.9666,
+    "verdict": "PASS"
+   }
+  },
+  "052 800 sessions \u00b7 random 252": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0172,
+    "cover": 0.9676,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0162,
+    "cover": 0.9694,
+    "verdict": "PASS"
+   }
+  },
+  "053 800 sessions \u00b7 fading 252": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0182,
+    "cover": 0.9644,
+    "verdict": "PASS"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0204,
+    "cover": 0.9606,
+    "verdict": "PASS"
+   }
+  }
+ }
+}
