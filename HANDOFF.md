@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 24 December 2026 NZ, by Claude Code.** **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). So is the test for HTTP 101, [#74](https://github.com/RawiriJ21/AEGIS/pull/74). `feature/wide-history` is at `56d5d81` with 1,333 tests, none skipped. The missing code for paper trading is written and waits for Thena in [#76](https://github.com/RawiriJ21/AEGIS/pull/76) to [#79](https://github.com/RawiriJ21/AEGIS/pull/79), with 1,428 tests in all. What else is needed is in the [readiness checklist](PAPER_READINESS.md). It is switched off.
+**Last checked 26 December 2026 NZ, by Claude Code.** **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). So is the test for HTTP 101, [#74](https://github.com/RawiriJ21/AEGIS/pull/74). `feature/wide-history` is at `56d5d81` with 1,333 tests, none skipped. The missing code for paper trading is written and waits for Thena in [#76](https://github.com/RawiriJ21/AEGIS/pull/76) to [#79](https://github.com/RawiriJ21/AEGIS/pull/79), with 1,444 tests in all. Her twelve findings of 26 December are corrected. What else is needed is in the [readiness checklist](PAPER_READINESS.md). It is switched off.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -30,11 +30,11 @@ There are 1,332 test runs and 1,331 different tests, because `test_handoff_arith
   the unfiltered strategy be above zero too? I assumed yes to both. Try to find a lasting condition that the cases leave out.
 - [ ] **T44 · Broker plan** · [#73](https://github.com/RawiriJ21/AEGIS/pull/73) · `c3ece67` · a proposal only. Try to get two open orders under one intention, a link to a trade that came before its recommendation, or a permission that is neither expected nor refused.
 - [ ] **T45 · Test for HTTP 101** · [#74](https://github.com/RawiriJ21/AEGIS/pull/74), merged as `56d5d81`. One test, no engine change. An HTTP 101 followed by a whole 503 must stay unclear, and so must one followed by 429, 401 or good prices. Try to break the rule in `feeds.py` without this test noticing.
-- [ ] **T46 · HTTP 103, then 101, then 503** · [#79](https://github.com/RawiriJ21/AEGIS/pull/79) · `636ddc0` · your case. One test extended, no engine change. It fails if the rule for 101 applies only to the first reply.
+- [ ] **T46 · HTTP 103, then 101, then 503** · [#79](https://github.com/RawiriJ21/AEGIS/pull/79) · `25cf154` · your case, and it passes your check. One test extended, no engine change. Since your review only the time limit of the automatic checks changed. It fails if the rule for 101 applies only to the first reply.
 - [ ] **T47 · Readiness checklist** · [PAPER_READINESS.md](PAPER_READINESS.md). **Your call:** may a bar dated on a day without a session be set aside visibly, instead of refusing the whole answer (item 15)? Is one hour after the close too early for a volume that still grows until 8 pm New York time? Try to find a missing step. You reviewed it on 24 December and recommended going on. Your calls on both questions are built in T48.
-- [ ] **T48 · Days without a session** · [#76](https://github.com/RawiriJ21/AEGIS/pull/76) · `20474f0` · 1,350 tests. A sound bar on a weekend or holiday is set aside and shown. Everything malformed still refuses the whole answer. **Your call:** volume counts as final at 1 am New York time. Is one hour after midnight enough?
-- [ ] **T49 · Corporate actions** · [#77](https://github.com/RawiriJ21/AEGIS/pull/77) · `14225e2` · 1,392 tests. Try to count one payout twice, to hide a cash mistake behind a share count, or to get an unclear merger through. **Your call:** one withheld holding still stops the month (U63).
-- [ ] **T50 · Monthly commands** · [#78](https://github.com/RawiriJ21/AEGIS/pull/78) · `c694114` · 1,428 tests. Try to make `--check` save or reveal something, to lose December as a miss after the test has begun, or to start a new journal over a deleted one.
+- [ ] **T48 · Days without a session** · [#76](https://github.com/RawiriJ21/AEGIS/pull/76) · `9780ad8` · 1,352 tests · **two findings corrected.** A sound bar on a weekend or holiday is set aside and shown. Everything malformed still refuses the whole answer. **Your call:** volume counts as final at 1 am New York time. Is one hour after midnight enough?
+- [ ] **T49 · Corporate actions** · [#77](https://github.com/RawiriJ21/AEGIS/pull/77) · `0ea4c13` · 1,401 tests · **four findings corrected.** Try to count one payout twice, to hide a cash mistake behind a share count, or to get an unclear merger through. **Your call:** one withheld holding still stops the month (U63).
+- [ ] **T50 · Monthly commands** · [#78](https://github.com/RawiriJ21/AEGIS/pull/78) · `9d81b9d` · 1,444 tests · **six findings corrected.** **Your call:** does a company ID given by hand need a source (U66)? Try to make `--check` save or reveal something, to lose December as a miss after the test has begun, or to start a new journal over a deleted one.
   Your question about 5 or 8 January: both limits are real, and **5 January** counts. The [checklist](PAPER_READINESS.md#order-of-work) was wrong and is corrected.
 
 ### Earlier list
@@ -261,6 +261,36 @@ Do not paste market data or long terminal output.
 - **Found on the way** The SEC type reader refused every 2026 date (U61). Alpaca searches by processing day (U62).
 - **Not tested** Anything real. No request, key, price or file from 2026 was used. The Alpaca record layout comes from its documentation.
 - **Next** Thena: T46 and T48 to T50. Rawiri: merges after her review, then the permissions in the checklist.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-26 NZ · Thena's twelve findings on #76 to #78 · Claude Code · Ready for review
+
+- **Asked by Rawiri**, 26 December: reproduce all twelve, correct what is confirmed, add permanent tests, look into the cancelled automatic checks, and use Auto-fix for #76 to #79 only. Auto-fix may never weaken a test or a safeguard, change approved mathematics or pass marks, use protected data, switch trading on or merge. Everything stays a draft.
+- **Reproduced** `aegis_t46_t50_checks.py`, sha256 `8c568ba3aa650f4bdfa60a7ae6ea39328f517abbd02eb9c4144021cd3152bbea`, unchanged, on the combined copy with all reviewed versions: 15 tests, 12 failures. **Now 15 of 15.**
+- **I agree with all twelve.** None needs a counterexample.
+
+| # | Finding | Cause | Correction | Where |
+| ---: | --- | --- | --- | --- |
+| 1, 2 | A bar 0.999 seconds after midnight was accepted, on a session and on a Sunday | Only hours, minutes and seconds were compared | Any fraction that is not zero is refused, also finer than Python can read | [#76](https://github.com/RawiriJ21/AEGIS/pull/76) |
+| 3 | `false` instead of a list of dividends meant "no dividends" | Every empty value was treated alike | Only a list or null counts. Prices need a list | [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#76](https://github.com/RawiriJ21/AEGIS/pull/76) |
+| 4 | A counted record that moved to a share we had sold was not noticed | Its ID was still there, so it was not withdrawn, and it was not ours, so it was not changed | Every counted record is followed by its ID, wherever it went | [#77](https://github.com/RawiriJ21/AEGIS/pull/77) |
+| 5 | A second payout of another amount on a counted day was skipped | The day alone settled it | Withheld until a person says which one it is | [#77](https://github.com/RawiriJ21/AEGIS/pull/77) |
+| 6 | One event entered by a person switched the second calculation off for that share | It was skipped as a whole | The person's event is part of it | [#77](https://github.com/RawiriJ21/AEGIS/pull/77) |
+| 7 | `--start` made a new journal although a backup held the lost one | Only `readiness.py` looked at the backup | Every reading and writing step looks. An unreadable backup also stops a first start | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) |
+| 8 | A check showed prices of a Sunday bar | The bar was copied into the result | Only its name, day and kind are kept | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) |
+| 9 | A check was complete although the last page came at the deadline | The clock was read before each request only | It is read again at the end | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) |
+| 10 | A company list "saved" six hours in the future gave company IDs | A day of slack, meant for lists put together afterwards | None for the monthly commands | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) |
+| 11 | A company ID given by hand replaced the checked one | It was added last | Refused before any request, when saving and in `--verify` | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) |
+| 12 | An incomplete check ended with code 0 | Nobody set it | It ends with 3 | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) |
+
+- **Found beside them** One of two equal payouts could be withdrawn unseen, because the other looked like it. A record replaced by a person was forgotten, so it looked late a month later. A new backup would have wiped the only note of a lost journal. A record without a date could not be settled at all. All corrected with tests.
+- **Automatic checks** GitHub's message is "exceeded the maximum execution time of 10m0s". Four runs were cut off at about 10 minutes. Two passed after 7.7 and 8.7. It was the limit, not a test. It is now 25.
+- **Changed test** `test_late_but_already_entered_by_hand` said that the same day is enough. That is finding 5. It now expects the holding to be withheld until a note settles it.
+- **Combined copy** 1,444 of 1,444 tests, none skipped. `rehearsal.py` agrees at every step, paper rehearsal 18 of 18, recovery 11 of 11. Thena's eight older scripts as before, with only the draft 4 error she accepted.
+- **Planted faults** 39 new ones and the 93 earlier ones for #76 to #78, some rewritten because their line had changed. All are caught. Three slipped through at first: one showed a check that did nothing, now removed, and two led to sharper tests.
+- **Failed and corrected** The second calculation first left out cash for fractions in a person's spin-off, so it withheld a correct one. My new backup guard read the clock once too often, and two older tests noticed. It no longer uses the clock.
+- **Unchanged** The formula, the 500, the top 100, the benchmark, costs, seeds and all pass marks. Nothing real was requested.
+- **Next** Thena looks again at T46 and T48 to T50. Nothing is merged.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

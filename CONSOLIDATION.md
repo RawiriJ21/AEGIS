@@ -210,7 +210,9 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U61 | The SEC type reader refused every 2026 date, so a real decision could not have used the file it needs | **Corrected** in [#78](https://github.com/RawiriJ21/AEGIS/pull/78), for the monthly command only. April stays refused |
 | U62 | Alpaca searches corporate actions by the day it processes them, which can be weeks after the ex-date. Its documents do not say whether an end date after today is accepted | The first approved request shows it. If refused, the adjusted-price check stops the month |
 | U63 | One holding with unclear corporate actions stops the whole month. That is the present rule | Carrying only that holding at its last price would be a rule change, so it is a proposal for Rawiri and Thena |
-| U64 | If the journal, its note, leftover files and the backup are all gone, a new journal cannot be told from a first one | Only a receipt kept outside this Mac shows it (item 17) |
+| U64 | If the journal, its note, leftover files and the note of the last backup are all gone, a new journal cannot be told from a first one. Only the last backup is looked at, so with two drives an older one could hold a journal nobody asks about | Only a receipt kept outside this Mac shows it (item 17) |
+| U65 | The automatic checks on GitHub were cut off at ten minutes. The suite there needs about as long as that, against one minute on Rawiri's Mac | **Corrected** in [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#79](https://github.com/RawiriJ21/AEGIS/pull/79) and the documents: 25 minutes. [#75](https://github.com/RawiriJ21/AEGIS/pull/75) still has the old limit until it is merged with them |
+| U66 | A company ID given by hand carries no evidence. It is saved, and checked against the stock list and dated renames, but nobody has to say where it came from | Thena decides whether it needs a source, like the other notes |
 
 **Evidence and review**
 

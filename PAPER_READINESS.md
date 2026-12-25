@@ -1,10 +1,10 @@
 # Paper trading readiness checklist
 
-**24 December 2026 NZ, evening · by Claude Code · Thena reviewed the first version in [#75](https://github.com/RawiriJ21/AEGIS/pull/75). This update is not reviewed yet.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
+**26 December 2026 NZ · by Claude Code · Thena reviewed the first version in [#75](https://github.com/RawiriJ21/AEGIS/pull/75) and then the code. Her twelve findings are corrected and wait for her second look.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
 
 ## Answer: not ready yet
 
-The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,428 tests pass, none skipped. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
+The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,444 tests pass, none skipped, and so do all 15 of Thena's newest checks. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
 
 1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79).
 2. **Decisions from Rawiri**, on the rules, the data and where receipts are kept.
@@ -56,10 +56,11 @@ Built with invented data and waiting for Thena. A box is ticked when she has rev
 - [ ] **13 · Commands for a real decision and recording.** **Built in [#78](https://github.com/RawiriJ21/AEGIS/pull/78)**, `paper_run.py`. It builds the dated stock list from the files in items 7 and 8, shows what is unresolved, asks for the keys at the hidden prompt and refuses while locked.
   The journal keeps every row of the list and the checksum of each file. It does not keep the files, so keep those yourself.
   - The check with real inputs is a separate mode with its own lock, open for one named month at a time. It has no way to save, rank or measure anything.
-  - The first month is chosen once. A missing or shortened journal stops everything, while a true first time is accepted.
+  - The first month is chosen once. A missing or shortened journal stops everything, while a true first time is accepted. The last backup is looked at too, so **connect its drive** before `--start`.
+  - A company ID given by hand can only fill a gap in the checked list. The SEC company list must have been saved before it is used.
   - The SEC type reader refused every 2026 date, so the real file could not have been read. Corrected, for this command only. April stays refused.
-- [ ] **14 · A reader for corporate actions.** **Built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77)**, `corporate_actions.py`, with a lock of its own. Two records of the same change within ten sessions are withheld, whatever their IDs. Shares and cash are each calculated twice. Unclear evidence withholds the holding, and one withheld holding still stops the month.
-- [ ] **15 · Bars dated on a day without a session.** **Built in [#76](https://github.com/RawiriJ21/AEGIS/pull/76).** They are set aside and shown. Their price is never used and their volume never moves to another day. Whether Alpaca sends such bars is still not known.
+- [ ] **14 · A reader for corporate actions.** **Built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77)**, `corporate_actions.py`, with a lock of its own. Two records of the same change within ten sessions are withheld, whatever their IDs. Shares and cash are each calculated twice, also when a person entered one of the events. A record that is moved, changed, late or withdrawn after its month withholds the holding. Unclear evidence withholds the holding, and one withheld holding still stops the month.
+- [ ] **15 · Bars dated on a day without a session.** **Built in [#76](https://github.com/RawiriJ21/AEGIS/pull/76).** They are set aside and shown. A bar must start at midnight exactly. Their price is never used and their volume never moves to another day. Whether Alpaca sends such bars is still not known.
 - [ ] **16 · The final switch**, as its own small change: final rule ID, first date, settled items removed from `readiness.py`, and `ACTIVE`. An empty first journal now counts as ready, and a missing one as blocked ([#78](https://github.com/RawiriJ21/AEGIS/pull/78)). The other items are still fixed as open in `readiness.py` and must be settled in this change, or a green light will never come.
 
 **Overnight trading, the rest.** Trades outside 9.30 am to 4 pm do not set the opening or closing price, but they do count as volume [5, 8]. So the prices we use keep their meaning. Alpaca dates trades by the calendar day, so a day's volume can grow until midnight in New York. **A decision and a check now wait until 1 am there, 7 pm NZ from November to March** ([#76](https://github.com/RawiriJ21/AEGIS/pull/76)), so the list of the 500 can be repeated. One hour for late data is a judgement.
