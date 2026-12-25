@@ -187,6 +187,33 @@ def _settled(history, day, found, now):
     return dict(kind="results", session=day, evidence=found["evidence"], entered=entered, hypothetical=hypothetical, reasons=why, inputs=digest_of(found))
 
 
+def _late(history, inputs, day, found, now):
+    """Bars that arrived after every result was known. They serve comparisons only: no result is added, and none may change."""
+    event = next((e for e in history if e["kind"] == "session" and e["session"] == day), None)
+    before = [e for e in history if e["kind"] in ("results", "late") and e["session"] == day]
+    if event is None or not before:
+        raise ValueError(f"{day} has no results yet. Settle it first")
+    if not isinstance(found, dict) or set(found) != {"bars", "actions", "evidence"} or not isinstance(found["evidence"], dict) or set(found["evidence"]) != EVIDENCE:
+        raise ValueError("Late prices need bars, actions (also when there are none) and evidence with its source and time")
+    _text(found["evidence"]["source"], "source")
+    plans, old = [setup.Plan(**p) for p in event["plans"]], inputs[before[-1]["inputs"]]
+    if not ready(plans) <= _time(found["evidence"]["available"], "available") <= now:
+        raise ValueError("Late prices can only be used once they are final")
+    added = [[b["security_id"], b["day"]] for b in found["bars"] if b not in old["bars"]]
+    if not added or any(b not in found["bars"] for b in old["bars"]) or any(a not in found["actions"] for a in old["actions"]):
+        raise ValueError("Late prices may only add to what was saved before. Nothing saved may be left out or changed")
+    known = {}
+    for e in before:
+        if e["kind"] == "results":
+            known.update({**e["entered"], **e["hypothetical"]})
+    ledger, _ = setup.replay(plans, event["frozen"], [setup.Bar(**b) for b in found["bars"]], recorded=now.isoformat(), actions=[tuple(a) for a in found["actions"]])
+    again = {r["id"]: r["outcome"] for r in ledger.rows() if r["decision"]["action"] == "enter"} | ledger.shadows()
+    same = lambda o: {k: v for k, v in o.items() if k != "recorded"}
+    if {k: same(o) for k, o in again.items()} != {k: same(o) for k, o in known.items()}:
+        raise ValueError(f"These prices would change a result of {day}. Use settle for one that is still unknown. A known one stands")
+    return dict(kind="late", session=day, evidence=found["evidence"], added=sorted(added), inputs=digest_of(found))
+
+
 class Journal:
     """`receipts` should be on another drive. One small file per record shows later that nothing was removed or rewritten."""
     def __init__(self, root, receipts=None, clock=lambda: datetime.now(timezone.utc)):
@@ -333,6 +360,11 @@ class Journal:
         found = json.loads(encode(dict(bars=[asdict(b) for b in bars], actions=sorted(map(list, actions)), evidence=evidence)))
         return self._append(lambda h, now: _settled(h, str(day), found, now), found)
 
+    def late(self, day, bars, *, actions, evidence):
+        """Add prices that were missing after an exit, for comparisons only. Give everything saved before as well."""
+        found, saved = json.loads(encode(dict(bars=[asdict(b) for b in bars], actions=sorted(map(list, actions)), evidence=evidence))), self._inputs()
+        return self._append(lambda h, now: _late(h, saved, str(day), found, now), found)
+
     def _inputs(self):
         with snapshots.database(self.folder, False) as db:
             found = {}
@@ -365,6 +397,8 @@ class Journal:
                     if encode(_session(history, inputs[e["facts"]], adapter(json.loads(encode(inputs[e["facts"]])), now), now)) != encode(e):
                         raise ValueError(f"The adapter does not repeat its decisions of {e['session']}")
                     repeated += 1
+            elif e["kind"] == "late":
+                again = _late(history, inputs, e["session"], inputs[e["inputs"]], now)
             else:
                 again = _settled(history, e["session"], inputs[e["inputs"]], now)
             if encode(again) != encode(e):
