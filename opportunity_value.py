@@ -119,6 +119,9 @@ def report(ledger, costs=None, roster=None):
         row["shadow"] = shadows.get(row["id"])
         for section in ("all", d["side"], d["side"] + "/" + label):
             groups[section].append(row)
+    sections = {k: _section(v, costs) for k, v in sorted(groups.items())}
+    for part in sections.values():
+        part["overall"] = sections["all"]["status"]  # So a complete part never hides an incomplete whole.
     first = rows[0]["decision"]
     return payoffs.plain(dict(schema="aegis.opportunity-value.v1", experiment=first["experiment"],
                               rule=first["rule"], stage="generated", costs=costs, standard_costs=costs == payoffs.COSTS,
@@ -126,7 +129,7 @@ def report(ledger, costs=None, roster=None):
                               repeated=sum(n for n in seen.values() if n > 1),
                               unit="net bp per original fill slot, equal weight per filled date",
                               probability="No calibrated probability", promotion=False,
-                              sections={k: _section(v, costs) for k, v in sorted(groups.items())}))
+                              sections=sections))
 
 
 def demo():

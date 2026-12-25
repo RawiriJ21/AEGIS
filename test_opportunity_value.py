@@ -132,3 +132,11 @@ class Opportunities(unittest.TestCase):
         cases = ov.report(self.book)["sections"]["all"]["cases"]
         self.assertEqual([cases[k]["paired"]["delta"] for k in
                           ("baseline", "doubled", "one_cent", "one_cent_doubled")], [30, 60, 46, 92])
+
+    def test_a_complete_part_names_an_incomplete_whole(self):
+        self.add(1, 300)
+        self.add(2, -100, "abstain")
+        self.assertEqual({s["overall"] for s in ov.report(self.book, FREE)["sections"].values()}, {"descriptive only"})
+        self.add(3, action="abstain", side="short")
+        sections = ov.report(self.book, FREE)["sections"]
+        self.assertEqual((sections["long"]["status"], sections["long"]["overall"]), ("descriptive only", "incomplete"))
