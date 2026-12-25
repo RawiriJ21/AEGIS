@@ -246,6 +246,14 @@ Do not paste market data or long terminal output.
 - **Next** Thena reviews T11 to T19. Rawiri's list below "Waiting for Rawiri" has not changed.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-26 NZ · M1 downside · Thena · Draft for independent review
+
+- `feature/payoff-downside` from `feature/wide-history` at `56d5d81`. See [method and review examples](PAYOFF_DOWNSIDE.md).
+- Rāwiri asked for parallel development on 26 December. Generated M1 reports only. No study, probability, switch or trading rule changed.
+- Checked the Python 3.13 base by class, 1,333 runs including the existing duplicate, plus 9 new tests. The 12-date example reverses after one omission or doubled costs.
+- Next · verify the tail by hand and recompute security omissions from scratch.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
 ### 2026-12-24 NZ · Stage D and #69 merged · Claude Code · Ready for review
 
 - **Approved by Rawiri** after Thena verified stage D herself: all 19 merges, then #69, then #71 with these results, then the test for HTTP 101 as a separate change. No broker, credentials, orders, protected data, activation, force push or change to `main`.
