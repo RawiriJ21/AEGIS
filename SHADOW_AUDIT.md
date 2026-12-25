@@ -32,12 +32,14 @@ vote. If the signs differ, `sign_depends_on_weight` is true.
 
 - **The control is not neutral.** It stays in the market longer. See
   `sessions_held`. In a trending market leaving sooner is a gain or a loss of
-  its own, without any skill in the levels.
+  its own, without any skill in the levels. Judge an exit rule with the
+  [fairer control](EXIT_CONTROL.md) instead.
 - **Do not add the exit gains of skipped trades to those of taken trades.**
   A skipped trade had no money in it.
-- **A late bar.** Once every result of a session is known, the journal takes no
-  more bars for it. If a bar after the exit was missing then, the comparison
-  for that session stays incomplete. It is never estimated.
+- **A late bar.** `journal.late(...)` adds prices that were missing after an
+  exit. They complete the comparison and never touch a result: everything saved
+  before must be repeated exactly, or the record is refused. Rawiri decided
+  this on 26 December 2026.
 - **Overlapping trades** make the sessions dependent. There is no confidence
   range here. The method for one failed its test, see S17.
 - The demo uses seed 3, the first market in which a taken setup is filled. In

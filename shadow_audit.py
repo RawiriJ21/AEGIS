@@ -21,20 +21,24 @@ def _same(outcome):
     return {k: v for k, v in outcome.items() if k != "recorded"}
 
 
+def latest(book):
+    """{session: its most complete saved bars, actions and evidence}. The journal enforces that they repeat every earlier known result."""
+    inputs = book._inputs()
+    return {e["session"]: dict(inputs[e["inputs"]]) for e in (r["event"] for r in book.records()) if e["kind"] in ("results", "late")}
+
+
 def exits(book):
     """The exit comparison of every settled session, on the inputs and corporate actions that the journal saved."""
-    history, inputs, last = [r["event"] for r in book.records()], book._inputs(), book.through()
-    saved, found = defaultdict(dict), {}
+    history, found, last, saved = [r["event"] for r in book.records()], latest(book), book.through(), defaultdict(dict)
     for e in history:
         if e["kind"] == "results":
             saved[e["session"]].update(e["entered"] | e["hypothetical"])
-            found[e["session"]] = e                       # The latest inputs repeat every earlier known result. The journal enforces that.
     out = []
     for e in history:
         if e["kind"] != "session" or e["session"] not in found or e["session"] > last:
             continue
-        given, plans = inputs[found[e["session"]]["inputs"]], [setup.Plan(**p) for p in e["plans"]]
-        recorded = found[e["session"]]["evidence"]["available"]
+        given, plans = found[e["session"]], [setup.Plan(**p) for p in e["plans"]]
+        recorded = given["evidence"]["available"]
         bars, actions = [setup.Bar(**b) for b in given["bars"]], [tuple(a) for a in given["actions"]]
         doc = exit_attribution.report(plans, e["frozen"], bars, recorded=recorded, actions=actions)
         ledger, _ = setup.replay(plans, e["frozen"], bars, recorded=recorded, actions=actions)
