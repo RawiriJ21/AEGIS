@@ -62,8 +62,6 @@ class Forecasts:
         body = event["body"]
         if set(event) != {"schema", "event", "id", "decision", "body"} or event["schema"] != SCHEMA or event["event"] != "forecast" or not isinstance(body, dict) or set(body) != FIELDS:
             raise ValueError("Unexpected forecast fields")
-        if event["decision"] != _digest(d):
-            raise ValueError("The forecast belongs to another version of its decision")
         if event["id"] in self._found:
             raise ValueError("There is already a forecast for this decision. It cannot be replaced")
         card = self.cards.get(body["calibrator"])

@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent/"scripts"))
 import confidence
 import persistence_assessment as pa
+import persistence_summary as ps
 
 
 class Generator(unittest.TestCase):
@@ -44,6 +45,16 @@ class Generator(unittest.TestCase):
         rows = [r for s in range(200) for r in pa.world(random.Random(s), dict(pa.PLAIN, counts=(9,)))[0]]
         both = [(k, -b/x) for _, k, b, x in rows if k is not None and x]
         self.assertGreater(fmean(a*b for a, b in both)/pa.NOISE**2, 0.25)              # Kept and skipped trades of one day share the market.
+
+    def test_the_true_value_is_exactly_zero(self):
+        """Turn every random movement around and each result turns around exactly. So neither side has an edge, not even a small one."""
+        class Mirror(random.Random):
+            def gauss(self, *a):
+                return -super().gauss(*a)
+        for case in (dict(), dict(length=20), dict(length=20, hold=5), dict(length=20, ends="fixed", counts=(5,))):
+            case = dict(pa.PLAIN, **case, lasts="shock")                                  # The habit of skipping does not follow the market here.
+            (a, _), (b, _) = pa.world(random.Random(3), case), pa.world(Mirror(3), case)
+            self.assertEqual([(i, k and -k, -x, s) for i, k, x, s in a], [(i, k, x, s) for i, k, x, s in b])
 
     def test_the_boundary_of_the_brier_score(self):
         for kind, column in (("brier", 1), ("ranking", 2)):
@@ -87,6 +98,20 @@ class Methods(unittest.TestCase):
     def test_the_registered_cases(self):
         every = pa.cases()
         self.assertEqual((len(every), len({n for n, _ in every}), pa.SEED, pa.RUNS, pa.FALSE, pa.COVER), (214, 214, 20261227, 10_000, 0.035, (0.93, 0.97)))
+
+
+class Recorded(unittest.TestCase):
+    def test_the_document_says_what_the_run_found(self):
+        found = ps.load()
+        self.assertEqual([ps.validated(found, "money", s, m) for s in (160, 400, 800) for m in ("M2", "1x", "2x", "4x")], [1]*12)
+        self.assertEqual([ps.validated(found, "money", s, "conditions") for s in (160, 400, 800)], [0, 0, 0])            # Fading ones are withheld.
+        self.assertEqual(([ps.validated(found, "brier", s, "M2") for s in (160, 400, 800)], ps.validated(found, "brier", 800, "4x"), ps.validated(found, "ranking", 800, "M2")), ([5, 5, 5], 20, 252))
+        lean = [found[n]["M2"]["verdict"] for n, c in pa.cases() if c["kind"] == "money" and c["lasts"] == "lean"]
+        self.assertEqual(set(lean), {"PASS"})
+
+    def test_nothing_is_validated_in_the_code(self):
+        import calibration
+        self.assertEqual(calibration.VALIDATED, 0)
 
 
 if __name__ == "__main__":

@@ -143,6 +143,11 @@ class Measures(unittest.TestCase):
         first, second = 0.25-0.16, (2*(0.25-0.16)+2*(0.25-0.36))/4
         self.assertAlmostEqual(got["improvement"]["value"], (first+second)/2, places=6)
 
+    def test_long_and_short_are_ranked_apart(self):
+        """The short wins and has the higher forecast. Across sides that would look like skill at choosing."""
+        got = measured([(DAYS[0], "long", "enter", "0.4", 0), (DAYS[0], "short", "enter", "0.6", 1)])["all"]["ranking"]
+        self.assertEqual((got["groups"], got["comparable"], got["value"]), (2, 0, None))
+
     def test_a_market_guess_is_not_a_ranking(self):
         """Everyone gets 60% and most win. It beats the base rate and says nothing about choosing."""
         got = measured([(DAYS[20*b+i], "long", "enter", "0.6", int(i % 5 > 0)) for b in range(8) for i in range(10)])

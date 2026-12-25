@@ -1,0 +1,1062 @@
+{
+ "seed": 20261227,
+ "runs": 10000,
+ "results": {
+  "190 brier \u00b7 160 sessions \u00b7 random 1 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0237,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0237,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0237,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0237,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0237,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0237,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   }
+  },
+  "191 brier \u00b7 160 sessions \u00b7 random 5 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0259,
+    "cover": 0.9515,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0259,
+    "cover": 0.9515,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0259,
+    "cover": 0.9515,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0259,
+    "cover": 0.9515,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 2378,
+    "withheld": 7622,
+    "false": 0.02607232968881413,
+    "cover": 0.9520605550883096,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 2378,
+    "withheld": 7622,
+    "false": 0.013036164844407064,
+    "cover": 0.975609756097561,
+    "verdict": "SAFE"
+   }
+  },
+  "192 brier \u00b7 160 sessions \u00b7 random 20 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0537,
+    "cover": 0.9075,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0537,
+    "cover": 0.9075,
+    "verdict": "FAIL"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 3,
+    "withheld": 9997,
+    "false": 0.0,
+    "cover": 1.0,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 3,
+    "withheld": 9997,
+    "false": 0.0,
+    "cover": 1.0,
+    "verdict": "WITHHELD"
+   }
+  },
+  "193 brier \u00b7 160 sessions \u00b7 random 60 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.1211,
+    "cover": 0.7823,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "194 brier \u00b7 160 sessions \u00b7 random 126 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.1884,
+    "cover": 0.6477,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "195 brier \u00b7 160 sessions \u00b7 random 252 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.2505,
+    "cover": 0.5245,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "196 brier \u00b7 400 sessions \u00b7 random 1 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0263,
+    "cover": 0.9501,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0263,
+    "cover": 0.9501,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0263,
+    "cover": 0.9501,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0263,
+    "cover": 0.9501,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0263,
+    "cover": 0.9501,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0263,
+    "cover": 0.9501,
+    "verdict": "PASS"
+   }
+  },
+  "197 brier \u00b7 400 sessions \u00b7 random 5 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0321,
+    "cover": 0.9406,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0321,
+    "cover": 0.9406,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0321,
+    "cover": 0.9406,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0321,
+    "cover": 0.9406,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0286,
+    "cover": 0.9472,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0232,
+    "cover": 0.9582,
+    "verdict": "PASS"
+   }
+  },
+  "198 brier \u00b7 400 sessions \u00b7 random 20 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0535,
+    "cover": 0.9013,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0535,
+    "cover": 0.9013,
+    "verdict": "FAIL"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0391,
+    "cover": 0.9307,
+    "verdict": "FAIL"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 9790,
+    "withheld": 210,
+    "false": 0.030643513789581207,
+    "cover": 0.9451481103166497,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 9790,
+    "withheld": 210,
+    "false": 0.026149131767109295,
+    "cover": 0.9537282941777324,
+    "verdict": "PASS"
+   }
+  },
+  "199 brier \u00b7 400 sessions \u00b7 random 60 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.1255,
+    "cover": 0.7708,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 1627,
+    "withheld": 8373,
+    "false": 0.037492317148125384,
+    "cover": 0.9446834665027658,
+    "verdict": "FAIL"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "200 brier \u00b7 400 sessions \u00b7 random 126 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.2,
+    "cover": 0.623,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 49,
+    "withheld": 9951,
+    "false": 0.061224489795918366,
+    "cover": 0.8775510204081632,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "201 brier \u00b7 400 sessions \u00b7 random 252 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.2625,
+    "cover": 0.5053,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 1,
+    "withheld": 9999,
+    "false": 0.0,
+    "cover": 1.0,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "202 brier \u00b7 800 sessions \u00b7 random 1 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0255,
+    "cover": 0.9499,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0255,
+    "cover": 0.9499,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0255,
+    "cover": 0.9499,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0255,
+    "cover": 0.9499,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0255,
+    "cover": 0.9499,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0255,
+    "cover": 0.9499,
+    "verdict": "PASS"
+   }
+  },
+  "203 brier \u00b7 800 sessions \u00b7 random 5 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0305,
+    "cover": 0.942,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0305,
+    "cover": 0.942,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0305,
+    "cover": 0.942,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0305,
+    "cover": 0.942,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0289,
+    "cover": 0.9473,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0251,
+    "cover": 0.954,
+    "verdict": "PASS"
+   }
+  },
+  "204 brier \u00b7 800 sessions \u00b7 random 20 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0566,
+    "cover": 0.8992,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0566,
+    "cover": 0.8992,
+    "verdict": "FAIL"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.042,
+    "cover": 0.9292,
+    "verdict": "FAIL"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0321,
+    "cover": 0.9448,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0325,
+    "cover": 0.9468,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0302,
+    "cover": 0.9505,
+    "verdict": "PASS"
+   }
+  },
+  "205 brier \u00b7 800 sessions \u00b7 random 60 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.1242,
+    "cover": 0.7639,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0684,
+    "cover": 0.8788,
+    "verdict": "FAIL"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 9264,
+    "withheld": 736,
+    "false": 0.03637737478411054,
+    "cover": 0.9428972366148531,
+    "verdict": "FAIL"
+   },
+   "widest": {
+    "shown": 9264,
+    "withheld": 736,
+    "false": 0.032167530224525044,
+    "cover": 0.9495898100172712,
+    "verdict": "PASS"
+   }
+  },
+  "206 brier \u00b7 800 sessions \u00b7 random 126 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.1993,
+    "cover": 0.6209,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 2744,
+    "withheld": 7256,
+    "false": 0.04154518950437318,
+    "cover": 0.9311224489795918,
+    "verdict": "FAIL"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "207 brier \u00b7 800 sessions \u00b7 random 252 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.2724,
+    "cover": 0.4883,
+    "verdict": "FAIL"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 171,
+    "withheld": 9829,
+    "false": 0.04093567251461988,
+    "cover": 0.9473684210526315,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "208 ranking \u00b7 800 sessions \u00b7 random 1 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9423,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9423,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9423,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9423,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9423,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9423,
+    "verdict": "PASS"
+   }
+  },
+  "209 ranking \u00b7 800 sessions \u00b7 random 5 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0277,
+    "cover": 0.9468,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0277,
+    "cover": 0.9468,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0277,
+    "cover": 0.9468,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0277,
+    "cover": 0.9468,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0257,
+    "cover": 0.9496,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0218,
+    "cover": 0.958,
+    "verdict": "PASS"
+   }
+  },
+  "210 ranking \u00b7 800 sessions \u00b7 random 20 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0302,
+    "cover": 0.9429,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0302,
+    "cover": 0.9429,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0304,
+    "cover": 0.9422,
+    "verdict": "PASS"
+   },
+   "4x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0297,
+    "cover": 0.9441,
+    "verdict": "PASS"
+   },
+   "conditions": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0293,
+    "cover": 0.9431,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.022,
+    "cover": 0.9581,
+    "verdict": "PASS"
+   }
+  },
+  "211 ranking \u00b7 800 sessions \u00b7 random 60 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0239,
+    "cover": 0.9523,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0248,
+    "cover": 0.9508,
+    "verdict": "PASS"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 9225,
+    "withheld": 775,
+    "false": 0.024607046070460704,
+    "cover": 0.9487262872628727,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 9225,
+    "withheld": 775,
+    "false": 0.011273712737127371,
+    "cover": 0.9768021680216802,
+    "verdict": "SAFE"
+   }
+  },
+  "212 ranking \u00b7 800 sessions \u00b7 random 126 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0265,
+    "cover": 0.9456,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 2800,
+    "withheld": 7200,
+    "false": 0.030714285714285715,
+    "cover": 0.9378571428571428,
+    "verdict": "PASS"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  },
+  "213 ranking \u00b7 800 sessions \u00b7 random 252 \u00b7 both": {
+   "M2": {
+    "shown": 10000,
+    "withheld": 0,
+    "false": 0.0266,
+    "cover": 0.9491,
+    "verdict": "PASS"
+   },
+   "1x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "2x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "4x": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   },
+   "conditions": {
+    "shown": 188,
+    "withheld": 9812,
+    "false": 0.02127659574468085,
+    "cover": 0.9574468085106383,
+    "verdict": "WITHHELD"
+   },
+   "widest": {
+    "shown": 0,
+    "withheld": 10000,
+    "false": null,
+    "cover": null,
+    "verdict": "WITHHELD"
+   }
+  }
+ }
+}
