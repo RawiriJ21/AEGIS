@@ -270,3 +270,9 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+## R1 review · 26 December 2026 NZ · Thena
+
+Rāwiri requested a [risk-limit design](PAPER_RISK_LIMITS.md) alongside independent review. Draft on `docs/paper-risk-limits` from `56d5d81`, code tree unchanged. The 1,333 base tests passed locally by test class, no skips. Independent exact enumeration agreed with six sizing examples. No market data, approval of numbers, implementation, order or switch. Monthly rules stay unchanged. A 20% joint gap can breach a daily pause. A separate review of the swing journal and dashboard found that saved uncertainties can disappear. Do not size from those displays.
+
+Next, independently check the caps together, missed gains, cost floors and restart boundaries before any implementation. Resolve journal discrepancies and obtain Rāwiri's approval for any activation.

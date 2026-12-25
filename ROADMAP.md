@@ -234,6 +234,8 @@ Apply the [loss filter review](AGENTS.md#review-every-proposed-loss-filter) to e
 
 ### Rawiri's idea inbox
 
+- [ ] I-20261226-RISK · R1 · [Design account limits for paper trading](PAPER_RISK_LIMITS.md). Requested 26 December 2026 NZ. Proposed limits, restart conditions and acceptance cases are ready for independent review. Preserve the monthly control, account for gains sacrificed, and leave every parameter unapproved until Rāwiri decides.
+
 Copy the line below with a new ID. Capture the idea in Rawiri's terms and
 keep its status visible. When promoted, link the task and carry its ID into
 the handoff. Preserve the original decision if it is deferred or declined.
