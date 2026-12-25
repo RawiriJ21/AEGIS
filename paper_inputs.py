@@ -203,8 +203,8 @@ class Reader:
         local = stamp.astimezone(NY)
         day = local.date()
         rows = found.setdefault(symbol, {})
-        # A day's bar starts at midnight exactly. Python drops anything finer than a millionth of a second, so the text is checked too.
-        if (local.hour, local.minute, local.second, local.microsecond) != (0, 0, 0, 0) or FINER.search(bar["t"]) or not request.first <= day <= request.last or day in rows:
+        # A day's bar starts at midnight exactly. Fractions are read from the text, because Python drops the finest ones.
+        if (local.hour, local.minute, local.second) != (0, 0, 0) or FINER.search(bar["t"]) or not request.first <= day <= request.last or day in rows:
             raise ValueError
         if day not in DAY_SET:
             return self._aside(request, symbol, day, bar)
