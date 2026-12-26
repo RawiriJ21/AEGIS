@@ -1,7 +1,6 @@
 """The account on disk: nothing lost, nothing changed, and every evening calculated again."""
 from contextlib import redirect_stdout
 from dataclasses import replace
-from datetime import timedelta
 from fractions import Fraction as F
 import io
 import json
@@ -83,6 +82,33 @@ class Kept(unittest.TestCase):
             self.file.write_text(text)
             with self.assertRaises(ValueError):
                 pa.PaperAccount(self.folder)
+
+    def test_the_file_alone_shows_a_change(self):
+        store, lines = pa.Store(self.folder), self.file.read_text().splitlines()
+        record = json.loads(lines[4])
+        self.file.write_text("\n".join([*lines[:4], pa.encode(dict(record, event=dict(record["event"], reason="x"))), *lines[5:]])+"\n")
+        with self.assertRaisesRegex(ValueError, "Record 5 was changed"):
+            store.read()
+        body = dict({k: v for k, v in record.items() if k != "digest"}, before="0"*64)
+        lines[4] = pa.encode(dict(body, digest=pa.digest(body)))                     # Whole in itself, but it follows another record.
+        self.file.write_text("\n".join(lines[:5])+"\n")
+        for p in sorted((self.folder/"receipts").iterdir())[5:]:
+            p.unlink()
+        (self.folder/"receipts"/"000005.txt").write_text(pa.digest(body))
+        with self.assertRaisesRegex(ValueError, "Record 5 was changed"):
+            store.read()
+
+    def test_a_writer_must_have_seen_the_last_record(self):
+        with self.assertRaisesRegex(ValueError, "changed since"):
+            pa.Store(self.folder).append(dict(kind="missed"), 2*self.COUNT)
+        self.assertEqual(len(pa.Store(self.folder).read()), 1+2*self.COUNT)
+
+    def test_a_report_refuses_money_that_the_trades_do_not_explain(self):
+        book = pa.PaperAccount(self.folder)
+        e = book.account.events[-1]
+        e["worlds"] = [replace(w, nav=w.nav+1) for w in e["worlds"]]
+        with self.assertRaisesRegex(ValueError, "do not explain"):
+            book.report()
 
     def rewritten(self, change):
         """Someone rebuilds every checksum and every receipt after a change."""
