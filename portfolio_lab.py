@@ -4,12 +4,15 @@ It explains and compares. It never says what to buy or sell, reads no account an
 """
 import argparse
 from dataclasses import dataclass, replace
+from datetime import datetime, time
 from fractions import Fraction
 from math import fsum, sqrt
 import random
 import sys
 
-from book_risk import UNKNOWN, Position, effective, exposure
+from aegis import NZ
+from book_risk import Position, effective, exposure
+import sessions
 from study_output import aligned
 
 HOME, ABROAD = "NZD", "USD"
@@ -93,6 +96,7 @@ def spread(book):
 def risk(book, past):
     """How much the portfolio moved with today's weights, and which holding brings how much of it. None with a reason when a history is missing.
 
+    A figure that has no meaning is None, with the reason in `undefined`. The others stay.
     The parts add up to the whole. `next` is what one more percent of the portfolio in this holding, paid from NZD cash, adds to the daily swing.
     """
     missing = [h.security for h in book.holdings if h.security not in past.shares]
@@ -108,15 +112,44 @@ def risk(book, past):
     if not swing:
         return dict(withheld="The history does not move")
     local = [fsum(float(book.weights()[h.security])*past.shares[h.security][t] for h in book.holdings) for t in range(len(past.market))]
-    market = _cov(past.market, past.market)
-    beta = {h.security: _cov(past.shares[h.security], past.market)/market for h in book.holdings}
+    market, shares = _cov(past.market, past.market), _cov(local, local)
+    undefined = [text for gone, text in ((not market, "The market did not move, so no reaction to it can be measured"), (not shares, "The shares did not move in their own currency, so the market explains nothing")) if gone]
+    beta = {h.security: _cov(past.shares[h.security], past.market)/market if market else None for h in book.holdings}
     alone = {k: sqrt(_cov(m, m)) for k, m in moves.items()}
     pairs = sorted(((_cov(moves[a], moves[b])/(alone[a]*alone[b]), a, b) for i, a in enumerate(moves) for b in list(moves)[i+1:] if alone[a] and alone[b]), reverse=True)
     half, sides = len(whole)//2, lambda x: sqrt(_cov(x, x))
     parts = {k: w[k]*_cov(moves[k], whole)/swing for k in w}
     together = _cov(local, past.market)
     return dict(withheld=None, swing=swing, halves=(sides(whole[:half]), sides(whole[half:])), parts=parts, share={k: v/swing for k, v in parts.items()}, next={k: _cov(moves[k], whole)/swing/100 for k in w},
-                beta=beta, portfolio_beta=fsum(float(book.weights()[k])*b for k, b in beta.items()), market_share=together**2/market/_cov(local, local), pairs=pairs, all_together=fsum(w[k]*alone[k] for k in w), whole=whole)
+                beta=beta, portfolio_beta=fsum(float(book.weights()[k])*b for k, b in beta.items()) if market else None, market_share=together**2/market/shares if market and shares else None, undefined=undefined, pairs=pairs, all_together=fsum(w[k]*alone[k] for k in w), whole=whole)
+
+
+def on_nz_days(days, us):
+    """US changes as they were known at each NZ close: the sessions that ended since the NZ close before, taken together.
+
+    `us` is {US session: change}. The same calendar date is never used: when Auckland closes, New York has not opened yet. The first day has
+    no day before it, so the answer starts with the second. An NZ day without a new US session is a true 0.
+    """
+    ends = [datetime.combine(d, time(16, 45), NZ) for d in days]
+    if len(days) < 2 or list(days) != sorted(set(days)):
+        raise ValueError("Give at least two NZ days in order")
+    out = []
+    for a, b in zip(ends, ends[1:]):
+        value = 1.0
+        for d in (d for d in sessions.DAYS if a < sessions.close(d) <= b):
+            if d not in us:
+                raise ValueError(f"The US change of {d} is missing. That is not a zero")
+            value *= 1+us[d]
+        out.append(value-1)
+    return out
+
+
+def by_week(days, moves):
+    """The same changes for whole ISO weeks. A reaction that differs much between days and weeks points to days that do not overlap."""
+    weeks = {}
+    for d, m in zip(days, moves, strict=True):
+        weeks[d.isocalendar()[:2]] = weeks.get(d.isocalendar()[:2], 1.0)*(1+m)
+    return [v-1 for v in weeks.values()]
 
 
 def windows(whole):

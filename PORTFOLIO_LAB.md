@@ -25,7 +25,8 @@ python3.13 -B portfolio_lab.py --demo
 - Fewer than 120 days, or one holding without a history: no risk figure at all.
 - A share without a known sector stays "Unknown". A what-if by sector then gives a range.
 - A stronger NZ dollar makes US holdings worth less. US cash carries that risk too.
-- Reactions to the market are measured against one US index on the same dates. NZ and US days do not overlap well, so a real NZ share will look calmer than it is. This must be solved before real use.
+- **NZ and US days barely overlap.** When Auckland closes, New York has not opened yet. Matching by calendar date hides almost all of an NZ share's reaction. `on_nz_days` gives each NZ day the US sessions that had ended by its close, as Thena proposed, and `by_week` shows the same for whole weeks beside it. Real histories must go through it first.
+- A figure without meaning, such as the reaction to a market that did not move, is left out with its reason. The others stay.
 - Not included: tax, dividends, funds that hold the same shares, borrowed money, shorts, other currencies, and how fast something can be sold (that is in `book_risk.py`).
 
 ## Before real holdings

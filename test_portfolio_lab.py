@@ -1,14 +1,17 @@
 """A fictional portfolio, checked by calculations that share nothing with the module. Generated histories only."""
 import contextlib
 from dataclasses import replace
+from datetime import date
 from fractions import Fraction as F
 import io
 from math import prod
+import random
 import re
 from statistics import correlation, covariance, linear_regression, stdev
 import unittest
 
 import portfolio_lab as lab
+import sessions
 
 BOOK, PAST, NEW = lab.example()
 
@@ -127,6 +130,54 @@ class Moves(unittest.TestCase):
             self.assertAlmostEqual(got["stretch"][n][1], max(runs), 12)
         self.assertEqual(lab.windows([0.0]*30+[-0.5])["stretch"][1], (-0.5, 0.0))           # The last day counts.
         self.assertAlmostEqual(got["tail"][0], sum(sorted(days)[:25])/25, 12)
+
+
+    def test_only_a_figure_without_meaning_is_left_out(self):
+        """Found by Thena on 26 December 2026: both of these divided by zero."""
+        book = lab.Portfolio((lab.Holding("X", F(10), F(10), "USD", "X", "S"),), (("NZD", F(100)), ("USD", F(50))), F(2))
+        move, still = tuple((-1)**i*0.01 for i in range(120)), (0.0,)*120
+        flat = lab.risk(book, lab.History({"X": move}, still, still))
+        self.assertEqual((flat["withheld"], flat["beta"], flat["portfolio_beta"], flat["market_share"]), (None, {"X": None}, None, None))
+        self.assertAlmostEqual(flat["swing"], stdev(move)/2)
+        self.assertEqual(len(flat["undefined"]), 1)
+        dollar = lab.risk(book, lab.History({"X": still}, move, move))
+        self.assertEqual((dollar["withheld"], dollar["portfolio_beta"], dollar["market_share"]), (None, 0, None))
+        self.assertAlmostEqual(dollar["swing"], stdev(move)*0.75)                     # 300 of 400 NZD are in US dollars.
+        self.assertAlmostEqual(sum(dollar["share"].values()), 1)
+        self.assertIn("does not move", lab.risk(book, lab.History({"X": still}, still, still))["withheld"])
+        both = lab.risk(book, lab.History({"X": move}, move, still))
+        self.assertAlmostEqual(both["portfolio_beta"], 0.5)
+        self.assertEqual(both["undefined"], [])
+        table = {k: a for k, a, _ in lab.compare(book, book, lab.History({"X": move}, still, still))}
+        self.assertIsNone(table["Market reaction"])
+        self.assertIsNotNone(table["Daily swing"])
+        self.assertEqual(book.total()-lab.change(book, "X", 1, 10).total(), F(2, 100))
+
+    def test_an_nz_day_knows_only_us_sessions_that_have_ended(self):
+        d = date
+        us = {x: 0.01 for x in sessions.DAYS if d(2025, 2, 1) < x < d(2025, 3, 20)}
+        us[d(2025, 3, 10)] = -0.5                                                      # A Monday in New York ends on Tuesday morning in Auckland.
+        got = lab.on_nz_days([d(2025, 3, 7), d(2025, 3, 10), d(2025, 3, 11), d(2025, 3, 12)], us)
+        for a, b in zip(got, (0.01, -0.5, 0.01), strict=True):                        # Monday in Auckland knows Friday in New York.
+            self.assertAlmostEqual(a, b)
+        self.assertAlmostEqual(lab.on_nz_days([d(2025, 3, 3), d(2025, 3, 6)], us)[0], 1.01**3-1)     # An NZ holiday brings three sessions together.
+        self.assertEqual(lab.on_nz_days([d(2025, 2, 17), d(2025, 2, 18)], us), [0.0])                # Presidents' Day.
+        for bad in ([d(2025, 3, 10)], [d(2025, 3, 11), d(2025, 3, 10)], [d(2025, 4, 10), d(2025, 4, 14)]):
+            with self.assertRaises(ValueError):
+                lab.on_nz_days(bad, us)
+
+    def test_the_wrong_day_hides_the_reaction_of_an_nz_share(self):
+        rng, days = random.Random(5), [x for x in sessions.DAYS if date(2023, 1, 1) < x < date(2025, 1, 1)]
+        us = {x: rng.gauss(0, 0.01) for x in days}
+        nz = [x for x in days if x.weekday() < 5][30:-30]
+        known = lab.on_nz_days(nz, us)
+        share = [0.8*m+rng.gauss(0, 0.004) for m in known]
+        self.assertAlmostEqual(linear_regression(known, share).slope, 0.8, 1)
+        same_date = [us[x] for x in nz[1:]]
+        self.assertLess(abs(linear_regression(same_date, share).slope), 0.15)          # Matching by calendar date finds almost nothing.
+        self.assertAlmostEqual(linear_regression(lab.by_week(nz[1:], known), lab.by_week(nz[1:], share)).slope, 0.8, 1)
+        self.assertGreater(linear_regression(lab.by_week(nz[1:], same_date), lab.by_week(nz[1:], share)).slope, 0.4)
+        self.assertEqual(lab.by_week([date(2024, 12, 30), date(2025, 1, 2), date(2025, 1, 6)], [0.1, 0.1, 0.5]), [1.1*1.1-1, 0.5])
 
 
 class WhatIf(unittest.TestCase):
