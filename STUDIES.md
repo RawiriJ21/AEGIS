@@ -30,6 +30,8 @@ unfinished. `audit` tested the software or data, not a strategy.
 | S18 | Can we test an exit without rewarding it for leaving early? | Generated prices, 37 cases | 1 | audit | Yes, on average. All 34 marks passed: without skill within 3.3 bp, where the old control was wrong by up to 840 bp. It says nothing about a real stop. Registered at `c24e797`, run once. [#93](https://github.com/RawiriJ21/AEGIS/pull/93) |
 | S19 | Can we test how well AEGIS chooses, in markets that last? | Generated numbers, 104 cases | 1 | audit | Not yet. In the registered cases, against peers of the same day, side and sector, no failure in 82 cases with a mark: worst false alarms 2.7%, mark 3.5%. About 90 practice cases shaped the method. **Not accepted:** later practice with shares that react differently and trades of unequal length gave up to 27% false alarms. Registered at `295e2a6`, run once. [#98](https://github.com/RawiriJ21/AEGIS/pull/98) |
 
+**Designed and not run:** when does a smaller position help, and what does it cost? Ten invented markets, five sizing methods. [#105](https://github.com/RawiriJ21/AEGIS/pull/105) waits for Thena. It gets a row before it runs.
+
 ## What this adds up to
 
 - **One study in 19 passed a mark set in advance.** It is a published result about broad portfolios, before
