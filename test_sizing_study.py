@@ -308,6 +308,33 @@ class Rule(unittest.TestCase):
         self.put("adaptive",used=[0.0]*40,used_smaller=[0.0]*40,smaller=self.numbers(0))
         self.assertEqual(self.verdict()["verdict"],"UNCLEAR")
 
+    def test_harm_without_a_fair_control_is_shown_and_decides_nothing(self):
+        self.put("adaptive", used_smaller=[0.187]*40, smaller=self.numbers(2000))
+        v = self.verdict()
+        self.assertEqual((v["verdict"], v["harms"], len(v["apparent_harms"])), ("UNCLEAR", [], len(st.WORLDS)*len(st.EDGES)))
+        self.put("adaptive", used_smaller=[0.2]*40)
+        v = self.verdict()
+        self.assertEqual((v["verdict"], len(v["harms"]), v["apparent_harms"]), ("HARMFUL", len(st.WORLDS)*len(st.EDGES), []))
+
+    def test_a_loss_is_a_fall(self):
+        lost = dict(method=[-500.0]*40, missed=[505.0]*40, smaller=self.numbers(-500), fall_smaller=[600.0]*40)
+        for change in (dict(lost, fall=[499.0]*40), dict(lost, fall=[500.0]*40, fall_smaller=[490.0]*40)):
+            self.put("adaptive", **change)
+            with self.assertRaisesRegex(ValueError, "fallen at least as far"):
+                self.judge()
+        self.put("adaptive", **dict(lost, fall=[500.0]*40))
+        self.judge()
+
+    def test_nothing_comes_from_no_trades(self):
+        for change in (dict(trades=[(0, 30)]*40), dict(trades=[(30, 0)]*40), dict(trades=[(0, 30)]*40, used=[0.0]*40), dict(trades=[(0, 30)]*40, fees=[(0.0, 4.0)]*40)):
+            self.setUp()
+            self.put("adaptive", **change)
+            with self.assertRaisesRegex(ValueError, "Without a trade"):
+                self.judge()
+        self.setUp()
+        self.put("adaptive", trades=[(0, 30)]*40, used=[0.0]*40, fees=[(0.0, 4.0)]*40)
+        self.assertEqual(self.verdict()["verdict"], "UNCLEAR")
+
     def test_opposite_mismatches_are_visible_under_the_global_rule(self):
         self.put("adaptive","rising",used_smaller=[0.35]*40)
         self.put("adaptive","falling",used_smaller=[0.05]*40)
