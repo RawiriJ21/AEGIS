@@ -448,6 +448,14 @@ Do not paste market data or long terminal output.
 - **Next** Thena answers T65 and T69. After her corrections: the runner of the study, compared with both calculations to the cent, then one run. The single account waits for Rawiri's limits.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-26 NZ · Direction: deploy or preserve · Claude Code · Ready for review
+
+- **Rawiri** set the direction: strategy, risk and portfolio intelligence as three separate capabilities, and AEGIS recognises when preserving capital is the better opportunity. It is in the [roadmap](ROADMAP.md#the-direction--put-capital-to-work-or-preserve-it) and the idea inbox (I-20261226-08).
+- **Gaps found** Nothing joins the three yet. The risk engine sees only AEGIS's own positions, and counts cash as earning nothing.
+- **Changed** Documents only. No code, rule or result.
+- **Next** Rawiri decides whether the joined decision is designed and built with invented data.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
 ### Copy for each update
 
 ```md

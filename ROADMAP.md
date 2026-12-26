@@ -1,6 +1,6 @@
 # El Libro de AEGIS · Shared roadmap
 
-**Updated 24 December 2026 NZ · US equities · 0.7.3 preview · research only**
+**Updated 26 December 2026 NZ · US equities · 0.7.3 preview · research only**
 
 [Activity and resume points](HANDOFF.md) · [Working agreement](AGENTS.md) ·
 [Commands and product background](README.md) · [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
@@ -15,6 +15,24 @@ above. Fetch GitHub, check what has changed and pick a ready item. The last
 verified base for this work was `feature/wide-history` at `56d5d81`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
+
+## The direction · put capital to work, or preserve it
+
+Set by Rawiri on 26 December 2026. AEGIS should recognise when market conditions justify deploying capital, and when
+preserving it is the better opportunity. That takes three separate capabilities. Each is built and judged on its own.
+
+| Capability | Its question | Built, all awaiting review | Still missing |
+| --- | --- | --- | --- |
+| **Strategy intelligence** | Is there an opportunity? | Swing setups long and short [#88](https://github.com/RawiriJ21/AEGIS/pull/88), monthly momentum | Proof that any AEGIS trade list has an edge |
+| **Risk intelligence** | How much exposure is appropriate? | Risk engine [#100](https://github.com/RawiriJ21/AEGIS/pull/100), [#101](https://github.com/RawiriJ21/AEGIS/pull/101), checked in [#102](https://github.com/RawiriJ21/AEGIS/pull/102) | Proof that it does more than a smaller size. Study designed in [#105](https://github.com/RawiriJ21/AEGIS/pull/105), not run |
+| **Portfolio intelligence** | What does it do to everything already owned? | Portfolio lab [#104](https://github.com/RawiriJ21/AEGIS/pull/104), fictional holdings | The risk engine sees only AEGIS's own positions, not the rest of what Rawiri owns |
+
+**The decision that joins them is not built** (I-20261226-08). Rules for it:
+
+- Preserving capital is a choice with a reason and a result, never a blank day. What it avoided and what it gave up are both counted.
+- Cash needs its own return. The risk engine counts it as zero, so preserving capital cannot yet be compared fairly.
+- Market conditions last for months, so years of days hold only a few separate tests. S17 shows how easily that fools us.
+  Until a method passes, AEGIS describes conditions and records its choice. It does not claim to recognise a good time.
 
 ## Where to resume
 
@@ -259,6 +277,7 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261226-05 · One account for all strategies, with risk limits · Strategies compete for the same money · Every purchase obeys the limits, and what they give up is shown · Rawiri chooses the limits, then Thena's engine · Asked for 26 December 2026 · R1 · Engine in [#100](https://github.com/RawiriJ21/AEGIS/pull/100) and [#101](https://github.com/RawiriJ21/AEGIS/pull/101), checked in [#102](https://github.com/RawiriJ21/AEGIS/pull/102), input in [#103](https://github.com/RawiriJ21/AEGIS/pull/103). Not switched on
 - [ ] I-20261226-06 · Portfolio risk in NZD: concentration, what moves together, what brings the risk, currency, stress, and what a purchase or sale would change · A new trade can add to a risk already held · Parts add up to the whole, losses and gains side by side, never an order to sell · Source of holdings, prices and histories · Asked for 26 December 2026 · R1, R7 · Prototype with fictional holdings in [#104](https://github.com/RawiriJ21/AEGIS/pull/104)
 - [ ] I-20261226-07 · Dynamic may earn more room later · Good evidence could deserve more, a row of wins never does · It passes the gate in the study design, one step at a time, and loses it at once after a pause · A method that is not fooled by a lasting market. None exists yet · Asked for 26 December 2026 · R1, M3 · Design in [#105](https://github.com/RawiriJ21/AEGIS/pull/105). Kelly is a research question only
+- [ ] I-20261226-08 · AEGIS recognises when market conditions justify deploying capital, and when preserving it is the better opportunity · Staying out can be the best trade of the day · Every session has one saved answer before the next open, with the reason from strategy, risk or portfolio, and later what it avoided and gave up against cash · The three capabilities above, a cash return, and a method that is not fooled by lasting markets · Asked for 26 December 2026 · M3, M6, R1 · Proposed, not built
 - [ ] I-20261223-05 · If AEGIS loses, say why, and block that pathway without hurting its other chances to find trades · A loss without a reason teaches nothing, and a hasty block can cost more than it saves · Every paper result is split into parts that add up. A block is judged only on later months, with the gains it gives up · Stage D · Approved 23 December 2026 · M3, P6 · First part built in [#70](https://github.com/RawiriJ21/AEGIS/pull/70). Open: short trades with entries and exits, results by market condition, and a store that proves when a block was written down
 - [ ] I-20261223-08 · Broker plan for Alpaca, IBKR and CMC: read-only accounts, automatic fill reconciliation, no duplicate orders, position limits, emergency stops and human-approved execution · Real costs decide whether a small edge survives, and a program must never trade by accident · Each phase is approved apart. An account is explained to the cent before any order is prepared · Stage D, broker facts, limits · Plan asked for 23 December 2026. Building and connecting are not approved · R6 · Proposal in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
 - [ ] I-20261223-09 · Keep Sharesies and Tiger as long-term portfolio sources · Future portfolio analysis needs all holdings, not only traded ones · Opening holdings, trades and events add up to closing holdings · Exported files · Kept for later, 23 December 2026 · R7 · Described in [#73](https://github.com/RawiriJ21/AEGIS/pull/73)
