@@ -1,8 +1,12 @@
 """Prices from saved answers. Invented data, and no connection to anyone."""
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
 from fractions import Fraction
+import io
+import json
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -93,6 +97,36 @@ class Prices(unittest.TestCase):
     def test_a_typed_price_comes_first_and_is_named(self):
         r = self.one([ps.typed("aaa", "100", NOW)], alpaca(100.2, 3))
         self.assertEqual((r["source"], r["price"], r["says"]), ("Typed by you", 100, "Typed by you and Alpaca"))
+
+    def test_what_tiger_says_about_a_share(self):
+        for code, says in ((3, "Halted, says Tiger"), (4, "Delisted, says Tiger"), (7, "New share, says Tiger"), (8.0, "Changed share, says Tiger")):
+            with self.subTest(code):
+                r = self.one(alpaca(100), tiger(100, halted=code))
+                self.assertEqual((r["state"], r["price"], r["says"]), ("halted", None, says))
+        self.assertEqual(self.one(tiger(100, halted=0.0))["price"], 100)
+        for code in (1, 2, 5, 9, -1, 0.5, "0", "NORMAL", None, True, False, float("nan")):
+            with self.subTest(code), self.assertRaisesRegex(ValueError, "unknown state"):
+                tiger(100, halted=code)
+
+    def saved(self, **change):
+        row = dict(symbol="AAA", pre_close=98.76, time=ms(17), volume=1, open=98.76, high=98.76, low=98.76, close=98.76, halted=0.0)
+        return dict(source="Tiger", got=NOW.isoformat(), answer=[{k: v for k, v in dict(row, **change).items() if v != "gone"}])
+
+    def test_the_form_of_one_real_answer_can_be_checked_without_showing_a_price(self):
+        self.assertEqual(ps.form(self.saved()), dict(source="Tiger", shares=1, missing=[], extra=[], not_normal=[], behind=[17, 17], after_hours=0, before_opening=0))
+        d = ps.form(self.saved(volume="gone", lot=1, halted=3))
+        self.assertEqual((d["missing"], d["extra"], d["not_normal"]), (["volume"], ["lot"], ["AAA"]))
+        self.assertEqual(ps.form(self.saved(time=ms(8*60)))["before_opening"], 1)
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"answer.json"
+            for saved, code, words in ((self.saved(), 0, "17 to 17 minutes"), (self.saved(volume="gone"), 1, "missing   volume"), (self.saved(close="gone"), 1, "another form"), (dict(self.saved(), source="CMC"), 1, "Expected source"),
+                                       (dict(self.saved(), answer=[]), 1, "one row"), (dict(self.saved(), got="2025-03-10T12:00:00"), 1, "zone")):
+                path.write_text(json.dumps(saved))
+                out = io.StringIO()
+                with self.subTest(words), redirect_stdout(out), redirect_stderr(out):
+                    self.assertEqual(ps.main(["--check", str(path)]), code)
+                self.assertIn(words, out.getvalue())
+                self.assertNotIn("98.7", out.getvalue())
 
     def test_there_is_no_way_out(self):
         text = Path(ps.__file__).read_text()

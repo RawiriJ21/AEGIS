@@ -2,10 +2,14 @@
 
 No connection to a provider exists here. Each one needs Rawiri's approval, and keys are never read. See PRICE_SOURCES.md.
 """
+import argparse
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
+import json
+from pathlib import Path
 import re
+import sys
 
 from aegis import NY
 import sessions
@@ -16,6 +20,9 @@ ENGINE = ("Alpaca", "IBKR", "Tiger")
 REFUSED = dict(TradingView="Its terms allow prices for a person to look at. A program may not use them, and alerts and webhooks are included",
                CMC="It quotes contracts for difference, not the share itself, and its site forbids automatic extraction. Type a CMC price by hand, for a CMC position only")
 NEAR, TOGETHER, OLD = Fraction(1, 200), timedelta(minutes=5), timedelta(minutes=30)  # 0.5%, for prices at most five minutes apart. A delay of 15 to 20 minutes is normal.
+# What Tiger's documents call the numbers in `halted`. They explain none of them, so only a normal share gets a price.
+TIGER = {0: None, 3: "Halted", 4: "Delisted", 7: "New share", 8: "Changed share"}
+FIELDS = dict(Tiger={"symbol", "pre_close", "time", "volume", "open", "high", "low", "close", "halted"})
 SHARE = re.compile(r"[A-Z]{1,5}(?:[.-][A-Z])?")
 
 
@@ -25,12 +32,12 @@ def _moment(ms):
     return datetime.fromtimestamp(ms/1000, timezone.utc)
 
 
-def _quote(source, share, value, at, got, *, halted=False, exact=True):
+def _quote(source, share, value, at, got, *, halted=False, exact=True, why="Halted"):
     if not isinstance(share, str) or not SHARE.fullmatch(share):
         raise ValueError(f"{source}: expected a US ticker")
     if at > got+timedelta(seconds=5):
         raise ValueError(f"{source}: the price of {share} is from the future. Check the clock")
-    return dict(source=source, share=share, price=price(str(value), "price"), at=at, halted=halted, exact=exact)
+    return dict(source=source, share=share, price=price(str(value), "price"), at=at, halted=halted, exact=exact, why=why)
 
 
 def alpaca(answer, got, feed):
@@ -49,8 +56,14 @@ def alpaca(answer, got, feed):
 
 
 def tiger(answer, got):
-    """The delayed briefs: rows with symbol, close, time in milliseconds and halted. Not yet compared with a real answer."""
-    return [_quote("Tiger", x["symbol"], x["close"], _moment(x["time"]), got, halted=float(x["halted"]) != 0) for x in answer]
+    """The delayed briefs of US shares, one row for each: symbol, close, time of the last trade in milliseconds, and halted. Not yet compared with a real answer."""
+    out = []
+    for x in answer:
+        code = x["halted"]
+        if type(code) not in (int, float) or code not in TIGER:
+            raise ValueError(f"Tiger: unknown state {code!r} for {x['symbol']}")
+        out.append(_quote("Tiger", x["symbol"], x["close"], _moment(x["time"]), got, halted=code != 0, why=TIGER[code]))
+    return out
 
 
 def ibkr(answer, got):
@@ -119,12 +132,12 @@ def compare(quotes, now):
         items.sort(key=lambda q: order.index(q["source"]))
         fresh = [q for q in items if q["at"] >= opened and market-q["at"] <= OLD]
         result = dict(share=share, price=None, at=None, source=None, sources=[q["source"] for q in items], after_hours=False)
-        halted = [q["source"] for q in items if q["halted"]]
+        halted = [q for q in items if q["halted"]]
         best = fresh[0] if fresh else None
         partners = [q for q in fresh[1:] if q["exact"] and best["exact"] and abs(q["at"]-best["at"]) <= TOGETHER or not (q["exact"] and best["exact"])]
         apart = [q for q in partners if abs(q["price"]-best["price"]) > NEAR*best["price"]]
         if halted:
-            result.update(state="halted", says=f"Halted, says {', '.join(halted)}")
+            result.update(state="halted", says=", ".join(f"{q['why']}, says {q['source']}" for q in halted))
         elif not fresh:
             result.update(state="old", says="No recent price")
         elif apart:
@@ -140,3 +153,36 @@ def age(result, now):
     """How old a shown price is, in words."""
     minutes = int((now-result["at"]).total_seconds()//60)
     return "just now" if minutes < 1 else f"{minutes} min old" if minutes < 90 else f"from {result['at'].astimezone(NY):%-d %b %H:%M} New York"
+
+
+def form(saved):
+    """Does one saved real answer look as the documents say? `saved` = {source, got, answer}. Names and counts only, never a price."""
+    if not isinstance(saved, dict) or set(saved) != {"source", "got", "answer"} or saved["source"] not in FIELDS:
+        raise ValueError(f"Expected source ({', '.join(FIELDS)}), got and answer")
+    source, rows, got = saved["source"], saved["answer"], datetime.fromisoformat(saved["got"])
+    if not isinstance(rows, list) or not rows or not all(isinstance(x, dict) for x in rows):
+        raise ValueError("Expected a list with one row for each share")
+    names, want = set().union(*rows), FIELDS[source]
+    quotes = read(source, rows, got)
+    opened, closed = session(got)
+    behind = sorted((min(got, closed)-q["at"]).total_seconds()/60 for q in quotes)
+    return dict(source=source, shares=len(quotes), missing=sorted(want-names), extra=sorted(names-want), not_normal=sorted(q["share"] for q in quotes if q["halted"]),
+                behind=[round(behind[0]), round(behind[-1])], after_hours=sum(q["at"] > closed for q in quotes), before_opening=sum(q["at"] < opened for q in quotes))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Compare one saved answer with the form in the documents. It asks nobody and shows no price", allow_abbrev=False)
+    parser.add_argument("--check", type=Path, required=True, metavar="FILE", help="JSON with source, got and answer")
+    try:
+        doc = form(json.loads(parser.parse_args(argv).check.read_text()))
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"Not usable: {exc}", file=sys.stderr)
+        return 1
+    listed = lambda x: ", ".join(x) or "none"
+    print(f"{doc['source']} · {doc['shares']} shares read\n  fields missing   {listed(doc['missing'])}\n  fields new       {listed(doc['extra'])}\n  not normal       {listed(doc['not_normal'])}")
+    print(f"  last trade       {doc['behind'][0]} to {doc['behind'][1]} minutes behind the market\n  after hours      {doc['after_hours']}\n  before opening   {doc['before_opening']}")
+    return 0 if not doc["missing"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
