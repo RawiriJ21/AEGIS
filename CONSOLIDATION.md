@@ -240,10 +240,14 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U91 | One unclear exit stops the single account for good | **Built** in [#113](https://github.com/RawiriJ21/AEGIS/pull/113): both histories are kept, and nothing new is bought until a dated answer. Thena reviews it (T73) |
 | U92 | One wrong high or low becomes an exit in the shadow journal, as in the original backtest | **Fixed** for the single account in [#108](https://github.com/RawiriJ21/AEGIS/pull/108). For the journal a proposal, because it changes a frozen rule |
 | U93 | A plan that the account cannot afford still occupies its share | Matters for small accounts: 8 of 12 blocked rows with 1,000 dollars. Thena decides |
-| U94 | The decision rule of the sizing study makes false claims when a rare, very large year is missing from the sample | Thena decides how to treat it ([#117](https://github.com/RawiriJ21/AEGIS/pull/117), T77). The study stays closed |
+| U94 | The decision rule of the sizing study makes false claims when a rare, very large year is missing from the sample | A design with separate kinds of rare day is in [#122](https://github.com/RawiriJ21/AEGIS/pull/122) (T80). Thena reviews it. The study stays closed |
 | U95 | The registered engine file no longer matches the current stack since [#107](https://github.com/RawiriJ21/AEGIS/pull/107), and stressed costs exist in no engine | A new pin and the costs, before registration (T77) |
-| U96 | The single account has no accounting for splits, dividends, mergers and delistings | A rule of its own, then a source |
-| U97 | Under 1% of the money is in shares, mostly because of the entry zone | Known, not a defect ([#115](https://github.com/RawiriJ21/AEGIS/pull/115)). A waiting order is idea I-20261226-10 |
+| U96 | The single account has no accounting for splits, dividends, mergers and delistings | **Built** in [#123](https://github.com/RawiriJ21/AEGIS/pull/123) (T82). A source is still missing |
+| U97 | Under 1% of the money is in shares, mostly because of the entry zone | Known, not a defect ([#115](https://github.com/RawiriJ21/AEGIS/pull/115)). Whether this costs or saves money is not shown ([#124](https://github.com/RawiriJ21/AEGIS/pull/124), T81). A waiting order is idea I-20261226-10 |
+| U98 | An opening beyond the target pays 2 times the risk in the sizing study, and one exactly at the target 5 times | Thena decides, for version 3 only ([#119](https://github.com/RawiriJ21/AEGIS/pull/119), T80) |
+| U99 | How often one company falls or jumps by 5% or more in a rare year is a guess in the design | A dated source before registration (T80) |
+| U100 | No approval covers prices of 2027, and the first recording needs the opening of 4 January 2027 | Rawiri decides after the code review |
+| U101 | An unknown payment for a delisted share stops all purchases | Kept. Counting it as nothing would be another rule. Thena decides (T82) |
 
 **Evidence and review**
 

@@ -1,13 +1,13 @@
 # Paper trading readiness checklist
 
-**26 December 2026 NZ · by Claude Code · Thena reviewed the first version in [#75](https://github.com/RawiriJ21/AEGIS/pull/75) and then the code. Her twelve findings are corrected and wait for her second look.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
+**27 December 2026 NZ · by Claude Code · Thena reviewed the first version in [#75](https://github.com/RawiriJ21/AEGIS/pull/75) and then the code. Her twelve findings are corrected and wait for her second look.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
 
 ## Answer: not ready yet
 
-The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,450 tests pass, none skipped, and so do Thena's 15 checks and her six about company IDs, once her valid example carries the evidence that is now required. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
+The missing code is now written and tested with invented data, in four draft PRs, with tests for the opening schedule in [#125](https://github.com/RawiriJ21/AEGIS/pull/125). With all of them together 1,460 tests pass, none skipped, and so do Thena's 15 checks and her six about company IDs, once her valid example carries the evidence that is now required. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
 
-1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79).
-2. **Decisions from Rawiri** on dividends and mergers, opening prices, and where receipts are kept. The rules, prices for ranking and SEC files are approved.
+1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#125](https://github.com/RawiriJ21/AEGIS/pull/125).
+2. **Decisions from Rawiri** on prices of 2027, dividends and mergers, halt notices, and where receipts are kept. The rules, 2026 prices and SEC files are approved.
 3. **One check with real 2026 inputs.** It has never been done. The prices are approved for ranking once the code is reviewed. The command for it exists and is locked.
 
 **There is no fixed start date.** Rawiri decided on 24 December to finish first. The test can begin with any month-end after everything below is done. The command records that first month, and earlier months are "not started", not missed. The table shows the next windows.
@@ -23,16 +23,17 @@ The missing code is now written and tested with invented data, in four draft PRs
 - [x] **1 · The paper rules, draft 4. Approved by Rawiri on 26 December 2026 NZ.** Still to do: make the rule ID final and freeze the file, together with the command in #78.
 - [x] **2 · 2026 daily prices, for ranking only. Approved by Rawiri on 26 December 2026 NZ, once the code is reviewed.** No 2026 performance is calculated, and April 2026 stays closed. A ranking may ask for only three things: raw close and volume for 60 sessions, and one adjusted close on each of two days.
   For the check: 7 October to 31 December 2026, 30 December 2025 and 1 December 2026. For the 29 January decision: 3 November 2026 to 29 January 2027, 28 January 2026 and 29 December 2026.
-- [ ] **2b · Opening prices for recording.** Not part of that approval, which says ranking only.
-  Recording needs opening prices on the rebalance day, and on the day each holding was last priced. April 2026 is refused in the code.
+- [x] **2b · 2026 opening prices for recording. Approved by Rawiri on 27 December 2026 NZ**, after code review and without April. **The schedule never uses it.** Recording asks for the opening of the rebalance day, and of the day each holding was last priced. The earliest is 4 January 2027. [#125](https://github.com/RawiriJ21/AEGIS/pull/125) refuses an older one before any request.
+  The approval for the ranking stays as it is: closes and volumes, no opening prices.
+- [ ] **2c · Prices of 2027.** No approval covers them. A start in December needs the opening of 4 January. A start in January needs closes and volumes from 4 to 29 January, and the opening of 1 February.
 - [x] **3 · The SEC files** for company types and company IDs (items 7 and 8). **Approved by Rawiri on 26 December 2026 NZ.** The type files also hold 2026 volumes, which are not used. Halt notices looked up by hand (item 10) were not named and stay open. Rawiri downloads the files in a browser, so no contact address is sent.
 - [ ] **4 · Dividends, mergers, splits and name changes from Alpaca**, for held shares and their successors only (item 9). This is a new kind of 2026 data, so it needs its own yes.
 - [ ] **5 · Where receipts go, and who posts them** (item 17).
 - [ ] **6 · Switching on.** Last, separate, and only when the [final check](#5-final-check-before-switching-on) is complete. None of the approvals above includes it.
 
-**Text Rawiri can copy, change or shorten.** It covers what is still open, 2b, 4 and 5, and leaves the switch off:
+**Text Rawiri can copy, change or shorten.** It covers what is still open, 2c, 4, 5 and the halt notices, and leaves the switch off:
 
-> I approve 2026 opening prices from Alpaca for recording the paper portfolio only. April 2026 stays closed. Halt notices may be looked up by hand on the exchanges' public pages. I approve Alpaca's corporate actions for held shares and their successors only. Receipts go to one private GitHub issue, and I post them myself. The first decision is for the first month-end after everything is ready.
+> I approve 2027 daily prices from Alpaca for ranking, and 2027 opening prices for recording the paper portfolio, both after code review and for nothing else. April 2026 stays closed. Halt notices may be looked up by hand on the exchanges' public pages. I approve Alpaca's corporate actions for held shares and their successors only. Receipts go to one private GitHub issue, and I post them myself. The first decision is for the first month-end after everything is ready.
 > A check with real inputs may run before that, and does not count. Paper trading stays switched off until I approve that separately.
 
 ## 2. Data sources
