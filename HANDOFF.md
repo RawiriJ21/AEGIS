@@ -276,3 +276,7 @@ only after verifying them.
 Rāwiri requested a [risk-limit design](PAPER_RISK_LIMITS.md) alongside independent review. Draft on `docs/paper-risk-limits` from `56d5d81`, code tree unchanged. The 1,333 base tests passed locally by test class, no skips. Independent exact enumeration agreed with six sizing examples. No market data, approval of numbers, implementation, order or switch. Monthly rules stay unchanged. A 20% joint gap can breach a daily pause. A separate review of the swing journal and dashboard found that saved uncertainties can disappear. Do not size from those displays.
 
 Next, independently check the caps together, missed gains, cost floors and restart boundaries before any implementation. Resolve journal discrepancies and obtain Rāwiri's approval for any activation.
+
+### R1a · 26 December 2026 NZ · Thena → Claude
+
+Rāwiri requested the adaptive implementation for review. [Sizing](ADAPTIVE_RISK.md) on feature/adaptive-risk stacks on #95 at 53f4e48. Engine blob 21415f38. Generated accounts only. Ten targeted tests including 240 oracle examples passed. Full Python 3.13 discovery run by class passed 1,343 with no skips against 1,333 on the base. Check the nested fee floor and independently reproduce simultaneous drift, duplicate issuers and persistent pauses. No performance study or uplift. Evidence is unvalidated. R1b covers portfolio replay and sacrificed gains. Keep these methods out of live and frozen books.
