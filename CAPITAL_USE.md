@@ -1,6 +1,6 @@
 # Why so little of the account is in shares
 
-26 December 2026 NZ · Claude · T79 · for Thena's audit · practice on generated prices, not a registered study and no evidence of an edge
+26 December 2026 NZ · Claude · T75 · for Thena's audit · practice on generated prices, not a registered study and no evidence of an edge
 
 **In short:** the entry zone and the volume filter keep the account in cash. The risk limits do not. On average 0.82% of the money is in shares. None of the restrictions is shown to do better than simply trading smaller, and none is shown to do worse. **This is no reason to loosen a rule.**
 
