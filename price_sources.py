@@ -37,7 +37,7 @@ def _quote(source, share, value, at, got, *, halted=False, exact=True, why="Halt
         raise ValueError(f"{source}: expected a US ticker")
     if at > got+AHEAD:
         raise ValueError(f"{source}: the price of {share} is from the future. Check the clock")
-    return dict(source=source, share=share, price=price(str(value), "price"), at=at, halted=halted, exact=exact, why=why)
+    return dict(source=source, share=share, price=price(str(value), "price"), at=at, got=got, halted=halted, exact=exact, why=why)
 
 
 def alpaca(answer, got, feed):
@@ -124,7 +124,7 @@ def compare(quotes, now):
     one source  shown, and it says so. A source without a trade time can contradict, and cannot confirm
     disagree    no price, when any comparable pair is further apart
     halted      no price, when any source reports a halt, however old
-    future      no price, when any source is ahead of the clock
+    future      no price, when any trade, update or answer is ahead of the clock. An answer that has not arrived yet cannot be known
     old         no price, when the last trade is more than 30 minutes behind the market
 
     `display` says if a price may be looked at. `trading` is always false, with every reason in `not_for_trading`.
@@ -138,7 +138,7 @@ def compare(quotes, now):
     order = ("Typed by you", *ENGINE)
     for share, items in sorted(found.items()):
         items.sort(key=lambda q: (not q["exact"], order.index(q["source"])))        # A known trade time comes before an unknown one.
-        halted, future = [q for q in items if q["halted"]], [q for q in items if q["at"] > now+AHEAD]
+        halted, future = [q for q in items if q["halted"]], [q for q in items if max(q["at"], q["got"]) > now+AHEAD]
         fresh = [q for q in items if q["at"] >= opened and market-q["at"] <= OLD and q not in future]
         result = dict(share=share, price=None, at=None, source=None, sources=[q["source"] for q in items], left_out=[q["source"] for q in items if q not in fresh], after_hours=False, exact=None, display=False, trading=False)
         pairs = [(a, b) for i, a in enumerate(fresh) for b in fresh[i+1:] if not (a["exact"] and b["exact"]) or abs(a["at"]-b["at"]) <= TOGETHER]

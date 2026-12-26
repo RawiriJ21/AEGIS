@@ -134,6 +134,20 @@ class Prices(unittest.TestCase):
                 self.assertEqual((r["state"], r["price"], r["display"]), ("future", None, False))
         self.assertEqual(self.one(alpaca(100, 0, now=NOW+timedelta(seconds=5)))["state"], "one source")
 
+    def test_an_answer_that_has_not_arrived_gives_no_price(self):
+        """Found by Thena on 26 December 2026: a past trade inside an answer from the future was "agreed"."""
+        later = NOW+timedelta(minutes=10)
+        for early in (alpaca(100, 25, now=later), tiger(100, 25, now=later), ibkr("100", minutes=25, now=later)):
+            with self.subTest(early[0]["source"]):
+                self.assertLess(early[0]["at"], NOW)
+                other = alpaca(100, 17) if early[0]["source"] == "Tiger" else tiger(100, 17)
+                r = self.one(early, other)
+                self.assertEqual((r["state"], r["price"], r["display"], r["trading"]), ("future", None, False, False))
+                self.assertEqual(ps.compare([*early, *other], later)["AAA"]["display"], True)
+        two = alpaca(100, -4/60, now=NOW+timedelta(seconds=4))                         # Each step is inside the five seconds, and both together are not.
+        self.assertEqual(self.one(two)["state"], "future")
+        self.assertEqual(self.one(alpaca(100, 25, now=NOW+timedelta(seconds=5)), tiger(100, 25))["state"], "agreed")
+
     def test_an_old_source_is_named_and_an_old_halt_still_counts(self):
         r = self.one(alpaca(100), tiger(90, 45))
         self.assertEqual((r["state"], r["price"], r["left_out"]), ("one source", 100, ["Tiger"]))

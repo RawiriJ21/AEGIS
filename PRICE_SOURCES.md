@@ -28,6 +28,8 @@ IBKR gives the time of its update and not of the trade. So it can contradict ano
 
 **Corrected on 26 December 2026, my mistake.** I compared every source with the first one only. With 99.51, 100.00 and 100.49, the result was "agreed" when the first source held 100.00, and "disagree" otherwise, although two of them are always 1% apart. Now every pair counts, whatever the order. Thena asked for this check.
 
+**Corrected again, found by Thena.** An answer that arrives at 14:40 was used at 14:30, because only the time of its trade was checked. Now the time of the answer counts too.
+
 **Looking is not trading.** Each result says apart whether a price may be shown (`display`) and whether it may be used for an order (`trading`). The second is always no, with every reason named. Nothing in this module can change that.
 
 **These prices are for looking at open trades.** They decide no result, no signal and no study. Those use final daily prices. A stop can be passed and recovered within 15 minutes without the table showing it. **The stop order at your broker protects you, and AEGIS does not.**
