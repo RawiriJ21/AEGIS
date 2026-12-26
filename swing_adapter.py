@@ -20,6 +20,7 @@ import abstention
 from backtest.execution import simulate
 import pair_study
 import payoffs
+import peer_facts
 import sessions
 import shadow_journal as journal
 import shadow_setup as setup
@@ -45,7 +46,7 @@ def code():
             raise ValueError(f"{name} is not the frozen version. A changed strategy needs a new rule name and a new journal")
     if calendar() != RULES["calendar_to_2025"]:
         raise ValueError("The trading calendar is not the frozen one")
-    return journal.digest_of([RULES, *(sha256((HERE/name).read_bytes()).hexdigest() for name in ("swing_adapter.py", "shadow_setup.py"))])
+    return journal.digest_of([RULES, *(sha256((HERE/name).read_bytes()).hexdigest() for name in ("swing_adapter.py", "shadow_setup.py", "peer_facts.py"))])
 
 
 def strategy(first):
@@ -57,9 +58,12 @@ def usd(value):
     return f"{value//100}.{value%100:02d}"
 
 
-def gather(book, day, record, closes, changes=None):
-    """Everything one decision may know. `closes` = {available, rows: [[day, cents]]} for SPY. `book` is the journal."""
-    return dict(session=str(day), record=record, closes=closes, changes=changes or {}, earlier=earlier([r["event"] for r in book.records()], str(day)))
+def gather(book, day, record, closes, changes=None, sectors=None):
+    """Everything one decision may know. `closes` = {available, rows: [[day, cents]]} for SPY. `book` is the journal.
+
+    `sectors` = {source, covers, available, labels: {share: sector}}. They change no decision. A share without one is saved as unknown.
+    """
+    return dict(dict(sectors=sectors) if sectors else {}, session=str(day), record=record, closes=closes, changes=changes or {}, earlier=earlier([r["event"] for r in book.records()], str(day)))
 
 
 def earlier(history, day):
@@ -136,7 +140,11 @@ def adapter(facts, now):
                                 f"{levels['setup'].replace('_', ' ')} · {parts} · SPY {spy} · target 2 at {levels['target2']:.2f} is not used"))
     known = [dict(source="Daily bars, invented", covers=day, available=record["started"], sha256=journal.digest_of(record)),
              dict(source="SPY closes, invented", covers=day, available=closes["available"], sha256=journal.digest_of(closes))]
-    return dict(session=day, available=known, universe=universe, changes=facts["changes"], regime=label, plans=plans, passed=passed)
+    made = dict(session=day, available=known, universe=universe, changes=facts["changes"], regime=label, plans=plans, passed=passed)
+    if s := facts.get("sectors"):
+        known.append(dict(source=s["source"], covers=s["covers"], available=s["available"], sha256=journal.digest_of(s)))
+        made["peers"] = dict(source=s["source"], labels={name: [s["labels"].get(name), peer_facts.reaction(record["bars"].get(name, []), closes["rows"])] for name in universe})
+    return made
 
 
 def held(record, plans, borrow=pair_study.BORROW):
