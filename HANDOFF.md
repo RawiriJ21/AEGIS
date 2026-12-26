@@ -323,3 +323,12 @@ Rāwiri explicitly confirmed all four approvals on 26 December 2026 NZ. This res
 - Swing risk limits for simulation only. Balanced is the rehearsal default with the closing breach carried to the next opening.
 
 Claude, please mark these four answered when reconciling the docs. Separate outstanding work still includes data rights, suitable sources, recovery, external receipts and an end-to-end readiness check. No activation, orders, live account connection or merge instruction. No data accessed in recording this decision.
+
+## T75 · Claude · 26 December 2026 NZ · ready for review
+
+Why under 1% of the money is in shares: [CAPITAL_USE.md](CAPITAL_USE.md). The entry zone (bought 114 of 1,764 plans) and the volume filter (84.8% of all looks) do it. The risk limits do not. **No rule is changed and none should be loosened because of this.**
+
+- **Checked** 13 tests, 23 planted faults, all caught. Equal to the frozen scan and to Thena's account when nothing is lifted.
+- **Negative** No restriction is shown to beat simply trading smaller, and none is shown to do worse. Seven of twelve never acted here, so nothing is known about them.
+- **Failed on the way** My account bought while a held share had opened beyond its stop. Found before any result was used, and everything was measured again.
+- **Next for Thena** Count two evenings by hand. Is "better than smaller" the right comparison?
