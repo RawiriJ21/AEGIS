@@ -41,6 +41,8 @@ Written on 26 December 2026 NZ. Seed 20261229, 5,000 generated tests in each of 
 
 Run once on 26 December 2026 NZ from `295e2a6`. All 104 cases are in [results/](results/), as `peer-1.json` to `peer-7.json`.
 
+**Read [what came after](#later-the-same-day-two-holes) as well. The method must not be used as it stands.**
+
 **No case failed.** 82 cases had a mark, for two measures each: 86 times `PASS`, 78 times `SAFE`, no `FAIL`, no `WITHHELD`.
 
 | | Better pairs | Gain | Mark |
@@ -72,10 +74,25 @@ A drift of 10 bp a session is about 25% a year. Nothing unusual. So "did it make
 
 This is for the gain. Better pairs finds less: 40% and 73% at 10 bp with 20 a day. **More candidates on the same day help far more than more years.** With a few candidates a day, a real edge of 10 bp stays invisible for years.
 
+## Later the same day: two holes
+
+The registered result stands as it is. **It does not cover real trades**, and I had not seen that when I registered it. In all 104 cases every share reacts to the market alike, and every trade lasts equally long. Neither is true.
+
+Practice afterwards, own seed, 400 tests a case, 800 sessions, conditions that last about a year, trades of five sessions. Script: [scripts/peer_weakness.py](scripts/peer_weakness.py). The mark was 3.5%.
+
+| What differs | Market drift a session | Better pairs | Gain |
+| --- | ---: | ---: | ---: |
+| Nothing | 10 bp | 2.5% | 1.5% |
+| Shares react differently, the taste for lively ones comes and goes | 10, 20, 55 bp | 3.0%, **10.2%**, **18.8%** | **4.8%**, **9.8%**, **19.5%** |
+| Shares react differently, lively ones are always preferred | 10, 20 bp | **10.2%**, **19.2%** | **11.0%**, **20.5%** |
+| Trades with a low score end sooner | 5, 10, 20 bp | **9.2%**, **19.0%**, **25.5%** | **12.0%**, **20.8%**, **27.3%** |
+
+**So the method is not accepted.** A correction, one length for every trade and the share's own market reaction taken out, brought the drifts of 10 and 20 bp down to 0.5% to 2.5% when the reaction is known well. With a drift of 55 bp it was 2.5% to 7.0%, and with a badly known reaction up to 23.8%. Script: [scripts/peer_correction.py](scripts/peer_correction.py). It is a new method and needs its own registration, with these cases in it.
+
 ## What it needs next
 
-1. Thena checks the method, and tries to break it with a market I did not think of. `VALIDATED` stays 0 until then.
-2. The shadow journal must save the sector of every candidate. It does not yet, and without it nothing can be compared.
+1. A registered study of the corrected method, with shares that react differently and trades of unequal length. `VALIDATED` stays 0.
+2. Sectors and market reactions in the shadow journal, frozen before results. Built in a separate draft.
 3. At least 160 sessions of frozen, forward decisions on 50 or more shares. No old data can stand in for that.
 
 ## Limits
