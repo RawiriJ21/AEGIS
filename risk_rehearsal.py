@@ -72,10 +72,10 @@ def utc(t):
     return type(t) is datetime and t.utcoffset() == timedelta(0)
 
 
-def validate(tape):
+def validate(tape, *, at_close=False):
     """Single frozen universe, fully observed uninterrupted regular sessions."""
     risk.label(tape.source)
-    require(type(tape.days) is tuple and len(tape.days) >= 62, "Need history and an opening")
+    require(type(tape.days) is tuple and len(tape.days) >= (61 if at_close else 62), "Need history and an opening")
     require(type(tape.assets) is tuple and tape.assets, "Missing roster")
     assets, sectors, seen = {}, {}, set()
     for a in tape.assets:
@@ -159,7 +159,17 @@ def stress(policy, lots):
 
 
 def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
-    assets, bars = validate(tape)
+    return _run(tape, policy, capital, costs, checkpoint, False)
+
+
+def at_close(tape, policy, capital=10000, costs=1, checkpoint=None):
+    """Reconcile an unfinished R2 book without creating a completed performance record."""
+    require(isinstance(policy, risk.Revised), "Close snapshots require R2")
+    return _run(tape, policy, capital, costs, checkpoint, True)
+
+
+def _run(tape, policy, capital, costs, checkpoint, snapshot):
+    assets, bars = validate(tape, at_close=snapshot)
     v2 = isinstance(policy,risk.Revised)
     if v2:
         names, sectors = set(), {}
@@ -259,8 +269,9 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
         # Only pauses still active next session block a forecast reservation.
         paused = circuit.locked
         if circuit.weekly and row.signals:
-            require(i+1 < len(tape.days), "Missing next open")
-            if day.isocalendar()[:2] == tape.days[i+1].day.isocalendar()[:2]:
+            following = sessions.DAYS.index(day)+1
+            require(following < len(sessions.DAYS), "Missing next scheduled session")
+            if day.isocalendar()[:2] == sessions.DAYS[following].isocalendar()[:2]:
                 paused += ("weekly",)
         if v2 and policy.carry_close:
             paused += tuple(k for k in close_hits if k not in paused)
@@ -297,6 +308,19 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
         cash += sold
     if checkpoint is not None:
         require(any((d["day"],d["receipt"]) == checkpoint for d in days),"Receipt mismatch or rollback")
+    if snapshot:
+        holdings = []
+        for s,q,entry,paid,first in held.values():
+            price = today[s.security].close
+            holdings.append(dict(key=s.key, security=s.security, shares=q, entry=entry,
+                                 entry_day=tape.days[first].day, entry_fee=paid, mark=price,
+                                 marked_change=q*(price-entry)-paid, stop=s.stop, target=s.target,
+                                 remaining=s.hold-(i-first+1)))
+        closed = sum((o["net"] for o in outcomes.values()),ZERO)
+        require(closing-capital == closed+sum((h["marked_change"] for h in holdings),ZERO),
+                "Close mark failed to reconcile")
+        return dict(as_of=day,receipt=chain,latest=record,holdings=holdings,
+                    commitments=book,decisions=decisions,exits=outcomes,realised=closed)
     require(not pending and not held,"Unfinished entries or exits")
     require(cash-capital == sum((o["net"] for o in outcomes.values()),ZERO), "P&L mismatch")
     return dict(policy=policy.identity,capital=capital,costs=costs,days=days,
