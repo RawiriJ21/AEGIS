@@ -19,7 +19,7 @@ from trade_ledger import price
 ENGINE = ("Alpaca", "IBKR", "Tiger")
 REFUSED = dict(TradingView="Its terms allow prices for a person to look at. A program may not use them, and alerts and webhooks are included",
                CMC="It quotes contracts for difference, not the share itself, and its site forbids automatic extraction. Type a CMC price by hand, for a CMC position only")
-NEAR, TOGETHER, OLD = Fraction(1, 200), timedelta(minutes=5), timedelta(minutes=30)  # 0.5%, for prices at most five minutes apart. A delay of 15 to 20 minutes is normal.
+NEAR, TOGETHER, OLD, AHEAD = Fraction(1, 200), timedelta(minutes=5), timedelta(minutes=30), timedelta(seconds=5)  # 0.5%, for prices at most five minutes apart. A delay of 15 to 20 minutes is normal.
 # What Tiger's documents call the numbers in `halted`. They explain none of them, so only a normal share gets a price.
 TIGER = {0: None, 3: "Halted", 4: "Delisted", 7: "New share", 8: "Changed share"}
 FIELDS = dict(Tiger={"symbol", "pre_close", "time", "volume", "open", "high", "low", "close", "halted"})
@@ -35,7 +35,7 @@ def _moment(ms):
 def _quote(source, share, value, at, got, *, halted=False, exact=True, why="Halted"):
     if not isinstance(share, str) or not SHARE.fullmatch(share):
         raise ValueError(f"{source}: expected a US ticker")
-    if at > got+timedelta(seconds=5):
+    if at > got+AHEAD:
         raise ValueError(f"{source}: the price of {share} is from the future. Check the clock")
     return dict(source=source, share=share, price=price(str(value), "price"), at=at, halted=halted, exact=exact, why=why)
 
@@ -112,14 +112,22 @@ def session(now):
     raise ValueError("Outside the supported US calendar")
 
 
-def compare(quotes, now):
-    """{share: one price or the reason why there is none}. A price is shown only when the sources that can be compared agree.
+def _apart(a, b):
+    """How far two prices are apart, as a share of the lower one. The order does not matter."""
+    return abs(a["price"]-b["price"])/min(a["price"], b["price"])
 
-    agreed      two sources within 0.5% of each other, at most five minutes apart
-    one source  shown, and it says so
-    disagree    no price
-    halted      no price, when any source reports a halt
+
+def compare(quotes, now):
+    """{share: one price or the reason why there is none}. Every pair of sources is compared, so no order can hide a difference.
+
+    agreed      two sources with known trade times at most five minutes apart, and every comparable pair within 0.5%
+    one source  shown, and it says so. A source without a trade time can contradict, and cannot confirm
+    disagree    no price, when any comparable pair is further apart
+    halted      no price, when any source reports a halt, however old
+    future      no price, when any source is ahead of the clock
     old         no price, when the last trade is more than 30 minutes behind the market
+
+    `display` says if a price may be looked at. `trading` is always false, with every reason in `not_for_trading`.
     """
     opened, closed = session(now)
     market, found, out = min(now, closed), defaultdict(list), {}
@@ -129,30 +137,36 @@ def compare(quotes, now):
         found[q["share"]].append(q)
     order = ("Typed by you", *ENGINE)
     for share, items in sorted(found.items()):
-        items.sort(key=lambda q: order.index(q["source"]))
-        fresh = [q for q in items if q["at"] >= opened and market-q["at"] <= OLD]
-        result = dict(share=share, price=None, at=None, source=None, sources=[q["source"] for q in items], after_hours=False)
-        halted = [q for q in items if q["halted"]]
+        items.sort(key=lambda q: (not q["exact"], order.index(q["source"])))        # A known trade time comes before an unknown one.
+        halted, future = [q for q in items if q["halted"]], [q for q in items if q["at"] > now+AHEAD]
+        fresh = [q for q in items if q["at"] >= opened and market-q["at"] <= OLD and q not in future]
+        result = dict(share=share, price=None, at=None, source=None, sources=[q["source"] for q in items], left_out=[q["source"] for q in items if q not in fresh], after_hours=False, exact=None, display=False, trading=False)
+        pairs = [(a, b) for i, a in enumerate(fresh) for b in fresh[i+1:] if not (a["exact"] and b["exact"]) or abs(a["at"]-b["at"]) <= TOGETHER]
+        far = max(pairs, key=lambda x: _apart(*x), default=None)
         best = fresh[0] if fresh else None
-        partners = [q for q in fresh[1:] if q["exact"] and best["exact"] and abs(q["at"]-best["at"]) <= TOGETHER or not (q["exact"] and best["exact"])]
-        apart = [q for q in partners if abs(q["price"]-best["price"]) > NEAR*best["price"]]
+        partners = [b for a, b in pairs if a is best and a["exact"] and b["exact"]]
         if halted:
             result.update(state="halted", says=", ".join(f"{q['why']}, says {q['source']}" for q in halted))
+        elif future:
+            result.update(state="future", says=f"{future[0]['source']} is ahead of the clock")
         elif not fresh:
             result.update(state="old", says="No recent price")
-        elif apart:
-            result.update(state="disagree", says=f"{best['source']} and {apart[0]['source']} differ by {float(100*abs(apart[0]['price']-best['price'])/best['price']):.1f}%")
+        elif far and _apart(*far) > NEAR:
+            result.update(state="disagree", says=f"{far[0]['source']} and {far[1]['source']} differ by {float(100*_apart(*far)):.1f}%")
         else:
-            result.update(state="agreed" if partners else "one source", price=best["price"], at=best["at"], source=best["source"], after_hours=best["at"] > closed,
+            result.update(state="agreed" if partners else "one source", price=best["price"], at=best["at"], source=best["source"], after_hours=best["at"] > closed, exact=best["exact"], display=True,
                           says=" and ".join([best["source"], *(q["source"] for q in partners)]) if partners else f"{best['source']} only")
+        why = {"halted": "Not a normal share now", "future": "A clock is wrong", "old": "No recent price", "disagree": "The sources disagree", "one source": "Only one source with a known trade time" if best and best["exact"] else "The time of the trade is not known"}
+        result["not_for_trading"] = ["Delayed prices are for looking only", *([why[result["state"]]] if result["state"] in why else []), *(["After the close"] if result["after_hours"] else [])]
         out[share] = result
     return out
 
 
 def age(result, now):
-    """How old a shown price is, in words."""
+    """How old a shown price is, in words. Without a trade time only the update has an age."""
     minutes = int((now-result["at"]).total_seconds()//60)
-    return "just now" if minutes < 1 else f"{minutes} min old" if minutes < 90 else f"from {result['at'].astimezone(NY):%-d %b %H:%M} New York"
+    said = "just now" if minutes < 1 else f"{minutes} min old" if minutes < 90 else f"from {result['at'].astimezone(NY):%-d %b %H:%M} New York"
+    return said if result["exact"] else f"updated {'just now' if minutes < 1 else f'{minutes} min ago' if minutes < 90 else said}, time of the trade not known"
 
 
 def form(saved):

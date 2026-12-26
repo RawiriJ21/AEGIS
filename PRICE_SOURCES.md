@@ -16,14 +16,19 @@ Asked for by Rawiri on 26 December 2026: Alpaca, Tiger, IBKR, CMC and TradingVie
 
 | State | Rule | Price |
 | --- | --- | --- |
-| agreed | Two sources within 0.5%, at most five minutes apart | Yes |
+| agreed | Two sources with known trade times, at most five minutes apart, and **every** comparable pair within 0.5% of the lower price | Yes |
 | one source | Nothing to compare with | Yes, and it says so |
-| disagree | More than 0.5% apart | No |
+| disagree | Any comparable pair is more than 0.5% apart | No |
+| future | Any source is more than five seconds ahead of the clock | No |
 | halted | Any source reports that a share is not normal: halted, delisted, new or changed | No |
 | old | More than 30 minutes behind the market, or from before today's opening | No |
 
 After the close, the last price of the session stays good until the next opening. The limits are choices for Thena to challenge. In a fast market two honest sources can differ by over 0.5% within five minutes. Then no price is shown, which is the safe side.
-IBKR gives the time of its update and not of the trade, so it can confirm or contradict another source, and its own age is less certain.
+IBKR gives the time of its update and not of the trade. So it can contradict another source, and never confirms one. Its age reads "updated 25 min ago, time of the trade not known".
+
+**Corrected on 26 December 2026, my mistake.** I compared every source with the first one only. With 99.51, 100.00 and 100.49, the result was "agreed" when the first source held 100.00, and "disagree" otherwise, although two of them are always 1% apart. Now every pair counts, whatever the order. Thena asked for this check.
+
+**Looking is not trading.** Each result says apart whether a price may be shown (`display`) and whether it may be used for an order (`trading`). The second is always no, with every reason named. Nothing in this module can change that.
 
 **These prices are for looking at open trades.** They decide no result, no signal and no study. Those use final daily prices. A stop can be passed and recovered within 15 minutes without the table showing it. **The stop order at your broker protects you, and AEGIS does not.**
 
