@@ -1,0 +1,199 @@
+{
+ "seed": 20261229,
+ "runs": 5000,
+ "part": 6,
+ "results": {
+  "082 400 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 skill 10": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0354,
+    "cover": 0.9604,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0742,
+    "cover": 0.9248,
+    "verdict": "SHOWN"
+   }
+  },
+  "083 400 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 skill 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0728,
+    "cover": 0.9258,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.2484,
+    "cover": 0.7516,
+    "verdict": "SHOWN"
+   }
+  },
+  "084 400 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 skill 30": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.1296,
+    "cover": 0.87,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.5428,
+    "cover": 0.4572,
+    "verdict": "SHOWN"
+   }
+  },
+  "085 400 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 counts (20,) \u00b7 skill 10": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.4004,
+    "cover": 0.5996,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.8276,
+    "cover": 0.1724,
+    "verdict": "SHOWN"
+   }
+  },
+  "086 400 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 counts (20,) \u00b7 skill 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.9336,
+    "cover": 0.0664,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.9998,
+    "cover": 0.0002,
+    "verdict": "SHOWN"
+   }
+  },
+  "087 400 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 counts (20,) \u00b7 skill 30": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.9998,
+    "cover": 0.0002,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 1.0,
+    "cover": 0.0,
+    "verdict": "SHOWN"
+   }
+  },
+  "088 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 skill 10": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.0556,
+    "cover": 0.9408,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.1578,
+    "cover": 0.841,
+    "verdict": "SHOWN"
+   }
+  },
+  "089 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 skill 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.136,
+    "cover": 0.8632,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.5146,
+    "cover": 0.4854,
+    "verdict": "SHOWN"
+   }
+  },
+  "090 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 skill 30": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.2672,
+    "cover": 0.7328,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.861,
+    "cover": 0.139,
+    "verdict": "SHOWN"
+   }
+  },
+  "091 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 counts (20,) \u00b7 skill 10": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.7314,
+    "cover": 0.2686,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.9918,
+    "cover": 0.0082,
+    "verdict": "SHOWN"
+   }
+  },
+  "092 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 counts (20,) \u00b7 skill 20": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 0.9994,
+    "cover": 0.0006,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 1.0,
+    "cover": 0.0,
+    "verdict": "SHOWN"
+   }
+  },
+  "093 800 sessions \u00b7 random 60 \u00b7 market 10 \u00b7 sector 10 \u00b7 share 10 \u00b7 shares 200 \u00b7 sectors 11 \u00b7 counts (20,) \u00b7 skill 30": {
+   "rate": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 1.0,
+    "cover": 0.0,
+    "verdict": "SHOWN"
+   },
+   "gain": {
+    "shown": 5000,
+    "withheld": 0,
+    "false": 1.0,
+    "cover": 0.0,
+    "verdict": "SHOWN"
+   }
+  }
+ }
+}
