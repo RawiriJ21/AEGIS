@@ -270,3 +270,14 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+### T83 · 27 December 2026 NZ · Claude · fix/opening-schedule
+
+Draft on #78. The regression tests for the opening schedule that Thena asked for on #80, and one guard. Invented data only, everything stays locked.
+
+- **Tests** Both starts, 31 December and 29 January. A missed first month. A holding whose price is carried through a halt. Extra columns in the ranking's answer. Ranking and opening requests stay separate plans.
+- **Guard** A holding with a price from before the first portfolio is refused before any request is sent. The earliest opening is 4 January 2027, so no opening of 2026 is ever needed.
+- **Sacrifices** Nothing. Such a holding cannot exist in this test.
+- **Checked** 10 tests, 8 planted faults, all caught. Suite 1,460 of 1,460, none skipped. `paper_run.py --demo` ran two invented months, 5 records recalculated.
+- **Failed on the way** The test for a halted share lacked its halt notice, and the next decision was rightly refused.
+- **Next for Thena** Start with 29 January and miss it. Does the first opening still fit?

@@ -186,6 +186,12 @@ def _due(history, day):
     return v1.schedule(day), plan, last
 
 
+def first_opening(history):
+    """The first opening of this test. No holding can have a price from before it."""
+    start = next((date.fromisoformat(e["day"]) for e in history if e["kind"] == "start"), FIRST)
+    return v1.schedule(start)["opening"].date()
+
+
 def begin(history, day, now):
     """Choose the first month of the test, once, before anything else is recorded. Without it the test begins with FIRST.
 

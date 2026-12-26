@@ -49,6 +49,17 @@ receipt. If the journal is gone, shorter or replaced, everything stops and no ne
 connected or its receipt is damaged, a first journal is refused until it can be read. A new backup cannot replace the note of one that holds a journal, while the journal itself is gone. If the
 note and every trace are deleted together, only a backup or a receipt kept elsewhere can show it.
 
+**Which days `--record` asks opening prices for.** Only the new session, and the day on which each held share last had a real price. The earliest possible day is
+**4 January 2027**, so no opening price of 2026 is ever needed:
+
+| First month | First recording asks for | Second recording asks for |
+| --- | --- | --- |
+| 31 December 2026 | 4 January | 1 February, and 4 January for what is held |
+| 29 January 2027 | 1 February | 1 March, and 1 February for what is held |
+
+A share that was halted keeps its older day. A day from before the first portfolio is refused before anything is sent. The ranking uses closes and volumes only: another opening price in its answer, or extra columns, change nothing.
+An opening price outside the range of its own day still makes that bar unusable, as before.
+
 ## What each record keeps
 
 | Record | Inputs | Audit trail |
