@@ -277,3 +277,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] T70–T72 · [Independent review and regression checks](CAPITAL_REVIEW.md) on #108. Reprice both tickets by hand, challenge an unattainable size and confirm no change to the frozen signals. Keep the study and trading off.
 - [x] T73 · R1e · [Recovery from missing prices, unclear exits and corrections](CAPITAL_RECOVERY.md). Built for review. Splits, dividends and delistings still need a rule.
 - [x] T74 · R1e · [The practice account on disk](PAPER_ACCOUNT.md) joins journal, export, risk rules and one account. Built for review on invented data. No activation.
+
+### T74 · Independent draft on #114
+
+- [x] Check account continuity on reads and writes, verify the start policy, expose pending receipts and preserve torn bytes.
+- [ ] Independently review the interruption tests and the rule digest change before combining. Simulated accounts only.

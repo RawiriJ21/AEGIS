@@ -56,7 +56,7 @@ class Store:
         self.folder = Path(folder)
         self.file, self.receipts = self.folder/"account.jsonl", self.folder/"receipts"
         self.receipts.mkdir(parents=True, exist_ok=True)
-        self.late = []
+        self.late, self.pending = [], None
 
     @contextmanager
     def _alone(self):
@@ -81,6 +81,7 @@ class Store:
         want = [f"{r['number']:06}.txt" for r in out]
         if len(names) > len(want) or names != want[:len(names)] or len(want)-len(names) > 1 or any((self.receipts/n).read_text() not in (r["digest"], "late "+r["digest"]) for n, r in zip(names, out)):
             raise ValueError("The records and their receipts disagree. Something is missing or was replaced")
+        self.pending = len(out) if len(names) < len(want) else None
         self.late = [int(n[:6]) for n in names if (self.receipts/n).read_text().startswith("late ")]
         return out
 
@@ -91,12 +92,16 @@ class Store:
             handle.flush()
             os.fsync(handle.fileno())
 
-    def append(self, event, expected):
-        """`expected` = the number of records that the writer has seen. Two writers cannot both be right."""
+    @staticmethod
+    def current(records, expected, tip):
+        if len(records) != expected or (records[-1]["digest"] if records else None) != tip:
+            raise ValueError("The account changed since it was opened")
+
+    def append(self, event, expected, tip=None):
+        """Verify the exact history again while holding the writer lock."""
         with self._alone():
             records = self.read()
-            if len(records) != expected:
-                raise ValueError("The account changed since it was opened")
+            self.current(records, expected, tip)
             self._catch_up(records)
             body = dict(schema=SCHEMA, number=len(records)+1, before=records[-1]["digest"] if records else None, event=json.loads(encode(event)))
             record = dict(body, digest=digest(body))
@@ -119,7 +124,7 @@ class Store:
             whole = raw.rfind(b"\n")+1
             if whole == len(raw):
                 raise ValueError("Nothing to recover")
-            if whole and len(raw[:whole].splitlines()) < len(list(self.receipts.iterdir())):
+            if len(raw[:whole].splitlines()) < len(list(self.receipts.iterdir())):
                 raise ValueError("The torn record already has a receipt. Restore a copy instead")
             aside = self.folder/f"torn-{sha256(raw[whole:]).hexdigest()[:12]}.bin"
             if not aside.exists():
@@ -127,6 +132,8 @@ class Store:
                     handle.write(raw[whole:])
                     handle.flush()
                     os.fsync(handle.fileno())
+            if aside.read_bytes() != raw[whole:]:
+                raise ValueError("The torn record was not fully preserved. Restore a copy instead")
             with open(self.file, "r+b") as handle:
                 handle.truncate(whole)
                 handle.flush()
@@ -171,8 +178,12 @@ class PaperAccount:
             raise ValueError("This account was kept with other rules. Open it with that version")
         policy = risk.revised(settings["profile"], carry_close=True, minimum=F(settings["minimum"]), commission=settings["commission"])
         self.account = cr.Account(settings["capital"], policy, settings["costs"], settings["mode"], settings["names"])
+        self.tip = records[-1]["digest"] if records else None
+        start = dict(kind="start", settings=settings, policy=policy.identity, orders_enabled=False)
         if not records:
-            self._save(dict(kind="start", settings=settings, policy=policy.identity, orders_enabled=False))
+            self._save(start)
+        elif encode(records[0]["event"]) != encode(start):
+            raise ValueError("The start record does not match this simulated account")
         for r in records[1:]:
             self._again(r)
 
@@ -189,7 +200,8 @@ class PaperAccount:
             raise ValueError(f"Record {record['number']} is not what these rules give for its inputs")
 
     def _save(self, event):
-        self.store.append(event, self.count)
+        record = self.store.append(event, self.count, self.tip)
+        self.tip = record["digest"]
         self.count += 1
         return event
 
@@ -209,8 +221,7 @@ class PaperAccount:
 
     def _do(self, make, *args):
         """Calculate, then save. A save that fails must not leave this object ahead of the file."""
-        if self.store.read()[self.count:]:
-            raise ValueError("The account changed since it was opened")
+        self.store.current(self.store.read(), self.count, self.tip)
         try:
             return self._save(make(*args))
         except BaseException:
@@ -228,12 +239,14 @@ class PaperAccount:
 
     def report(self):
         """Where every opportunity ended, and the money explained to the last cent. One column for each possible history."""
-        events = [r["event"] for r in self.store.read() if r["event"]["kind"] == "evening"]
+        records = self.store.read()
+        self.store.current(records, self.count, self.tip)
+        events = [r["event"] for r in records if r["event"]["kind"] == "evening"]
         rows = [r for e in events for r in e["rows"]]
         openings = {o["key"]: o for e in events for o in e["openings"]}
         found = [e for e in self.account.events if e["kind"] == "evening"]
         if not found:
-            return dict(evenings=0, orders_enabled=False)
+            return dict(evenings=0, pending_receipt=self.store.pending, late_receipts=self.store.late, orders_enabled=False)
         last, view = found[-1], cr.View(self.account.evidence, self.account.moment, self.account.last, self.settings["names"])
         books = []
         for w in last["worlds"]:
@@ -247,7 +260,7 @@ class PaperAccount:
         constraints = Counter(reason for r in rows for d in r.get("decisions", ())[:1] for reason in d["reasons"])
         return dict(evenings=len(events), missed=sum(e["kind"] == "missed" for e in self.account.events), instructions=dict(Counter(r["instruction"] for r in rows)), reasons=dict(Counter(x for r in rows if r["instruction"] == "pass" for x in (r["reasons"] or [r["action"]]))),
                     constraints=dict(constraints), openings=dict(Counter(o["status"] for o in openings.values())), waiting=waiting, stopped=[dict(session=e["session"], why=e["doubts"]) for e in events if e["doubts"]],
-                    corrected=[e["restated"] for e in events if e["restated"]], histories=books, exposure=[float(sum(w.exposure for w in e["worlds"])/len(e["worlds"])) for e in found], late_receipts=self.store.late, orders_enabled=False)
+                    corrected=[e["restated"] for e in events if e["restated"]], histories=books, exposure=[float(sum(w.exposure for w in e["worlds"])/len(e["worlds"])) for e in found], late_receipts=self.store.late, pending_receipt=self.store.pending, orders_enabled=False)
 
 
 def from_export(day, evening):

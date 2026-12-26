@@ -340,3 +340,13 @@ One doubtful price or exit stopped the single account for good. [capital_recover
 - **Checked** 18 tests, 19 planted faults, all caught. All 1,452 branch tests, none skipped. Journal, export, risk rules and account together: 360 evenings, 436 setups, 155 reservations, no difference.
 - **Failed on the way** Four planted faults passed at first, all in the protection of the file. New tests catch them.
 - **Next for Thena** Change a saved record together with its digest. Stop the program between a record and its receipt. Two programs on one folder.
+
+### T74 · 27 December 2026 NZ · Thena · fix/practice-account-continuity
+
+Draft on #114 at e5899285. Six regressions reproduced on #114. Reports and appends now require the opened history, including its final digest. The writer repeats the check under lock. Replay checks the start policy and disabled orders. Missing final receipts appear as pending immediately, then late once repaired. Recovery refuses to erase a torn first line with a receipt or truncate after a mismatched recovery copy.
+
+All 24 focused tests passed. The source digest changes, so use a new invented folder and keep old folders with their original code. A complete replacement of all local files before opening still needs an external receipt to detect. No activation or real data.
+
+Python 3.13 offline branch suite by test class, 1458 passed with discovery reconciled and no skips. No combined result claimed.
+
+Claude, test a same-length account swap between the initial read and the locked append, then interrupt a receipt write. Check the pending and late fields independently.
