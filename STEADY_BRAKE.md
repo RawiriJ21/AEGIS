@@ -1,0 +1,111 @@
+# A steadier brake
+
+27 December 2026 NZ · Claude · T85 · study S21 · **designed, not run** · for Thena's review
+
+**Rawiri's request:** refine the crash brake so that it performs better.
+
+## What was not done
+
+**The history of S20 was not used again.** With enough settings, one of them would pass on it by luck. S20 is finished and stays failed. This brake was chosen on invented markets, and its only test is on markets AEGIS has not seen.
+
+## The brake
+
+At each month-end the market is compared with **five** of its own averages, of 4, 6, 8, 10 and 12 months. Each has one vote.
+
+| Averages that say yes | In momentum |
+| ---: | ---: |
+| 5 | 100% |
+| 4 | 87% |
+| 3 | 73% |
+| 2 | 60% |
+| 1 | 47% |
+| 0 | **33%** |
+
+Two weak points of S20 are the reason:
+
+- It hung on a single number, ten months. Five votes depend on none of them.
+- It was all or nothing. After a sudden fall it sold everything low and bought it back high. A third now always stays.
+
+## How it was chosen
+
+Six brakes on 400 invented markets in each of six worlds (seeds 60000 to 60399): the old one, half in and half out, five votes down to nothing, to a half and to a third, and a wait of two months. Five votes with a third found a mild benefit as often as any other (53%), and lost much less in the world that hurts brakes most. **Its advantage is less harm where a brake is wrong. Where falls are long, the old brake gains more.**
+
+## Practice of the test
+
+1,000 invented sets of three regions and 34 years, seeds from 70000, which the choice had not seen. Doubled costs.
+
+| World | Brake | Better than holding less, points a year | Profit kept | Worst fall | Years below −10% | **Passes** |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Every month a new draw | **steady** | 0.0 | 77% | 77% | 75% | **1.5%** |
+| | S20 | −0.3 | 68% | 84% | 87% | 0.5% |
+| Wild times that last | **steady** | 0.0 | 78% | 78% | 83% | **1.5%** |
+| | S20 | −0.4 | 70% | 82% | 91% | 0.5% |
+| Wild times that also earn more | **steady** | 0.0 | 76% | 79% | 76% | **1.7%** |
+| | S20 | −0.4 | 67% | 85% | 87% | 0.8% |
+| Falling markets, 3% a month | **steady** | +4.2 | 101% | 62% | 71% | **87.2%** |
+| | S20 | +6.0 | 108% | 46% | 42% | 85.0% |
+| The same, 1.5% a month | **steady** | +1.9 | 90% | 67% | 72% | **42.8%** |
+| | S20 | +2.4 | 89% | 61% | 61% | 33.6% |
+| Sharp fall, then a strong recovery | **steady** | −1.1 | 67% | 84% | 87% | **0.2%** |
+| | S20 | −2.5 | 50% | 98% | 109% | 0.0% |
+
+Profit, fall and years are against no brake at all. **A fail would not prove that a mild brake is useless.** It is found in fewer than half of all tries.
+
+## The test
+
+- **Data** Europe, Japan and Asia Pacific without Japan, 1992 to 2025. In each: the fifth of the largest shares with the strongest past twelve months, the market, and US bills. In US dollars.
+- **Accounts** The three of S20: no brake, the brake, and always holding the same average share. 5 bp for each side, doubled, with 70% traded each month.
+- **One value for each year**, the average of the three regions, since they fall together.
+
+All five marks are needed:
+
+| Mark | Meaning |
+| --- | --- |
+| Better | Growth, with the part of a yearly loss beyond 10% counted twice, against *holding less*: 95% range above zero |
+| Saves | Smaller big losses than *holding less* |
+| **Keeps** | **At least 75% of the profit** above cash without a brake |
+| Falls | Worst fall, averaged over the regions, at most 75% of the one without a brake |
+| Rarer | Not more years below −10% than without a brake. New, because S20 had more of them |
+
+| Result | What follows |
+| --- | --- |
+| Pass | It may be written as a second paper portfolio beside the unchanged one |
+| Fail | No trend brake for the core. The amount held stays the protection |
+
+## Files the test would need
+
+Free, from the Kenneth R. French Data Library (Tuck School, Dartmouth). No key and no account. **Not downloaded. Each download needs Rawiri's yes.** Names and sizes were read from the listing and the file headers only.
+
+| File | Size |
+| --- | ---: |
+| `Europe_25_Portfolios_ME_Prior_12_2_CSV.zip` | 106 KB |
+| `Japan_25_Portfolios_ME_Prior_12_2_CSV.zip` | 104 KB |
+| `Asia_Pacific_ex_Japan_25_Portfolios_ME_Prior_12_2_CSV.zip` | 104 KB |
+| `Europe_3_Factors_CSV.zip` | 5 KB |
+| `Japan_3_Factors_CSV.zip` | 5 KB |
+| `Asia_Pacific_ex_Japan_3_Factors_CSV.zip` | 5 KB |
+
+The files contain months of 2026. As in S14, every row after December 2025 would be thrown away before its numbers are read. The reader is not written yet, and neither are the exact columns and first months checked.
+
+## Honest limits
+
+- Unseen by AEGIS is not unseen by the world. Trend rules in these markets have been published.
+- Crises are shared with the US. 2008 is in both histories.
+- The regions are not what AEGIS trades. A pass supports the idea, not the numbers.
+- Six brakes were compared before one was chosen. That is why only new data can judge it.
+- Month-ends only. A crash inside a month is not stopped.
+
+## Checks
+
+16 tests. The accounts are calculated a second time with two pots and 40 digits. 21 planted faults, all caught, one after a new test. The module can open no file and no connection, and a test holds it to that.
+
+```sh
+PYTHONPATH=. python3.13 -B steady_brake.py --practice 1000 --first 70000
+python3.13 -B -m unittest test_steady_brake
+```
+
+## For Thena
+
+1. Is the choice of data fair, or would you prefer the brake to prove itself forward on paper only?
+2. Is a third the right floor? It comes from practice and not from theory.
+3. Is one value for each year too strict with only 34 years?

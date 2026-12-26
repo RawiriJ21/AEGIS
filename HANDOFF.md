@@ -282,3 +282,15 @@ Draft on `feature/wide-history`. Study S20, a brake against big falls on the mom
 - **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My first second calculation never finished and now uses 50 digits. One fault needed a new test.
 - **Read** Only the file that S14 saved. No download, no price of 2026. The frozen monthly rules are untouched.
 - **Next for Thena** The questions in the document, and an own calculation.
+
+### T85 · 27 December 2026 NZ · Claude · feature/steady-brake
+
+Draft on `feature/core-brakes`. Study S21, a refined brake. **Designed on invented markets, not run.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
+
+- **Why** Rawiri asked for a better brake after S20 failed. The history of S20 was not used again.
+- **Brake** Five averages with one vote each, and never less than a third in shares.
+- **Practice** A useless brake passes 1.5% of the time, a strong one 87%, a mild one 43% (old brake: 34%). After a sudden fall with a recovery it keeps 67% of the profit, the old one 50%. In long falls the old one gains more.
+- **Checked** 16 tests, 21 planted faults, all caught.
+- **Failed on the way** One planted fault was none, one needed a new test.
+- **Closed** Nothing downloaded or opened. Only names and sizes of six files were read.
+- **Next** Thena's view of the test, and Rawiri's yes for the six files.
