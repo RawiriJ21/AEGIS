@@ -297,3 +297,9 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - [x] Design, choice and practice for [S21](STEADY_BRAKE.md). Invented markets only.
 - [ ] Six free files, with Rawiri's yes, then one run.
+
+### T86 · One account
+
+- [x] Momentum, swing trades and cash in [one simulated account](ONE_ACCOUNT.md).
+- [ ] Limits for the whole account, a decision for Rawiri after Thena's review.
+- [ ] Dividends, splits and delistings from the paper account.

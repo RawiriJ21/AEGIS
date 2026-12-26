@@ -387,3 +387,15 @@ Draft on `feature/core-brakes`. Study S21, a refined brake. **Designed on invent
 - **Failed on the way** One planted fault was none, one needed a new test.
 - **Closed** Nothing downloaded or opened. Only names and sizes of six files were read.
 - **Next** Thena's view of the test, and Rawiri's yes for the six files.
+
+### T86 · 27 December 2026 NZ · Claude · feature/one-account
+
+Draft on `feature/rejected-setups`, with `feature/steady-brake` merged in. One simulated account for momentum, swing trades and cash. [ONE_ACCOUNT.md](ONE_ACCOUNT.md)
+
+- **Built** `one_account.py`. The part for momentum is a setting from 0 to 100%. The brake of S21 is optional.
+- **Shows** Profit and falls follow the momentum part. Swing trades move the result by less than one point in two years. The brake avoids 5.3 and misses 1.8 points in a long fall, and avoids 0.3 and misses 14.0 in a crash that recovers.
+- **Conflict** The joint fall limit of 8% and the loss pause were made for swing trades. A core of 70% breaks both at once. They are measured on the swing trades alone, as a proposal.
+- **Checked** 28 tests, 30 planted faults, all caught. Equal to the existing swing account at 0%, and to the frozen monthly arithmetic at 100%.
+- **Failed on the way** Seven faults were missed at first, since the invented markets offered too few swing trades. Six led to new tests.
+- **Unchanged** Every frozen rule. No real price, file, broker or order.
+- **Next** Thena's three questions. Then dividends, splits and delistings from the paper account.
