@@ -222,8 +222,11 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U73 | A real move of 25% after an exit stays withheld, and nobody can release it yet | **Built** in [#96](https://github.com/RawiriJ21/AEGIS/pull/96), two sources and a corporate actions check. Thena reviews it (T62) |
 | U74 | The trade table needs a real size for each trade. $1,000 is an example | Rawiri is making the limits. [#95](https://github.com/RawiriJ21/AEGIS/pull/95) is a proposal |
 | U75 | A saved split or an unknown result could disappear in the journal and the trade table | **Corrected** in [#87](https://github.com/RawiriJ21/AEGIS/pull/87) and [#94](https://github.com/RawiriJ21/AEGIS/pull/94) |
-| U76 | The shadow journal does not save the sector of a candidate, so peers cannot be compared | Next piece of work |
-| U77 | The forms of IBKR and Tiger prices come from documents only | One real answer of each, once Rawiri approves a source |
+| U76 | The shadow journal does not save the sector of a candidate, so peers cannot be compared | **Built** in [#99](https://github.com/RawiriJ21/AEGIS/pull/99). Thena reviews it (T64) |
+| U77 | The form of Tiger prices comes from documents only | One real answer, once Rawiri approves it |
+| U78 | Tiger's documents name no key for prices only, so its key may be able to trade | Rawiri asks Tiger whether a user can be limited to viewing |
+| U79 | The comparison with peers fails when shares react differently or trades end at different times | A corrected method with its own registration. [#98](https://github.com/RawiriJ21/AEGIS/pull/98) is not accepted |
+| U80 | The journal needs a sector list, and none is chosen | Rawiri approves a source |
 
 **Evidence and review**
 
