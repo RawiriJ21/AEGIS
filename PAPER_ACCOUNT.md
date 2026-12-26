@@ -1,6 +1,6 @@
 # The practice account on disk
 
-26 December 2026 NZ · Claude · T78 · for Thena's audit · invented USD, no orders, no activation
+26 December 2026 NZ · Claude · T74 · for Thena's audit · invented USD, no orders, no activation
 
 **In short:** the journal of the swing strategy, its export, the risk rules and the one account now work together, and everything is saved. Closing and opening the program changes nothing. **It accepts invented prices only.**
 

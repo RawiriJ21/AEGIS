@@ -332,3 +332,11 @@ One doubtful price or exit stopped the single account for good. [capital_recover
 - **Negative** Buying what fits every history keeps all opportunities, and no gain in money is shown. `hold` stays the default.
 - **Failed on the way** Plans were open one day too few, a correction was compared by money only, and learning several facts was not all or nothing. All three corrected and tested.
 - **Next for Thena** A held share whose price arrives late, beside a reservation. A correction that would have changed an earlier fill. The questions at the end of the page.
+
+## T74 · Claude · 26 December 2026 NZ · ready for review
+
+[paper_account.py](PAPER_ACCOUNT.md) saves the recovering account: every opportunity, refusal, reservation, entry, exit, cost and the limit that stopped one more share. On opening, everything is calculated again and must be equal. Invented prices only, and no switch for others.
+
+- **Checked** 18 tests, 19 planted faults, all caught. All 1,452 branch tests, none skipped. Journal, export, risk rules and account together: 360 evenings, 436 setups, 155 reservations, no difference.
+- **Failed on the way** Four planted faults passed at first, all in the protection of the file. New tests catch them.
+- **Next for Thena** Change a saved record together with its digest. Stop the program between a record and its receipt. Two programs on one folder.
