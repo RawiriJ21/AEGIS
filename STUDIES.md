@@ -29,14 +29,13 @@ unfinished. `audit` tested the software or data, not a strategy.
 | S17 | Do our 95% ranges stay honest when market conditions last? | Generated numbers, 214 cases | 6 methods | failed | For money results no method passes beyond conditions of one session. False alarms reach 5.0% at 5 sessions and 37.7% at a year, against a mark of 3.5%. The same-day ranking passes up to a year. Registered at `078343f`, run once. [#89](https://github.com/RawiriJ21/AEGIS/pull/89) |
 | S18 | Can we test an exit without rewarding it for leaving early? | Generated prices, 37 cases | 1 | audit | Yes, on average. All 34 marks passed: without skill within 3.3 bp, where the old control was wrong by up to 840 bp. It says nothing about a real stop. Registered at `c24e797`, run once. [#93](https://github.com/RawiriJ21/AEGIS/pull/93) |
 | S19 | Can we test how well AEGIS chooses, in markets that last? | Generated numbers, 104 cases | 1 | audit | Not yet. In the registered cases, against peers of the same day, side and sector, no failure in 82 cases with a mark: worst false alarms 2.7%, mark 3.5%. About 90 practice cases shaped the method. **Not accepted:** later practice with shares that react differently and trades of unequal length gave up to 27% false alarms. Registered at `295e2a6`, run once. [#98](https://github.com/RawiriJ21/AEGIS/pull/98) |
+| S20 | Does a ten-month trend brake on the momentum core avoid big losses, keep the profit, and beat holding less? | Saved history of S14, 1928-2025 | 1 | failed | Four of five marks. +1.76 points a year over holding less at doubled costs, range -1.21 to +4.73. It kept 82% of the profit, and the worst fall was 54.5% against 76.5%. Practice found a mild brake in 44% of tries. Registered at `15570df`, run once. [#126](https://github.com/RawiriJ21/AEGIS/pull/126) |
 
 **Designed and not run:** when does a smaller position help, and what does it cost? Ten invented markets, five sizing methods. [#105](https://github.com/RawiriJ21/AEGIS/pull/105) waits for Thena. It gets a row before it runs.
 
-**Designed and not run, S20:** does a ten-month trend brake on the momentum core avoid big losses and keep most of the profit, better than simply holding less? Saved history of S14, 1928 to 2025, one version, marks fixed in advance. [#126](https://github.com/RawiriJ21/AEGIS/pull/126). Locked until reviewed.
-
 ## What this adds up to
 
-- **One study in 19 passed a mark set in advance.** It is a published result about broad portfolios, before
+- **One study in 20 passed a mark set in advance.** It is a published result about broad portfolios, before
   costs. It is not evidence about any AEGIS trade list.
 - Versions counts the rule variants looked at. With about 20 looked at, roughly one would clear a
   1-in-20 bar by luck alone, even if none worked.

@@ -41,7 +41,7 @@ Set by Rawiri on 27 December 2026: credible, able to earn real profits and to av
 | Part of version 1.0 | Done when | State |
 | --- | --- | --- |
 | **A core that earns** | Monthly momentum runs forward on paper, after costs, beside all 500 | Code written, waits for review and merges |
-| **A brake against big falls** | It beats simply holding less and keeps at least 75% of the profit | Designed in [#126](https://github.com/RawiriJ21/AEGIS/pull/126) (S20), not run |
+| **A brake against big falls** | Rawiri has chosen how much money goes into the core, and one account keeps to it | A trend brake **failed** once and for all ([#126](https://github.com/RawiriJ21/AEGIS/pull/126), S20). The amount held is the protection for now |
 | **A swing part that earns its place** | About 950 refused setups are followed, and its trades beat their peers after costs | No edge shown. It stays small until then |
 | **One account** | Core, swing and cash share one set of limits and one ledger | Swing alone is built. The core is next, simulation only |
 | **Honest books** | Every trade, dividend and correction adds up twice | Built, waits for review |

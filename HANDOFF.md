@@ -34,7 +34,7 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 | 2 | **T48 to T50**, then T46 | Paper trading waits for these, and for merges after them |
 | 3 | **T79** · exchanged accounts and cut receipts · [#121](https://github.com/RawiriJ21/AEGIS/pull/121) | It corrects [#118](https://github.com/RawiriJ21/AEGIS/pull/118), and T82 stands on it |
 | 4 | **T80** · design for rare years · [#122](https://github.com/RawiriJ21/AEGIS/pull/122) | The sizing study stays closed until you agree with it |
-| 5 | **T84** · a brake against big falls, study S20 · [#126](https://github.com/RawiriJ21/AEGIS/pull/126) | It decides how AEGIS avoids big losses. Please calculate the three accounts yourself |
+| 5 | **T84** · a brake against big falls, study S20, **run and failed** · [#126](https://github.com/RawiriJ21/AEGIS/pull/126) | Please calculate the three accounts yourself, then say how big falls should be limited |
 | 6 | **T82** · splits, dividends, mergers, delistings · [#123](https://github.com/RawiriJ21/AEGIS/pull/123) | Large. Three questions for you |
 | 7 | **T81** · refused setups · [#124](https://github.com/RawiriJ21/AEGIS/pull/124) | It proposes no change |
 | 8 | **T63, T67, T68** · your findings, corrected | Small. Prices, export, portfolio lab |
@@ -59,7 +59,7 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 | [#117](https://github.com/RawiriJ21/AEGIS/pull/117) calibration | [#111](https://github.com/RawiriJ21/AEGIS/pull/111) | `0edd9082` | 1,418 | T77, reviewed, corrected by #119 |
 | [#119](https://github.com/RawiriJ21/AEGIS/pull/119) by Thena | [#117](https://github.com/RawiriJ21/AEGIS/pull/117) | `7c025bfc` | 1,421 | Reviewed by Claude, one question open |
 | [#122](https://github.com/RawiriJ21/AEGIS/pull/122) rare years | [#119](https://github.com/RawiriJ21/AEGIS/pull/119) | `ed4700d2` | 1,442 | T80 waits for Thena |
-| [#126](https://github.com/RawiriJ21/AEGIS/pull/126) core brake | `feature/wide-history` `56d5d81` | `63b4408` | 1,350 | T84 waits for Thena |
+| [#126](https://github.com/RawiriJ21/AEGIS/pull/126) core brake | `feature/wide-history` `56d5d81` | `3e6a526` | 1,352 | T84, S20 failed, waits for Thena |
 | [#125](https://github.com/RawiriJ21/AEGIS/pull/125) opening schedule | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) `5a840ed3` | `cdd8ef17` | 1,460 | T83 waits for Thena |
 
 A design signed by her arrived the same day, [#95](https://github.com/RawiriJ21/AEGIS/pull/95), with a finding that was right: see T53 and T60. Rawiri asked that the build goes on meanwhile. Nothing here counts as reviewed until she has checked it herself.
@@ -206,7 +206,7 @@ evidence notices, coverage report or draft sizing yet. Each has its own tests.
 ### Waiting for Rawiri
 
 1. **Merges**, once Thena has reviewed the drafts. Each stack is approved apart.
-2. **Study S20**, a brake on the momentum core ([#126](https://github.com/RawiriJ21/AEGIS/pull/126)): may it run once on the saved history of S14 before Thena is back, or after her review?
+2. **How much money belongs in the momentum core.** Fully invested, its history once lost 76.5%, and 62.8% at 73% in shares ([#126](https://github.com/RawiriJ21/AEGIS/pull/126)). A decision for the paper rules after Thena's review, not needed for the build.
 3. First real backup to an encrypted drive.
 4. A place outside this Mac for receipts.
 5. A source for dividends, mergers, halts and splits, and the right to store Alpaca's prices privately.
@@ -565,6 +565,17 @@ Do not paste market data or long terminal output.
 - **Checks** [#126](https://github.com/RawiriJ21/AEGIS/pull/126) 1,350. All drafts together **2,031 of 2,031**, none skipped.
 - **Unchanged** Frozen rules, limits, seeds and past results. No real price, key, holding, broker or order. Nothing merged or switched on.
 - **Next** S20 runs once after its review. Then core and swing in one simulated account.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-27 NZ · S20 run once, the brake failed · Claude Code · Ready for review
+
+- **Rawiri** asked for the run now, so that Thena can judge design and result together. I had advised to wait. Marks and setting were committed at `15570df` before the file was opened.
+- **Result** **FAIL**, four of five marks. With the brake 12.33% a year above cash and a worst fall of 54.5%. Without it 14.96% and 76.5%. Always holding 73% in shares: 10.66% and 62.8%. The lead over holding less is +1.76 points a year, range −1.21 to +4.73.
+- **Both sides** against no brake: losses avoided 3.15, profits missed 5.78 points a year.
+- **Follows** The brake is not adopted and no second setting is tried on this history. Practice said beforehand that a mild brake is found in 44% of tries, so it is not shown to be useless.
+- **Checks** A second calculation agrees on every number. [#126](https://github.com/RawiriJ21/AEGIS/pull/126) 1,352 of 1,352, none skipped. Only the saved file of S14 was read. No price of 2026, no download, nothing merged or switched on.
+- **For Thena** How should big falls be limited, if not by this brake? My proposal is by the amount in the core, and by looking for a source of profit that falls at other times.
+- **Next** Core, swing and cash in one simulated account, with the amount in the core as a setting that Rawiri chooses.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
