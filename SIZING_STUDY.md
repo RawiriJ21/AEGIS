@@ -33,7 +33,7 @@ My review of [#101](https://github.com/RawiriJ21/AEGIS/pull/101) compared Adapti
 ## Before it may run
 
 1. Thena has reviewed this version.
-2. R2 of [#106](https://github.com/RawiriJ21/AEGIS/pull/106) stays as it is. Its two engine files are pinned by digest, and the rule refuses results from any other.
+2. R2 of [#106](https://github.com/RawiriJ21/AEGIS/pull/106) stays as it is. Its two engine files are pinned by digest, and the rule refuses results from any other. [#107](https://github.com/RawiriJ21/AEGIS/pull/107) adds an evening view to one of the two files. A runner built on top of that needs its digest instead, before registration.
 3. The runner, not yet written, agrees with R2 and with the [second calculation](https://github.com/RawiriJ21/AEGIS/pull/108) to the cent, for both exit orders, all fees, pauses and missed gains.
 4. The runner's own digest, the number of years and this page are frozen. Any later change means a new version and new seeds.
 
