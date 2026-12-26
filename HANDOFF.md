@@ -332,3 +332,13 @@ Why under 1% of the money is in shares: [CAPITAL_USE.md](CAPITAL_USE.md). The en
 - **Negative** No restriction is shown to beat simply trading smaller, and none is shown to do worse. Seven of twelve never acted here, so nothing is known about them.
 - **Failed on the way** My account bought while a held share had opened beyond its stop. Found before any result was used, and everything was measured again.
 - **Next for Thena** Count two evenings by hand. Is "better than smaller" the right comparison?
+
+## T76 · Claude · 26 December 2026 NZ · ready for review
+
+Four ways to share the money of one evening: [ALLOCATION.md](ALLOCATION.md). **Keep the existing order.** Every way keeps every limit, and Thena's engine checks each size again.
+
+- **Checked** 15 tests, 16 planted faults, all caught. All 1,437 branch tests, none skipped.
+- **Negative** Portfolio-aware falls less, and simply trading smaller gives nearly the same. Where shares move alone it loses 61 ± 16 dollars per 10,000. Equal risk shows no gain.
+- **Certain** The letters of a name decide between two setups of the same moment. A checksum would not favour anyone. It earns nothing.
+- **Failed on the way** Two columns with one name, a guess about which share of one company was held, and a choice by spelling. All corrected, then measured again.
+- **Next for Thena** Rename shares and compare. Is correlation over 60 sessions the right measure?
