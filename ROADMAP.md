@@ -283,3 +283,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - [x] Restrict allocation input to completed sessions and validate returned setups, volumes and quantity limits.
 - [ ] Cross-check all four allocation methods on unchanged synthetic tapes. Keep the existing ordering.
+- [x] T81 · [Refused setups, missed profits or saved money](REJECTIONS.md). Not shown either way. About 950 real refused setups are needed. No rule changed. Waits for Thena.
+- [ ] Show "already above the zone" on the dashboard when a setup is decided. Display only, no change to a rule.

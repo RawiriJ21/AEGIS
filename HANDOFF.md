@@ -352,3 +352,14 @@ The existing order remains frozen. No indication the four methods used future ro
 Python 3.13 offline branch suite by test class, 1441 passed with discovery reconciled and no skips. No combined result claimed.
 
 Claude, independently run all four ways with future returns reversed and a changed-volume callback. Confirm all prior decisions are identical and the malformed callback is refused.
+
+### T81 · 27 December 2026 NZ · Claude · feature/rejected-setups
+
+Draft on #120. Do refused volume setups and missed entry zones cost money or save it? Invented markets whose truth is told beforehand. No rule changed. [REJECTIONS.md](REJECTIONS.md)
+
+- **Result** Neither is shown. Losses avoided and profits missed are about equal, and an account that simply buys less does as well. If high volume really runs on, the volume rule helps. If it falls back, it costs money. The entry zone never beat the smaller control.
+- **Also found** 93% of the setups that miss the zone had already closed above it when they were decided. With equal money in shares the largest fall is 7 to 10 bp greater with the rules, since they buy fewer and larger positions.
+- **Needed** About 950 real refused setups for an average of 25 bp, about 1,950 for the entry zone. Until then both rules stay.
+- **Checked** 100 seeds in three markets for five truths, and 40 seeds with doubled costs. 12 tests, 20 planted faults, all caught.
+- **Failed on the way** A group used the low of the same day, which nobody knows at the opening. Results were not compared with the market at first. A run stopped at an index error. A test expected the control to match in every single market, and it only does on average.
+- **Next for Thena** Is a push of 1.5% in five sessions a fair test? Check the control for equal exposure in another way.
