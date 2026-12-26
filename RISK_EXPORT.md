@@ -32,3 +32,9 @@ python3.13 -B risk_export.py --demo
 2. The first filters of the scan have no plan, so what they give up stays unknown.
 3. The swing strategy has no order for equal moments. Thena's engine sorts by time, security and key, so the alphabet decides who gets scarce room. That order stays the baseline. `evening` names every tie, and each setup carries a `lot`, an order fixed in advance that does not depend on spelling. Comparing the two is a test of its own, not run.
 4. A checksum shows a change by accident. The checks on use find a changed rule, day, share or side, and **not** a changed score, stop, target or zone, because the ID of a setup does not hold them. Compare the export with its journal before it is ever used. Someone who replaces both the journal and its receipts can still deceive it.
+
+## T67 follow-up · 26 December 2026 NZ
+
+The generated export now checks the daily high and low as well as the open and close. At exactly 25% from the previous close in either direction, or beyond it, the affected risk history is withheld. Malformed or contradictory bars are also withheld. A real extreme can have the same appearance as an error. This is a request for verification and is never a simulated sale or a reason to drop the record.
+
+The 61 closing dates, their order, positive integer prices and adjacent closing moves are checked again before sizing inputs can leave the export. An ordinary digest alone cannot prove that the source was accurate or prevent a replacement with newly computed values. Reconcile the signal, price evidence and original receipt before building a persistent account bridge. No historical journal rule or result was changed.

@@ -271,3 +271,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261226-02 · R2 · Explain what to trade, when to enter, when to exit and when to stay out. Compare frozen future decisions with historical expectations separately. Generated daily rehearsal built, durable capture and other execution models pending · [workflow](SHADOW_SETUP.md)
 
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
+- [x] T67 · [Independent review and regression checks](RISK_EXPORT.md) on #103. Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.

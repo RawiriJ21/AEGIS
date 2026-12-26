@@ -68,12 +68,18 @@ def _history(facts, name, session):
     if not isinstance(record, dict) or not isinstance(record.get("bars"), dict):
         return None, "The journal holds no daily prices for this decision"
     i = sessions.DAYS.index(date.fromisoformat(session))
-    rows = [b for b in record["bars"].get(name, []) if b[0] <= session][-LOOK-1:]
+    prices = record["bars"].get(name, [])
+    if not isinstance(prices,(list,tuple)) or any(not isinstance(b,(list,tuple)) or not b or
+                                                  type(b[0]) is not str for b in prices):
+        return None, "A dated price is missing"
+    rows = [b for b in prices if b[0] <= session][-LOOK-1:]
     if [b[0] for b in rows] != [str(d) for d in sessions.DAYS[i-LOOK:i+1]]:
         return None, f"Fewer than {LOOK+1} complete sessions before the decision"
-    if any(type(x) is not int or x <= 0 for b in rows for x in b[1:6]):
+    if any(len(b)!=6 or any(type(x) is not int or x<=0 for x in b[1:]) for b in rows):
         return None, "A price or volume is missing"
-    if any(4*abs(b[1]-a[4]) >= a[4] or 4*abs(b[4]-a[4]) >= a[4] for a, b in zip(rows, rows[1:])):
+    if any(not low<=min(o,c)<=max(o,c)<=high for _,o,high,low,c,_ in rows):
+        return None, "Contradictory daily prices"
+    if any(4*abs(x-a[4]) >= a[4] for a, b in zip(rows, rows[1:]) for x in b[1:5]):
         return None, "A move of 25%. Check for a corporate action"
     moves = [b[4]/a[4]-1 for a, b in zip(rows, rows[1:])]
     ranges = [max(b[2], a[4])-min(b[3], a[4]) for a, b in zip(rows, rows[1:])]
@@ -148,6 +154,26 @@ def check(doc):
     return doc
 
 
+def _complete(past, session):
+    """Recheck the entire exported series even when the document has a fresh digest."""
+    if not isinstance(past,dict) or type(past.get("vol_bp")) is not int or past["vol_bp"]<=0:
+        return False
+    rows = past.get("closes")
+    if not isinstance(rows,(list,tuple)) or len(rows)!=LOOK+1:
+        return False
+    try:
+        i = sessions.DAYS.index(date.fromisoformat(session))
+        if type(past.get("volume")) is not str or Fraction(past["volume"])<=0:
+            return False
+    except (ValueError,ZeroDivisionError):
+        return False
+    if i<LOOK or any(not isinstance(b,(list,tuple)) or len(b)!=2 or b[0]!=str(day) or
+                     type(b[1]) is not int or b[1]<=0
+                     for b,day in zip(rows,sessions.DAYS[i-LOOK:i+1],strict=True)):
+        return False
+    return all(4*abs(b[1]-a[1]) < a[1] for a,b in zip(rows,rows[1:]))
+
+
 def _whole(o, day):
     """Why an accepted long setup cannot be used after all. The document is checked again here, because anyone can write a new digest."""
     p, who, sector, past = o["plan"], o["identity"], o["sector"], o["history"]
@@ -159,7 +185,7 @@ def _whole(o, day):
         (not who or plain(who["issuer"]) is None or who["currency"] != "USD", "No company in USD"),
         (not sector or plain(sector["label"]) is None, "No sector"),
         (any(x and (_when(x["available"], "available") > decided or x[k] > day["session"]) for x, k in ((who, "effective"), (sector, "covers"))), "Company or sector known too late"),
-        (not past or type(past["vol_bp"]) is not int or past["vol_bp"] <= 0 or Fraction(past["volume"]) <= 0 or len(past["closes"]) != LOOK+1 or past["closes"][-1][0] != day["session"], "No complete history"),
+        (not _complete(past, day["session"]), "No complete history"),
         (type(p["score"]) is not int or not 0 <= p["score"] <= 100 or "entry_low" not in p, "No whole score or zone")) if bad]
 
 

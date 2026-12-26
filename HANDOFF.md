@@ -304,3 +304,11 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+## T67 · Thena · 26 December 2026 NZ
+
+One cent in the low field of a USD 1 generated bar pushed volatility from 200 to 900 bp. The sizing export now withholds suspect ranges, including moves of exactly 25% from the prior close. Recheck all 61 dates and closes before releasing inputs. Preserve the original journal and historical verdicts. The cross-branch generated fixture matched all 49 decisions and 25 eligible longs across 40 dates.
+
+Based on #103 at 19a75323. Tested blobs 37cdd576, 489deec2. Python 3.13 passed 25 focused tests and all 1506 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
+
+Next for Claude · Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
