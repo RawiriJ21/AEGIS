@@ -206,8 +206,8 @@ class Rule(unittest.TestCase):
     def judge(self, **more):
         for k, r in self.rows.items():
             if "seal" not in r:
-                same = tuple(map(id, r.values()))
-                self.rows[k] = dict(r, seal=self.sealed.setdefault(same, st.seal(r)))
+                same = (k, *map(id, r.values()))
+                self.rows[k] = dict(r, seal=self.sealed.setdefault(same, st.seal(r, k)))
         return st.judge(self.rows, more.pop("sources", st.ENGINE), **more)
 
     def verdict(self, method="adaptive"):
@@ -289,6 +289,38 @@ class Rule(unittest.TestCase):
         self.rows.pop(key)
         with self.assertRaisesRegex(ValueError, "complete"):
             self.judge()
+
+    def test_relocating_an_intact_cell_is_detected(self):
+        self.judge()
+        key = ("adaptive","rising","none","normal","stop first")
+        for index, other in ((0,"drawdown"), (3,"doubled"), (4,"target first")):
+            new = (*key[:index],other,*key[index+1:])
+            saved = self.rows[new]
+            self.rows[new] = self.rows[key]
+            with self.assertRaisesRegex(ValueError,"sealed"):
+                st.judge(self.rows,st.ENGINE)
+            self.rows[new] = saved
+
+    def test_unmatched_effect_cannot_decide_either_way(self):
+        self.put("adaptive",used_smaller=[0.30]*40,smaller=self.numbers(99))
+        v = self.verdict()
+        self.assertEqual((v["verdict"],v["same_use"],v["harms"]),("UNCLEAR",False,[]))
+        self.put("adaptive",used=[0.0]*40,used_smaller=[0.0]*40,smaller=self.numbers(0))
+        self.assertEqual(self.verdict()["verdict"],"UNCLEAR")
+
+    def test_opposite_mismatches_are_visible_under_the_global_rule(self):
+        self.put("adaptive","rising",used_smaller=[0.35]*40)
+        self.put("adaptive","falling",used_smaller=[0.05]*40)
+        v = self.verdict()
+        self.assertTrue(v["same_use"])
+        self.assertEqual({k[0] for k in v["unmatched_cells"]},{"rising","falling"})
+
+    def test_impossible_counts(self):
+        for name,value in (("trades",2.5),("days_under",253),("breaches",1.5)):
+            self.put("adaptive",**{name:[(value,0)]*40})
+            with self.assertRaisesRegex(ValueError,"whole numbers|underwater"):
+                self.judge()
+            self.put("adaptive",**{name:[(0,0)]*40})
 
     def test_it_can_only_describe(self):
         out = io.StringIO()

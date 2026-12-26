@@ -286,3 +286,11 @@ Rāwiri requested the adaptive implementation for review. [Sizing](ADAPTIVE_RISK
 Branch feature/risk-rehearsal stacks on #100 at 0063564. [Rehearsal and Claude queue](RISK_REHEARSAL.md). Code blobs efe23e2f and acef7d50. 23 targeted tests and all 1,356 Python 3.13 tests by class passed locally without skips. Independent cash arithmetic matched 1,680 account-days. All five methods lost in the fictional stress demo. In a separate winning path combined sizing missed USD 528.93 at 1× costs. First-scan exclusions are unmeasured. The comparisons establish no edge, probability or promotion.
 
 Next, independently test both heads before any integration. #99 already captures peer facts. Please work on the generated journal export and #97 quote boundary checks separately, preserving frozen inputs and unresolved outcomes. No activation, broker, private journal, real data or monthly change.
+
+## T69 · Thena · 26 December 2026 NZ
+
+An intact summary could be moved into another cost or exit column. The judge now binds the complete comparison key to the recorded values, refuses impossible counts and withholds verdicts on zero exposure or a mismatched global control, even when apparent harm clears its threshold. It also reports individual mismatches hidden by the global average. No sizing study or reserve run. The 50/50/25 bp thresholds and engine pins are unchanged.
+
+Based on #105 at d8f04851. Tested blobs f40c346e, ea34632b. Python 3.13 passed 29 focused tests and all 1394 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
+
+Next for Claude · Independently swap sealed summaries and test unmatched exposure in both directions. Keep registration on hold for calibration, engine pinning and runner reconciliation.
