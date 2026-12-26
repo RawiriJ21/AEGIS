@@ -147,17 +147,18 @@ def largest(policy, equity, cash, lots, s, issuer, sector, volume, high, low, of
     return a, wrong(a+1)
 
 
-def account(tape, policy, lifted=frozenset(), costs=1, capital=10000):
+def account(tape, policy, lifted=frozenset(), costs=1, capital=10000, allocate=None):
     """The single account of capital_engine.py for a fixed size rule, written again so that each limit can be lifted alone.
 
     {trades: {setup: (shares, net)}, net, use, at: {what happened at the opening: count}, bound: {limit: count}, sizes, days}
+    `allocate` may put the setups of one evening in another order and lower their size. It cannot lift a limit. Without it the order is that of the frozen account.
     """
     rr.require(policy.method == "fixed", "Only the fixed size rule")
     assets, bars = rr.validate(tape)
     off = {x for k in lifted for x in MONEY.get(k, ())}
     free, anywhere = "loss pause" in lifted, "entry zone" in lifted
     circuit, cash = risk.Circuit.start(capital), F(capital)
-    held, waiting, trades, at, bound, used, sizes, spans, planned = {}, [], {}, Counter(), Counter(), [], [], [], []
+    held, waiting, trades, at, bound, used, sizes, spans, planned, navs, refused = {}, [], {}, Counter(), Counter(), [], [], [], [], [F(capital)], {}
     for i in range(60, len(tape.days)):
         day, today = tape.days[i].day, bars[i]
         lots = lambda field: tuple(risk.Lot(assets[s.security].issuer, assets[s.security].sector, q, getattr(today[s.security], field), s.stop) for s, q, *_ in held.values())
@@ -195,24 +196,32 @@ def account(tape, policy, lifted=frozenset(), costs=1, capital=10000):
         rr.require(nav > 0, "Nothing left")
         following = sessions.DAYS[sessions.DAYS.index(day)+1]
         paused = bool(circuit.locked or circuit.weekly and following.isocalendar()[:2] == day.isocalendar()[:2] or policy.carry_close and hits) and not free
+        navs.append(nav)
         waiting, book = [], closing
-        for s in sorted(tape.days[i].signals, key=lambda s: (s.decided, s.security, s.key)):
+        turn = [(s, rr.trailing(bars, i, assets[s.security], s, ()).volume, None) for s in sorted(tape.days[i].signals, key=lambda s: (s.decided, s.security, s.key))]
+        if allocate and turn:
+            room = dict(policy=policy, equity=nav, cash=cash, lots=closing, held=[s.security for s, *_ in held.values()], assets=assets, bars=bars, i=i, off=off)
+            chosen = allocate(room, [x[:2] for x in turn])
+            rr.require(sorted(x[0].key for x in chosen) == sorted(x[0].key for x in turn), "An allocation keeps every setup")
+            turn = chosen
+        for s, volume, most in turn:
             who, q, why = assets[s.security], 0, ["pause"]
-            volume = rr.trailing(bars, i, who, s, ()).volume
             if any(x.mark <= x.stop for x in book):
                 why = ["open position beyond its stop"]
             elif any(x.issuer == who.issuer for x in book):
                 why = ["company already held"]
             elif not paused:
-                q, why = largest(policy, nav, cash, book, s, who.issuer, who.sector, volume, s.high, s.low, off)
+                q, why = largest(policy, nav, cash, book, s, who.issuer, who.sector, volume, s.high, s.low, off, most)
             bound[why[0]] += 1
             waiting.append((s, volume, q))
+            if not q:
+                refused[s.key] = why[0]
             if q:
                 planned.append(F(q*(s.high-s.stop), nav))
                 book += (risk.Lot(who.issuer, who.sector, q, s.high, s.stop, True),)
         cash += sold
     rr.require(not held and cash-capital == sum((net for _, net in trades.values()), F(0)), "The trades do not explain the money")
-    return dict(trades=trades, net=cash-capital, use=sum(used)/len(used), at=at, bound=bound, sizes=sizes, spans=spans, planned=planned, days=len(used))
+    return dict(trades=trades, net=cash-capital, use=sum(used)/len(used), at=at, bound=bound, sizes=sizes, spans=spans, planned=planned, navs=navs, refused=refused, days=len(used))
 
 
 def compare(without, with_rule):
