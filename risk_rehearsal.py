@@ -131,12 +131,14 @@ def trailing(bars, i, asset, signal, peers):
                       signal.stop, volume, signal.score, signal.regime, vol, rho)
 
 
-def exit_at(s, bar, age):
+def exit_at(s, bar, age, ambiguity=None):
     if bar.opening <= s.stop:
         return bar.opening, "gap through stop"
     if bar.opening >= s.target:
         return s.target, "target"
     down, up = bar.low <= s.stop, bar.high >= s.target
+    if down and up and ambiguity in ("stop","target"):
+        return (s.stop if ambiguity == "stop" else s.target), "ambiguous "+ambiguity
     require(not (down and up), "Both boundaries touched for "+s.key)
     if down:
         return s.stop, "stop"
@@ -158,6 +160,15 @@ def stress(policy, lots):
 
 def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
     assets, bars = validate(tape)
+    v2 = isinstance(policy,risk.Revised)
+    if v2:
+        names, sectors = set(), {}
+        for a in assets.values():
+            security = risk.canonical(a.security)
+            issuer, sector = risk.canonical(a.issuer), risk.canonical(a.sector)
+            require(security not in names and sectors.setdefault(issuer,sector) == sector,
+                    "Conflicting security or issuer evidence")
+            names.add(security)
     policy.fee(1,costs)
     circuit = risk.Circuit.start(capital)
     cash = F(capital)
@@ -179,7 +190,8 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
         lots, opening = marked("opening")
         circuit = circuit.mark(policy,day,"open",opening)
         require(opening > 0, "Insolvent at open")
-        book = risk.Budget(min(circuit.close,opening), cash, lots, circuit.reasons())
+        entry_pauses = circuit.reasons()
+        book = risk.Budget(min(circuit.close,opening), cash, lots, entry_pauses)
         fees = turnover = ZERO
         fills = []
         # An unused slot stays reserved throughout this batch, even after a price gap.
@@ -216,7 +228,7 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
         sold = ZERO
         exits = []
         for key,(s,q,entry,paid,first) in list(held.items()):
-            result = exit_at(s,today[s.security],i-first+1)
+            result = exit_at(s,today[s.security],i-first+1,policy.ambiguity if v2 else None)
             if result is None:
                 continue
             price, reason = result
@@ -235,6 +247,12 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
             history[trend].append(mean(values))
         lots, mark = marked("close")
         closing = mark+sold
+        close_hits = ()
+        if v2:
+            if closing <= circuit.close*(1-policy.caps[4]*risk.BP):
+                close_hits += ("daily",)
+            if closing <= circuit.week*(1-policy.caps[5]*risk.BP):
+                close_hits += ("weekly",)
         circuit = circuit.mark(policy,day,"close",closing)
         require(closing > 0 and cash >= 0, "Nonpositive equity or overdrawn")
         # Today's sales count towards NAV, but cannot fund this close's reservations.
@@ -244,13 +262,15 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
             require(i+1 < len(tape.days), "Missing next open")
             if day.isocalendar()[:2] == tape.days[i+1].day.isocalendar()[:2]:
                 paused += ("weekly",)
+        if v2 and policy.carry_close:
+            paused += tuple(k for k in close_hits if k not in paused)
         book = risk.Budget(closing,cash,lots,paused)
         peers = {h[0].security for h in held.values()}
         pending = []
         plans = []
         for s in sorted(row.signals,key=lambda s:(s.decided,s.security,s.key)):
             setup = trailing(bars,i,assets[s.security],s,peers)
-            prior = tuple(history[s.regime][-20:])
+            prior = tuple(history[s.regime] if v2 else history[s.regime][-20:])
             plan,book = risk.reserve(policy,book,setup,peak=circuit.peak,evidence=prior)
             if plan["shares"]:
                 peers.add(s.security)
@@ -264,6 +284,11 @@ def replay(tape, policy, capital=10000, costs=1, checkpoint=None):
                       peak=circuit.peak,week_anchor=circuit.week,
                       close_stress=stress(policy,lots),
                       largest=F(max((x.quantity*x.mark for x in live),default=ZERO),opening))
+        if v2:
+            record.update(open_pauses=entry_pauses, close_hits=close_hits,
+                          next_reservation_pauses=paused,
+                          paused_candidates=[s.key for s in tape.days[i-1].signals
+                                             if decisions[s.key]["status"] == "paused"])
         chain = risk.digest([chain,asdict(row),record,asdict(circuit),
                              [decisions[k] for k in plans],[outcomes[k] for k in exits],
                              [decisions[s.key] for s in tape.days[i-1].signals]])
@@ -309,7 +334,23 @@ def main():
     parser.add_argument("--profile",choices=tuple(k for k in risk.CAPS if k!="fixed"),default="dynamic")
     parser.add_argument("--capital",type=int,default=10000)
     parser.add_argument("--json",action="store_true")
+    parser.add_argument("--review-v2",action="store_true",help="Compare both possible exit orders")
+    parser.add_argument("--carry-close",action="store_true",help="Experimental next-open pause")
     args = parser.parse_args()
+    if args.carry_close and not args.review_v2:
+        parser.error("--carry-close requires --review-v2")
+    if args.review_v2:
+        from risk_review import report, summary
+        try:
+            result = report(demo(),risk.revised(args.profile,carry_close=args.carry_close),args.capital)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.json:
+            print(json.dumps(result,default=lambda x: str(x) if isinstance(x,F) else x.isoformat(),
+                             sort_keys=True,allow_nan=False))
+        else:
+            print(summary(result))
+        return
     try:
         result = compare(demo(),risk.preset(args.profile),args.capital)
     except ValueError as error:
