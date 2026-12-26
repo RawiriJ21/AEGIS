@@ -22,6 +22,7 @@ import abstention
 import confidence
 import opportunity_value
 import payoffs
+import peer_facts
 import sessions
 import shadow_setup as setup
 import snapshots
@@ -89,10 +90,10 @@ def _due(history):
 
 
 def _session(history, facts, made, now):
-    """One session, checked in full. `made` = {available, universe, changes, regime, plans, passed}."""
+    """One session, checked in full. `made` = {available, universe, changes, regime, plans, passed}, and `peers` when sectors are known. See peer_facts.py."""
     day, start = _due(history), history[0]
     s = start["strategy"]
-    if not isinstance(made, dict) or set(made) != {"session", "available", "universe", "changes", "regime", "plans", "passed"} or made["session"] != str(day):
+    if not isinstance(made, dict) or set(made)-{"peers"} != {"session", "available", "universe", "changes", "regime", "plans", "passed"} or made["session"] != str(day):
         raise ValueError(f"The next session to record is {day}. It needs available, universe, changes, regime, plans and passed")
     if (start["costs"], start["entry"]) != (payoffs.COSTS, setup.MODEL):
         raise ValueError("The costs or the fill model changed since the start. That is another experiment")
@@ -134,7 +135,8 @@ def _session(history, facts, made, now):
             raise ValueError(f"The verdict for {key} must be [{' or '.join(PASSED)}, reason]")
         _text(v[1], "reason")
     rows = [setup.row(p) for p in sorted(plans, key=lambda p: p.security_id)]
-    return dict(kind="session", session=str(day), as_of=close.isoformat(), decided=now.isoformat(), available=made["available"], universe=universe, changes=made["changes"], regime=made["regime"],
+    extra = dict(peers=peer_facts.check(made["peers"], universe, {a["source"] for a in made["available"]})) if "peers" in made else {}
+    return dict(extra, kind="session", session=str(day), as_of=close.isoformat(), decided=now.isoformat(), available=made["available"], universe=universe, changes=made["changes"], regime=made["regime"],
                 plans=rows, passed=passed, frozen=setup.freeze(plans) if plans else None, candidates={p.security_id: candidate_id(p.decision()) for p in plans}, facts=digest_of(facts))
 
 
@@ -446,7 +448,7 @@ class Journal:
             elif e["kind"] == "missed":
                 again = _missed(history, e["reason"], now)
             elif e["kind"] == "session":
-                made = {k: e[k] for k in ("session", "available", "universe", "changes", "regime", "passed")}
+                made = {k: e[k] for k in ("session", "available", "universe", "changes", "regime", "passed", "peers") if k in e}
                 again = _session(history, inputs[e["facts"]], dict(made, plans=[setup.Plan(**p) for p in e["plans"]]), now)
                 if adapter:
                     if encode(_session(history, inputs[e["facts"]], adapter(json.loads(encode(inputs[e["facts"]])), now), now)) != encode(e):
