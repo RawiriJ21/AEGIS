@@ -218,7 +218,7 @@ def pack_evening(e, seen):
     """What one evening leaves behind. `seen` = setups whose exit was already saved, for each possible history."""
     worlds = []
     for w in e["worlds"]:
-        worlds.append(dict(nav=w.nav, cash=w.cash, settling=w.settling, exposure=w.exposure, fees=w.fees, paused=w.paused, choices=w.choices, unknown=w.unknown, voided=w.voided,
+        worlds.append(dict(nav=w.nav, cash=w.cash, settling=w.settling, exposure=w.exposure, fees=w.fees, paused=w.paused, choices=w.choices, unknown=w.unknown, voided=w.voided, owed=w.owed, income=w.income,
                            held=[dict(key=s.key, security=s.security, shares=q, entry=entry, entered=first, fee=paid, stop=s.stop, target=s.target) for s, q, entry, paid, first in w.held],
                            exits=[o for o in w.outcomes if (o["key"], str(o["day"]), str(o["exit"])) not in seen], digest=digest([o for o in w.outcomes])))
     rows = [{k: asdict(v) if k == "setup" and not isinstance(v, str) else v for k, v in r.items()} for r in e["rows"]]
@@ -328,11 +328,11 @@ class PaperAccount:
         books = []
         for w in last["worlds"]:
             realised = sum((o["net"] for o in w.outcomes), F(0))
-            open_ = sum((q*(view.close_before(s.security, last["session"])-entry)-paid for s, q, entry, paid, _ in w.held), F(0))
+            open_ = sum((q*(view.close_before(s.security, last["session"])-entry)-paid for s, q, entry, paid, _ in w.held), F(0))+sum((x for _, x in w.income), F(0))
             complete = not w.unknown
             if complete and self.settings["capital"]+realised+open_ != w.nav:
                 raise ValueError("The trades do not explain the money")
-            books.append(dict(equity=w.nav, cash=w.cash, settling=w.settling, realised=realised, open=open_, fees=w.fees, trades=len(w.outcomes), held=len(w.held), complete=complete, choices=w.choices))
+            books.append(dict(equity=w.nav, cash=w.cash, settling=w.settling, owed=sum((x[2] for x in w.owed), F(0)), realised=realised, open=open_, fees=w.fees, trades=len(w.outcomes), held=len(w.held), complete=complete, choices=w.choices))
         waiting = [r["key"] for r in rows if r["instruction"] == "reserve" and r["key"] not in openings]
         constraints = Counter(reason for r in rows for d in r.get("decisions", ())[:1] for reason in d["reasons"])
         return dict(evenings=len(events), missed=sum(e["kind"] == "missed" for e in self.account.events), instructions=dict(Counter(r["instruction"] for r in rows)), reasons=dict(Counter(x for r in rows if r["instruction"] == "pass" for x in (r["reasons"] or [r["action"]]))),

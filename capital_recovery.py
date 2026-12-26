@@ -18,17 +18,29 @@ import risk_rehearsal as rr
 from screening import build_report
 import sessions
 
-VERSION = "generated.recovering-account.v1"
-KINDS = ("bar", "halt", "real", "first", "identity")
+VERSION = "generated.recovering-account.v2"
+EVENTS = ("split", "dividend", "merger", "delisting")
+KINDS = ("bar", "halt", "real", "first", "identity", *EVENTS)
+WITHDRAWN = ("withdrawn",)                                  # The later answer when an event turns out not to happen.
+MILLION = 1_000_000
 MODES = ("hold", "agree")                                   # What to do while two histories are possible: buy nothing, or only what fits both.
 MOST = 8                                                    # More possible histories than this, and nothing new is bought in either mode.
 SCREEN, TREND, SIZING = 100, 220, 61                        # Closes that the scan, the market trend and the risk engine look back on.
 
 
+PAYDAYS = frozenset(map(str, sessions.DAYS))
+
+
 @dataclass(frozen=True)
 class Fact:
     """bar: five whole numbers, in cents and shares. halt: no trading that day. real: this large move is a true price.
-    first: (setup, "stop" or "target"), which of the two came first. identity: (issuer, sector) from that session on."""
+    first: (setup, "stop" or "target"), which of the two came first. identity: (issuer, sector) from that session on.
+
+    An event works at the opening of its session, for whoever held the share the evening before. It may be known long before. Money is in millionths of a dollar
+    for each old share, and a day of payment is a text, or "" while nobody knows it. See COMPANY_EVENTS.md.
+    split: (new shares, old shares). dividend: (money, day of payment).
+    merger: (money, other share or "", new shares, old shares, day of payment). delisting: (money, day of payment), or () while nobody knows what it pays.
+    """
     kind: str
     security: str
     session: date
@@ -42,6 +54,9 @@ class Fact:
         rr.require(rr.utc(self.available), "A fact needs a time in UTC")
         numbers = len(self.value) == 5 and all(type(x) is int for x in self.value)
         texts = len(self.value) == 2 and all(type(x) is str for x in self.value)
+        if self.kind in EVENTS:
+            rr.require(self.value == WITHDRAWN or self._event(), "Malformed "+self.kind)
+            return
         rr.require(numbers if self.kind in ("bar", "real") else self.value == () if self.kind == "halt" else texts, "Malformed fact")
         if self.kind == "first":
             rr.require(self.value[1] in ("stop", "target"), "Say whether the stop or the target came first")
@@ -49,6 +64,18 @@ class Fact:
             risk.canonical(self.value[0]), risk.canonical(self.value[1])
         else:
             rr.require(self.available >= sessions.close(self.session), "Known before the session ended")
+
+
+    def _event(self):
+        v, whole = self.value, lambda *xs: all(type(x) is int and x >= 0 for x in xs)
+        day = lambda x: x == "" or type(x) is str and x in PAYDAYS and x >= str(self.session)
+        if self.kind == "split":
+            return len(v) == 2 and whole(*v) and min(v) > 0 and v[0] != v[1]
+        if self.kind == "merger":
+            if len(v) != 5 or not whole(v[0], v[2], v[3]) or type(v[1]) is not str or not day(v[4]):
+                return False
+            return v[1] != self.security and (min(v[2:4]) > 0 if v[1] else v[2:4] == (0, 0) and v[0] > 0) and (v[0] > 0 or v[4] == "")
+        return self.kind == "delisting" and v == () or len(v) == 2 and whole(v[0]) and day(v[1]) and (v[0] > 0 or self.kind == "delisting" and v[1] == "")
 
 
 class Evidence:
@@ -88,15 +115,33 @@ class View:
         self.moment, self.last, self.names = moment, last, tuple(names)
         prices, real = evidence.latest("price", moment, last), evidence.latest("real", moment, last)
         self.first = {k[2]: f.value[1] for k, f in evidence.latest("first", moment, last).items()}
-        self.bars, self.why = {}, {}
-        for name in self.names:
+        self.bars, self.why, self.events, self.gone, self._splits = {}, {}, {}, {}, {}
+        for kind in EVENTS:                                             # Also those that are still to come.
+            for key, f in evidence.latest(kind, moment, date.max).items():
+                if f.value != WITHDRAWN:
+                    self.events[key] = (kind, f.value) if key not in self.events else ("unclear", ())
+        for (name, day), (kind, value) in sorted(self.events.items(), key=lambda x: x[0][1]):
+            if kind == "split":
+                self._splits.setdefault(name, []).append((day, F(*value)))
+            if kind in ("merger", "delisting"):
+                self.gone.setdefault(name, day)
+        for name in dict.fromkeys((*self.names, *(v[1] for kind, v in self.events.values() if kind == "merger" and v[1]))):
             days = sorted(d for n, d in prices if n == name)
             if not days:
                 continue
             before = None
             for day in sessions.DAYS[sessions.DAYS.index(days[0]):sessions.DAYS.index(last)+1]:
                 fact = prices.get((name, day))
-                if fact is None:
+                kind, value = self.events.get((name, day), (None, None))
+                if before and kind == "split":
+                    before = before*F(value[1], value[0])               # Yesterday's close in today's shares.
+                if before and kind == "dividend":
+                    before = max(before-F(value[0], MILLION//100), F(1))   # And without the money that left the company.
+                if name in self.gone and day >= self.gone[name]:
+                    self.why[name, day] = "no longer listed" if fact is None or fact.kind == "halt" else "a price after its last day"
+                elif kind == "unclear":
+                    self.why[name, day] = "two events on one day"
+                elif fact is None:
                     self.why[name, day] = "missing price"
                 elif fact.kind == "halt":
                     self.why[name, day] = "halted"
@@ -108,13 +153,28 @@ class View:
                         self.why[name, day] = "unchecked move of 25%"
                     else:
                         self.bars[name, day], before = fact.value, c       # The next day is held against the last price that could be used.
+        self.disputed = {name for (name, _), why in self.why.items() if why == "a price after its last day"}      # On whichever day it traded again.
         self._who = {}
         for (name, day), f in sorted(evidence.latest("identity", moment, last).items(), key=lambda x: x[0][1]):
             self._who[name] = f.value, f.source                             # The latest effective one wins.
 
-    def bar(self, name, day):
+    def factor(self, name, a, b):
+        """New shares for one old one through every split after session `a`, up to `b`."""
+        out = F(1)
+        for day, ratio in self._splits.get(name, ()):
+            out *= ratio if a < day <= b else 1
+        return out
+
+    def bar(self, name, day, units=None):
+        """The prices of one session, in the shares of that day or of the later day `units`."""
         x = self.bars.get((name, day))
-        return x and rr.Bar(name, *(F(v, 100) for v in x[:4]), x[4])
+        k = self.factor(name, day, units) if units else 1
+        return x and rr.Bar(name, *(F(v, 100)/k for v in x[:4]), x[4]*k)
+
+    def row(self, name, day, units):
+        """The same as whole cents for the scan, in the shares of any day. Without a split in between it is the price as it came."""
+        x, k = self.bars[name, day], self.factor(name, day, units)/self.factor(name, units, day)
+        return list(x) if k == 1 else [*(max(1, round(v/k)) for v in x[:4]), max(1, round(x[4]*k))]
 
     def problem(self, name, day):
         return None if (name, day) in self.bars else self.why.get((name, day), "missing price")
@@ -128,7 +188,7 @@ class View:
         i = bisect_right(sessions.DAYS, day)-1
         while (name, sessions.DAYS[i]) not in self.bars:
             i -= 1
-        return F(self.bars[name, sessions.DAYS[i]][3], 100)
+        return F(self.bars[name, sessions.DAYS[i]][3], 100)/self.factor(name, sessions.DAYS[i], day)
 
     def who(self, name):
         """(issuer, sector), or None when nobody knows or two facts disagree."""
@@ -160,13 +220,15 @@ def census(view, day, now, earlier, *, relax_volume=False):
     """
     i, out, whole = sessions.DAYS.index(day), {}, []
     for k in view.names:
-        if hole := view.hole(k, day, SCREEN):
+        if k in view.gone and view.gone[k] <= day:
+            out[k] = dict(security=k, action="filtered", reasons=[f"no longer listed since {view.gone[k]}"])
+        elif hole := view.hole(k, day, SCREEN):
             out[k] = dict(security=k, action="unknown", reasons=[f"{view.problem(k, hole)} on {hole}"])
-        elif any(4*abs(view.bars[k, b][0]-view.bars[k, a][3]) >= view.bars[k, a][3] for a, b in zip(sessions.DAYS[i-20:i], sessions.DAYS[i-19:i+1])):
+        elif any(4*abs(view.row(k, b, b)[0]-view.row(k, a, b)[3]) >= view.row(k, a, b)[3] for a, b in zip(sessions.DAYS[i-20:i], sessions.DAYS[i-19:i+1])):
             out[k] = dict(security=k, action="unknown", reasons=["opening gap of 25% within the screen"])
         else:
             whole.append(k)
-    rows = lambda k, n: [[str(d), *view.bars[k, d]] for d in sessions.DAYS[i-n+1:i+1]]
+    rows = lambda k, n: [[str(d), *view.row(k, d, day)] for d in sessions.DAYS[i-n+1:i+1]]
     trend = None if view.hole("SPY", day, TREND) else pair_study.regime([b[4] for b in rows("SPY", TREND)])
     if not whole:
         return trend, [out[k] for k in sorted(out)]
@@ -197,7 +259,7 @@ def open_plan(view, day, session, row):
     days = sessions.DAYS[sessions.DAYS.index(session):sessions.DAYS.index(day)+1]
     if len(days) > HOLD:
         return False
-    return running(row, [[str(d), *view.bars[row["security"], d]] for d in days], len(days)-1, 0)
+    return running(row, [[str(d), *view.row(row["security"], d, session)] for d in days], len(days)-1, 0)
 
 
 @dataclass(frozen=True)
@@ -216,9 +278,87 @@ class World:
     nav: F = F(0)
     voided: tuple = ()
     exposure: F = F(0)                                      # Share of the money in stocks at the opening.
+    owed: tuple = ()                                        # ((day of payment or None, setup, money), ...). Counts as money, and buys nothing before that day.
+    income: tuple = ()                                      # ((setup, money), ...). What open positions earned beside their price.
 
     def past(self, trend):
         return tuple(x for t, x in self.history if t == trend)
+
+
+def _moved(s, event):
+    """A plan in the shares of the day of the event. A dividend lowers the zone and the stop, and not the target, as brokers do with open orders (FINRA 5330)."""
+    kind, value = event
+    if kind == "split":
+        k = F(*value)
+        return replace(s, low=s.low/k, high=s.high/k, stop=s.stop/k, target=s.target/k)
+    less = F(value[0], MILLION)
+    return replace(s, low=s.low-less, high=s.high-less, stop=s.stop-less)
+
+
+def _morning(w, view, day, policy, costs):
+    """What payments and company events do to one history before anything trades.
+
+    (cash, owed, held, income, unknown, done, sold, fees). `done` = positions that an event ended, `sold` = money from shares sold at this opening.
+    """
+    cash, owed, held, income, unknown, done, sold, fees = w.cash+w.settling, [], [], dict(w.income), dict(w.unknown), [], F(0), F(0)
+    for due, key, money in w.owed:
+        if due is not None and due <= day:
+            cash += money
+        else:
+            owed.append((due, key, money))
+    pays = lambda text, key, money: owed.append((date.fromisoformat(text) if text else None, key, money)) if money else None
+
+    def ended(lot, price, reason, shares_sold=F(0)):
+        s, q, entry, paid, first = lot
+        fee = policy.fee(shares_sold, costs)
+        extra = income.pop(s.key, F(0))
+        done.append(dict(key=s.key, security=s.security, shares=q, entered=first, entry=entry, day=day, exit=price, reason=reason, buy_fee=paid, sell_fee=fee,
+                         net=q*(price-entry)-paid-fee+extra, regime=s.regime, **({"income": extra} if extra else {})))
+        return fee
+    for lot in w.held:
+        s, q, entry, paid, first = lot
+        kind, value = view.events.get((s.security, day), (None, None))
+        if kind is None or s.key in unknown and kind != "split":
+            held.append(lot)
+        elif kind == "split":
+            k, bar = F(*value), view.bar(s.security, day)
+            total, price = q*k, bar.opening if bar else None
+            whole = int(total)
+            part, moved = total-whole, _moved(s, (kind, value))
+            if part and price is None:
+                unknown.setdefault(s.key, f"no price on {day} for a part of a share")
+            elif part:                                       # No broker keeps it. It is sold at this opening, and the money comes the next day.
+                owed.append((after(day), s.key, part*price))
+                income[s.key] = income.get(s.key, F(0))+part*(price-entry/k)
+            if whole or s.key in unknown:
+                held.append((moved, whole or total, entry/k, paid, first))
+            else:
+                extra = income.pop(s.key)
+                done.append(dict(key=s.key, security=s.security, shares=q, entered=first, entry=entry, day=day, exit=price*k, reason="split left no whole share", buy_fee=paid, sell_fee=F(0), net=extra-paid, regime=s.regime, income=extra))
+        elif kind == "dividend":
+            money = q*F(value[0], MILLION)
+            pays(value[1], s.key, money)
+            income[s.key] = income.get(s.key, F(0))+money
+            moved = _moved(s, (kind, value))
+            held.append((moved if moved.stop > 0 else replace(moved, stop=F(1, MILLION), low=F(2, MILLION), high=max(moved.high, F(2, MILLION))), q, entry, paid, first))
+        elif kind == "unclear" or s.security in view.disputed or value == ():
+            unknown[s.key] = f"two events on {day}" if kind == "unclear" else f"gone on {day}, and there is a later price" if s.security in view.disputed else f"delisted on {day}, and nobody knows what it pays"
+            held.append(lot)
+        elif kind == "delisting":
+            pays(value[1], s.key, q*F(value[0], MILLION))
+            ended(lot, F(value[0], MILLION), "delisted")
+        else:
+            money, other, new, old, when = value
+            bar = view.bar(other, day) if other else None
+            if other and (bar is None or (other, day) in view.events):          # With an event of its own, nobody can tell which shares the terms mean.
+                unknown[s.key] = f"became {other} on {day}, which has "+("no price" if bar is None else "an event of its own")
+                held.append(lot)
+                continue
+            each = F(new, old)*bar.opening if other else F(0)
+            pays(when, s.key, q*F(money, MILLION))
+            fee = ended(lot, F(money, MILLION)+each, "merger", q*each)       # The new shares are sold at once. The plan was made for another company.
+            sold, fees = sold+q*each-fee, fees+fee
+    return cash, owed, held, income, unknown, done, sold, fees
 
 
 @dataclass(frozen=True)
@@ -250,11 +390,12 @@ def lots(view, held, marks):
 
 def _day(w, view, day, policy, costs, fills, waiting):
     """Every history that one session can make of this one. `fills` = [(plan, shares)] as they were saved, `waiting` = setups whose opening is not known."""
-    cash, unknown, voided, fees = w.cash+w.settling, dict(w.unknown), list(w.voided), F(0)
-    marks = _marks(view, w.held, day, "opening", unknown)
-    opening = cash+sum((q*marks[s.key] for s, q, *_ in w.held), F(0))
+    voided = list(w.voided)
+    cash, owed, held, income, unknown, gone, early, fees = _morning(w, view, day, policy, costs)
+    due = sum((x[2] for x in owed), F(0))
+    marks = _marks(view, held, day, "opening", unknown)
+    opening = cash+due+early+sum((q*marks[s.key] for s, q, *_ in held), F(0))
     circuit = w.circuit.mark(policy, day, "open", opening)
-    held = list(w.held)
     for key in waiting:
         unknown.setdefault(key, "opening not known")
     for s, q in fills:
@@ -289,15 +430,18 @@ def _day(w, view, day, policy, costs, fills, waiting):
                 choices.append([(lot, *ends[end], end) for end in ("stop", "target")])
     out = []
     for ends in product(*choices):
-        sold, paid_now, done, results = F(0), fees, [], {}
+        sold, paid_now, done, results, left = early, fees, list(gone), {}, dict(income)
+        for o in gone:
+            results.setdefault(o["regime"], []).append(F(o["net"], o["shares"]*o["entry"]))
         for (s, q, entry, paid, first), price, reason, choice in ends:
             fee = policy.fee(q*price, costs)
-            net = q*(price-entry)-paid-fee
+            extra = left.pop(s.key, F(0))
+            net = q*(price-entry)-paid-fee+extra
             sold, paid_now = sold+q*price-fee, paid_now+fee
-            done.append(dict(key=s.key, security=s.security, shares=q, entered=first, entry=entry, day=day, exit=price, reason=reason, buy_fee=paid, sell_fee=fee, net=net, regime=s.regime))
+            done.append(dict(key=s.key, security=s.security, shares=q, entered=first, entry=entry, day=day, exit=price, reason=reason, buy_fee=paid, sell_fee=fee, net=net, regime=s.regime, **({"income": extra} if extra else {})))
             results.setdefault(s.regime, []).append(F(net, q*entry))
         marks = _marks(view, stay, day, "close", unknown)
-        nav = cash+sold+sum((q*marks[s.key] for s, q, *_ in stay), F(0))
+        nav = cash+due+sold+sum((q*marks[s.key] for s, q, *_ in stay), F(0))
         hits = tuple(k for k, line, cap in (("daily", circuit.close, 4), ("weekly", circuit.week, 5)) if nav <= line*(1-policy.caps[cap]*risk.BP))
         ended = circuit.mark(policy, day, "close", nav)
         paused = ended.locked
@@ -307,7 +451,7 @@ def _day(w, view, day, policy, costs, fills, waiting):
             paused += tuple(k for k in hits if k not in paused)
         out.append(replace(w, cash=cash, settling=sold, circuit=ended, held=tuple(stay), outcomes=w.outcomes+tuple(done), history=w.history+tuple((t, mean(v)) for t, v in results.items()),
                            fees=w.fees+paid_now, choices=w.choices+tuple((e[0][0].key, e[3]) for e in ends if e[3]), unknown=tuple(unknown.items()), paused=paused, nav=nav, voided=tuple(voided),
-                           exposure=F(inside, opening) if opening > 0 else F(0)))
+                           exposure=F(inside, opening) if opening > 0 else F(0), owed=tuple(owed), income=tuple(sorted(left.items()))))
     return out
 
 
@@ -356,7 +500,7 @@ def reserve(view, found, day, signals, policy, order=None):
     books = [risk.Budget(w.nav, w.cash, lots(view, w.held, m), w.paused) for w, m in zip(found, marks)]
     i, plans = sessions.DAYS.index(day), {}
     window = sessions.DAYS[i-SIZING+1:i+1]
-    bars = [{k: view.bar(k, d) for k in view.names if (k, d) in view.bars} for d in window]
+    bars = [{k: view.bar(k, d, day) for k in view.names if (k, d) in view.bars} for d in window]
     peers = {s.security for w in found for s, *_ in w.held}
     for s in order(signals) if order else sorted(signals, key=lambda s: (s.decided, s.security, s.key)):
         who = view.who(s.security)
@@ -374,29 +518,51 @@ def reserve(view, found, day, signals, policy, order=None):
     return plans, books
 
 
-def fill(view, now, found, before, plans, policy, mode):
+def converted(p, event):
+    """The reservation in the shares of its opening, or None where the event leaves no valid plan."""
+    if event is None:
+        return p
+    if event[0] not in ("split", "dividend"):
+        return None
+    s, k = _moved(p.signal, event), F(*event[1]) if event[0] == "split" else F(1)
+    if s.stop <= 0:
+        return None
+    return replace(p, signal=s, limit=int(p.limit*k), setup=replace(p.setup, low=s.low, high=s.high, stop=s.stop))
+
+
+def fill(view, now, found, before, plans, policy, mode, costs=1):
     """{setup: (shares, status, opening)} for the plans of the evening `before`, or None for a setup that cannot be decided yet.
 
     `view` and `found` hold what was known just before the opening. `now` only adds the prices of the day itself.
     """
     day = after(before)
     stopped = bool(doubts(view, found, before, "known", mode))
-    held = {s.security for w in found for s, *_ in w.held}
+    mornings = [_morning(w, now, day, policy, costs) for w in found]
+    stopped |= any(set(m[4]) for m in mornings) or any(view.events.get((s.security, day)) != now.events.get((s.security, day)) for w in found for s, *_ in w.held)
+    held = {s.security for m in mornings for s, *_ in m[2]}
     stopped |= any(now.problem(k, day) == "halted" for k in held)
     blind = any(now.bar(k, day) is None for k in held)
     books, peaks = [], []
-    for w in found if not stopped and not blind else ():
-        marks = _marks(now, w.held, day, "opening", ())
-        cash = w.cash+w.settling
-        value = cash+sum((q*marks[s.key] for s, q, *_ in w.held), F(0))
+    for w, (cash, owed, mine, _, _, _, early, _) in zip(found, mornings) if not stopped and not blind else ():
+        marks = _marks(now, mine, day, "opening", ())
+        value = cash+early+sum((x[2] for x in owed), F(0))+sum((q*marks[s.key] for s, q, *_ in mine), F(0))
         circuit = w.circuit.mark(policy, day, "open", value)
-        books.append(risk.Budget(min(circuit.close, value), cash, lots(view, w.held, marks), circuit.reasons()))
+        books.append(risk.Budget(min(circuit.close, value), cash, lots(view, mine, marks), circuit.reasons()))
         peaks.append(circuit.peak)
     out = {}
     for p in plans:
         s, bar = p.signal, now.bar(p.signal.security, day)
-        price = bar and bar.opening
-        if now.problem(s.security, day) == "halted":
+        price, event = bar and bar.opening, view.events.get((s.security, day))
+        moved = converted(p, event)
+        p = moved or p
+        s = p.signal
+        if s.security in now.gone and now.gone[s.security] <= day:              # Also when that became known later. Nothing could be bought.
+            out[s.key] = 0, "no longer listed", None
+        elif event != now.events.get((s.security, day)):
+            out[s.key] = 0, "withheld", price                # The event became known only after this opening. Zone and price were for different shares.
+        elif moved is None:
+            out[s.key] = 0, "withheld", price
+        elif now.problem(s.security, day) == "halted":
             out[s.key] = 0, "halted", None
         elif bar is None:
             out[s.key] = None if p.limit else (0, "nothing reserved", None)
@@ -464,14 +630,14 @@ class Account:
             keys = self.open[before]
             earlier = Account.__new__(Account)               # The state just before that opening, without what was settled for it since.
             earlier.__dict__.update(self.__dict__, open={d: k for d, k in self.open.items() if d < before}, fills={d: f for d, f in self.fills.items() if d < opening})
-            got = fill(view, now, earlier.state(view, before), before, self.plans[before], self.policy, self.mode)
+            got = fill(view, now, earlier.state(view, before), before, self.plans[before], self.policy, self.mode, self.costs)
             for p in self.plans[before]:
                 key = p.signal.key
                 if key in keys and got[key] is not None:
                     q, status, price = got[key]
                     self.open[before] = self.open[before]-{key}
                     if q:
-                        self.fills.setdefault(opening, []).append((p.signal, q))
+                        self.fills.setdefault(opening, []).append((converted(p, view.events.get((p.signal.security, opening))).signal, q))
                     out.append(dict(key=key, security=p.signal.security, session=opening, shares=q, status=status, opening=price, reserved=p.limit, late=opening != day))
         return out
 
