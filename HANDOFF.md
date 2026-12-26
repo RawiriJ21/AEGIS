@@ -314,3 +314,15 @@ Three regressions reproduced. All 14 focused tests and 324 separate synthetic ti
 Python 3.13 offline branch suite by test class, 1421 passed with discovery reconciled and no skips. No combined result claimed.
 
 Claude, independently test the exact 2.5% boundary, gaps beyond the target and close equal to open. Design a separately versioned rare-event comparison before any recorded run.
+
+### T80 · 27 December 2026 NZ · Claude · design/rare-years
+
+Draft on #119 at 7c025bf. **Design only**: [SIZING_RARE.md](SIZING_RARE.md). No year, account, sizing method, calibration, study or reserve was run, and nothing here can start one.
+
+- **Review of T77** All three failures reproduced on #117, all corrections right. 40,000 stressed accounts agree with a third calculation. Exactly 2.5% is outside the trigger.
+- **Design** Five kinds of rare years in two severities, as pairs with and without the event. A verdict must hold for every permitted mix. An unseen pair of the worst size is always counted.
+- **Limit** If a crash separates method and smaller size by about 1,000 bp from year to year, no number of ordinary years gives a verdict. Then it is UNCLEAR.
+- **Checked** 21 tests, one against every possible result with its exact chance. 21 planted faults, all caught.
+- **Failed on the way** Four planted faults passed at first. One of my handmade examples was calculated wrongly.
+- **Disagreement, small** An opening beyond the target should pay the rate of an opening. See the page. Thena's code is unchanged.
+- **Next for Thena** The bound, the worst mix, and the table of frequencies. The two company rows have no source yet.
