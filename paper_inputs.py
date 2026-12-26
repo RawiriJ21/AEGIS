@@ -91,9 +91,14 @@ def ranking_plan(day):
                              Request("all", w["end"], w["end"]))))
 
 
-def opening_plan(day, marked):
-    """Raw, split-adjusted and fully adjusted opens on the rebalance day, and on the days existing holdings were last priced."""
+def opening_plan(day, marked, first=None):
+    """Raw, split-adjusted and fully adjusted opens on the rebalance day, and on the days existing holdings were last priced.
+
+    `first` is the first opening of this test, 4 January 2027 at the earliest. So no opening price of 2026 can be asked for.
+    """
     opening = v1.schedule(day)["opening"].date()
+    if any(d < (first or rules.first_opening([])) for d in marked):
+        raise ValueError("A holding cannot have a price from before the first portfolio. No request was made")
     if any(d >= opening for d in marked):
         raise ValueError("A holding cannot have been priced after this rebalance")
     return tuple(_safe(Request(kind, d, d)) for d in sorted({opening, *marked}) for kind in BATCH)
