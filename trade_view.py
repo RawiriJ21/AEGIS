@@ -1,16 +1,19 @@
-"""The trade table: active, completed and possible trades in one place, and a journal by date. A prototype on invented data.
+"""The trade table: active, completed and possible trades in one place, and a journal by date.
 
+It shows the engine's invented trades, or your own from the private trade journal. The two are never on one page together.
 Every figure is worked out here, with the fill rules and costs of the engine. The page only shows, hides and sorts. It opens no account,
 makes no request and has no button that trades.
 """
 import argparse
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from html import escape
 import json
+import os
 from pathlib import Path
 import random
+import sqlite3
 import sys
 from tempfile import TemporaryDirectory
 
@@ -20,9 +23,13 @@ import payoffs
 import sessions
 import shadow_journal as journal
 import shadow_setup as setup
+import price_sources
+import trade_journal
 from trade_ledger import candidate_id, price
 
+UTC = timezone.utc
 SCHEMA, LABEL = "aegis.trade-view.v1", "SIMULATION · INVENTED DATA · NOTHING HERE WAS TRADED"
+MINE = "YOUR OWN TRADES · PRIVATE · KEPT ON THIS MAC"
 SIZE = 1000                                                  # USD in each trade. An example until Rawiri sets a real size.
 GAP = Fraction(1, 4)                                         # The overnight jump shown for a short, which has no largest loss.
 HOW = {"stop": "Stop", "gap stop": "Opened past the stop", "target": "Target", "gap target": "Opened past the target", "time exit": "Time limit"}
@@ -107,6 +114,60 @@ def build(book, bars, now, size=SIZE, actions=()):
     unclear = sum(x["state"] == "Unclear" for x in other)
     return dict(schema=SCHEMA, invented=True, today=str(today), made=now.astimezone(NZ).strftime("%d %b %Y %H:%M NZ"), size=size, costs=dict(payoffs.COSTS), rule=history[0]["strategy"]["rule"],
                 active=active, completed=done, opportunities=waiting, other=other, unclear=unclear, missed=[e["session"] for e in history if e["kind"] == "missed"], expected=UNPROVEN)
+
+
+def own(records, now, prices=(), *, invented=False):
+    """The same table for the trades you made, from your own journal. Real fills and fees, in dollars, with nothing assumed.
+
+    `prices` is what `price_sources.compare` returns. Without a good price a trade is shown without a result, and is in no total.
+    An open trade counts the fees of the entry twice, because leaving will cost about as much.
+    """
+    known, prices = trade_journal.positions(records), dict(prices)
+    if not records:
+        raise ValueError("The journal is empty")
+    hold, today = records[0]["hold"], trade_journal.session_of(now)
+    reasons = {r["event"]["id"]: r["details"] for r in records if r["kind"] == "event" and r["event"]["event"] == "outcome"}
+    active, done, other = [], [], []
+    held = lambda a, b: sum(a <= d <= b for d in sessions.DAYS)
+    for row in trade_journal.Journal.ledger(records).rows():
+        d, o, p = row["decision"], row["outcome"], known.get(row["id"])
+        if d["action"] != "enter":
+            continue                                        # You did not make it. `trade_journal.py report` shows what skipping was worth.
+        sign, late = 1 if d["side"] == "long" else -1, d["stage"] == trade_journal.LATE
+        base = dict(share=d["security_id"][3:], side=d["side"], decided=d["session"], score=None, reason=d["reason"], regime="logged afterwards" if late else "logged before", hold=hold)
+        if row["state"] == "unknown" and o["reason"] == "No outcome recorded":
+            if not p:
+                other.append(dict(base, opened=d["session"], state="Entry missing", why="Save it with: trade_journal.py filled"))
+                continue
+            entry, count, fees, stop = (price(p[k], k, zero=k == "fees_usd") for k in ("entry", "shares", "fees_usd", "stop"))
+            target, day = price(p["target"], "target") if p["target"] else None, datetime.fromisoformat(p["entered"]).astimezone(journal.NY).date()
+            worth = lambda at: float(round(sign*(at-entry)*count-2*fees, 2))
+            found = prices.get(base["share"]) or dict(price=None, says="No price source yet", state="none")
+            at = found["price"]
+            past = at is not None and sign*(at-stop) <= 0
+            active.append(dict(base, opened=str(day), entry=float(entry), shares=float(count), now=float(at) if at else None, price_note=f"{found['says']}, {price_sources.age(found, now)}{', after hours' if found['after_hours'] else ''}" if at else found["says"], result=worth(at) if at else None,
+                               percent=float(round(100*worth(at)/(entry*count), 2)) if at else None, stop=float(stop), stop_note="Past your stop. Check now" if past else "moved further away" if p["wider"] else "moved" if p["moved"] else "",
+                               to_stop=float(round(100*abs(at-stop)/at, 2)) if at and not past else None, at_stop=worth(stop), target=float(target) if target else None, at_target=worth(target) if target else None, left=max(0, hold-held(day, today))))
+        elif row["state"] == "traded":
+            entry, at, count = price(o["entry"], "entry"), price(o["exit"], "exit"), reasons[row["id"]].get("shares")
+            opened, closed = (datetime.fromisoformat(o[k]).astimezone(journal.NY).date() for k in ("entered", "exited"))
+            if count is None:
+                other.append(dict(base, opened=str(opened), state="No share count", why=f"{entry_text(entry)} to {entry_text(at)}. Without the number of shares there is no result in dollars"))
+                continue
+            count, fees = price(count, "shares"), price(reasons[row["id"]]["fees_usd"], "fees", zero=True)
+            gross = sign*(at-entry)*count
+            net, risk = gross-fees, abs(entry-price(p["first_stop"], "stop"))*count if p else None
+            how = "Closed" if not p else "At your stop or past it" if sign*(at-price(p["stop"], "stop")) <= 0 else "At your target or past it" if p["target"] and sign*(at-price(p["target"], "target")) >= 0 else "Closed by you, in between"
+            done.append(dict(base, opened=str(opened), closed=str(closed), entry=float(entry), exit=float(at), how=how, gross=float(round(gross, 2)), costs=float(round(fees, 2)), result=float(round(net, 2)), percent=float(round(100*net/(entry*count), 2)),
+                             r=float(round(net/risk, 2)) if risk else None, sessions=held(opened, closed), **(dict(stop=float(price(p["stop"], "stop")), target=float(price(p["target"], "target")) if p["target"] else None) if p else {})))
+        else:
+            other.append(dict(base, opened=d["session"], state="Not filled" if row["state"] == "no_entry" else "Unclear", why=o["reason"]))
+    return dict(schema=SCHEMA, invented=invented, mine=True, today=str(today), made=now.astimezone(NZ).strftime("%d %b %Y %H:%M NZ"), size=None, costs=None, rule="own", active=active, completed=done, opportunities=[], other=other,
+                unclear=sum(x["state"] != "Not filled" for x in other), missed=[], expected=UNPROVEN)
+
+
+def entry_text(x):
+    return f"{float(x):,.2f}"
 
 
 def stats(rows):
@@ -201,27 +262,31 @@ def _done_facts(rows, side, day=None):
 
 
 def page(doc):
-    if doc.get("schema") != SCHEMA or doc.get("invented") is not True:
-        raise ValueError("Only an invented trade report of this version is shown")
-    e, size = escape, doc["size"]
+    mine = doc.get("mine") is True
+    if doc.get("schema") != SCHEMA or doc.get("invented") is not True and not (mine and doc.get("invented") is False):
+        raise ValueError("Only an invented trade report of this version is shown, or your own trades")
+    e, size, two = escape, doc["size"], lambda x: "–" if x is None else f"{x:,.2f}"
+    known = lambda rows, key: round(sum(r[key] for r in rows if r[key] is not None), 2)
+    some = lambda rows, key: f"{sum(r[key] is not None for r in rows)} of {len(rows)}" if any(r[key] is None for r in rows) else len(rows)
     chosen = lambda rows, side: [r for r in rows if side in ("both", r["side"])]
     sides = {"both": "Long and short", "long": "Long only", "short": "Short only"}
     row = lambda r, cells, more="": f'<tr data-side="{r["side"]}"{more}>{"".join(cells)}</tr>'
     active, done, wait = doc["active"], doc["completed"], doc["opportunities"]
     parts = {}
 
-    top = "".join(_facts([("Open result now", money(round(sum(r["result"] for r in rows), 2)), _tone(sum(r["result"] for r in rows))), ("Open trades", len(rows), ""), ("If every stop is hit", money(round(sum(r["at_stop"] for r in rows), 2)), ""),
-                          ("If every target is hit", money(round(sum(r["at_target"] for r in rows), 2)), "")], side) for side in sides for rows in [chosen(active, side)])
+    top = "".join(_facts([("Open result now", money(known(rows, "result")) if any(r["result"] is not None for r in rows) or not rows else "–", _tone(known(rows, "result"))), ("Trades with a price", some(rows, "result"), "") if mine else ("Open trades", len(rows), ""),
+                          ("If every stop is hit", money(known(rows, "at_stop")), ""), ("If every target is hit" if all(r["target"] is not None for r in rows) else "If every target is hit, where there is one", money(known(rows, "at_target")), "")], side) for side in sides for rows in [chosen(active, side)])
+    left = lambda r: r.get("stop_note") or (f"{r['to_stop']:.1f}% away" if r["to_stop"] is not None else "")
     parts["active"] = top+_table(("Share", "Entry", "Price now", "Result now", "Active stop", "If stopped", "Target", "At target", "Sessions left"),
-        [row(r, (_name(r, f"since {_day(r['opened'])}"), _cell(f"{r['entry']:.2f}", r["entry"]), _cell(f"{r['now']:.2f}", r["now"]), _cell(money(r["result"]), r["result"], _percent(r['percent']), _tone(r["result"])), _cell(f"{r['stop']:.2f}", r["stop"], f"{r['to_stop']:.1f}% away"),
-                 _cell(money(r["at_stop"]), r["at_stop"]), _cell(f"{r['target']:.2f}", r["target"]), _cell(money(r["at_target"]), r["at_target"]), _cell(r["left"], r["left"]))) for r in active])+"<p class='none empty'>No open trades.</p><p class=dim>A share can open past its stop. Then the loss is larger than shown under “If stopped”.</p>"
+        [row(r, (_name(r, f"since {_day(r['opened'])}"), _cell(two(r["entry"]), r["entry"], f"{r['shares']:g} shares" if mine else ""), _cell(two(r["now"]), r["now"], r.get("price_note", "")), _cell(money(r["result"]), r["result"], _percent(r["percent"]) if r["percent"] is not None else "", _tone(r["result"])),
+                 _cell(two(r["stop"]), r["stop"], left(r), "down" if r.get("stop_note", "").startswith("Past") else ""), _cell(money(r["at_stop"]), r["at_stop"]), _cell(two(r["target"]), r["target"]), _cell(money(r["at_target"]), r["at_target"]), _cell(r["left"], r["left"]))) for r in active])+"<p class='none empty'>No open trades.</p><p class=dim>A share can open past its stop. Then the loss is larger than shown under “If stopped”.</p>"
 
     days = sorted({r["closed"] for r in done} | {doc["today"]}, reverse=True)
     parts["completed"] = (f'<label>Session <select id=day>{"".join(f"<option value={d}>{_day(d)}{" · latest" if d == doc["today"] else ""}</option>" for d in days)}</select></label>'
         +"".join(_done_facts([r for r in chosen(done, side) if r["closed"] == d], side, d) for d in days for side in sides)
         +_table(("Share", "Entry", "Exit", "How it ended", "Result", "Against the risk", "Costs", "Sessions held"),
             [row(r, (_name(r, f"since {_day(r['opened'])}"), _cell(f"{r['entry']:.2f}", r["entry"]), _cell(f"{r['exit']:.2f}", r["exit"]), _cell(r["how"], r["how"], "", "text"), _cell(money(r["result"]), r["result"], _percent(r['percent']), _tone(r["result"])),
-                     _cell(_risks(r["r"]), r["r"]), _cell(money(r["costs"], False), r["costs"]), _cell(r["sessions"], r["sessions"])), f' data-day="{r["closed"]}"') for r in done])+"<p class='none empty'>No trade was completed in this session.</p>")
+                     _cell(_risks(r["r"]) if r["r"] is not None else "–", r["r"]), _cell(money(r["costs"], False), r["costs"]), _cell(r["sessions"], r["sessions"])), f' data-day="{r["closed"]}"') for r in done])+"<p class='none empty'>No trade was completed in this session.</p>")
 
     zone = lambda r: f"{r['low']:.2f} to {r['high']:.2f}"
     parts["opportunities"] = ("<p>Setups for the next open, best first. A setup the rules skip stays visible, with its reason. <strong>Average profit:</strong> "+e(doc["expected"][0].lower()+doc["expected"][1:])+".</p>"
@@ -229,25 +294,27 @@ def page(doc):
             [row(r, (_name(r), _cell("Trade" if r["take"] else "No room" if r["full"] else "Skip", ("0" if r["take"] else "1")+r["reason"], r["reason"], "text"), _cell(f"{r['score']:g}", r["score"]), _cell(f"{r['entry']:.2f}" if r["entry"] else "Outside", r["entry"], f"opening {zone(r)}"),
                      _cell(f"{r['stop']:.2f}", r["stop"]), _cell(money(r["at_stop"]), r["at_stop"]), _cell(f"{r['target']:.2f}", r["target"]), _cell(money(r["at_target"]), r["at_target"]),
                      _cell(money(r["worst"]) if r["side"] == "long" else "No limit", r["worst"] if r["side"] == "long" else -10**9, f"{money(r['gap'])} if it {'falls' if r['side'] == 'long' else 'jumps'} 25% overnight" if r["gap"] is not None else ""),
-                     _cell(f"{r['needs']:.0%}" if r["needs"] is not None else "–", r["needs"]))) for r in wait])+"<p class='none empty'>No setup for the next open. Doing nothing is the answer today.</p>")
+                     _cell(f"{r['needs']:.0%}" if r["needs"] is not None else "–", r["needs"]))) for r in wait])+"<p class='none empty'>"+("The engine may not suggest real trades yet. Its rules have not passed their tests and are not switched on." if mine else "No setup for the next open. Doing nothing is the answer today.")+"</p>")
 
     dates = sorted({r["opened"] for r in [*active, *done, *doc["other"]]}, reverse=True)
     log = []
     for r in sorted([*(dict(r, at="Open") for r in active), *(dict(r, at=r["how"]) for r in done), *(dict(r, at=r["state"]) for r in doc["other"])], key=lambda r: (r["opened"], r["share"]), reverse=True):
         log.append(row(r, (_name(r), _cell(_day(r["opened"]), r["opened"], f"decided {_day(r['decided'])}"), _cell(r["at"], r["at"], f"{_day(r['closed'])}, session {r['sessions']}" if "closed" in r else r.get("why", ""), "text"), _cell(f"{r['entry']:.2f}" if "entry" in r else "–", r.get("entry")),
-                           _cell(f"{r['exit']:.2f}" if "exit" in r else "–", r.get("exit")), _cell(f"{r['stop']:.2f} / {r['target']:.2f}" if "stop" in r else "–", r.get("stop")), _cell(money(r.get("gross")), r.get("gross")), _cell(money(r.get("costs"), False), r.get("costs")),
-                           _cell(money(r["result"]) if "exit" in r else "–", r["result"] if "exit" in r else None, "", _tone(r.get("result")) if "exit" in r else ""), _cell(_risks(r["r"]) if "r" in r else "–", r.get("r")), _cell(f"{r['score']:g}", r["score"], f"{r['regime']} market"), _cell(r["reason"], r["reason"], "", "text")), f' data-date="{r["opened"]}"'))
+                           _cell(f"{r['exit']:.2f}" if "exit" in r else "–", r.get("exit")), _cell(f"{two(r['stop'])} / {two(r['target'])}" if "stop" in r else "–", r.get("stop")), _cell(money(r.get("gross")), r.get("gross")), _cell(money(r.get("costs"), False), r.get("costs")),
+                           _cell(money(r["result"]) if "exit" in r else "–", r["result"] if "exit" in r else None, "", _tone(r.get("result")) if "exit" in r else ""), _cell(_risks(r["r"]) if r.get("r") is not None else "–", r.get("r")), *([_cell(f"{r['score']:g}", r["score"], f"{r['regime']} market")] if not mine else []), _cell(r["reason"], r["reason"], r["regime"] if mine else "", "text")), f' data-date="{r["opened"]}"'))
     parts["journal"] = (f'<label>Opened on <select id=date><option value=all>Every date</option>{"".join(f"<option value={d}>{_day(d)}</option>" for d in dates)}</select></label>'
         +"<h2>All completed trades</h2>"+"".join(_done_facts(chosen(done, side), side) for side in sides)
-        +_table(("Share", "Opened", "How it ended", "Entry", "Exit", "Stop / target", "Before costs", "Costs", "Result", "Against the risk", "Score", "Why"), log)+"<p class='none empty'>No trade on this date.</p>")
+        +_table(("Share", "Opened", "How it ended", "Entry", "Exit", "Stop / target", "Before costs", "Costs", "Result", "Against the risk", *(() if mine else ("Score",)), "Why"), log)+"<p class='none empty'>No trade on this date.</p>")
 
     titles = {"active": f"Active ({len(active)})", "completed": "Completed", "opportunities": f"Opportunities ({len(wait)})", "journal": "Journal by date"}
     tabs = "".join(f'<button type=button role=tab id=tab-{k} aria-controls={k} aria-selected={"true" if n == 0 else "false"} tabindex={0 if n == 0 else -1}>{e(v)}</button>' for n, (k, v) in enumerate(titles.items()))
     notes = [f"{doc['unclear']} trade{'s have' if doc['unclear'] > 1 else ' has'} no clear result and {'are' if doc['unclear'] > 1 else 'is'} in no total. See the journal."] if doc["unclear"] else []
     notes += [f"No decision was saved on {', '.join(map(_day, doc['missed']))}."] if doc["missed"] else []
+    about = ("Your real fills and fees, in US dollars. An open trade counts the entry fee twice, for the way out. Conversion to NZD and tax are not included." if mine
+             else f"${size:,} in each trade, as an example. Every result is after costs. Prices are the last daily close.")
     policy = f"default-src 'none'; style-src {_digest(STYLE)}; script-src {_digest(SCRIPT)}; base-uri 'none'; form-action 'none'"
     return (f'<!DOCTYPE html>\n<html lang=en><head><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="{policy}"><meta name=viewport content="width=device-width"><title>AEGIS trades</title><style>{STYLE}</style></head>'
-            f'<body><div class=label>{LABEL}</div><main><h1>Trades after the close of {_day(doc["today"])}</h1><p class=dim>${size:,} in each trade, as an example. Every result is after costs. Prices are the last daily close. Made {e(doc["made"])}.</p>'
+            f'<body><div class=label>{f"{MINE} · INVENTED EXAMPLE" if mine and doc["invented"] else MINE if mine else LABEL}</div><main><h1>{f"Your trades in the session of {_day(doc["today"])}" if mine else f"Trades after the close of {_day(doc["today"])}"}</h1><p class=dim>{about} Made {e(doc["made"])}.</p>'
             +"".join(f"<p><strong>{e(n)}</strong></p>" for n in notes)
             +f'<div class=bar><div role=tablist aria-label="Trades">{tabs}</div><label>Show <select id=side>{"".join(f"<option value={k}>{v}</option>" for k, v in sides.items())}</select></label></div>'
             +"".join(f'<section role=tabpanel id={k} aria-labelledby=tab-{k}{"" if n == 0 else " hidden"}>{parts[k]}</section>' for n, k in enumerate(titles))+f"</main><script>{SCRIPT}</script></body></html>\n")
@@ -287,20 +354,80 @@ def invented(folder, seed=23, count=14):
     return book, bars, clock[0]
 
 
-def main(argv=None):
+def invented_own(folder):
+    """An invented journal of own trades with invented prices from two sources: long and short, winners and losers, one stop passed, one halted share."""
+    clock, zone = [None], journal.NY
+    when = lambda day, hour, minute=0: datetime(2025, 3, day, hour, minute, tzinfo=zone)
+    book = trade_journal.Journal(Path(folder), lambda: clock[0])
+    clock[0] = when(3, 9, 45)
+    book.start(10)
+    plans = [("AAA", "long", 3, "Pullback to the 20-day line", "100", "10", "96", "110", "1", ("108.40", 5)), ("BBB", "short", 4, "Failed breakout", "50", "20", "52", "45", "1", ("52.30", 6)), ("CCC", "long", 5, "Retest of the old high", "80", "12.5", "77", None, "0.50", ("81", 7)),
+             ("DDD", "long", 6, "Pullback in a rising market", "40", "25", "38.50", "44", "1", None), ("EEE", "short", 7, "Lower high under the 50-day line", "120", "8", "125", "108", "1", None), ("FFF", "long", 7, "Strong close, small stop", "30", "33", "29", "33", "1", None), ("GGG", "long", 10, "Bought the reclaim", "64", "15", "61", "70", "1", None)]
+    for share, side, day, reason, entry, count, stop, target, fee, out in plans:
+        clock[0] = when(day, 10)
+        key = book.decide(share, side, "enter", reason)
+        clock[0] = when(day, 10, 20)
+        book.opened(key, entry, when(day, 10, 5), count, stop, target, fees_usd=fee)
+        if out:
+            clock[0] = when(out[1], 15, 30)
+            book.close(key, entry, out[0], when(day, 10, 5), when(out[1], 15), fees_usd=str(2*float(fee)))
+        if share == "DDD":
+            clock[0] = when(10, 11)
+            book.move_stop(key, "40.20")
+    clock[0] = when(10, 14)
+    book.decide("HHH", "long", "abstain", "Results are due tomorrow")
+    now = when(10, 14, 30)
+    ago = lambda minutes: (now-timedelta(minutes=minutes)).astimezone(UTC)
+    last = dict(DDD="42.60", EEE="125.80", GGG="65.10")
+    quotes = price_sources.read("Alpaca", {k: dict(latestTrade=dict(t=ago(16).isoformat(), p=v)) for k, v in last.items()}, now, feed="delayed_sip")
+    quotes += price_sources.read("Tiger", [dict(symbol=k, close=v, time=int(ago(17).timestamp()*1000), halted=0) for k, v in dict(last, GGG="65.15").items()]+[dict(symbol="FFF", close="28.10", time=int(ago(80).timestamp()*1000), halted=3)], now)
+    return book.records(), now, price_sources.compare(quotes, now)
+
+
+def _typed(items, now):
+    """`SHARE=PRICE`, as often as needed."""
+    if any(i.count("=") != 1 for i in items):
+        raise ValueError("Write a price like NVDA=181.20")
+    return price_sources.compare([price_sources.typed(*i.split("="), now) for i in items], now)
+
+
+def _private(path):
+    """Your trades must not end up in a repository."""
+    path = Path(path).expanduser().resolve()
+    if any((p/".git").exists() for p in path.parents):
+        raise ValueError("That folder is in a Git repository. Choose a private place such as ~/Desktop")
+    return path
+
+
+def main(argv=None, records=None, now=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--demo", metavar="FILE", required=True, help="Write one page with invented trades to a new file")
-    parser.add_argument("--size", type=int, default=SIZE, help="US dollars in each trade")
+    choice = parser.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--demo", metavar="FILE", help="Write one page with the engine's invented trades to a new file")
+    choice.add_argument("--demo-mine", metavar="FILE", help="Write one page that shows how your own trades will look, with invented ones")
+    choice.add_argument("--mine", metavar="FILE", help="Write one private page with your own trades from this Mac's trade journal")
+    parser.add_argument("--price", action="append", default=[], metavar="SHARE=PRICE", help="With --mine: a price you read yourself. No price is fetched")
+    parser.add_argument("--size", type=int, default=SIZE, help="With --demo: US dollars in each trade")
     args = parser.parse_args(argv)
+    file = args.demo or args.demo_mine or args.mine
     try:
+        if args.price and not args.mine:
+            raise ValueError("--price belongs to --mine")
+        path = _private(file) if args.mine else Path(file).expanduser()
         with TemporaryDirectory() as folder:
-            text = page(json.loads(json.dumps(build(*invented(Path(folder).resolve()), args.size), allow_nan=False)))
-        with open(Path(args.demo).expanduser(), "x") as f:
+            if args.demo:
+                doc = build(*invented(Path(folder).resolve()), args.size)
+            elif args.demo_mine:
+                doc = own(*invented_own(Path(folder).resolve()), invented=True)
+            else:
+                now = now or datetime.now(UTC)
+                doc = own(trade_journal.Journal().records() if records is None else records, now, _typed(args.price, now) if args.price else ())
+            text = page(json.loads(json.dumps(doc, allow_nan=False)))
+        with open(path, "x", opener=lambda name, flags: os.open(name, flags, 0o600)) as f:
             f.write(text)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, sqlite3.Error) as exc:
         print(f"Nothing shown · {exc}", file=sys.stderr)
         return 1
-    print(f"{args.demo}\nInvented trades only. Open it in your browser. It works offline and cannot trade.")
+    print(f"{file}\n{'Your own trades. Keep this page private.' if args.mine else 'Invented trades only.'} Open it in your browser. It works offline and cannot trade.")
     return 0
 
 

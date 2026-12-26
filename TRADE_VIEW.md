@@ -4,7 +4,7 @@
 python3.13 -B trade_view.py --demo ~/Desktop/aegis-trades.html
 ```
 
-A prototype of the screen Rawiri asked for on 26 December 2026. Invented data only. It works offline, opens no account and has no button that trades.
+The screen Rawiri asked for on 26 December 2026. This command shows the engine with invented data. It works offline, opens no account and has no button that trades.
 
 | Tab | Shows |
 | --- | --- |
@@ -25,11 +25,34 @@ One switch shows long, short or both in every tab. Every column sorts. Every tot
 - **Unclear and unfilled trades** are in the journal and in no total.
 - **Skipped trades** never appear as trades. The engine follows them apart, to learn what its filters cost.
 
-## Before it can show real trades
+## Your own trades
 
-1. Live or delayed prices. It uses the last daily close now, and no source for that is approved.
-2. The real fills, sizes and fees of your own trades, from [the trade journal](trade_journal.py). It reads the invented shadow journal now.
-3. A rule for the size of a trade and the most to risk at once.
-4. A stop that moves is not in the frozen strategy, so the active stop is the first one. A moving stop would be a new rule with its own test.
+```sh
+python3.13 -B trade_view.py --demo-mine ~/Desktop/my-trades-example.html
+```
+
+The first page uses invented trades. With your own, the order is: log the decision *before* you trade, then the fill, then the exit. Nothing is sent to a broker.
+
+```sh
+python3.13 -B trade_journal.py enter NVDA --reason "Pullback to the 20-day line"
+python3.13 -B trade_journal.py filled ID --entry 181.20 --entered "2026-12-30 04:15" --shares 5 --stop 174 --target 196 --fees-usd 1
+python3.13 -B trade_journal.py stop ID 178
+python3.13 -B trade_journal.py result ID --entry 181.20 --exit 190 --entered "2026-12-30 04:15" --exited "2027-01-05 05:00" --fees-usd 2
+python3.13 -B trade_view.py --mine ~/Desktop/my-trades.html --price NVDA=185.40
+```
+
+- **Real fills and fees** in US dollars. An open trade counts the fee of the entry twice, because leaving costs about as much.
+- **Every stop stays in the journal.** The table shows the one of today, warns when the price is past it, and says when it was moved further away. The result against the risk always uses the *first* stop.
+- **Without a price there is no result**, and the total says how many trades it covers. Prices are typed by you until a source is approved, see [PRICE_SOURCES.md](PRICE_SOURCES.md).
+- **Opportunities stay empty** on this page. The engine may not suggest real trades yet.
+- The page is private: only your user can read the file, and it refuses to be written into a Git repository.
+
+## Not there yet
+
+1. A connection to delayed prices.
+2. Selling a part, or adding to a trade. One entry and one exit only.
+3. A rule for the size of a trade and the most to risk at once. Rawiri is making the limits.
+4. Conversion to NZD, borrowing costs of a short, and dividends.
+5. A stop that moves by a rule. The engine's own strategy has none, and a new one would need its own test.
 
 The demo is market 23, the first one that has long and short trades in every tab. It was not chosen for its result, which is a loss.
