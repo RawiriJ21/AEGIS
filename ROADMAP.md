@@ -272,3 +272,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] R1c · Cross-check #99 journal facts, issuer evidence, corrections, unavailable and first-scan outcomes before designing an approved bridge. Establish independent replay receipts before any use beyond generated fixtures.
 - [x] T65 · [R2 synthetic risk corrections and paired cases](RISK_REVIEW.md) ready for independent review. The prior rule and receipts remain available.
 - [ ] T69 · Resolve the decision-rule counterexamples and independently reconcile R2 before registering or running a study. Keep current risk ceilings and trading switches unchanged.
+- [x] I-20261226-CAPITAL · R1d · [One generated swing cash account](CAPITAL_ENGINE.md) connects the first screen, entry and exit decisions, R2 sizing, portfolio headroom and abstention comparisons. Balanced by default, closing breach carried through the next open.
+- [ ] R1e · Independent reconciliation of account and alternative decisions, then an immutable shadow-journal bridge with correction and evidence checks. Keep monthly momentum and personal holdings separate. Defer dashboard work until the engine reconciles.

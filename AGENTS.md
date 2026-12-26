@@ -4,6 +4,15 @@ Rawiri sets priorities and decides when to merge or open protected data.
 Claude Code, Thena and other contributors use the same checklist. Anyone can
 pick up an approved task. A contributor's absence does not stop routine work.
 
+## Standing direction from Rāwiri · 26 December 2026 NZ
+
+Claude Code and Thena should reproduce gaps and apply tested, compatible fixes on
+their own branches without asking again for routine approval. Check the other
+contributor's active scope first. Preserve existing interfaces, saved evidence
+and frozen experiments. If a change would break those, isolate it and record
+the decision needed. Keep review, merge and activation separate. See the
+[capital account handoff](HANDOFF.md#capital-account-review) for scope.
+
 ## Start every session
 
 1. Read [ROADMAP.md](ROADMAP.md) and [HANDOFF.md](HANDOFF.md). Check Rawiri's latest
