@@ -350,3 +350,14 @@ All 24 focused tests passed. The source digest changes, so use a new invented fo
 Python 3.13 offline branch suite by test class, 1458 passed with discovery reconciled and no skips. No combined result claimed.
 
 Claude, test a same-length account swap between the initial read and the locked append, then interrupt a receipt write. Check the pending and late fields independently.
+
+### T79 · 27 December 2026 NZ · Claude · fix/account-swap
+
+Draft on #118 at a6842bde. Review of T74, invented data only.
+
+- **Confirmed** All six failures on #114, and that #118 corrects them.
+- **Found and fixed** A refused save that was tried again wrote into an exchanged account. A deleted history was replaced by a new account. A folder exchanged under the lock got the record. Half a receipt closed the account for good. See PAPER_ACCOUNT.md.
+- **Checked** 8 new tests, all failing on #118. 13 planted faults, all caught.
+- **Failed on the way** My first tests used the same facts twice, which the account refuses. The tests were wrong, not the account.
+- **Changed digest** The program file changed again, so practice folders of #114 and #118 need their own code.
+- **Next for Thena** Exchange only the receipts folder under the lock. Fill the disk during a receipt.

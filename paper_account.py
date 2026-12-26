@@ -51,7 +51,10 @@ def digest(value):
 
 
 class Store:
-    """One line for each record, chained by checksums, and one receipt file for each line. Nothing is ever changed or removed."""
+    """One line for each record, chained by checksums, and one receipt file for each line. Nothing is ever changed or removed.
+
+    Every step works in the folder that was opened for it, never by its name again. Whoever swaps the folder meanwhile cannot get a record written into another account.
+    """
     def __init__(self, folder):
         self.folder = Path(folder)
         self.file, self.receipts = self.folder/"account.jsonl", self.folder/"receipts"
@@ -59,16 +62,44 @@ class Store:
         self.late, self.pending = [], None
 
     @contextmanager
+    def _inside(self):
+        """(folder, receipts) as open directories."""
+        home = os.open(self.folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            slips = os.open("receipts", os.O_RDONLY | os.O_DIRECTORY, dir_fd=home)
+            try:
+                yield home, slips
+            finally:
+                os.close(slips)
+        finally:
+            os.close(home)
+
+    @contextmanager
     def _alone(self):
-        with open(self.folder/"lock", "a") as handle:
+        with self._inside() as (home, slips), open("lock", "a", opener=self._at(home)) as handle:
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise ValueError("Another program is writing to this account") from None
-            yield
+            yield home, slips
+
+    @staticmethod
+    def _at(directory):
+        return lambda name, flags: os.open(name, flags, 0o666, dir_fd=directory)
+
+    def _bytes(self, directory, name):
+        try:
+            with open(name, "rb", opener=self._at(directory)) as handle:
+                return handle.read()
+        except FileNotFoundError:
+            return b""
 
     def read(self):
-        raw, out, before = self.file.read_bytes() if self.file.exists() else b"", [], None
+        with self._inside() as (home, slips):
+            return self._read(home, slips)
+
+    def _read(self, home, slips):
+        raw, out, before = self._bytes(home, "account.jsonl"), [], None
         if raw and not raw.endswith(b"\n"):
             raise Interrupted("The last record is cut short. recover() sets it aside")
         for n, line in enumerate(raw.splitlines(), 1):
@@ -77,20 +108,36 @@ class Store:
                 raise ValueError(f"Record {n} was changed or is out of order")
             before = record["digest"]
             out.append(record)
-        names = sorted(p.name for p in self.receipts.iterdir())
+        names = sorted(os.listdir(slips))
         want = [f"{r['number']:06}.txt" for r in out]
-        if len(names) > len(want) or names != want[:len(names)] or len(want)-len(names) > 1 or any((self.receipts/n).read_text() not in (r["digest"], "late "+r["digest"]) for n, r in zip(names, out)):
+        texts = {n: self._bytes(slips, n) for n in names}
+        if names and names == want and self._cut(texts[names[-1]], out[-1]["digest"]):
+            raise Interrupted("The last receipt is cut short. recover() sets it aside")
+        if len(names) > len(want) or names != want[:len(names)] or len(want)-len(names) > 1 or any(texts[n] not in (r["digest"].encode(), b"late "+r["digest"].encode()) for n, r in zip(names, out)):
             raise ValueError("The records and their receipts disagree. Something is missing or was replaced")
         self.pending = len(out) if len(names) < len(want) else None
-        self.late = [int(n[:6]) for n in names if (self.receipts/n).read_text().startswith("late ")]
+        self.late = [int(n[:6]) for n in names if texts[n].startswith(b"late ")]
         return out
 
     @staticmethod
-    def _keep(path, text):
-        with open(path, "x") as handle:
-            handle.write(text)
+    def _cut(text, digest):
+        """A receipt that only lacks its end. It says no less than a missing one, and nothing false."""
+        return any(len(text) < len(full) and full.startswith(text) for full in (digest.encode(), b"late "+digest.encode()))
+
+    def _keep(self, directory, name, data):
+        """A new file that is whole and safe, or no file. It gets its name only when its content is on the disk."""
+        home, slips = directory
+        part = f"part-{os.getpid()}"
+        with open(part, "wb", opener=self._at(home)) as handle:
+            handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
+        try:
+            os.link(part, name, src_dir_fd=home, dst_dir_fd=slips if name[0].isdigit() else home)
+        finally:
+            os.unlink(part, dir_fd=home)
+        for d in directory:
+            os.fsync(d)
 
     @staticmethod
     def current(records, expected, tip):
@@ -99,46 +146,59 @@ class Store:
 
     def append(self, event, expected, tip=None):
         """Verify the exact history again while holding the writer lock."""
-        with self._alone():
-            records = self.read()
+        with self._alone() as inside:
+            home, _ = inside
+            records = self._read(*inside)
             self.current(records, expected, tip)
-            self._catch_up(records)
+            self._catch_up(inside, records)
             body = dict(schema=SCHEMA, number=len(records)+1, before=records[-1]["digest"] if records else None, event=json.loads(encode(event)))
             record = dict(body, digest=digest(body))
-            with open(self.file, "ab") as handle:
+            with open("account.jsonl", "ab", opener=self._at(home)) as handle:
                 handle.write((encode(record)+"\n").encode())
                 handle.flush()
                 os.fsync(handle.fileno())
-            self._keep(self.receipts/f"{record['number']:06}.txt", record["digest"])
+            self._keep(inside, f"{record['number']:06}.txt", record["digest"].encode())
         return record
 
-    def _catch_up(self, records):
+    def _catch_up(self, inside, records):
         """A crash between a record and its receipt. The receipt is written now, and says that it is late."""
-        if len(records) > len(list(self.receipts.iterdir())):
-            self._keep(self.receipts/f"{records[-1]['number']:06}.txt", "late "+records[-1]["digest"])
+        if len(records) > len(os.listdir(inside[1])):
+            self._keep(inside, f"{records[-1]['number']:06}.txt", b"late "+records[-1]["digest"].encode())
 
     def recover(self):
-        """Set a torn last line aside in its own file. A whole record is never touched."""
-        with self._alone():
-            raw = self.file.read_bytes()
+        """Set a torn last line, or a torn last receipt, aside in its own file. A whole record is never touched."""
+        with self._alone() as inside:
+            home, slips = inside
+            raw = self._bytes(home, "account.jsonl")
             whole = raw.rfind(b"\n")+1
             if whole == len(raw):
-                raise ValueError("Nothing to recover")
-            if len(raw[:whole].splitlines()) < len(list(self.receipts.iterdir())):
+                return self._recover_receipt(inside, raw)
+            if len(raw[:whole].splitlines()) < len(os.listdir(slips)):
                 raise ValueError("The torn record already has a receipt. Restore a copy instead")
-            aside = self.folder/f"torn-{sha256(raw[whole:]).hexdigest()[:12]}.bin"
-            if not aside.exists():
-                with open(aside, "xb") as handle:
-                    handle.write(raw[whole:])
-                    handle.flush()
-                    os.fsync(handle.fileno())
-            if aside.read_bytes() != raw[whole:]:
-                raise ValueError("The torn record was not fully preserved. Restore a copy instead")
-            with open(self.file, "r+b") as handle:
+            aside = self._aside(inside, raw[whole:])
+            with open("account.jsonl", "r+b", opener=lambda name, flags: os.open(name, flags, dir_fd=home)) as handle:
                 handle.truncate(whole)
                 handle.flush()
                 os.fsync(handle.fileno())
         return aside
+
+    def _recover_receipt(self, inside, raw):
+        """Only the last receipt, only when its record is whole. The next save writes it again and calls it late."""
+        lines, names = raw.splitlines(), sorted(os.listdir(inside[1]))
+        if not lines or not names or len(names) != len(lines) or names[-1] != f"{len(lines):06}.txt" or not self._cut(text := self._bytes(inside[1], names[-1]), json.loads(lines[-1])["digest"]):
+            raise ValueError("Nothing to recover")
+        aside = self._aside(inside, text)
+        os.unlink(names[-1], dir_fd=inside[1])
+        os.fsync(inside[1])
+        return aside
+
+    def _aside(self, inside, data):
+        name = f"torn-{sha256(data).hexdigest()[:12]}.bin"
+        if name not in os.listdir(inside[0]):
+            self._keep(inside, name, data)
+        if self._bytes(inside[0], name) != data:
+            raise ValueError("The torn record was not fully preserved. Restore a copy instead")
+        return self.folder/name
 
 
 def pack_fact(f):
@@ -173,7 +233,7 @@ class PaperAccount:
             settings = records[0]["event"]["settings"]
         else:
             settings = dict(capital=capital, profile=profile, costs=costs, mode=mode, names=list(names), minimum=str(minimum), commission=commission, code=code())
-        self.settings, self.count, self._seen = settings, len(records), set()
+        self.settings, self.count, self._seen, self.lost = settings, len(records), set(), False
         if settings["code"] != code():
             raise ValueError("This account was kept with other rules. Open it with that version")
         policy = risk.revised(settings["profile"], carry_close=True, minimum=F(settings["minimum"]), commission=settings["commission"])
@@ -219,14 +279,32 @@ class PaperAccount:
         self._seen |= {(o["key"], str(o["day"]), str(o["exit"])) for w in e["worlds"] for o in w.outcomes}
         return out
 
+    def _records(self):
+        """The records on the disk, if they are the ones that this object calculated."""
+        if self.lost:
+            raise ValueError("This account lost its history. Open the folder again and look at it first")
+        records = self.store.read()
+        self.store.current(records, self.count, self.tip)
+        return records
+
     def _do(self, make, *args):
         """Calculate, then save. A save that fails must not leave this object ahead of the file."""
-        self.store.current(self.store.read(), self.count, self.tip)
+        self._records()
         try:
             return self._save(make(*args))
         except BaseException:
-            self.__init__(self.store.folder)
+            self._again_from_file()
             raise
+
+    def _again_from_file(self):
+        """After a failed save, back to what is on the disk. Only if that still begins with the history that was opened, and never as a new account."""
+        count, tip, self.lost = self.count, self.tip, True
+        try:
+            records = self.store.read()
+            if len(records) >= count and records[count-1]["digest"] == tip:
+                self.__init__(self.store.folder)
+        except (ValueError, OSError):
+            self.lost = True                                 # What went wrong first is the message that counts. The next use says that the history is lost.
 
     def learn(self, facts):
         return self._do(self._facts, list(facts))
@@ -239,8 +317,7 @@ class PaperAccount:
 
     def report(self):
         """Where every opportunity ended, and the money explained to the last cent. One column for each possible history."""
-        records = self.store.read()
-        self.store.current(records, self.count, self.tip)
+        records = self._records()
         events = [r["event"] for r in records if r["event"]["kind"] == "evening"]
         rows = [r for e in events for r in e["rows"]]
         openings = {o["key"]: o for e in events for o in e["openings"]}

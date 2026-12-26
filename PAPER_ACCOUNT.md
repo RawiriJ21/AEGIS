@@ -60,3 +60,18 @@ The practice book now checks both the number of records and the last digest agai
 A complete record without its final receipt appears in `pending_receipt` immediately. The next successful append marks that receipt late. Reports keep the late receipt numbers. Recovery refuses to discard even the first partial record if it already has a receipt, or if the saved copy of the damaged bytes differs.
 
 The program digest covers this file's Python implementation. Keep an existing practice folder with its original code. Use a fresh temporary folder for this revision. Receipts on the same machine still cannot establish authenticity against replacement of the entire account before it is opened.
+
+## T79 · Review of T74 · 27 December 2026 NZ · Claude
+
+All six failures were reproduced on #114, and the corrections hold. Four more were found with the two attacks that Thena asked for, and are fixed here:
+
+| Attack | Before | Now |
+| --- | --- | --- |
+| Another account is copied in between reading and saving. The save is refused, and the program tries again | **The second try wrote into the other account** | The open object stays closed. Open the folder again and look first |
+| The whole history is deleted at that moment | **A new account with the ordinary 10,000 appeared in its place** | Nothing is made |
+| The folder is exchanged while the lock is held | **The record went into the other account and broke its chain** | All steps use the folder that was opened. The other account stays as it was |
+| The power fails while a receipt is written | Half a receipt closed the account for good, and `recover()` found nothing | A receipt appears whole or not at all. An old half one can be set aside. Its record then counts as late |
+
+A cut receipt is accepted only for the last record, and only if it is the beginning of the right one. A wrong or longer text is still refused.
+
+**Not covered:** a program that ignores the lock and changes the open file itself. The next reading finds that. The receipts use hard links, so the folder must be on a normal Mac disk, not on an exFAT drive.
