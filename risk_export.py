@@ -171,7 +171,12 @@ def _complete(past, session):
                      type(b[1]) is not int or b[1]<=0
                      for b,day in zip(rows,sessions.DAYS[i-LOOK:i+1],strict=True)):
         return False
-    return all(4*abs(b[1]-a[1]) < a[1] for a,b in zip(rows,rows[1:]))
+    if any(4*abs(b[1]-a[1]) >= a[1] for a,b in zip(rows,rows[1:])):
+        return False
+    # The daily ranges are not in the document, so this is only a floor: no series can be calmer than its own closes.
+    moves = [b[1]/a[1]-1 for a,b in zip(rows,rows[1:])]
+    way = sum(abs(b[1]-a[1]) for a,b in zip(rows[-RANGES-1:],rows[-RANGES:]))
+    return past["vol_bp"] >= ceil(10000*max(stdev(moves[-RETURNS:]), float(Fraction(way, RANGES*rows[-1][1]))))
 
 
 def _whole(o, day):

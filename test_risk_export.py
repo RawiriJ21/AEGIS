@@ -261,6 +261,23 @@ class Missing(Case):
         self.assertEqual(ex.known_results(doc, doc["results"][0]["saved"])[fixed["candidate"]]["result"], "unknown")
         self.assertEqual(ex.known_results(doc, self.now.isoformat())[fixed["candidate"]]["result"], "traded")
 
+    def test_a_volatility_below_its_own_closes_is_refused(self):
+        """A new digest could hide it, and a volatility of 1 bp would allow the largest size."""
+        days = sessions.DAYS[400:461]
+        day = str(days[-1])
+        for low, high, close in ((99, 101, [100]*61), (80, 125, [115 if n % 2 else 100 for n in range(61)]), (90, 200, [100+n for n in range(61)])):
+            past, why = ex._history({"record": {"bars": {"X": [[str(d), c, max(high, c), min(low, c), c, 1200] for d, c in zip(days, close)]}}}, "X", day)
+            if why:                                          # The wide days themselves are refused before.
+                past, why = ex._history({"record": {"bars": {"X": [[str(d), c, c, c, c, 1200] for d, c in zip(days, close)]}}}, "X", day)
+            self.assertIsNone(why)
+            self.assertTrue(ex._complete(past, day))
+            moves = [b/a-1 for a, b in zip(close, close[1:])]
+            floor = max(sqrt(sum((x-sum(moves[-20:])/20)**2 for x in moves[-20:])/19), sum(abs(b-a) for a, b in zip(close[-15:], close[-14:]))/14/close[-1])
+            if floor > 1e-9:
+                self.assertTrue(ex._complete(dict(past, vol_bp=ceil(10000*floor)), day))
+                self.assertFalse(ex._complete(dict(past, vol_bp=ceil(10000*floor)-1), day))
+                self.assertFalse(ex._complete(dict(past, vol_bp=1), day))
+
     def test_prices_with_a_hole_or_a_jump_give_no_history(self):
         doc, prices, _ = swings()
         day = doc["days"][30]["session"]
