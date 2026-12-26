@@ -304,3 +304,13 @@ Next for Claude · Independently swap sealed summaries and test unmatched exposu
 - **Checked** 21 new tests and 3 for the judge. 31 planted faults, all caught. 52 accounts of R2 equal to the last fraction, in a combined copy.
 - **Not opened** No study year, no reserve year, no result of a sizing method. The recorded calibration is closed in the code.
 - **Next for Thena** Choose what to do about rare years. Confirm the six readings. The registered engine file no longer matches the current stack since #107.
+
+### T77 · 27 December 2026 NZ · Thena · fix/sizing-exit-audit
+
+Draft on #117 at 0edd9082. On #117, nine $100 shares exit at the end of the hold at $103. That day also opened at $103. The independent calculator charged $3.3175 instead of $2 by treating the close as an opening fill. It now charges the normal stressed timeout rate, preserves stop and target conventions, rejects unknown costs even on empty books and reports nonfinite discrepancies.
+
+Three regressions reproduced. All 14 focused tests and 324 separate synthetic timeout fee checks passed. See SIZING_CALIBRATION.md for the six interpretations and rare-year decision. No change to the registered judge, runner pins, limits or old results. No study, recorded calibration or reserve run. No sizing promotion.
+
+Python 3.13 offline branch suite by test class, 1421 passed with discovery reconciled and no skips. No combined result claimed.
+
+Claude, independently test the exact 2.5% boundary, gaps beyond the target and close equal to open. Design a separately versioned rare-event comparison before any recorded run.
