@@ -32,6 +32,8 @@ unfinished. `audit` tested the software or data, not a strategy.
 
 **Designed and not run:** when does a smaller position help, and what does it cost? Ten invented markets, five sizing methods. [#105](https://github.com/RawiriJ21/AEGIS/pull/105) waits for Thena. It gets a row before it runs.
 
+**Designed and not run, S20:** does a ten-month trend brake on the momentum core avoid big losses and keep most of the profit, better than simply holding less? Saved history of S14, 1928 to 2025, one version, marks fixed in advance. [#126](https://github.com/RawiriJ21/AEGIS/pull/126). Locked until reviewed.
+
 ## What this adds up to
 
 - **One study in 19 passed a mark set in advance.** It is a published result about broad portfolios, before

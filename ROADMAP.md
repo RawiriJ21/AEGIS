@@ -34,6 +34,22 @@ preserving it is the better opportunity. That takes three separate capabilities.
 - Market conditions last for months, so years of days hold only a few separate tests. S17 shows how easily that fools us.
   Until a method passes, AEGIS describes conditions and records its choice. It does not claim to recognise a good time.
 
+## What finished means
+
+Set by Rawiri on 27 December 2026: credible, able to earn real profits and to avoid big losses. Not perfect, and not so careful that only minimal profit is left. No fixed deadline.
+
+| Part of version 1.0 | Done when | State |
+| --- | --- | --- |
+| **A core that earns** | Monthly momentum runs forward on paper, after costs, beside all 500 | Code written, waits for review and merges |
+| **A brake against big falls** | It beats simply holding less and keeps at least 75% of the profit | Designed in [#126](https://github.com/RawiriJ21/AEGIS/pull/126) (S20), not run |
+| **A swing part that earns its place** | About 950 refused setups are followed, and its trades beat their peers after costs | No edge shown. It stays small until then |
+| **One account** | Core, swing and cash share one set of limits and one ledger | Swing alone is built. The core is next, simulation only |
+| **Honest books** | Every trade, dividend and correction adds up twice | Built, waits for review |
+| **A daily screen** | Active, completed and possible trades in NZ time, with reasons, and a journal by date | Prototype with invented data |
+| **Real prices** | One approved source that is checked against a second | Not connected |
+
+Orders are placed by Rawiri by hand. No part is called ready because it earned money for a few months.
+
 ## Where to resume
 
 | Order | Work | Next action | Evidence for checking it off |
@@ -42,7 +58,7 @@ preserving it is the better opportunity. That takes three separate capabilities.
 | Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged, and so is the test for HTTP 101 ([#74](https://github.com/RawiriJ21/AEGIS/pull/74)) | 1,333 tests pass, none skipped |
 | Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | Designs for later | Thena reviews the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |
-| **Now** | Research · shadow journal, swing adapter, confidence, joined audit, trade table | Thena reviews T51 to T83 in the [handoff](HANDOFF.md#for-thenas-next-review). Invented data only | Her own checks agree, then Rawiri decides about merging |
+| **Now** | Research · shadow journal, swing adapter, confidence, joined audit, trade table | Thena reviews T51 to T84 in the [handoff](HANDOFF.md#for-thenas-next-review). Invented data only | Her own checks agree, then Rawiri decides about merging |
 | **Now** | R1e · One account that recovers and is saved | Built with invented data in [#113](https://github.com/RawiriJ21/AEGIS/pull/113) and [#114](https://github.com/RawiriJ21/AEGIS/pull/114), reviewed by Thena. Safer saving in [#121](https://github.com/RawiriJ21/AEGIS/pull/121) (T79), splits, dividends, mergers and delistings in [#123](https://github.com/RawiriJ21/AEGIS/pull/123) (T82). Both wait for her. Missing: a source | Her own checks agree. Joining other strategies is a later step |
 | **Now** | R1 · Sizing study | **On hold.** Its decision rule fails for rare large years ([#117](https://github.com/RawiriJ21/AEGIS/pull/117), T77). A design that treats them apart is in [#122](https://github.com/RawiriJ21/AEGIS/pull/122) (T80). Thena reviews it | The recorded calibration passes, then the study is registered and runs once |
 | **Now** | R1a to R1d · Risk engine and single account | Her corrections in [#106](https://github.com/RawiriJ21/AEGIS/pull/106) and account in [#107](https://github.com/RawiriJ21/AEGIS/pull/107) are checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108). Thena reviewed that and corrected three points in [#109](https://github.com/RawiriJ21/AEGIS/pull/109), [#110](https://github.com/RawiriJ21/AEGIS/pull/110) and [#111](https://github.com/RawiriJ21/AEGIS/pull/111). I checked them, and one gap is closed in [#112](https://github.com/RawiriJ21/AEGIS/pull/112) | Both calculations agree, done |

@@ -246,7 +246,7 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U97 | Under 1% of the money is in shares, mostly because of the entry zone | Known, not a defect ([#115](https://github.com/RawiriJ21/AEGIS/pull/115)). Whether this costs or saves money is not shown ([#124](https://github.com/RawiriJ21/AEGIS/pull/124), T81). A waiting order is idea I-20261226-10 |
 | U98 | An opening beyond the target pays 2 times the risk in the sizing study, and one exactly at the target 5 times | Thena decides, for version 3 only ([#119](https://github.com/RawiriJ21/AEGIS/pull/119), T80) |
 | U99 | How often one company falls or jumps by 5% or more in a rare year is a guess in the design | A dated source before registration (T80) |
-| U100 | No approval covers prices of 2027, and the first recording needs the opening of 4 January 2027 | Rawiri decides after the code review |
+| U100 | No approval covered prices of 2027, and the first recording needs the opening of 4 January 2027 | **Answered** on 27 December: approved for the paper portfolio only, after Thena's code review |
 | U101 | An unknown payment for a delisted share stops all purchases | Kept. Counting it as nothing would be another rule. Thena decides (T82) |
 
 **Evidence and review**

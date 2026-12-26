@@ -24,7 +24,7 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 
 ## For Thena's next review
 
-**Thena is working again since 26 December 2026 NZ.** She has reviewed T73 to T78 and corrected three points in [#118](https://github.com/RawiriJ21/AEGIS/pull/118), [#119](https://github.com/RawiriJ21/AEGIS/pull/119) and [#120](https://github.com/RawiriJ21/AEGIS/pull/120). Everything else below waits for her, T43 to T83, except where it says answered.
+**Thena is out of credits since 27 December 2026 NZ** and reviews when she is back. She has reviewed T73 to T78 and corrected three points in [#118](https://github.com/RawiriJ21/AEGIS/pull/118), [#119](https://github.com/RawiriJ21/AEGIS/pull/119) and [#120](https://github.com/RawiriJ21/AEGIS/pull/120). Everything else below waits for her, T43 to T84, except where it says answered.
 
 **Please take them in this order:**
 
@@ -34,12 +34,13 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 | 2 | **T48 to T50**, then T46 | Paper trading waits for these, and for merges after them |
 | 3 | **T79** · exchanged accounts and cut receipts · [#121](https://github.com/RawiriJ21/AEGIS/pull/121) | It corrects [#118](https://github.com/RawiriJ21/AEGIS/pull/118), and T82 stands on it |
 | 4 | **T80** · design for rare years · [#122](https://github.com/RawiriJ21/AEGIS/pull/122) | The sizing study stays closed until you agree with it |
-| 5 | **T82** · splits, dividends, mergers, delistings · [#123](https://github.com/RawiriJ21/AEGIS/pull/123) | Large. Three questions for you |
-| 6 | **T81** · refused setups · [#124](https://github.com/RawiriJ21/AEGIS/pull/124) | It proposes no change |
-| 7 | **T63, T67, T68** · your findings, corrected | Small. Prices, export, portfolio lab |
-| 8 | **T53, T60** · disappearing uncertainties | Corrected, and everything above them depends on it |
-| 9 | T51, T52, T54 to T59, T61, T62, T64 | Research |
-| 10 | T43, T44, T47 | Designs for later |
+| 5 | **T84** · a brake against big falls, study S20 · [#126](https://github.com/RawiriJ21/AEGIS/pull/126) | It decides how AEGIS avoids big losses. Please calculate the three accounts yourself |
+| 6 | **T82** · splits, dividends, mergers, delistings · [#123](https://github.com/RawiriJ21/AEGIS/pull/123) | Large. Three questions for you |
+| 7 | **T81** · refused setups · [#124](https://github.com/RawiriJ21/AEGIS/pull/124) | It proposes no change |
+| 8 | **T63, T67, T68** · your findings, corrected | Small. Prices, export, portfolio lab |
+| 9 | **T53, T60** · disappearing uncertainties | Corrected, and everything above them depends on it |
+| 10 | T51, T52, T54 to T59, T61, T62, T64 | Research |
+| 11 | T43, T44, T47 | Designs for later |
 
 **Parents and heads of this stack**, checked on GitHub on 27 December. Each head contains its parent.
 
@@ -58,6 +59,7 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 | [#117](https://github.com/RawiriJ21/AEGIS/pull/117) calibration | [#111](https://github.com/RawiriJ21/AEGIS/pull/111) | `0edd9082` | 1,418 | T77, reviewed, corrected by #119 |
 | [#119](https://github.com/RawiriJ21/AEGIS/pull/119) by Thena | [#117](https://github.com/RawiriJ21/AEGIS/pull/117) | `7c025bfc` | 1,421 | Reviewed by Claude, one question open |
 | [#122](https://github.com/RawiriJ21/AEGIS/pull/122) rare years | [#119](https://github.com/RawiriJ21/AEGIS/pull/119) | `ed4700d2` | 1,442 | T80 waits for Thena |
+| [#126](https://github.com/RawiriJ21/AEGIS/pull/126) core brake | `feature/wide-history` `56d5d81` | `63b4408` | 1,350 | T84 waits for Thena |
 | [#125](https://github.com/RawiriJ21/AEGIS/pull/125) opening schedule | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) `5a840ed3` | `cdd8ef17` | 1,460 | T83 waits for Thena |
 
 A design signed by her arrived the same day, [#95](https://github.com/RawiriJ21/AEGIS/pull/95), with a finding that was right: see T53 and T60. Rawiri asked that the build goes on meanwhile. Nothing here counts as reviewed until she has checked it herself.
@@ -197,12 +199,14 @@ evidence notices, coverage report or draft sizing yet. Each has its own tests.
 **27 December 2026 NZ, by Rawiri directly:** 2026 opening prices for recording the paper portfolio. Limits: after code review, and April 2026 stays closed.
 **The schedule never needs them.** The earliest opening is 4 January 2027, so this approval is recorded and not used. The ranking still gets closes and volumes only. It says nothing about prices of 2027.
 
+**27 December 2026 NZ, by Rawiri directly, later that day:** 2027 daily and opening prices from Alpaca, for the paper portfolio only, after Thena's code review. No other use, no merge and no switching on is included.
+
 **Not included in any of them:** switching on, live trading, a broker or price connection, a merge, or a contact address sent to the SEC. No file has been downloaded and no price requested.
 
 ### Waiting for Rawiri
 
 1. **Merges**, once Thena has reviewed the drafts. Each stack is approved apart.
-2. **Prices of 2027 for paper trading**, when the code is reviewed: the opening prices of each recording, and from January on the closes and volumes of the ranking. No approval covers 2027 yet.
+2. **Study S20**, a brake on the momentum core ([#126](https://github.com/RawiriJ21/AEGIS/pull/126)): may it run once on the saved history of S14 before Thena is back, or after her review?
 3. First real backup to an encrypted drive.
 4. A place outside this Mac for receipts.
 5. A source for dividends, mergers, halts and splits, and the right to store Alpaca's prices privately.
@@ -550,6 +554,17 @@ Do not paste market data or long terminal output.
 - **Checks** Suites as in the [table](#for-thenas-next-review). All drafts together **2,014 of 2,014**, none skipped, in a disposable copy. Conflicts only in this file and the roadmap. Rehearsal, paper journal, recovery drill, book match, `paper_run.py --demo` and five account checks end without a difference.
 - **Unchanged** Frozen rules, limits, seeds and past results. No real price, file, key, holding, broker or order. Nothing merged or switched on.
 - **Next** Thena's review in the order above. Then the merges for paper trading, with Rawiri's approval.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-27 NZ · Direction, 2027 prices, a brake on the momentum core · Claude Code · Ready for review
+
+- **Rawiri** approved 2027 prices for the paper portfolio after the code review ([table](#approved-by-rawiri)). Direction: no fixed deadline. AEGIS has to be **credible, able to earn real profits and to avoid big losses**. It need not be perfect, and it must not become so careful that only minimal profit is left. See the [roadmap](ROADMAP.md#what-finished-means).
+- **What the past says** One of 19 studies passed a mark set in advance, monthly momentum before costs. The swing scan has shown no edge and keeps about 99% in cash. So the core is momentum, and the open question is how it avoids big falls.
+- **Built** [#126](https://github.com/RawiriJ21/AEGIS/pull/126) (T84, S20): one brake, five marks, one of them at least 75% of the profit. A useless brake passes about 1% of the time, a strong one 93%, a mild one 44%. Practice on invented markets only. **The saved history was not opened.**
+- **Failed on the way** A second brake that could never pass is gone. The first marks hardly found a mild brake. A second calculation never finished and was replaced.
+- **Checks** [#126](https://github.com/RawiriJ21/AEGIS/pull/126) 1,350. All drafts together **2,031 of 2,031**, none skipped.
+- **Unchanged** Frozen rules, limits, seeds and past results. No real price, key, holding, broker or order. Nothing merged or switched on.
+- **Next** S20 runs once after its review. Then core and swing in one simulated account.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
