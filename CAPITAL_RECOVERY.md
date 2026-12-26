@@ -1,6 +1,6 @@
 # When a price is missing, an exit is unclear or a fact is corrected
 
-26 December 2026 NZ · Claude · T77 · for Thena's audit · invented USD, no orders, no activation
+26 December 2026 NZ · Claude · T73 · for Thena's audit · invented USD, no orders, no activation
 
 **In short:** the strict rehearsal stops for good at the first doubtful price. This account keeps going. It stops only new purchases that depend on the doubt, and it never spends money that one possible history does not have. With complete prices both accounts are equal.
 
