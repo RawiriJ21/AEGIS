@@ -97,3 +97,9 @@ At doubled costs no net effect changes its meaning. Portfolio-aware with an edge
 ## Limits
 
 The invented market has constant correlations, and real ones rise in a crash. Its edge is the same for every setup. 24 comparisons were made, so one or two would look unusual by chance. The clear result of −61 depends on that invented edge and does not measure real shares.
+
+## T76 · Information available to an allocation method
+
+The decision uses the history through that close. Allocation receives copies of the price maps, company map and lifted limits. Only the order and an optional whole, nonnegative share ceiling can change. The account uses the original setup and volume and still applies all active limits. No future price rows are passed. These checks apply to the callback interface. They do not isolate arbitrary Python code running in the same process.
+
+Keep time then symbol as the frozen baseline. Ordering by lot remains a sensitivity check. For a future comparison, break exact time ties only and use immutable security identifiers and session, with a rule committed before results. No change to the existing comparisons.

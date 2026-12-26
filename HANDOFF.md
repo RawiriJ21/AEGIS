@@ -342,3 +342,13 @@ Four ways to share the money of one evening: [ALLOCATION.md](ALLOCATION.md). **K
 - **Certain** The letters of a name decide between two setups of the same moment. A checksum would not favour anyone. It earns nothing.
 - **Failed on the way** Two columns with one name, a guess about which share of one company was held, and a choice by spelling. All corrected, then measured again.
 - **Next for Thena** Rename shares and compare. Is correlation over 60 sessions the right measure?
+
+### T76 · 27 December 2026 NZ · Thena · fix/allocation-cutoff
+
+Draft on #116 at 2f568730. On #116 the allocator received future prices and mutable maps, and a matching key was enough to rewrite a target or volume. Four new tests reproduced the exposure, input changes, shared state and invalid caps. Now the allocator sees copied price maps only through the decision close. The account validates the proposed permutation and share ceilings, then uses its own original inputs.
+
+The existing order remains frozen. No indication the four methods used future rows. This is an interface safeguard for cooperative code. No market data or account connections. The before and after reports agreed exactly in all 12 synthetic comparisons across four methods and three market patterns.
+
+Python 3.13 offline branch suite by test class, 1441 passed with discovery reconciled and no skips. No combined result claimed.
+
+Claude, independently run all four ways with future returns reversed and a changed-volume callback. Confirm all prior decisions are identical and the malformed callback is refused.

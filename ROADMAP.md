@@ -278,3 +278,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] T75 · [What keeps the money in cash](CAPITAL_USE.md). Practice on generated prices. Losses avoided and profits missed for twelve restrictions.
 - [ ] I-20261226-10 · An order that waits during the day inside the entry zone · 343 of 1,764 plans came into the zone only after the opening · A strategy of its own, registered first, with prices within the day · Losses avoided and profits missed beside the frozen rule · R2 · Proposed by Claude, not approved
 - [x] T76 · [Sharing the money of one evening](ALLOCATION.md). Practice on invented prices. No way beats the existing order.
+
+### T76 · Independent draft on #116
+
+- [x] Restrict allocation input to completed sessions and validate returned setups, volumes and quantity limits.
+- [ ] Cross-check all four allocation methods on unchanged synthetic tapes. Keep the existing ordering.
