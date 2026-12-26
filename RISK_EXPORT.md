@@ -20,11 +20,15 @@ python3.13 -B risk_export.py --demo
 - **Volatility and volume** come from the 61 closes that this very decision had, by the formulas in RISK_REHEARSAL.md. A hole or a move of 25% gives none.
 - **What is missing is named**, and blocks that setup. Nothing is guessed.
 
+**A name that says nothing is no name.** "Unknown", "n/a" and the like are refused as a company and count as missing as a sector. Capitals, spaces and wide letters make no new company. One company in two sectors blocks both of its setups.
+**The checksum is not trusted.** Anyone can write a new one, so side, times, company, sector, history and score of each setup are checked again when it is used. Thena found that this was missing.
+
+`evening(doc, session)` gives only what that evening knew. It is the same whether the journal ended that night or went on for months. Later corrections and gaps are kept apart.
 `offers(doc, session)` gives a long account the accepted long setups of one evening. It never passes on a result, a short, the market reaction or anything from the comparison with peers. `known_results(doc, moment)` gives only what was saved by then. A document with anything unsupported is refused as a whole.
 
 ## Open
 
 1. No register of issuers exists, and none is chosen. Rawiri approves a source.
 2. The first filters of the scan have no plan, so what they give up stays unknown.
-3. The swing strategy has no order for equal moments. Thena's engine sorts by time, security and key, so the alphabet decides who gets scarce room. That deserves a test of its own.
-4. A checksum shows a change by accident. Someone who replaces both the journal and its receipts can still deceive it.
+3. The swing strategy has no order for equal moments. Thena's engine sorts by time, security and key, so the alphabet decides who gets scarce room. That order stays the baseline. `evening` names every tie, and each setup carries a `lot`, an order fixed in advance that does not depend on spelling. Comparing the two is a test of its own, not run.
+4. A checksum shows a change by accident. The checks on use find a changed rule, day, share or side, and **not** a changed score, stop, target or zone, because the ID of a setup does not hold them. Compare the export with its journal before it is ever used. Someone who replaces both the journal and its receipts can still deceive it.

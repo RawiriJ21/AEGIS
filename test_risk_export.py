@@ -76,6 +76,82 @@ class Whole(unittest.TestCase):
         self.assertEqual([r for _, r in got.values() if r], [])
         self.assertFalse(any(set(x) & {"outcome", "result", "reaction", "peers", "probability", "confidence", "shares"} for ready, _ in got.values() for x in ready))
 
+    def test_a_name_that_says_nothing_is_refused_twice(self):
+        """Found by Thena on 26 December 2026: "Unknown" as the company of every share still gave 26 setups."""
+        doc, _, _ = swings()
+        for word in ("Unknown", "UNKNOWN", "n/a", "N.A.", "other", "Ｕnknown", "?", "-", "TBD", "not available"):
+            with self.subTest(word), self.assertRaisesRegex(ValueError, "not a company"):
+                ex._registry({"A": [who(word)]})
+        self.assertEqual(ex.plain("  Ａcme   CORP "), "acme corp")
+        for part, key, words in (("identity", "issuer", "No company"), ("sector", "label", "No sector")):
+            bad = deepcopy(doc)
+            for d in bad["days"]:
+                for o in d["long"]:
+                    o[part][key] = "Unknown"
+            got = [ex.offers(self.signed(bad), d["session"]) for d in bad["days"]]
+            self.assertEqual(sum(len(r) for r, _ in got), 0)
+            self.assertTrue(all(words in " ".join(x["missing"]) for _, r in got for x in r))
+
+    def signed(self, doc):
+        """Anyone can write a new digest, so it proves nothing by itself."""
+        return dict(doc, digest=sj.digest_of({k: v for k, v in doc.items() if k != "digest"}))
+
+    def test_a_new_digest_does_not_make_a_wrong_document_right(self):
+        doc, _, _ = swings()
+        n = next(i for i, d in enumerate(doc["days"]) if any(o["verdict"] == "accepted" for o in d["long"]))
+        day, k = doc["days"][n]["session"], next(i for i, o in enumerate(doc["days"][n]["long"]) if o["verdict"] == "accepted")
+        whole = len(ex.offers(doc, day)[0])
+        later = (ex._when(doc["days"][n]["decided"], "x")+timedelta(seconds=1)).isoformat()
+        def side(o): o["side"] = "short"
+        def half(o): o["plan"]["score"] = o["plan"]["score"]+0.5
+        def other(o): o["security"] = "ZZZ"
+        def moved(o): o["plan"]["stop"] = "1.00"; o["plan"]["session"] = doc["days"][n+1]["session"]
+        def rule(o): o["plan"]["rule"] = "another.rule"
+        def issuer(o): o["identity"]["available"] = later
+        def sector(o): o["sector"]["available"] = later
+        def valid(o): o["identity"]["effective"] = doc["days"][n+1]["session"]
+        def history(o): o["history"]["closes"].pop()
+        def money(o): o["identity"]["currency"] = "NZD"
+        def gone(o): o["history"] = None
+        for change in (side, half, other, moved, rule, issuer, sector, valid, history, money, gone):
+            with self.subTest(change.__name__):
+                bad = deepcopy(doc)
+                change(bad["days"][n]["long"][k])
+                try:
+                    ready, refused = ex.offers(self.signed(bad), day)
+                except ValueError:
+                    continue
+                self.assertEqual((len(ready), len(refused)), (whole-1, 1))
+        self.assertEqual(ex.offers(self.signed(deepcopy(doc)), day), ex.offers(doc, day))
+
+    def test_an_evening_is_the_same_before_and_after_everything_that_followed(self):
+        """Export the journal as it stood that evening, and again at the end. Later results may not change what the evening shows."""
+        with TemporaryDirectory() as folder:
+            prices = swing.invented(3, "2025-02-03", 60)
+            names = {k: [who(f"{k} invented")] for k in prices}
+            real, early = sj.Journal.decide, {}
+            def note(book, *a, **k):
+                out = real(book, *a, **k)
+                if len(book.records()) % 7 == 0:
+                    doc = ex.export(book, names)
+                    early[doc["days"][-1]["session"]] = ex.evening(doc, doc["days"][-1]["session"])
+                return out
+            with patch.object(sj.Journal, "decide", note):
+                book = swing.rehearse(Path(folder), 3, bars=prices, labels={k: "Invented" for k in prices})
+            final = ex.export(book, names)
+        self.assertGreater(len(early), 5)
+        self.assertEqual({s: ex.evening(final, s) for s in early}, early)
+        self.assertTrue(any(e["results"] for e in early.values()))
+
+    def test_equal_moments_are_reported_with_an_order_that_ignores_spelling(self):
+        doc, _, _ = swings()
+        shown = [ex.evening(doc, d["session"]) for d in doc["days"]]
+        tied = [e for e in shown if e["ties"]]
+        self.assertTrue(tied)
+        self.assertTrue(all(sorted(x["key"] for x in e["ready"]) == sorted(e["ties"][0]) for e in tied))
+        orders = [[x["security"] for x in sorted(e["ready"], key=lambda x: x["lot"])] for e in shown if len(e["ready"]) > 1]
+        self.assertTrue(any(o != sorted(o) for o in orders))
+
     def test_a_result_counts_from_the_moment_it_was_saved(self):
         doc, _, _ = swings()
         first = next(r for r in doc["results"] if not r["hypothetical"])
@@ -128,6 +204,16 @@ class Missing(Case):
         doc = self.one(available=known, peers=dict(source="Sector list", labels={k: ["Chips", None] for k in UNIVERSE}))
         self.assertEqual(doc["days"][0]["long"][0]["sector"], dict(label="Chips", source="Sector list", covers="2025-02-28", available="2025-03-01T09:00:00+00:00"))
 
+    def test_one_company_in_two_sectors_blocks_both(self):
+        known = made(D[0])["available"]+[dict(source="Sector list", covers=D[0], available=at(D[0], 10).isoformat(), sha256="c"*64)]
+        labels = {k: [{"SIM-A": "Chips", "SIM-B": "Banks"}.get(k, "Unknown" if k == "SIM-C" else None), None] for k in UNIVERSE}
+        with self.assertRaisesRegex(ValueError, "name of a sector"):                  # The journal itself refuses such a sector.
+            self.one(available=known, peers=dict(source="Sector list", labels=labels))
+        self.setUp()
+        labels["SIM-C"] = ["Unassigned", None]                                         # This word it does not know.
+        doc = self.one(dict(NAMES, **{"SIM-B": NAMES["SIM-A"]}), [plan(D[0], k) for k in ("SIM-A", "SIM-B", "SIM-C")], available=known, peers=dict(source="Sector list", labels=labels))
+        self.assertEqual([("One company in two sectors" in o["missing"], o["sector"] is None) for o in doc["days"][0]["long"]], [(True, False), (True, False), (False, True)])
+
     def test_a_journal_that_does_not_repeat_is_not_exported(self):
         self.begin()
         with patch.object(sj.Journal, "verify", side_effect=ValueError("does not follow from its inputs")), self.assertRaisesRegex(ValueError, "does not follow"):
@@ -135,7 +221,7 @@ class Missing(Case):
 
     def test_odd_identities_are_refused(self):
         self.begin()
-        for names in ({"A": [who()], "B": [who("INVENTED A")]}, {"A": [who(" x")]}, {"A": [who(available="2024-01-03T00:00:00")]}, {"A": [who(), who("Other")]}, {"A": [dict(issuer="x")]}, {"A": [who(currency=None)]}):
+        for names in ({"A": [who()], "B": [who("INVENTED A")]}, {"A": [who("Acme  Corp")]}, {"A": [who("Acme")], "B": [who("Ａcme")]}, {"A": [who(" x")]}, {"A": [who(available="2024-01-03T00:00:00")]}, {"A": [who(), who("Other")]}, {"A": [dict(issuer="x")]}, {"A": [who(currency=None)]}):
             with self.assertRaises(ValueError):
                 ex.export(self.j, names)
         self.assertEqual(ex.export(self.j, {"A": [who()], "B": [who()]})["days"], [])     # Two share classes of one issuer.

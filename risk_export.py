@@ -11,6 +11,7 @@ from pathlib import Path
 from statistics import median, stdev
 import sys
 from tempfile import TemporaryDirectory
+from unicodedata import normalize
 
 import sessions
 from shadow_journal import digest_of, encode
@@ -18,6 +19,7 @@ from trade_ledger import candidate_id
 import shadow_setup as setup
 
 SCHEMA = "aegis.risk-export.v1"
+NOBODY = {"", "unknown", "none", "null", "na", "nan", "other", "others", "missing", "tbd", "tba", "unclassified", "unassigned", "unspecified", "unavailable", "notavailable", "notapplicable"}
 IDENTITY = {"issuer", "currency", "source", "effective", "available"}
 LOOK, RETURNS, RANGES = 60, 20, 14                           # Sessions for volume, for volatility and for the true range, as in RISK_REHEARSAL.md.
 
@@ -29,6 +31,12 @@ def _when(text, name):
     return at
 
 
+def plain(text):
+    """One spelling for a name, whatever its capitals, spaces or width. None when it only says that nobody knows."""
+    name = " ".join(normalize("NFKC", text).casefold().split()) if isinstance(text, str) else ""
+    return None if "".join(c for c in name if c.isalnum()) in NOBODY else name
+
+
 def _registry(identities):
     """{security: versions, oldest first}. One issuer has one spelling, and one day has one answer."""
     spelled, out = {}, {}
@@ -36,8 +44,10 @@ def _registry(identities):
         for v in versions:
             if not isinstance(v, dict) or set(v) != IDENTITY or any(not isinstance(v[k], str) or v[k] != " ".join(v[k].split()) or not v[k] for k in IDENTITY):
                 raise ValueError(f"{name}: an identity needs {', '.join(sorted(IDENTITY))}")
-            if spelled.setdefault(v["issuer"].casefold(), v["issuer"]) != v["issuer"]:
-                raise ValueError(f"One issuer is spelled in two ways: {v['issuer']} and {spelled[v['issuer'].casefold()]}")
+            if (one := plain(v["issuer"])) is None:
+                raise ValueError(f"{name}: {v['issuer']} is not a company. Leave out what nobody knows")
+            if spelled.setdefault(one, v["issuer"]) != v["issuer"]:
+                raise ValueError(f"One issuer is spelled in two ways: {v['issuer']} and {spelled[one]}")
             date.fromisoformat(v["effective"]), _when(v["available"], name)
         out[name] = sorted(versions, key=lambda v: (v["effective"], _when(v["available"], name)))
         if len({(v["effective"], _when(v["available"], name)) for v in versions}) != len(versions):
@@ -90,7 +100,7 @@ def export(book, identities):
             peers, sectors = e.get("peers"), {}
             if peers:
                 source = next(a for a in e["available"] if a["source"] == peers["source"])
-                sectors = {k: dict(label=v[0], source=source["source"], covers=source["covers"], available=source["available"]) for k, v in peers["labels"].items() if v[0] is not None}
+                sectors = {k: dict(label=v[0], source=source["source"], covers=source["covers"], available=source["available"]) for k, v in peers["labels"].items() if v[0] is not None and plain(v[0])}
             unsupported += [dict(kind="universe changed", session=e["session"], security=k, why=v) for k, v in sorted(e["changes"].items())]
             offers = []
             for p in (setup.Plan(**x) for x in e["plans"]):
@@ -101,6 +111,13 @@ def export(book, identities):
                                                    (past is None, why), (p.entry_low is None, "No entry zone"), (type(p.score) is not int or not 0 <= p.score <= 100, "The score is not a whole number from 0 to 100")) if gone]
                 offers.append(dict(candidate=candidate_id(p.decision()), security=p.security_id, verdict=dict(enter="accepted", abstain="rejected", capacity="no place")[p.action], side=p.side, reason=p.reason, identity=known,
                                    sector=sectors.get(p.security_id), history=past, missing=missing, plan=setup.row(p)))
+            groups = {}
+            for o in offers:
+                if o["identity"] and o["sector"]:
+                    groups.setdefault(plain(o["identity"]["issuer"]), set()).add(plain(o["sector"]["label"]))
+            for o in offers:
+                if o["identity"] and len(groups.get(plain(o["identity"]["issuer"]), ())) > 1:
+                    o["missing"].append("One company in two sectors")
             days.append(dict(mark, session=e["session"], status="decided", as_of=e["as_of"], decided=e["decided"], regime=e["regime"], available=e["available"], universe=len(e["universe"]), no_trade=not any(o["verdict"] == "accepted" for o in offers),
                              long=[o for o in offers if o["side"] == "long"], short=[o for o in offers if o["side"] == "short"], none=[dict(security=k, verdict=v[0], reason=v[1]) for k, v in sorted(e["passed"].items())]))
         elif e["kind"] == "results":
@@ -131,6 +148,34 @@ def check(doc):
     return doc
 
 
+def _whole(o, day):
+    """Why an accepted long setup cannot be used after all. The document is checked again here, because anyone can write a new digest."""
+    p, who, sector, past = o["plan"], o["identity"], o["sector"], o["history"]
+    decided = _when(p["decided"], "decided")
+    return [text for bad, text in (
+        (o["side"] != "long" or p["side"] != "long" or p["action"] != "enter", "Not an accepted long setup"),
+        (p["session"] != day["session"] or p["security_id"] != o["security"] or candidate_id(setup.Plan(**p).decision()) != o["candidate"], "Another plan than its name says"),
+        (decided < sessions.close(date.fromisoformat(day["session"])) or decided > _when(day["saved"], "saved"), "Not decided on that evening"),
+        (not who or plain(who["issuer"]) is None or who["currency"] != "USD", "No company in USD"),
+        (not sector or plain(sector["label"]) is None, "No sector"),
+        (any(x and (_when(x["available"], "available") > decided or x[k] > day["session"]) for x, k in ((who, "effective"), (sector, "covers"))), "Company or sector known too late"),
+        (not past or type(past["vol_bp"]) is not int or past["vol_bp"] <= 0 or Fraction(past["volume"]) <= 0 or len(past["closes"]) != LOOK+1 or past["closes"][-1][0] != day["session"], "No complete history"),
+        (type(p["score"]) is not int or not 0 <= p["score"] <= 100 or "entry_low" not in p, "No whole score or zone")) if bad]
+
+
+def evening(doc, session):
+    """Only what that evening knew: its decisions and the results saved by then. Later corrections and gaps are not in it, whatever the document holds."""
+    day = next((d for d in check(doc)["days"] if d["session"] == session and d["status"] == "decided"), None)
+    if day is None:
+        raise ValueError(f"The journal has no decision for {session}")
+    ready, refused = _split(day)
+    moments = {}
+    for o in ready:
+        moments.setdefault(o["decided"], []).append(o["key"])
+    return dict(session=session, decided=day["decided"], regime=day["regime"], ready=ready, refused=refused, shorts=day["short"], none=day["none"], no_trade=day["no_trade"],
+                ties=[k for k in moments.values() if len(k) > 1], results=known_results(doc, day["decided"]))
+
+
 def offers(doc, session):
     """What a long account may look at for one evening: accepted long setups with every fact, and why the others cannot be sized.
 
@@ -141,16 +186,21 @@ def offers(doc, session):
     day = next((d for d in doc["days"] if d["session"] == session), None)
     if day is None:
         raise ValueError(f"The journal has no {session}")
+    return _split(day)
+
+
+def _split(day):
     ready, refused = [], []
     for o in day["long"]:
         if o["verdict"] != "accepted":
             continue
-        if o["missing"]:
-            refused.append(dict(candidate=o["candidate"], missing=o["missing"]))
+        if missing := o["missing"] or _whole(o, day):
+            refused.append(dict(candidate=o["candidate"], missing=missing))
             continue
         p = o["plan"]
         ready.append(dict(key=o["candidate"], security=o["security"], issuer=o["identity"]["issuer"], sector=o["sector"]["label"], decided=p["decided"], low=p["entry_low"], high=p["entry_high"], stop=p["stop"], target=p["target"], hold=p["hold"],
-                          score=p["score"], regime=p["regime"], volume=o["history"]["volume"], vol_bp=o["history"]["vol_bp"], closes=o["history"]["closes"]))
+                          score=p["score"], regime=p["regime"], volume=o["history"]["volume"], vol_bp=o["history"]["vol_bp"], closes=o["history"]["closes"],
+                          lot=digest_of(["aegis.tie.v1", o["candidate"]])))
     return ready, refused
 
 
