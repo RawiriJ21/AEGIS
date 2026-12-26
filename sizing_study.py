@@ -202,6 +202,10 @@ def _checked(results, sources, part):
             raise ValueError("More days underwater than sessions")
         if max(map(max, (r["fall"], r["fall_smaller"], *r["timing"]))) > 10_000 or max(map(max, (r["used"], r["used_smaller"]))) > 1:
             raise ValueError("A fall over 100% of the peak, or more money used than there is")
+        if any(fall+net < -1e-6 for pair in (("fall", "method"), ("fall_smaller", "smaller")) for fall, net in zip(r[pair[0]], r[pair[1]])):
+            raise ValueError("A year that ends with a loss has fallen at least as far from its peak")
+        if any(not n[0] and (y or u or f[0]) for n, y, u, f in zip(r["trades"], r["method"], r["used"], r["fees"])) or any(not n[1] and (y or u or f[1]) for n, y, u, f in zip(r["trades"], r["smaller"], r["used_smaller"], r["fees"])):
+            raise ValueError("Without a trade there is no result, no fee and no money in use")
         if any(abs(a-b+d-(y-z)) > 1e-6 for a, b, d, y, z in zip(r["avoided"], r["missed"], r["added"], r["method"], r["fixed"])):
             raise ValueError("Avoided, missed and added do not explain the difference from Fixed")
         if r["fixed"] != results[METHODS[0], w, e, c, x]["fixed"]:
@@ -264,7 +268,7 @@ def judge(results, sources, part="study"):
         same = safe and all(chance(lower(x[k]), -HARM) <= each for k in mine for x in (money, falls))
         harm, where = sorted({(w, e) for n, w, e, *_ in harms if n == m}), sorted((w, e) for n, w, e in helps if n == m)
         verdict = "UNCLEAR" if not fair else "HARMFUL" if harm else "USEFUL" if safe and where else "ONLY SMALLER" if same else "UNCLEAR"
-        out[m] = dict(verdict=verdict, helps=where if fair else [], harms=harm if fair else [],
+        out[m] = dict(verdict=verdict, helps=where if fair else [], harms=harm if fair else [], apparent_harms=[] if fair else harm,      # Without a fair control this proves nothing, and it must not vanish.
                       same_use=fair, unmatched_cells=unmatched, mean_use=(use, small), shown={k: fmean(fmean(results[c][k]) for c in mine) for k in ("avoided", "missed", "added")})
     return out
 

@@ -271,3 +271,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] R1b · [Compare generated accounts and opportunity costs](RISK_REHEARSAL.md). Ready for independent review only.
 - [ ] R1c · Cross-check #99 journal facts, issuer evidence, corrections, unavailable and first-scan outcomes before designing an approved bridge. Establish independent replay receipts before any use beyond generated fixtures.
 - [x] T69 · [Independent review and regression checks](SIZING_STUDY.md) on #105. Independently swap sealed summaries and test unmatched exposure in both directions. Keep registration on hold for calibration, engine pinning and runner reconciliation.
+- [ ] T77 · [Calibration of the decision rule and a second calculation](SIZING_CALIBRATION.md). Practice shows that the rule fails for rare large years. Registration stays on hold until that is decided.
