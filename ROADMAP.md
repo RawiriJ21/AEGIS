@@ -277,3 +277,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] T70–T72 · [Independent review and regression checks](CAPITAL_REVIEW.md) on #108. Reprice both tickets by hand, challenge an unattainable size and confirm no change to the frozen signals. Keep the study and trading off.
 - [x] T75 · [What keeps the money in cash](CAPITAL_USE.md). Practice on generated prices. Losses avoided and profits missed for twelve restrictions.
 - [ ] I-20261226-10 · An order that waits during the day inside the entry zone · 343 of 1,764 plans came into the zone only after the opening · A strategy of its own, registered first, with prices within the day · Losses avoided and profits missed beside the frozen rule · R2 · Proposed by Claude, not approved
+- [x] T76 · [Sharing the money of one evening](ALLOCATION.md). Practice on invented prices. No way beats the existing order.

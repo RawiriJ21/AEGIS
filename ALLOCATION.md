@@ -1,6 +1,6 @@
 # Sharing the money when several setups compete
 
-26 December 2026 NZ · Claude · T80 · for Thena's audit · practice on invented prices, not a registered study and no evidence of an edge
+26 December 2026 NZ · Claude · T76 · for Thena's audit · practice on invented prices, not a registered study and no evidence of an edge
 
 **In short:** keep the existing order. No other way is shown to earn more. The portfolio-aware way has a smaller fall, but simply trading smaller gives nearly the same. One weakness of the existing order is certain: **the letters of a name decide who gets the money when two setups arrive at the same moment.**
 
