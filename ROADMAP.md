@@ -276,3 +276,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] R1e · Independent reconciliation of account and alternative decisions, then an immutable shadow-journal bridge with correction and evidence checks. Keep monthly momentum and personal holdings separate. Defer dashboard work until the engine reconciles.
 - [x] T70–T72 · [Independent review and regression checks](CAPITAL_REVIEW.md) on #108. Reprice both tickets by hand, challenge an unattainable size and confirm no change to the frozen signals. Keep the study and trading off.
 - [x] T73 · R1e · [Recovery from missing prices, unclear exits and corrections](CAPITAL_RECOVERY.md). Built for review. Splits, dividends and delistings still need a rule.
+- [x] T74 · R1e · [The practice account on disk](PAPER_ACCOUNT.md) joins journal, export, risk rules and one account. Built for review on invented data. No activation.
