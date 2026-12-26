@@ -200,10 +200,18 @@ def account(tape, policy, lifted=frozenset(), costs=1, capital=10000, allocate=N
         waiting, book = [], closing
         turn = [(s, rr.trailing(bars, i, assets[s.security], s, ()).volume, None) for s in sorted(tape.days[i].signals, key=lambda s: (s.decided, s.security, s.key))]
         if allocate and turn:
-            room = dict(policy=policy, equity=nav, cash=cash, lots=closing, held=[s.security for s, *_ in held.values()], assets=assets, bars=bars, i=i, off=off)
-            chosen = allocate(room, [x[:2] for x in turn])
-            rr.require(sorted(x[0].key for x in chosen) == sorted(x[0].key for x in turn), "An allocation keeps every setup")
-            turn = chosen
+            # Supply only observed sessions and isolate the allocator's scratch data.
+            room = dict(policy=policy, equity=nav, cash=cash, lots=closing,
+                        held=[s.security for s, *_ in held.values()], assets=assets.copy(),
+                        bars=[row.copy() for row in bars[:i+1]], i=i, off=off.copy())
+            frozen = {s.key: (s, v) for s, v, _ in turn}
+            chosen = list(allocate(room, [x[:2] for x in turn]))
+            rr.require(sorted(x[0].key for x in chosen) == sorted(frozen), "An allocation keeps every setup")
+            turn = []
+            for s, v, cap in chosen:
+                rr.require((s, v) == frozen[s.key], "An allocation cannot rewrite a setup or its volume")
+                rr.require(cap is None or (type(cap) is int and cap >= 0), "Invalid share ceiling")
+                turn.append((*frozen[s.key], cap))
         for s, volume, most in turn:
             who, q, why = assets[s.security], 0, ["pause"]
             if any(x.mark <= x.stop for x in book):
