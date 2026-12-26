@@ -69,7 +69,7 @@ Volume since 6 December also includes night trading, which early reports put at 
 ## 4. Operations
 
 - [ ] **17 · Receipts outside this Mac.** Recommended: one private GitHub issue used for nothing else. Rawiri posts the 64-character receipt before the US market opens, and Thena keeps a second copy elsewhere. GitHub comments can be edited, so one place is not enough. A public timestamp service could replace the second copy later.
-- [ ] **18 · Update the main AEGIS folder.** It is 214 commits behind and does not have the backup, journal or readiness commands. It had no local changes on 24 December: `git pull --ff-only`.
+- [x] **18 · Update the main AEGIS folder.** Done by Rawiri on 26 December. It is at `56d5d81` and has the backup, journal and readiness commands.
 - [ ] **19 · First real backup.** An external drive, formatted as **APFS (Encrypted)**. exFAT fails. Then create a backup and check it:
 
   ```bash

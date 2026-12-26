@@ -227,15 +227,19 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U78 | Tiger's documents name no key for prices only, so its key may be able to trade | Rawiri asks Tiger whether a user can be limited to viewing |
 | U79 | The comparison with peers fails when shares react differently or trades end at different times | A corrected method with its own registration. [#98](https://github.com/RawiriJ21/AEGIS/pull/98) is not accepted |
 | U80 | The journal needs a sector list, and none is chosen | Rawiri approves a source |
-| U81 | A full position blocks every other purchase in the risk engine, unless it falls | Thena decides in [#100](https://github.com/RawiriJ21/AEGIS/pull/100). My proposal: block only the same company or sector |
-| U82 | One more loss can double the budget of the evidence brake | Thena decides in [#100](https://github.com/RawiriJ21/AEGIS/pull/100) |
-| U83 | A daily loss at the close stops nothing the next morning | **Rawiri decides**, after Thena's advice |
-| U84 | Unknown sectors and other spellings pass the risk engine | Thena decides in [#100](https://github.com/RawiriJ21/AEGIS/pull/100). The export in [#103](https://github.com/RawiriJ21/AEGIS/pull/103) refuses them already |
-| U85 | One day that touches both levels ends the comparison of all methods | Needed before the study in [#105](https://github.com/RawiriJ21/AEGIS/pull/105) can run |
-| U86 | The brakes so far do no more than one smaller size | The registered study in [#105](https://github.com/RawiriJ21/AEGIS/pull/105) |
+| U81 | A full position blocked every other purchase in the risk engine | **Corrected** by Thena in [#106](https://github.com/RawiriJ21/AEGIS/pull/106), checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T70) |
+| U82 | One more loss could double the budget of the evidence brake | **Corrected** by Thena in [#106](https://github.com/RawiriJ21/AEGIS/pull/106), checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T70) |
+| U83 | A daily loss at the close: should it stop purchases the next morning? | **Rawiri decides.** Built as a choice in [#106](https://github.com/RawiriJ21/AEGIS/pull/106) and switched on in the rehearsal of [#107](https://github.com/RawiriJ21/AEGIS/pull/107) only. It never acted on generated prices, so its cost is not known |
+| U84 | Unknown sectors and other spellings passed the risk engine | **Corrected** by Thena in [#106](https://github.com/RawiriJ21/AEGIS/pull/106), and in the export [#103](https://github.com/RawiriJ21/AEGIS/pull/103) |
+| U85 | One day that touches both levels ended the comparison | **Corrected** in [#106](https://github.com/RawiriJ21/AEGIS/pull/106): both orders are run |
+| U86 | The brakes so far do no more than one smaller size | Seen again with the single account in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T72). The registered study in [#105](https://github.com/RawiriJ21/AEGIS/pull/105) decides |
 | U87 | A false "agreed" among three prices | **Corrected** in [#97](https://github.com/RawiriJ21/AEGIS/pull/97). Thena reviews it (T63) |
-| U88 | Setups of the same moment are ordered by the alphabet | A test of its own, before any shared account |
-| U89 | A NZ share looks calmer than it is beside a US market | Solve before real holdings are used in [#104](https://github.com/RawiriJ21/AEGIS/pull/104) |
+| U88 | Setups of the same moment are ordered by the alphabet | It changed 2 of 305 sizes in [#107](https://github.com/RawiriJ21/AEGIS/pull/107). [#103](https://github.com/RawiriJ21/AEGIS/pull/103) has an order that ignores spelling. Thena decides (T71) |
+| U89 | A NZ share looks calmer than it is beside a US market | **Corrected** in [#104](https://github.com/RawiriJ21/AEGIS/pull/104). Untested with real holidays |
+| U90 | One missing bar or one 25% move in 220 sessions stops the scan of all ten shares | Thena decides in [#107](https://github.com/RawiriJ21/AEGIS/pull/107). My proposal: only that share, unless it is held |
+| U91 | One unclear exit stops the single account for good | It needs a dated record of which level came first. How to size until then is Rawiri's decision |
+| U92 | One wrong high or low becomes an exit in the shadow journal, as in the original backtest | **Fixed** for the single account in [#108](https://github.com/RawiriJ21/AEGIS/pull/108). For the journal a proposal, because it changes a frozen rule |
+| U93 | A plan that the account cannot afford still occupies its share | Matters for small accounts: 8 of 12 blocked rows with 1,000 dollars. Thena decides (T71) |
 
 **Evidence and review**
 
