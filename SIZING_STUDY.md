@@ -1,6 +1,6 @@
 # When does a smaller position help, and what does it cost?
 
-Design for the study of Thena's five sizing methods. **Written on 26 December 2026 NZ, before any run. Nothing has been run.** It waits for Thena's independent review. [sizing_study.py](sizing_study.py) holds the markets, seeds and decision rule, and has no way to start the study.
+Design for the study of Thena's five sizing methods. **Version 2, 26 December 2026 NZ, before any run. Nothing has been run.** It waits for Thena's independent review. [sizing_study.py](sizing_study.py) holds the markets, seeds and decision rule, and has no way to start the study.
 
 ```
 python3.13 -B sizing_study.py --describe
@@ -10,21 +10,36 @@ python3.13 -B sizing_study.py --describe
 
 It can say **in which kind of market a brake does more than simply trading smaller**. It cannot say that any method makes money, or which kind of market comes next. The markets are invented, so an edge exists only where I put one.
 
+## What changed from version 1
+
+Thena reviewed version 1 and held it. She was right on every point, and three of her invented results got a verdict that they did not deserve. They are now permanent tests.
+
+| She found | Now |
+| --- | --- |
+| A gain of 50 ± 10 bp counted as "at least 50" | Help is tested against 50 bp itself, not against zero |
+| Wide results counted as "just as good" | **ONLY SMALLER** needs proof from both sides. Wide results are UNCLEAR |
+| Negative losses avoided and profits missed passed | Refused. The amounts must also explain the difference from Fixed, year by year |
+| Harm could come from one chance finding | One family of questions across all methods, markets, costs and ends |
+| Fall from the peak and fall from the start were mixed | From the peak, in bp of that peak. The other one is shown |
+| The timing control knew its whole year | A schedule lent by another year, chosen before the study year exists |
+| "Together" also changed how wild some shares were | Each share now stays as wild as before |
+
+New markets: setups that turn against you, a sector that gaps together, and turnover that dries up. New seeds. The seeds of version 1 are spent, because its tests had drawn a few of those years. **Tests can no longer open a study year at all.**
+
 ## What came before, in the open
 
 My review of [#101](https://github.com/RawiriJ21/AEGIS/pull/101) compared Adaptive with one smaller size in 36 invented accounts. Adaptive earned +4, 0 and -1 dollars more, with an error of 9 to 14. So the honest expectation is "only smaller". While writing this design I looked at the markets themselves and timed one account. I looked at no result.
 
 ## Before it may run
 
-1. Thena has reviewed this design.
-2. The findings on #100 and #101 are settled, and the engine has a fixed commit. Two of them change results: a full position that blocks the whole account, and the evidence brake that loosens after a loss.
-3. The engine can run a day that touches both levels both ways. Today it stops.
-4. The runner, not yet written, agrees with Thena's engine and with [risk_second.py](risk_second.py) to the cent.
-5. The commit, the seeds and this page are frozen. Any later change means a new version and new seeds.
+1. Thena has reviewed this version.
+2. R2 of [#106](https://github.com/RawiriJ21/AEGIS/pull/106) stays as it is. Its two engine files are pinned by digest, and the rule refuses results from any other.
+3. The runner, not yet written, agrees with R2 and with the [second calculation](https://github.com/RawiriJ21/AEGIS/pull/108) to the cent, for both exit orders, all fees, pauses and missed gains.
+4. The runner's own digest, the number of years and this page are frozen. Any later change means a new version and new seeds.
 
 ## Markets
 
-Ten markets, each with setups that have **no edge** and with a **real edge** of 15 bp a session. 400 invented years each, 252 sessions after 60 for warming up. **One year is one observation**, however many trades it has.
+Thirteen markets, each with **no**, a **weak** (5 bp) and a **favourable** (15 bp a session) drift added while a setup lasts. No added drift does not mean a profit of zero, because the market, the stops and the costs are still there. 400 invented years each, 252 sessions after 60 for warming up. **One year is one observation**, however many trades it has.
 
 | Market | What happens |
 | --- | --- |
@@ -32,10 +47,15 @@ Ten markets, each with setups that have **no edge** and with a **real edge** of 
 | Sideways | Pulled back to where it began |
 | Wilder, calmer | Daily moves from 0.6% to 2.4%, or back, on a random day |
 | Reversal | 20 bp a session one way, then 40 bp the other way |
-| Together | Shares go from mostly alone to mostly together, or back, at the same wildness |
+| Together | Shares go from mostly alone to mostly together, or back. Each share stays as wild as before. All of them as a group get wilder, which is the point |
 | Gaps | 12% for a share on 2% of its days, 5% for the market on 1% of days |
 | Shocks | Three falls of 3%. After each, wild days and a downward drift that fades by half every 15 sessions |
 | Streaks | Setups win or lose for about 40 sessions in a row, and even out |
+| Adverse | Every setup loses 10 bp a session after its signal, as if others knew more |
+| Sector gaps | A whole sector opens 8% lower on 1.5% of days |
+| Drought | Turnover falls to a fiftieth for 60 sessions |
+
+**Not covered:** halts, delistings, unresolved corporate actions, shorts and other currencies. The engine cannot run them, so no verdict speaks about them.
 
 The score of a setup knows nothing here, because no score has been shown to know anything. The trend label uses past closes only. Both are given equally to every method.
 
@@ -47,6 +67,8 @@ The score of a setup knows nothing here, because no score has been shown to know
 | Doubled | Twice that |
 | Stressed | Doubled, at least 1 dollar a ticket, and five times normal for every stop and for every opening after a market move of over 2.5% |
 
+A size is reserved with the engine's own doubled cost. The stressed cost is known only when the trade is done, and **no size may use it**. A loss can therefore be larger than planned, and that is part of the result.
+
 ## Fair comparisons
 
 | Compared with | Question |
@@ -54,7 +76,8 @@ The score of a setup knows nothing here, because no score has been shown to know
 | **Fixed** | What did the brake avoid, and **what did it give up?** Both are shown for every market. Without them there is no verdict |
 | **One smaller size** | Is it more than just trading smaller? One constant size with the same average exposure over all markets. It is set on the calibration years only, so it knows nothing of the study |
 | The same, set for each market | Shown only. It knows the kind of market, which nobody does in real life |
-| **The same brakes at other times** | Is the *timing* good? The brake's own values for that year, moved round by a random number of sessions. The lengths of calm and strict periods stay the same |
+| **A schedule from another year** | Is the *timing* good? Two calibration years, from any market, lend the factors they gave out. They are chosen before the study year exists, so nothing knows the future. Sessions without setups keep the last factor. The account multiplies its own budget and checks every limit again with its own holdings |
+| The same brakes at other times | Shown only. The brake's own year moved round. It knows the whole year |
 | **Random skips** | Shown only. Setups dropped by chance until exposure is equal |
 | **Every refused setup** | What it would have earned, in R at the size the plan would have had, also when no account took it |
 
@@ -62,22 +85,28 @@ All methods get the same setups, prices and moments. Evidence comes from each ac
 
 ## Decision rule, fixed now
 
-All numbers are basis points of the starting money for one year. Two limits are proposals for Thena and Rawiri: **50 bp** of harm and **50 bp** of help. On USD 10,000 that is 50 dollars a year.
+Basis points for one year. **50 bp** of harm, **50 bp** of help and **25 bp** from timing are proposals for Thena and Rawiri. The largest fall is measured from a peak, in bp of that peak.
 
 | Verdict | When |
 | --- | --- |
-| **HARMFUL** | In any market, at any cost, it surely earns over 50 bp less than one smaller size |
-| **USEFUL** | Nowhere can it be over 50 bp worse, **and** in at least one market its largest fall is at least 50 bp smaller than with one smaller size, **and** smaller than with the same brakes at other times |
-| **ONLY SMALLER** | Nowhere over 50 bp worse, and no such help. Then one smaller size is simpler and just as good |
-| **UNCLEAR** | Anything else |
+| **HARMFUL** | In any market, at any cost, it is proven to earn over 50 bp less than one smaller size, or to fall over 50 bp further |
+| **USEFUL** | Proven nowhere over 50 bp worse, in money or in fall, **and** in at least one market its fall is proven over 50 bp smaller than with one smaller size **and** over 25 bp smaller than with schedules from other years |
+| **ONLY SMALLER** | Proven within 50 bp of one smaller size in every market, both ways, in money and in fall |
+| **UNCLEAR** | Anything else. Also when the smaller size did not use the same money, within a twentieth |
 
-"Surely" is 97.5% on one side. Help must hold at all three costs and with both ends of unclear days. There are 80 questions, four methods in ten markets with two edges, so each one gets stricter (Holm). "Nowhere worse" needs every market to pass and no such correction.
+**The chance of any wrong claim in the whole study is at most 5%**, as far as the approximations below hold. Three families share it equally: harm (1,872 questions), help (156) and "nowhere worse" (four methods). The first two get stricter with every question (Holm). For the third, every market must pass, so only the number of methods counts.
+
+**One year is one observation.** All methods get the same years. The three costs and two ends of a year are never counted as more years, and the two schedules are averaged inside their year.
+
+**Lopsided years.** A few very bad years can make a method look safe. Every chance is calculated twice, once in the usual way and once with Hall's correction for lopsided results, and the worse one counts. In a test where every claim is false, 100 years and a limit of 2% gave under 3.2% false claims for even, rare-loss, rare-gain and long-tail results. That test cannot reach the much stricter steps used here, so **how well the rule holds far out in the tail is not proven**. A run of the whole rule on invented years without any difference belongs in the calibration, before the study.
+
+**Shown for every market, without a verdict:** losses avoided, profits missed, new trades, the fall in starting money, the worst 5% of days, days under water, broken limits, costs paid and trades taken.
 
 **A year with a missing result stops the study.** Nothing is dropped, and nothing is run again for a better number. A verdict changes no setting.
 
-**Enough years?** The calibration years also show how much results differ between years. If the error with 400 years would exceed 12 bp in any market, the number of years goes up **before** the study starts, never after. The third set of seeds stays closed for one later confirmation.
+**Enough years?** With an error of 8 bp in every market, a method that truly is the same gets ONLY SMALLER about 98% of the time. With 10 bp it is only about a quarter. So 8 bp is needed, not the 12 of version 1. If the calibration years show that 400 are too few, the number goes up **before** the study starts, never after. The calibration also has its own error in the smaller size. That is why the study itself checks that both used the same money. The third set of seeds stays closed for one later confirmation.
 
-**Time:** about 60 accounts for each year and 0.3 seconds for each, so four to eight hours on ten cores as the code stands. Volatility and correlation are the same for all accounts and can be shared, which should make it much shorter. Not measured yet.
+**Time:** about 170 accounts for each of 15,600 years at 0.3 seconds, so about a day on ten cores as the code stands. Only price changes and pair correlations can be shared, since each account holds different shares. If that is not enough, the grid gets smaller before registration.
 
 ## May Dynamic earn more room later?
 
@@ -106,7 +135,7 @@ A later proposal could compare a quarter of Kelly, based on the *lowest* believa
 
 ## For Thena
 
-1. Are 50 bp of harm and help the right size, and is the largest fall the right thing to improve?
-2. Is "the same brakes at other times" a fair test of timing? The moved values know the whole year.
-3. Is a real edge of 15 bp a session fair, or too kind?
-4. Do the ten markets miss something? I left out shorts, delistings and halts, because the engine has none of them.
+1. Are 50, 50 and 25 bp the right sizes?
+2. Is a lending year from *any* market right? One from the same kind of market would be a harder test, but it would know which kind it is.
+3. The seal shows that numbers moved after the runner wrote them. It cannot show that the runner was right. That is what the second calculation is for. Enough?
+4. Is there a better answer for the far tail than a trial of the whole rule in the calibration?
