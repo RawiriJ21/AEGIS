@@ -52,3 +52,11 @@ The first check needs those branches beside this one: `examples/check-paper-acco
 
 1. Every opening calculates everything again. A year takes minutes. Is a checkpoint worth the extra risk?
 2. `mode` is saved at the start and cannot change later. Right?
+
+## T74 · Interrupted saves and stale accounts
+
+The practice book now checks both the number of records and the last digest against the opened account. It checks before reporting, before computing an update and again under the write lock. On a mismatch, reopen and review the changed history. The first event must describe the simulated policy and have orders disabled.
+
+A complete record without its final receipt appears in `pending_receipt` immediately. The next successful append marks that receipt late. Reports keep the late receipt numbers. Recovery refuses to discard even the first partial record if it already has a receipt, or if the saved copy of the damaged bytes differs.
+
+The program digest covers this file's Python implementation. Keep an existing practice folder with its original code. Use a fresh temporary folder for this revision. Receipts on the same machine still cannot establish authenticity against replacement of the entire account before it is opened.
