@@ -175,9 +175,9 @@ NUMBERS = ("method", "fixed", "smaller", "avoided", "missed", "added", "fall", "
 PAIRS = ("timing", "fall_start", "tail", "days_under", "breaches", "fees", "trades")      # The first is two draws. The others are shown: (method, smaller size).
 
 
-def seal(cell):
-    """One digest over the order of the years and every number of a cell. The runner makes it, and the rule checks it."""
-    return sha256(json.dumps([cell["paths"], *(cell[k] for k in NUMBERS+PAIRS)]).encode()).hexdigest()
+def seal(cell, key):
+    """Bind every value to its method, world, edge, cost and exit order. The runner makes it, and the rule checks it."""
+    return sha256(json.dumps(["sizing-cell.2", VERSION, key, cell["paths"], *(cell[k] for k in NUMBERS+PAIRS)]).encode()).hexdigest()
 
 
 def _checked(results, sources, part):
@@ -192,10 +192,14 @@ def _checked(results, sources, part):
             raise ValueError("Other years, another order or other columns than registered")
         if any(len(r[k]) != PATHS or not all(map(number, r[k])) for k in NUMBERS) or any(len(r[k]) != PATHS or any(len(v) != 2 or not all(map(number, v)) for v in r[k]) for k in PAIRS):
             raise ValueError("Every year needs a result. A missing one is not a zero")
-        if r["seal"] != seal(r):
+        if r["seal"] != seal(r, (m,w,e,c,x)):
             raise ValueError("The numbers are not in the order in which they were sealed")
         if any(min(r[k]) < 0 for k in ("avoided", "missed", "fall", "fall_smaller", "used", "used_smaller")) or any(min(map(min, r[k])) < 0 for k in ("timing", "fall_start", "days_under", "breaches", "fees", "trades")):
             raise ValueError("A loss avoided, a profit missed, a fall, a cost and a count are never below zero")
+        if any(type(v) is not int for col in ("days_under","breaches","trades") for pair in r[col] for v in pair):
+            raise ValueError("Counts require whole numbers")
+        if any(max(pair)>LENGTH for pair in r["days_under"]):
+            raise ValueError("More days underwater than sessions")
         if max(map(max, (r["fall"], r["fall_smaller"], *r["timing"]))) > 10_000 or max(map(max, (r["used"], r["used_smaller"]))) > 1:
             raise ValueError("A fall over 100% of the peak, or more money used than there is")
         if any(abs(a-b+d-(y-z)) > 1e-6 for a, b, d, y, z in zip(r["avoided"], r["missed"], r["added"], r["method"], r["fixed"])):
@@ -249,12 +253,19 @@ def judge(results, sources, part="study"):
     for m in METHODS:
         mine = cells(m)
         use, small = (fmean(fmean(results[k][c]) for k in mine) for c in ("used", "used_smaller"))
-        fair = abs(use-small) <= SAME_USE*use
+        fair = use > 0 and small > 0 and abs(use-small) <= SAME_USE*use
+        # The size is chosen globally. Show how far the individual comparisons diverge.
+        unmatched = []
+        for k in sorted(mine):
+            target, reference = (fmean(results[k][name]) for name in ("used","used_smaller"))
+            if min(target, reference) <= 0 or abs(target-reference) > SAME_USE*target:
+                unmatched.append(k[1:])
         safe = all(chance(x[k], -HARM) <= each for k in mine for x in (money, falls))
         same = safe and all(chance(lower(x[k]), -HARM) <= each for k in mine for x in (money, falls))
         harm, where = sorted({(w, e) for n, w, e, *_ in harms if n == m}), sorted((w, e) for n, w, e in helps if n == m)
-        verdict = "HARMFUL" if harm else "UNCLEAR" if not fair else "USEFUL" if safe and where else "ONLY SMALLER" if same else "UNCLEAR"
-        out[m] = dict(verdict=verdict, helps=where, harms=harm, same_use=fair, shown={k: fmean(fmean(results[c][k]) for c in mine) for k in ("avoided", "missed", "added")})
+        verdict = "UNCLEAR" if not fair else "HARMFUL" if harm else "USEFUL" if safe and where else "ONLY SMALLER" if same else "UNCLEAR"
+        out[m] = dict(verdict=verdict, helps=where if fair else [], harms=harm if fair else [],
+                      same_use=fair, unmatched_cells=unmatched, mean_use=(use, small), shown={k: fmean(fmean(results[c][k]) for c in mine) for k in ("avoided", "missed", "added")})
     return out
 
 

@@ -139,3 +139,13 @@ A later proposal could compare a quarter of Kelly, based on the *lowest* believa
 2. Is a lending year from *any* market right? One from the same kind of market would be a harder test, but it would know which kind it is.
 3. The seal shows that numbers moved after the runner wrote them. It cannot show that the runner was right. That is what the second calculation is for. Enough?
 4. Is there a better answer for the far tail than a trial of the whole rule in the calibration?
+
+## T69 follow-up · review only · 26 December 2026 NZ
+
+**Hold registration.** The v2 thresholds of 50, 50 and 25 bp can remain engineering hypotheses for calibration. They have no claim to economic optimality. Keep the lending schedule drawn from any calibration market. A same-market donor would condition on information unavailable at the start of a year. Use it only as a labelled sensitivity check.
+
+The judge now binds each summary to its method, market, edge, cost and exit order as well as its paths and values. Reusing an intact seal across columns fails. Use the updated seal format before any run. A seal detects movement relative to the supplied record. A person who can replace the whole record can also recompute it. Archive the signed-off manifest independently and require the second calculator to reconcile the runner and its inputs.
+
+A global mismatch above the stated tolerance overrides even apparent harm. Zero exposure in either account cannot establish equivalence. A method with an unmatched global control has no comparative claims. The result reports the two means and names individual cells outside tolerance, so users can inspect compensating mismatches. A match across all markets cannot establish equal exposure in a particular market. Counts must be whole and underwater sessions cannot exceed the year.
+
+Before registration, demonstrate the whole decision procedure on calibration-only null and boundary cases including persistent and rare shocks. Report a conservative upper uncertainty bound on the family-wise error rate across independent repeats. An inconclusive check keeps the study closed. Do not infer extreme-tail control from the previous 2% example. Lock the runner, input provenance, cost conventions, control scale, donor schedule and actual engine revision before opening a study path. No study or reserve run is authorised here.
