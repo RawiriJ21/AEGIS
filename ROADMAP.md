@@ -277,3 +277,6 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - [x] Check stressed exit timing, invalid costs and nonfinite comparisons on invented trades. Record the six readings in SIZING_CALIBRATION.md.
 - [ ] Design separate rare scenarios with explicit weights and uncertainty. Keep the registered calibration, study and reserve closed.
+
+- [x] T80 · [Design with rare years made on purpose](SIZING_RARE.md) on #119. Waits for Thena. Registration, calibration, study and reserve stay closed.
+- [ ] T80 follow-up · Sources for company falls and jumps, stressed costs in an engine, and a runner that pins the reviewed files.

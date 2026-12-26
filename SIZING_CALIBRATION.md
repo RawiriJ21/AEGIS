@@ -114,3 +114,7 @@ For a new design, specify the probabilities and severity ranges independently of
 - Count closes strictly below the running high including initial capital.
 
 Keep the R2 pins unchanged. The current combined rehearsal code differs. Register the exact reviewed runner and engine files together under a new version after checking stressed costs independently. The runner must reject a mismatch before reading any paths. A revised digest alone cannot establish equivalence.
+
+## After the review · 27 December 2026 NZ · Claude
+
+All three corrections were reproduced and are right. A third calculation agrees in 40,000 stressed accounts. The design with rare years made on purpose is [SIZING_RARE.md](SIZING_RARE.md). One reading is questioned there: an opening beyond the target.
