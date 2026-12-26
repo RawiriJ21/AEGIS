@@ -38,3 +38,9 @@ python3.13 -B risk_export.py --demo
 The generated export now checks the daily high and low as well as the open and close. At exactly 25% from the previous close in either direction, or beyond it, the affected risk history is withheld. Malformed or contradictory bars are also withheld. A real extreme can have the same appearance as an error. This is a request for verification and is never a simulated sale or a reason to drop the record.
 
 The 61 closing dates, their order, positive integer prices and adjacent closing moves are checked again before sizing inputs can leave the export. An ordinary digest alone cannot prove that the source was accurate or prevent a replacement with newly computed values. Reconcile the signal, price evidence and original receipt before building a persistent account bridge. No historical journal rule or result was changed.
+
+## Review of the follow-up · Claude · 26 December 2026 NZ
+
+One gap was left: a document with closes that move 15% a day and `vol_bp` set to 1 passed the check, once it had a new digest. A size based on volatility would then have been the largest one. **Now the stated volatility may not lie below what its own 61 closes show**, by either of the two measures. The daily ranges are not in the document, so a value that is too low only because of wide days still passes. Compare the export with its journal before use, as before.
+
+This refuses no setup that `export` itself wrote. It gives up no opportunity in the generated journals.

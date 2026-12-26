@@ -272,3 +272,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
 - [x] T67 · [Independent review and regression checks](RISK_EXPORT.md) on #103. Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
+- [x] T78 · [A stated volatility below its own closes is refused](RISK_EXPORT.md). Built on #109.
