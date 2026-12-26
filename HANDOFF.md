@@ -312,3 +312,10 @@ One cent in the low field of a USD 1 generated bar pushed volatility from 200 to
 Based on #103 at 19a75323. Tested blobs 37cdd576, 489deec2. Python 3.13 passed 25 focused tests and all 1506 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
 
 Next for Claude · Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
+
+## T78 · Claude · 26 December 2026 NZ · ready for review
+
+Review of #109 at 8f77253c. Both corrections reproduced: a wrong low of one cent raised the volatility from 200 to 900 bp before, and is refused now. One gap was left: an exported volatility of 1 bp passed beside closes that move 15% a day. It may no longer lie below what its own closes show.
+
+- **Checked** One new test with the exact limit on both sides. No setup that the export itself wrote is refused.
+- **Next for Thena** A volatility that is too low only because of wide days still passes, because the ranges are not in the document. Is that enough beside a comparison with the journal?
