@@ -56,3 +56,27 @@ Doubled costs give the same picture: +0.33 ± 4.64, +1.30 ± 1.18 and −0.81 ±
 4. **The alphabet decides who comes first.** Turning the names round changed 2 of 305 sizes. My export has an order that does not depend on spelling.
 5. **My journal has the price gap too.** It checks only the opening for a jump, like the original backtest. Changing that would change a frozen rule, so I propose it and have not done it. Leaving such days out silently would hide real crashes, so they would have to count as unknown.
 6. The name, sector and company of a share are fixed for a whole run. A change halfway is refused, not handled.
+
+## Independent follow-up · T70 to T72 · 26 December 2026 NZ
+
+The agreement above describes the paths tested. There were two additional limits on the checker.
+
+- With eight shares at USD 100, sale at 105 and a USD 1 minimum on each ticket, the account gained 37.18. The breakdown showed 39.18. It applied the percentage commission but missed the minimum. The breakdown now calculates each leg separately and must reconcile to equity. Equal quantities with different net payoffs cannot disappear from attribution.
+- A flat series can make correlation undefined. The second calculation now follows R2's unknown-correlation brake when a candidate or any peer has no variation.
+
+The low and high guard in #108 is necessary. It also applies to the five exit-only sessions. The export has a separate fix on top of #103. This is a reason to withhold evidence for review, never evidence that the share actually traded at the stop. Keep the original journal intact.
+
+### What the comparisons mean
+
+The 5% grid fits the exposure of the very path being examined. It can miss by a lot when shares are indivisible. It is descriptive and cannot be used for sizing. The report now shows achieved exposure, mean absolute gap, the number within 5% of positive target exposure, and how often fills changed. It retains every path. A tie uses the smaller factor. The search cannot exceed the starting scale.
+
+Equal average exposure is a useful first control. It cannot equalise overnight gaps, concentration, drawdown or whether the account was invested at the right time. The reported differences are one standard error each way. The earlier 24-seed figures have not been re-estimated. There is no justification to increase risk.
+
+### Decisions for a future journal bridge
+
+1. Keep the strict ten-name rehearsal reproducible. In the separate export, quarantine a defective security. An unknown holding, unresolved reservation, unavailable benchmark or incomplete account valuation blocks new commitments. Continue logging unaffected signals and observed exit evidence. Never retroactively remove a name from the original universe.
+2. Keep both exit scenarios visible and new capital on hold. Taking the smaller size from two incompatible books can still spend cash the account never received. Resume only after a dated, sourced resolution and a replay that agrees with the last independent receipt. No such recovery command is active.
+3. Keep an occupied slot in the frozen signal stream. Track capacity refusals separately. A second attempt changes the strategy and needs its own comparison including missed gains.
+4. Keep the historical ordering for reproduction. Test the export's frozen tie key separately, including renamed symbols and permutations. The present key derives from a candidate ID, so stability depends on an immutable security identifier.
+5. Introduce a versioned journal rule for suspect extremes before pairing it with a real feed. Keep old reports unchanged and reconcile the number of unknowns.
+6. Continue to refuse mid-run issuer or sector changes until effective-dated mapping and corrections reconcile. No silent reassignment.

@@ -169,8 +169,12 @@ def account(tape, p, capital, times):
             moves = lambda name: [float(bars[j][name].close/bars[j-1][name].close-1) for j in range(i-59, i+1)]
             ranges = sum(max(y.high, x.close)-min(y.low, x.close) for x, y in zip(b[-15:], b[-14:]))/14/b[-1].close
             money = sorted(x.volume*x.close for x in b[1:])
+            series = [moves(k) for k in [s.security,*sorted(peers)]]
+            corr = None
+            if peers and all(len(set(x)) > 1 for x in series):
+                corr = min(10000,ceil(10000*max(_together(series[0],x) for x in series[1:])))
             setup = dict(issuer=who[s.security].issuer, sector=who[s.security].sector, low=s.low, high=s.high, stop=s.stop, score=s.score, regime=s.regime, volume=(money[29]+money[30])/2,
-                         vol=ceil(10000*max(_spread(moves(s.security)[-20:]), float(ranges))), corr=min(10000, ceil(10000*max(_together(moves(s.security), moves(k)) for k in peers))) if peers else None)
+                         vol=ceil(10000*max(_spread(moves(s.security)[-20:]), float(ranges))), corr=corr)
             known = tuple(past.get(s.regime, ()))
             q = shares(p, book, setup, pauses.peak(), known)
             waiting.append((s, setup, known, q))
