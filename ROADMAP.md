@@ -269,4 +269,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 ### T84 · A brake on the momentum core
 
 - [x] Design, marks and practice for [S20](CORE_BRAKES.md). Invented markets only.
-- [ ] Review of the design, then one run on the saved history, with Rawiri's approval.
+- [x] Run once at `15570df`, with Rawiri's approval. **Failed**, four of five marks. The brake is not adopted.
+- [ ] Thena's review of design and result.

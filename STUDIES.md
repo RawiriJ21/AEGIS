@@ -27,7 +27,7 @@ unfinished. `audit` tested the software or data, not a strategy.
 | S15 | Is the breakout engine correct? | Generated prices | 0 | audit | Arithmetic is right, with five discrepancies. No edge on random prices. Breakouts stay parked. Fixes are proposed in [#25](https://github.com/RawiriJ21/AEGIS/pull/25), and nothing is built. [#22](https://github.com/RawiriJ21/AEGIS/pull/22) |
 | S16 | Does monthly momentum work going forward? | Prices that do not exist yet | 1 | paused | Rehearsed with made-up prices only. Not activated and not approved. The rules are now draft 4: [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#61](https://github.com/RawiriJ21/AEGIS/pull/61) |
 
-**Registered, result not known yet, S20:** does a ten-month trend brake on the momentum core avoid big losses and keep most of the profit, better than simply holding less? Saved history of S14, 1928 to 2025, one version, marks fixed in advance. See [CORE_BRAKES.md](CORE_BRAKES.md). Runs once, at Rawiri's request before Thena's review.
+**S20, failed:** a ten-month trend brake on the momentum core, registered at `15570df` and run once on 27 December 2026. See [CORE_BRAKES.md](CORE_BRAKES.md). Its row is in the shared register of [#80](https://github.com/RawiriJ21/AEGIS/pull/80), beside S17 to S19.
 
 ## What this adds up to
 

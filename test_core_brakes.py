@@ -145,7 +145,8 @@ class Verdict(unittest.TestCase):
 
 class Lock(unittest.TestCase):
     def test_the_history_stays_closed(self):
-        with patch.object(cb, "OPEN", False), patch.object(long_history, "load", side_effect=AssertionError("opened")) as load, patch("builtins.open", side_effect=AssertionError("opened")), redirect_stderr(io.StringIO()) as out:
+        self.assertFalse(cb.OPEN)
+        with patch.object(long_history, "load", side_effect=AssertionError("opened")) as load, patch("builtins.open", side_effect=AssertionError("opened")), redirect_stderr(io.StringIO()) as out:
             self.assertEqual(cb.main(["--run"]), 1)
         load.assert_not_called()
         self.assertIn("No file was opened", out.getvalue())

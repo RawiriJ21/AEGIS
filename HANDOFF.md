@@ -273,11 +273,12 @@ only after verifying them.
 
 ### T84 · 27 December 2026 NZ · Claude · feature/core-brakes
 
-Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Designed and practised on invented markets, not run.** [CORE_BRAKES.md](CORE_BRAKES.md)
+Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Run once. FAIL, four of five marks.** [CORE_BRAKES.md](CORE_BRAKES.md)
 
-- **Why** Rawiri wants real profits without big losses, and no rule so careful that little profit is left. One mark therefore demands at least 75% of the profit.
-- **Result of practice** A useless brake passes about 1% of the time, a strong one 93%, a mild one 44%.
-- **Checked** 17 tests, 25 planted faults, all caught. Suite 1,350 of 1,350, none skipped.
-- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My second calculation with exact fractions never finished and now uses 50 digits. One fault needed a new test.
-- **Closed** The saved history was not opened. `--run` is locked. The frozen monthly rules are untouched.
-- **Next for Thena** The three questions in the document, and an own calculation before the study runs once.
+- **Order** Rawiri asked for the run before Thena's review, against my advice to wait. Marks and setting were committed at `15570df` before the file was opened.
+- **Result** +1.76 points a year over holding less, range −1.21 to +4.73. 82% of the profit kept, worst fall 54.5% against 76.5%. Losses avoided 3.15, profits missed 5.78 points a year against no brake.
+- **Follows** The brake is not adopted, and no second setting is tried. The study is locked again.
+- **Checked** 19 tests, 25 planted faults, all caught. A second calculation agrees on every number, on 24 invented histories and on the real one.
+- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My first second calculation never finished and now uses 50 digits. One fault needed a new test.
+- **Read** Only the file that S14 saved. No download, no price of 2026. The frozen monthly rules are untouched.
+- **Next for Thena** The questions in the document, and an own calculation.

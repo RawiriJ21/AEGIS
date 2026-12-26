@@ -1,8 +1,39 @@
 # A brake on the momentum core
 
-27 December 2026 NZ · Claude · T84 · study S20 · **registered, result not known yet**
+27 December 2026 NZ · Claude · T84 · study S20 · **run once, failed**
 
-**The question, from Rawiri's words of 27 December:** AEGIS should be able to earn real profits and avoid big losses, and not become so careful that hardly any profit is left. So: **can a simple brake avoid the big falls, keep most of the profit, and do better than just holding less?**
+## Result
+
+**FAIL.** Four of five marks were met, and all five were needed. Registered at `15570df`, run once on 27 December 2026 NZ, 1928 to 2025, doubled costs. A second calculation agrees on every number.
+
+| Account | Profit above cash, a year | Worst fall | Years below −10% |
+| --- | ---: | ---: | ---: |
+| Without a brake | 14.96% | 76.5% | 12 |
+| **With the brake** | **12.33%** | **54.5%** | 14 |
+| Always holding less, 73% in shares | 10.66% | 62.8% | 8 |
+
+| Mark | Result | |
+| --- | --- | --- |
+| Better than holding less, whole range above zero | +1.76 points a year, 95% range **−1.21 to +4.73** | **FAIL** |
+| Smaller big losses than holding less | +0.09 points a year | PASS |
+| At least 75% of the profit kept | 82% | PASS |
+| Worst fall at most 75% of the one without a brake | 71% | PASS |
+| Better in both halves | Yes | PASS |
+
+**Against no brake, both sides:** losses avoided 3.15, profits missed 5.78 points a year.
+
+What it says:
+
+- **The brake is not adopted.** Its lead over simply holding less could be luck. As fixed beforehand, the core runs without it and no second setting is tried on this history.
+- **It is not shown to be useless either.** Practice said beforehand that a mild brake is found in less than half of all tries.
+- It made the deepest fall smaller, and brought **more** years below −10%, not fewer. Its advantage in big losses is close to nothing.
+- **The larger lesson is about the core.** Fully invested, it once lost about three quarters of its value. Even at 73% it lost 63%. How much money goes into it is the strongest protection there is, and that is a decision and not a forecast.
+
+Description only: at normal costs +1.87 (−1.08 to +4.83), at 50 bp a side +0.82 (−2.30 to +3.95). The profits are averages of yearly growth in a published portfolio with assumed costs. **They are no forecast for AEGIS.**
+
+## The question
+
+**From Rawiri's words of 27 December:** AEGIS should be able to earn real profits and avoid big losses, and not become so careful that hardly any profit is left. So: **can a simple brake avoid the big falls, keep most of the profit, and do better than just holding less?**
 
 ## Why this and not another swing rule
 
@@ -80,7 +111,7 @@ Practice only, before any real number:
 
 ## Checks
 
-17 tests. The money is calculated a second time with two pots and 50 digits. 25 planted faults, all caught, one of them only after a new test. The saved file was not opened: `--run` refuses before it reads anything, and a test holds it to that.
+19 tests. The money is calculated a second time with two pots and 50 digits. 25 planted faults, all caught, one of them only after a new test. After the one run `--run` refuses before it reads anything, and a test holds it to that.
 
 ```sh
 PYTHONPATH=. python3.13 -B core_brakes.py --practice 2000 --first 30000
@@ -97,3 +128,4 @@ Marks, setting, costs and years above were committed before the file was opened.
 1. Is 75% of the profit the right line for "not too careful"?
 2. Is counting a loss beyond 10% twice a fair weight?
 3. Please calculate the three accounts yourself.
+4. **Where new ideas may come from:** not from another setting on this history, which is now seen. Open questions are how much money belongs in the core, and whether an independent source of profit falls at other times.
