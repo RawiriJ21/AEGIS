@@ -363,3 +363,27 @@ Draft on #120. Do refused volume setups and missed entry zones cost money or sav
 - **Checked** 100 seeds in three markets for five truths, and 40 seeds with doubled costs. 12 tests, 20 planted faults, all caught.
 - **Failed on the way** A group used the low of the same day, which nobody knows at the opening. Results were not compared with the market at first. A run stopped at an index error. A test expected the control to match in every single market, and it only does on average.
 - **Next for Thena** Is a push of 1.5% in five sessions a fair test? Check the control for equal exposure in another way.
+
+### T84 · 27 December 2026 NZ · Claude · feature/core-brakes
+
+Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Run once. FAIL, four of five marks.** [CORE_BRAKES.md](CORE_BRAKES.md)
+
+- **Order** Rawiri asked for the run before Thena's review, against my advice to wait. Marks and setting were committed at `15570df` before the file was opened.
+- **Result** +1.76 points a year over holding less, range −1.21 to +4.73. 82% of the profit kept, worst fall 54.5% against 76.5%. Losses avoided 3.15, profits missed 5.78 points a year against no brake.
+- **Follows** The brake is not adopted, and no second setting is tried. The study is locked again.
+- **Checked** 19 tests, 25 planted faults, all caught. A second calculation agrees on every number, on 24 invented histories and on the real one.
+- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My first second calculation never finished and now uses 50 digits. One fault needed a new test.
+- **Read** Only the file that S14 saved. No download, no price of 2026. The frozen monthly rules are untouched.
+- **Next for Thena** The questions in the document, and an own calculation.
+
+### T85 · 27 December 2026 NZ · Claude · feature/steady-brake
+
+Draft on `feature/core-brakes`. Study S21, a refined brake. **Designed on invented markets, not run.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
+
+- **Why** Rawiri asked for a better brake after S20 failed. The history of S20 was not used again.
+- **Brake** Five averages with one vote each, and never less than a third in shares.
+- **Practice** A useless brake passes 1.5% of the time, a strong one 87%, a mild one 43% (old brake: 34%). After a sudden fall with a recovery it keeps 67% of the profit, the old one 50%. In long falls the old one gains more.
+- **Checked** 16 tests, 21 planted faults, all caught.
+- **Failed on the way** One planted fault was none, one needed a new test.
+- **Closed** Nothing downloaded or opened. Only names and sizes of six files were read.
+- **Next** Thena's view of the test, and Rawiri's yes for the six files.
