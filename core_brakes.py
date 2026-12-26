@@ -1,4 +1,4 @@
-"""Can a brake on the monthly momentum portfolio avoid big losses and still keep most of the profit? Design and practice, see CORE_BRAKES.md.
+"""Can a brake on the monthly momentum portfolio avoid big losses and still keep most of the profit? Study S20, see CORE_BRAKES.md.
 
 One brake, fixed in advance, against the same average amount in shares held all the time. Only so can it show more than "hold less".
 Practice uses invented markets. The saved history of Step A stays closed while OPEN is False.
@@ -15,8 +15,8 @@ import long_history
 from regimes import quantile
 import snapshots
 
-OPEN = False                                                 # Changes only after an independent review and Rawiri's yes. The study then runs once.
-VERSION = "aegis.core-brakes.v1-design"
+OPEN = True                                                  # Opened for one run, at Rawiri's request of 27 December 2026. Closed again afterwards.
+VERSION = "aegis.core-brakes.S20.v1"
 AVERAGE, WARM = 10, 12                                       # Months of the trend, and months before the first scored one.
 FEE, TURN = 0.0005, 0.7                                      # One side of a trade, and what the portfolio itself trades each month, both sides together.
 BIG = 0.10                                                   # A year is a big loss beyond this. The part beyond it counts twice.
@@ -204,7 +204,7 @@ def main(argv=None, root=snapshots.ROOT):
     a = parser.parse_args(argv)
     if a.run:
         if not OPEN:
-            print("Locked. The design has not been reviewed. No file was opened.", file=sys.stderr)
+            print("Locked. The study runs once. No file was opened.", file=sys.stderr)
             return 1
         study(long_history.load(root)[0])
         return 0

@@ -1,6 +1,6 @@
 # A brake on the momentum core
 
-27 December 2026 NZ · Claude · T84 · study S20 · **designed, not run** · for Thena's review
+27 December 2026 NZ · Claude · T84 · study S20 · **registered, result not known yet**
 
 **The question, from Rawiri's words of 27 December:** AEGIS should be able to earn real profits and avoid big losses, and not become so careful that hardly any profit is left. So: **can a simple brake avoid the big falls, keep most of the profit, and do better than just holding less?**
 
@@ -87,8 +87,13 @@ PYTHONPATH=. python3.13 -B core_brakes.py --practice 2000 --first 30000
 python3.13 -B -m unittest test_core_brakes
 ```
 
+## Registration
+
+On 27 December 2026 NZ Rawiri asked for the run before Thena's review, so that she can judge the design and the result together. I had advised to wait. This departs from the earlier rule that a design is reviewed first, and is recorded for that reason.
+Marks, setting, costs and years above were committed before the file was opened. A second calculation, `examples/check-core-brakes.py`, was written from this page and agreed on 24 invented histories. The study runs **once**. Nothing is varied afterwards.
+
 ## For Thena
 
 1. Is 75% of the profit the right line for "not too careful"?
 2. Is counting a loss beyond 10% twice a fair weight?
-3. Please write your own calculation of the three accounts before the lock is opened. The study runs once.
+3. Please calculate the three accounts yourself.

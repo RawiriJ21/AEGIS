@@ -1,14 +1,18 @@
 """The brake on the momentum core: what it knew, the money a second way, the marks, and the lock. Invented data only."""
 from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal as D, getcontext
+import importlib.util
 import io
+from pathlib import Path
 from random import Random
 from statistics import fmean, stdev
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import core_brakes as cb
 import long_history
+import snapshots
 
 getcontext().prec = 50
 
@@ -141,9 +145,8 @@ class Verdict(unittest.TestCase):
 
 class Lock(unittest.TestCase):
     def test_the_history_stays_closed(self):
-        with patch.object(long_history, "load", side_effect=AssertionError("opened")) as load, patch("builtins.open", side_effect=AssertionError("opened")), redirect_stderr(io.StringIO()) as out:
+        with patch.object(cb, "OPEN", False), patch.object(long_history, "load", side_effect=AssertionError("opened")) as load, patch("builtins.open", side_effect=AssertionError("opened")), redirect_stderr(io.StringIO()) as out:
             self.assertEqual(cb.main(["--run"]), 1)
-        self.assertFalse(cb.OPEN)
         load.assert_not_called()
         self.assertIn("No file was opened", out.getvalue())
 
@@ -158,6 +161,26 @@ class Lock(unittest.TestCase):
         doc["rows"][700][2] = "-99.99"
         with self.assertRaisesRegex(ValueError, "missing"):
             cb.history(doc)
+
+    def test_the_whole_command_on_an_invented_file(self):
+        doc = dict(record(2), schema=1, source=long_history.SOURCE, fetched="2026-12-27T00:00:00+00:00", files={})
+        with TemporaryDirectory() as room, patch.object(cb, "OPEN", True), redirect_stdout(io.StringIO()) as out:
+            root = Path(room)
+            snapshots.unique_id(long_history.SOURCE, long_history.private(root, True), initialize=True)
+            snapshots.save_once(doc, long_history.private(root, True))
+            self.assertEqual(cb.main(["--run"], root), 0)
+        with redirect_stdout(io.StringIO()) as want:
+            cb.study(doc)
+        self.assertEqual(out.getvalue(), want.getvalue())
+
+    def test_a_calculation_written_apart_agrees(self):
+        spec = importlib.util.spec_from_file_location("check", Path(__file__).parent/"examples/check-core-brakes.py")
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        for world in cb.WORLDS:
+            self.assertEqual(check.compare(record(7, world))[0], [])
+        with patch.object(cb, "TURN", 0.6):
+            self.assertTrue(check.compare(record(7))[0])
 
     def test_the_report_on_an_invented_record(self):
         for world, word in (("long falls", "PASS"), ("snap back", "FAIL")):
