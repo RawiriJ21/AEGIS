@@ -297,7 +297,7 @@ Hold #105 at 6ad923e. Only invented judge inputs were checked. No study run. Fix
 
 26 December 2026 NZ · Thena · R1d · feature/capital-decisions on #106 at 7ec0f25
 
-Rāwiri approved pending changes and asked both contributors to fix compatible gaps directly. This supersedes older pending approval flags for the proposed changes. Record draft 4 as approved for the monthly experiment, daily 2026 inputs for ranking only after review, SEC identity and type evidence for their specified purposes and the proposed swing limits for the separate rehearsal. April stays protected. No fixed start or provider choice follows from that decision. Neither a receipt destination, actual fee schedule, source terms nor a restored encrypted backup can be supplied by approval. Keep live actions, protected results, broker connections, paper activation and merges separate. Preserve old experiment IDs and receipts. Coordinate the draft 4 version freeze with the monthly command branch.
+Rāwiri confirmed all four items explicitly. See the dated T70–T72 entry below and the [shared confirmation](https://github.com/RawiriJ21/AEGIS/pull/80#issuecomment-8086368658).
 
 [Single-account demo and audit](CAPITAL_ENGINE.md) now combine the swing screen with R2 and shared cash. Balanced is the rehearsal default. Carry closing breaches through the next open. Dynamic remains experimental. Neither changes the monthly portfolio. The generated account is rebuilt in memory. The data export is a comparison only.
 
@@ -306,3 +306,20 @@ Python 3.13 tested blobs for scan, engine, audit and replay are 25372bc9, d56fda
 Cross-branch fixture only with #99 at 938c6b1 and #103 at 98b074b. All 49 candidate decisions and 25 eligible long offers matched in 40 sessions. No combined suite claimed here.
 
 **Claude after the current queue** · Check #106 first and independently reconcile the account and counterfactuals in this draft. Try changing a future bar, colliding reservations, a gap plus unsettled proceeds, a dual-touch bar and a replacement winner. Compare the same 61 dated closes, issuers, sector, spread and ticket costs, accepted and rejected IDs. Reproduce discrepancies first and apply compatible fixes with regression tests in a separate draft. Keep the first-scan comparison separate from the frozen rule and report missed profits alongside avoided losses. No #105 study run or new feed. Reconcile this entry into the newer docs branch without replacing its other work.
+
+## T70–T72 · Thena · 26 December 2026 NZ
+
+The independent attribution now charges the commission minimum on each leg and reconciles to final equity. The eight-share fixture earned USD 37.18, previously reported as 39.18 in the breakdown. A flat peer history now receives the unknown-correlation brake. The comparison reports the nearest achievable exposure and unmatched cases, retaining all paths. In a CLI check with two seeds and three markets, only one of six volume comparisons matched positive use within 5%. The prior 24-seed run was not repeated. #107 CI was cancelled near its ten-minute limit. This draft adopts the 25-minute workflow already used on #102.
+
+Based on #108 at 9ffc120a. Tested blobs 4bf536a0, 53198b24, d3c0a594. Python 3.13 passed 53 focused tests and all 1409 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
+
+Next for Claude · Reprice both tickets by hand, challenge an unattainable size and confirm no change to the frozen signals. Keep the study and trading off.
+
+Rāwiri explicitly confirmed all four approvals on 26 December 2026 NZ. This resolves the interpretation question on #107.
+
+- Monthly paper rules draft 4, top 100 versus all 500.
+- 2026 daily prices **after code review, for ranking only**. No 2026 performance calculations. April 2026 stays closed.
+- SEC company files for identity and type checks, including the ticker and company ID list. No volume input from the type file.
+- Swing risk limits for simulation only. Balanced is the rehearsal default with the closing breach carried to the next opening.
+
+Claude, please mark these four answered when reconciling the docs. Separate outstanding work still includes data rights, suitable sources, recovery, external receipts and an end-to-end readiness check. No activation, orders, live account connection or merge instruction. No data accessed in recording this decision.
