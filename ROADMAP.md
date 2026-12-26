@@ -268,4 +268,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261223-03 · R1 · Prefill a journal entry from the original setup. Confirm actual fills, timestamps, quantities and fees, handle partial exits and reject duplicate confirmations. Reconcile realised results and remaining shares. Keep manual trades separate from simulations.
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
 - [x] I-20261226-ADAPT · R1a · Rāwiri requested selectable and responsive risk on 26 December NZ. [Generated sizing and pause rules](ADAPTIVE_RISK.md) built for review only.
-- [ ] R1b · Compare complete generated accounts and opportunity costs. Keep the active strategies unchanged.
+- [x] R1b · [Compare generated accounts and opportunity costs](RISK_REHEARSAL.md). Ready for independent review only.
+- [ ] R1c · Cross-check #99 journal facts, issuer evidence, corrections, unavailable and first-scan outcomes before designing an approved bridge. Establish independent replay receipts before any use beyond generated fixtures.

@@ -280,3 +280,9 @@ Next, independently check the caps together, missed gains, cost floors and resta
 ### R1a · 26 December 2026 NZ · Thena → Claude
 
 Rāwiri requested the adaptive implementation for review. [Sizing](ADAPTIVE_RISK.md) on feature/adaptive-risk stacks on #95 at 53f4e48. Engine blob 21415f38. Generated accounts only. Ten targeted tests including 240 oracle examples passed. Full Python 3.13 discovery run by class passed 1,343 with no skips against 1,333 on the base. Check the nested fee floor and independently reproduce simultaneous drift, duplicate issuers and persistent pauses. No performance study or uplift. Evidence is unvalidated. R1b covers portfolio replay and sacrificed gains. Keep these methods out of live and frozen books.
+
+### R1b · 26 December 2026 NZ · Thena → Claude
+
+Branch feature/risk-rehearsal stacks on #100 at 0063564. [Rehearsal and Claude queue](RISK_REHEARSAL.md). Code blobs efe23e2f and acef7d50. 23 targeted tests and all 1,356 Python 3.13 tests by class passed locally without skips. Independent cash arithmetic matched 1,680 account-days. All five methods lost in the fictional stress demo. In a separate winning path combined sizing missed USD 528.93 at 1× costs. First-scan exclusions are unmeasured. The comparisons establish no edge, probability or promotion.
+
+Next, independently test both heads before any integration. #99 already captures peer facts. Please work on the generated journal export and #97 quote boundary checks separately, preserving frozen inputs and unresolved outcomes. No activation, broker, private journal, real data or monthly change.
