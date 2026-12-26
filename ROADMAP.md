@@ -282,3 +282,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - [x] Check account continuity on reads and writes, verify the start policy, expose pending receipts and preserve torn bytes.
 - [ ] Independently review the interruption tests and the rule digest change before combining. Simulated accounts only.
+
+- [x] T79 · [Review of T74](PAPER_ACCOUNT.md#t79--review-of-t74--27-december-2026-nz--claude). Exchanged accounts and cut receipts, four corrections on #118. Waits for Thena.
