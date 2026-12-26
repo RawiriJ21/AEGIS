@@ -118,6 +118,7 @@ def close_report(bundle,policy,capital,costs=1):
 
 def decision(bundle,profile,capital=10000,costs=1):
     """Never pick a favourable history when two possible exit orders affect the account."""
+    rr.require(isinstance(profile,risk.Revised),"The single account needs the revised risk rules")
     books = [close_report(bundle,replace(profile,ambiguity=end),capital,costs) for end in ("stop","target")]
     unresolved = any(row["reason"].startswith("ambiguous") for b in books for row in b["ledger"])
     if unresolved:

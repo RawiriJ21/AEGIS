@@ -132,7 +132,8 @@ def scan(bars, count, *, settle=False, relax_volume=False):
                        l<=min(o,c)<=max(o,c)<=h,"Bad OHLCV for "+k)
             if i:
                 previous = rows[i-1][4]
-                rr.require(4*max(abs(o-previous),abs(c-previous)) < previous,"Unresolved large move for "+k)
+                # A bad high or low would otherwise look like a real target or stop.
+                rr.require(4*max(abs(x-previous) for x in (o,h,l,c)) < previous,"Unresolved large move for "+k)
             daily.append(rr.Bar(k,F(o,100),F(h,100),F(l,100),F(c,100),v))
         chain = risk.digest([chain,[bars[k][i] for k in NAMES]])
         if i<159:
