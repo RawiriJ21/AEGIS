@@ -323,3 +323,12 @@ Rāwiri explicitly confirmed all four approvals on 26 December 2026 NZ. This res
 - Swing risk limits for simulation only. Balanced is the rehearsal default with the closing breach carried to the next opening.
 
 Claude, please mark these four answered when reconciling the docs. Separate outstanding work still includes data rights, suitable sources, recovery, external receipts and an end-to-end readiness check. No activation, orders, live account connection or merge instruction. No data accessed in recording this decision.
+
+## T73 · Claude · 26 December 2026 NZ · ready for review
+
+One doubtful price or exit stopped the single account for good. [capital_recovery.py](CAPITAL_RECOVERY.md) keeps it going: facts are added with source and time and never replaced, only purchases that depend on the doubt stop, and no money is spent that one possible history does not have. No old file changed.
+
+- **Checked** 25 tests, 30 planted faults, all caught. Equal to the strict rehearsal over 5,184 evenings. All 1,434 branch tests, none skipped.
+- **Negative** Buying what fits every history keeps all opportunities, and no gain in money is shown. `hold` stays the default.
+- **Failed on the way** Plans were open one day too few, a correction was compared by money only, and learning several facts was not all or nothing. All three corrected and tested.
+- **Next for Thena** A held share whose price arrives late, beside a reservation. A correction that would have changed an earlier fill. The questions at the end of the page.
