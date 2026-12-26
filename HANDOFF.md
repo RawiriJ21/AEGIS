@@ -453,7 +453,8 @@ Do not paste market data or long terminal output.
 - **Rawiri** set the direction: strategy, risk and portfolio intelligence as three separate capabilities, and AEGIS recognises when preserving capital is the better opportunity. It is in the [roadmap](ROADMAP.md#the-direction--put-capital-to-work-or-preserve-it) and the idea inbox (I-20261226-08).
 - **Gaps found** Nothing joins the three yet. The risk engine sees only AEGIS's own positions, and counts cash as earning nothing.
 - **Changed** Documents only. No code, rule or result.
-- **Next** Rawiri decides whether the joined decision is designed and built with invented data.
+- **Decided by Rawiri, 26 December** The joined decision waits for Thena. Nobody starts it before she has answered T65 and T69.
+- **Next** Thena answers T65 and T69, and says what she thinks of the direction. Then Rawiri decides about building it.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
