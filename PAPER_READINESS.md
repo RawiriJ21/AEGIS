@@ -7,8 +7,8 @@
 The missing code is now written and tested with invented data, in four draft PRs. With all of them together 1,450 tests pass, none skipped, and so do Thena's 15 checks and her six about company IDs, once her valid example carries the evidence that is now required. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
 
 1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79).
-2. **Decisions from Rawiri**, on the rules, the data and where receipts are kept.
-3. **One check with real 2026 inputs.** It has never been done, because those prices are not approved. The command for it exists and is locked.
+2. **Decisions from Rawiri** on dividends and mergers, opening prices, and where receipts are kept. The rules, prices for ranking and SEC files are approved.
+3. **One check with real 2026 inputs.** It has never been done. The prices are approved for ranking once the code is reviewed. The command for it exists and is locked.
 
 **There is no fixed start date.** Rawiri decided on 24 December to finish first. The test can begin with any month-end after everything below is done. The command records that first month, and earlier months are "not started", not missed. The table shows the next windows.
 
@@ -20,18 +20,19 @@ The missing code is now written and tested with invented data, in four draft PRs
 
 ## 1. Permissions, all from Rawiri
 
-- [ ] **1 · The paper rules, draft 4.** Recommended: approve. Thena has checked it. The rule ID then becomes final and the file is frozen.
-- [ ] **2 · 2026 daily prices, for ranking and recording only.** Recommended: approve once the new code is reviewed. A ranking may ask for only three things: raw close and volume for 60 sessions, and one adjusted close on each of two days.
+- [x] **1 · The paper rules, draft 4. Approved by Rawiri on 26 December 2026 NZ.** Still to do: make the rule ID final and freeze the file, together with the command in #78.
+- [x] **2 · 2026 daily prices, for ranking only. Approved by Rawiri on 26 December 2026 NZ, once the code is reviewed.** No 2026 performance is calculated, and April 2026 stays closed. A ranking may ask for only three things: raw close and volume for 60 sessions, and one adjusted close on each of two days.
   For the check: 7 October to 31 December 2026, 30 December 2025 and 1 December 2026. For the 29 January decision: 3 November 2026 to 29 January 2027, 28 January 2026 and 29 December 2026.
-  Recording also needs opening prices on the rebalance day, and on the day each holding was last priced. April 2026 is refused in the code.
-- [ ] **3 · The SEC files** for company types and company IDs, and halt notices looked up by hand (items 7, 8 and 10). The type files also hold 2026 volumes, which are not used. Recommended: approve. Rawiri downloads the files in a browser, so no contact address is sent.
+- [ ] **2b · Opening prices for recording.** Not part of that approval, which says ranking only.
+  Recording needs opening prices on the rebalance day, and on the day each holding was last priced. April 2026 is refused in the code.
+- [x] **3 · The SEC files** for company types and company IDs (items 7 and 8). **Approved by Rawiri on 26 December 2026 NZ.** The type files also hold 2026 volumes, which are not used. Halt notices looked up by hand (item 10) were not named and stay open. Rawiri downloads the files in a browser, so no contact address is sent.
 - [ ] **4 · Dividends, mergers, splits and name changes from Alpaca**, for held shares and their successors only (item 9). This is a new kind of 2026 data, so it needs its own yes.
 - [ ] **5 · Where receipts go, and who posts them** (item 17).
 - [ ] **6 · Switching on.** Last, separate, and only when the [final check](#5-final-check-before-switching-on) is complete. None of the approvals above includes it.
 
-**Text Rawiri can copy, change or shorten.** It covers 1 to 5 and leaves the switch off:
+**Text Rawiri can copy, change or shorten.** It covers what is still open, 2b, 4 and 5, and leaves the switch off:
 
-> I approve paper rules draft 4, and 2026 daily prices from Alpaca for the monthly ranking and for recording opening prices only. April 2026 stays closed. I approve the SEC's type files for July to September and October to December 2026, and its company list, for types and IDs only. Halt notices may be looked up by hand on the exchanges' public pages. I approve Alpaca's corporate actions for held shares and their successors only. Receipts go to one private GitHub issue, and I post them myself. The first decision is for the first month-end after everything is ready.
+> I approve 2026 opening prices from Alpaca for recording the paper portfolio only. April 2026 stays closed. Halt notices may be looked up by hand on the exchanges' public pages. I approve Alpaca's corporate actions for held shares and their successors only. Receipts go to one private GitHub issue, and I post them myself. The first decision is for the first month-end after everything is ready.
 > A check with real inputs may run before that, and does not count. Paper trading stays switched off until I approve that separately.
 
 ## 2. Data sources

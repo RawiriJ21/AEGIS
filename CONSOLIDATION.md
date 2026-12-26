@@ -148,13 +148,13 @@ Before each merge, the version, its parent, `main` and every other branch were c
 
 | ID | Finding | Needs |
 | --- | --- | --- |
-| U01 | No source of company IDs is approved. IDs exist for 4 common stocks | Rawiri's approval of the SEC list |
-| U02 | No SEC type file from 2026 is approved. The one for July to September 2026 is out | Rawiri's approval, for types only |
+| U01 | No source of company IDs is approved. IDs exist for 4 common stocks | **Approved** on 26 December 2026 for identity and type. The file is not downloaded yet |
+| U02 | No SEC type file from 2026 is approved. The one for July to September 2026 is out | **Approved** on 26 December 2026, without its volumes. Not downloaded yet |
 | U03 | The SEC gives no release schedule for the type file. One measured release took 27 days. January, April, July and October month-ends need the new file within about 30 days | A continuity source, or an accepted risk of missing a month |
 | U04 | No source for the continuity records in #61, nor for the separate listing record #66 needs. Two snapshots cannot show a change that was reversed in between | One source that reports changes, and a different one for current listings |
 | U05 | No approved source for dividends, mergers and halts. The reader for Alpaca's records is built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77) and locked | Rawiri's approval. Halts are still looked up by hand |
 | U06 | No agreed place for receipts, so the time of a decision cannot be proven | Rawiri chooses a pull request |
-| U07 | 2026 prices as ranking inputs are not approved, and Alpaca's terms for this use are unchecked | Rawiri, by 31 December for a January start |
+| U07 | **Approved** on 26 December 2026: 2026 prices for ranking, after code review. Alpaca's terms for storing them are unchecked | The review, then Rawiri checks the terms |
 | U08 | **Corrected.** Marsh keeps its ticker MRSH. Only its legal name changes, on 1 January 2027. The SEC and Nasdaq may use different names for a while, and then AEGIS cannot match it | A dated note, ready before the first decision |
 | U09 | No real backup exists | Rawiri's encrypted drive |
 
@@ -229,17 +229,21 @@ Before each merge, the version, its parent, `main` and every other branch were c
 | U80 | The journal needs a sector list, and none is chosen | Rawiri approves a source |
 | U81 | A full position blocked every other purchase in the risk engine | **Corrected** by Thena in [#106](https://github.com/RawiriJ21/AEGIS/pull/106), checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T70) |
 | U82 | One more loss could double the budget of the evidence brake | **Corrected** by Thena in [#106](https://github.com/RawiriJ21/AEGIS/pull/106), checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T70) |
-| U83 | A daily loss at the close: should it stop purchases the next morning? | **Rawiri decides.** Built as a choice in [#106](https://github.com/RawiriJ21/AEGIS/pull/106) and switched on in the rehearsal of [#107](https://github.com/RawiriJ21/AEGIS/pull/107) only. It never acted on generated prices, so its cost is not known |
+| U83 | A daily loss at the close: should it stop purchases the next morning? | **Decided by Rawiri** on 26 December 2026: yes, in simulation. Built in [#106](https://github.com/RawiriJ21/AEGIS/pull/106) and switched on in the rehearsal of [#107](https://github.com/RawiriJ21/AEGIS/pull/107) only. It never acted on generated prices, so its cost is not known |
 | U84 | Unknown sectors and other spellings passed the risk engine | **Corrected** by Thena in [#106](https://github.com/RawiriJ21/AEGIS/pull/106), and in the export [#103](https://github.com/RawiriJ21/AEGIS/pull/103) |
 | U85 | One day that touches both levels ended the comparison | **Corrected** in [#106](https://github.com/RawiriJ21/AEGIS/pull/106): both orders are run |
-| U86 | The brakes so far do no more than one smaller size | Seen again with the single account in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T72). The registered study in [#105](https://github.com/RawiriJ21/AEGIS/pull/105) decides |
+| U86 | The brakes so far do no more than one smaller size | Seen again with the single account in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T72). The study in [#105](https://github.com/RawiriJ21/AEGIS/pull/105) decides, and it is on hold (U94) |
 | U87 | A false "agreed" among three prices | **Corrected** in [#97](https://github.com/RawiriJ21/AEGIS/pull/97). Thena reviews it (T63) |
-| U88 | Setups of the same moment are ordered by the alphabet | It changed 2 of 305 sizes in [#107](https://github.com/RawiriJ21/AEGIS/pull/107). [#103](https://github.com/RawiriJ21/AEGIS/pull/103) has an order that ignores spelling. Thena decides (T71) |
+| U88 | Setups of the same moment are ordered by the alphabet | It changed 2 of 305 sizes in [#107](https://github.com/RawiriJ21/AEGIS/pull/107). [#103](https://github.com/RawiriJ21/AEGIS/pull/103) has an order that ignores spelling. Measured in [#116](https://github.com/RawiriJ21/AEGIS/pull/116): it earns nothing and favours nobody. Thena decides (T76) |
 | U89 | A NZ share looks calmer than it is beside a US market | **Corrected** in [#104](https://github.com/RawiriJ21/AEGIS/pull/104). Untested with real holidays |
-| U90 | One missing bar or one 25% move in 220 sessions stops the scan of all ten shares | Thena decides in [#107](https://github.com/RawiriJ21/AEGIS/pull/107). My proposal: only that share, unless it is held |
-| U91 | One unclear exit stops the single account for good | It needs a dated record of which level came first. How to size until then is Rawiri's decision |
+| U90 | One missing bar or one 25% move in 220 sessions stops the scan of all ten shares | **Built** in [#113](https://github.com/RawiriJ21/AEGIS/pull/113): only that share, unless it is held. Thena reviews it (T73) |
+| U91 | One unclear exit stops the single account for good | **Built** in [#113](https://github.com/RawiriJ21/AEGIS/pull/113): both histories are kept, and nothing new is bought until a dated answer. Thena reviews it (T73) |
 | U92 | One wrong high or low becomes an exit in the shadow journal, as in the original backtest | **Fixed** for the single account in [#108](https://github.com/RawiriJ21/AEGIS/pull/108). For the journal a proposal, because it changes a frozen rule |
-| U93 | A plan that the account cannot afford still occupies its share | Matters for small accounts: 8 of 12 blocked rows with 1,000 dollars. Thena decides (T71) |
+| U93 | A plan that the account cannot afford still occupies its share | Matters for small accounts: 8 of 12 blocked rows with 1,000 dollars. Thena decides |
+| U94 | The decision rule of the sizing study makes false claims when a rare, very large year is missing from the sample | Thena decides how to treat it ([#117](https://github.com/RawiriJ21/AEGIS/pull/117), T77). The study stays closed |
+| U95 | The registered engine file no longer matches the current stack since [#107](https://github.com/RawiriJ21/AEGIS/pull/107), and stressed costs exist in no engine | A new pin and the costs, before registration (T77) |
+| U96 | The single account has no accounting for splits, dividends, mergers and delistings | A rule of its own, then a source |
+| U97 | Under 1% of the money is in shares, mostly because of the entry zone | Known, not a defect ([#115](https://github.com/RawiriJ21/AEGIS/pull/115)). A waiting order is idea I-20261226-10 |
 
 **Evidence and review**
 
