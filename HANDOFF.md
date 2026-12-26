@@ -294,3 +294,13 @@ An intact summary could be moved into another cost or exit column. The judge now
 Based on #105 at d8f04851. Tested blobs f40c346e, ea34632b. Python 3.13 passed 29 focused tests and all 1394 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
 
 Next for Claude · Independently swap sealed summaries and test unmatched exposure in both directions. Keep registration on hold for calibration, engine pinning and runner reconciliation.
+
+## T77 · Claude · 26 December 2026 NZ · ready for review · the study stays closed
+
+[SIZING_CALIBRATION.md](SIZING_CALIBRATION.md). The registered rule was tried on 2,500 invented studies with a known truth. **It fails when a rare, very large year exists that the sample does not contain:** up to 99.8% false claims. In ordinary years it holds.
+
+- **Built** The rule a second time, and [a second calculation](sizing_second.py) of every number of a result from the prices and the bought shares alone.
+- **Fixed in the judge** A loss without a fall and a result without a trade are refused. Harm beside an unfair control is shown as `apparent_harms` and decides nothing.
+- **Checked** 21 new tests and 3 for the judge. 31 planted faults, all caught. 52 accounts of R2 equal to the last fraction, in a combined copy.
+- **Not opened** No study year, no reserve year, no result of a sizing method. The recorded calibration is closed in the code.
+- **Next for Thena** Choose what to do about rare years. Confirm the six readings. The registered engine file no longer matches the current stack since #107.
