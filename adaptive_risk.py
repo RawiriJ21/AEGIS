@@ -7,6 +7,7 @@ from fractions import Fraction as F
 from hashlib import sha256
 import json
 from types import MappingProxyType
+from unicodedata import normalize
 
 import sessions
 
@@ -202,6 +203,49 @@ class Setup:
             raise ValueError("Invalid correlation")
 
 
+@dataclass(frozen=True)
+class Revised(Policy):
+    """Separate generated policy. Original Policy and its receipts stay reproducible."""
+    ambiguity: str = "stop"
+    carry_close: bool = False
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.ambiguity not in ("stop", "target") or type(self.carry_close) is not bool:
+            raise ValueError("Specify exit scenario and close policy")
+
+    @property
+    def identity(self):
+        return digest(["paper-risk.generated.v2", asdict(self)])
+
+
+def revised(profile, method=None, *, ambiguity="stop", carry_close=False, **kwargs):
+    return Revised(**asdict(preset(profile, method, **kwargs)),
+                   ambiguity=ambiguity, carry_close=carry_close)
+
+
+def canonical(text):
+    label(text)
+    key = " ".join(normalize("NFKC", text).casefold().split())
+    if "".join(c for c in key if c.isalnum()) in {
+            "", "unknown", "other", "unclassified", "none", "na", "null",
+            "missing", "unavailable", "unassigned", "unspecified", "tbd", "notavailable"}:
+        raise ValueError("Missing issuer, security or sector evidence")
+    return key
+
+
+def evidence_brake(history):
+    """Full ordered date history. Only a positive date with a positive window releases."""
+    # Scan until the most recent decisive event. A rolling sum turning positive
+    # because an old loss expired is insufficient on a flat or negative day.
+    for end in range(len(history), 7, -1):
+        if sum(history[max(0,end-20):end]) <= 0:
+            return F(1,4)
+        if history[end-1] > 0:
+            break
+    return F(1,2)
+
+
 def factors(policy, book, setup, peak, evidence):
     """Haircuts only. Prior dated net outcomes are supplied by the replay, never the current trade."""
     exact(peak)
@@ -217,6 +261,8 @@ def factors(policy, book, setup, peak, evidence):
     if policy.method in ("adaptive", "evidence"):
         # No positive track record can remove the unvalidated half-budget ceiling.
         raw["evidence"] = F(1, 4) if len(evidence) >= 8 and sum(evidence[-20:]) <= 0 else F(1, 2)
+        if isinstance(policy, Revised):
+            raw["evidence"] = evidence_brake(evidence)
     if policy.method == "adaptive":
         raw["structure"] = {"rising": ONE, "mixed": F(3, 4), "falling": F(1, 2)}[setup.regime]
         raw["setup"] = F(setup.score, 100)
@@ -233,7 +279,8 @@ def usage(policy, book, sector):
     for lot in book.lots:
         value = lot.mark*lot.quantity
         gross += value
-        if lot.sector == sector:
+        if (canonical(lot.sector) == canonical(sector) if isinstance(policy, Revised)
+                else lot.sector == sector):
             sector_value += value
         entry = policy.fee(value, 2) if lot.pending else ZERO
         stop = lot.quantity*lot.stop
@@ -247,6 +294,11 @@ def reserve(policy, book, setup, *, peak, evidence=(), ceiling=None):
     """Return a full decision and a new budget. Inputs are immutable. No orders."""
     if ceiling is not None and (type(ceiling) is not int or ceiling < 0):
         raise ValueError("Invalid prior reservation")
+    v2 = isinstance(policy, Revised)
+    if v2:
+        for item in (*book.lots, setup):
+            canonical(item.issuer)
+            canonical(item.sector)
     used = usage(policy, book, setup.sector)
     multipliers, factor = factors(policy, book, setup, peak, evidence)
     trade, total, issuer, sector, _, _, _, gap = (c*BP*book.equity for c in policy.caps)
@@ -259,11 +311,13 @@ def reserve(policy, book, setup, *, peak, evidence=(), ceiling=None):
     for lot in book.lots:
         for values, key in ((by_sector, lot.sector), (by_issuer, lot.issuer)):
             values[key] = values.get(key, ZERO)+lot.quantity*lot.mark
-    if max(by_sector.values(), default=ZERO) > sector:
+    if not v2 and max(by_sector.values(), default=ZERO) > sector:
         flags.append("sector drift")
-    if max(by_issuer.values(), default=ZERO) > issuer:
+    if not v2 and max(by_issuer.values(), default=ZERO) > issuer:
         flags.append("issuer drift")
     repeated = any(x.issuer == setup.issuer for x in book.lots)
+    if v2:
+        repeated = any(canonical(x.issuer) == canonical(setup.issuer) for x in book.lots)
     cap = trade*factor
     result = dict(key=setup.key, policy=policy.identity, before=used, equity=book.equity,
                   maximum=trade, limits=policy.caps, budget=cap, factors=multipliers, factor=factor, evidence_dates=len(evidence),
@@ -306,6 +360,8 @@ def reserve(policy, book, setup, *, peak, evidence=(), ceiling=None):
         if low-setup.stop*left < 3*fees:
             left, reasons = 0, ("stop too close to costs",)
     if not left:
+        if v2 and "trade" in reasons:
+            reasons += ("trade budget below one share",)
         return dict(result, state="restricted", reasons=reasons), book
     lot = Lot(setup.issuer, setup.sector, left, setup.high, setup.stop, True)
     after = replace(book, lots=book.lots+(lot,))
