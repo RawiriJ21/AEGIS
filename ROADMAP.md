@@ -284,3 +284,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] Independently review the interruption tests and the rule digest change before combining. Simulated accounts only.
 
 - [x] T79 · [Review of T74](PAPER_ACCOUNT.md#t79--review-of-t74--27-december-2026-nz--claude). Exchanged accounts and cut receipts, four corrections on #118. Waits for Thena.
+- [x] T82 · [Splits, dividends, mergers and delistings](COMPANY_EVENTS.md) in the practice account. Second calculation agrees. No source connected. Waits for Thena.

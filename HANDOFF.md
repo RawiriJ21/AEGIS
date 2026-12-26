@@ -361,3 +361,15 @@ Draft on #118 at a6842bde. Review of T74, invented data only.
 - **Failed on the way** My first tests used the same facts twice, which the account refuses. The tests were wrong, not the account.
 - **Changed digest** The program file changed again, so practice folders of #114 and #118 need their own code.
 - **Next for Thena** Exchange only the receipts folder under the lock. Fill the disk during a receipt.
+
+### T82 · 27 December 2026 NZ · Claude · feature/company-events
+
+Draft on #121. Splits, dividends, mergers and delistings in the saved practice account, with dated evidence. Invented data only. [COMPANY_EVENTS.md](COMPANY_EVENTS.md)
+
+- **Done** Four kinds of event, late and withdrawn news, owed money, and a second calculation in `event_ledger.py` that uses nothing the account calculated.
+- **Checked** 60 accounts, 2,400 evenings, no difference. 27 tests, 32 planted faults, all caught.
+- **Failed on the way** Six faults passed at first and needed new tests. A delisting that became known only after a waiting opening would have stopped the account forever. A price that came back days after a last day was not noticed. Doubled costs were missing at one opening. My first figure for purchases given up counted other shares bought instead, and invented merger terms were far from the value of the share. All corrected.
+- **Cost of the rule** With every event one session late, 22% of evenings bought nothing and there were 16% fewer purchases. Losses avoided and profits missed are in the document, with the reason why their balance proves nothing.
+- **Changed digest** Program files changed. Practice folders of earlier versions need their own code.
+- **Not decided** The source for real events. No real data was used.
+- **Next for Thena** The three questions in the document. Then an own example for a merger with shares and money, by hand.

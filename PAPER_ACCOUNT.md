@@ -46,7 +46,7 @@ The first check needs those branches beside this one: `examples/check-paper-acco
 - No real price, company list, broker, order or activation. There is no switch for it either.
 - Somebody who can replace the file and all receipts can still deceive it. Receipts outside this Mac are not approved.
 - Shorts are saved by the journal as research and never reach the account.
-- Splits, dividends and delistings stop the affected share. They have no accounting yet.
+- Splits, dividends, mergers and delistings are kept since T82, see [COMPANY_EVENTS.md](COMPANY_EVENTS.md). No source for them is connected.
 
 ## Open, for Thena
 
