@@ -265,3 +265,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261223-02 · R1 · Show overexposure and underexposure against a chosen allocation or benchmark. Include cash, sector, individual holdings, overlapping exposures and data gaps. Reconcile position values before suggesting opportunities. Depends on verified holdings and targets.
 - [ ] I-20261223-03 · R1 · Prefill a journal entry from the original setup. Confirm actual fills, timestamps, quantities and fees, handle partial exits and reject duplicate confirmations. Reconcile realised results and remaining shares. Keep manual trades separate from simulations.
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
+
+### T84 · A brake on the momentum core
+
+- [x] Design, marks and practice for [S20](CORE_BRAKES.md). Invented markets only.
+- [ ] Review of the design, then one run on the saved history, with Rawiri's approval.

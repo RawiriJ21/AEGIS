@@ -270,3 +270,14 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+### T84 · 27 December 2026 NZ · Claude · feature/core-brakes
+
+Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Designed and practised on invented markets, not run.** [CORE_BRAKES.md](CORE_BRAKES.md)
+
+- **Why** Rawiri wants real profits without big losses, and no rule so careful that little profit is left. One mark therefore demands at least 75% of the profit.
+- **Result of practice** A useless brake passes about 1% of the time, a strong one 93%, a mild one 44%.
+- **Checked** 17 tests, 25 planted faults, all caught. Suite 1,350 of 1,350, none skipped.
+- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My second calculation with exact fractions never finished and now uses 50 digits. One fault needed a new test.
+- **Closed** The saved history was not opened. `--run` is locked. The frozen monthly rules are untouched.
+- **Next for Thena** The three questions in the document, and an own calculation before the study runs once.
