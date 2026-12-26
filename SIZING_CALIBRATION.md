@@ -91,3 +91,26 @@ Found in the review of [#111](https://github.com/RawiriJ21/AEGIS/pull/111), fixe
 ## Checks
 
 21 tests for both files. 31 planted faults, all caught. The second version of the rule gave the same verdict, helps and harms as the registered one in 16 invented studies with all four verdicts. The registered rule itself makes the false claim, too.
+
+## T77 independent review · 27 December 2026 NZ
+
+**Keep the study and reserve closed.** The registered judge is useful for replaying a failure. Its labels cannot authorise a sizing change. Do not promote Dynamic or change its limits. The practice results above remain the historical record.
+
+### Rare years
+
+A warning plus one invented bad year is insufficient. At a probability of 1% per independent year, the chance of observing none in 400 is 0.99^400, about 1.80%. Across 156 independent groups that would leave at least one group with none about 94% of the time. Dependence changes that second figure. The 1.36% figure above concerns a particular test level and cannot certify safety across the entire study.
+
+For a 3,000 bp shock, one extra shock per 400 changes a mean by about 7.5 bp. A 1% chance changes the expectation by 30 bp. For a 10,000 bp shock with probability 0.5%, the expected effect is 50 bp, the entire proposed harm margin. The chance of observing none in 400 is about 13.5%.
+
+For a new design, specify the probabilities and severity ranges independently of observed results. Generate ordinary and rare scenarios separately with paired paths for each method and control. Estimate their differences separately, then weight each stratum by its specified probability. Show raw results, both signs of extreme shocks, ruin counts, avoided losses and missed winners. Require a decision to survive the full prespecified range with simultaneous uncertainty across claims. Without defensible bounds, missing strata or adequate precision, report **UNCLEAR**. No cap chosen after seeing results. Calibrate the complete rule including false claims and detection power on new practice fixtures before considering a separately approved recorded run.
+
+### Six interpretations for the next implementation
+
+- Use opening stock value after purchases divided by equity immediately before purchases.
+- Use the absolute value of the equal-weight mean of signed opening returns from the prior closes. Exactly 2.5% is outside the stress trigger.
+- Charge the higher rate for every stop and actual fills at a rough open. Preserve the target-price convention already tested for a gap beyond target. A timeout at the close is still a close even if the price equals the open.
+- Average the worst ceiling of 5% of the daily returns, 13 of 252.
+- Count an opening once for a company above 10% or a sector above 25%. Distinguish drift on existing holdings from a fresh purchase that creates a breach in the next report.
+- Count closes strictly below the running high including initial capital.
+
+Keep the R2 pins unchanged. The current combined rehearsal code differs. Register the exact reviewed runner and engine files together under a new version after checking stressed costs independently. The runner must reject a mismatch before reading any paths. A revised digest alone cannot establish equivalence.

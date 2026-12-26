@@ -3,6 +3,7 @@
 It knows no engine and no sizing method, starts nothing, and opens no study year. See SIZING_CALIBRATION.md.
 """
 from fractions import Fraction as F
+from math import isfinite
 
 WARMUP, CAPITAL = 60, F(10_000)
 NAMES = ("method", "fixed", "smaller", "lent one", "lent two")
@@ -43,6 +44,8 @@ def leg(value, case, hard):
 
 def account(tape, bought, case, end, caps=(1000, 2500)):
     """One account from {setup key: shares}. Refuses what no account could have done."""
+    if case not in ("normal", "doubled", "stressed"):
+        raise ValueError("Unknown cost")
     rows, who = [{b.security: b for b in d.bars} for d in tape.days], {a.security: a for a in tape.assets}
     setups = {s.key: (i, s) for i, d in enumerate(tape.days) for s in d.signals}
     enter, quit_, trades, fees = {}, {}, {}, F(0)
@@ -54,7 +57,11 @@ def account(tape, bought, case, end, caps=(1000, 2500)):
         if type(q) is not int or q < 1 or not s.low <= price <= s.high:
             raise ValueError("Bought outside its zone, or not in whole shares")
         last, out, stopped = leave(rows, i+1, s, end)
-        paid, given = leg(q*price, case, rough(rows, i+1)), leg(q*out, case, stopped or out == rows[last][s.security].opening and rough(rows, last))
+        # Only a target at the opening price can be a non-stop opening fill.
+        # A timeout at the close may print the same price as the open.
+        target_at_open = out == s.target == rows[last][s.security].opening
+        paid = leg(q*price, case, rough(rows, i+1))
+        given = leg(q*out, case, stopped or (target_at_open and rough(rows, last)))
         enter.setdefault(i+1, []).append((key, s, q, q*price+paid))
         quit_.setdefault(last, []).append((key, q*out-given))
         trades[key], fees = (q, q*(out-price)-paid-given), fees+paid+given
@@ -115,6 +122,6 @@ def differences(row, tape, accounts, case, end):
     mine, out = cell(tape, accounts, case, end), {}
     for name, value in mine.items():
         pairs = list(zip(value, row[name], strict=True)) if type(value) is tuple else [(value, row[name])]
-        if any(abs(float(a)-float(b)) > 1e-6 for a, b in pairs):
+        if any(type(b) not in (int, float, F) or not isfinite(b) or abs(float(a)-float(b)) > 1e-6 for a, b in pairs):
             out[name] = value, row[name]
     return out
