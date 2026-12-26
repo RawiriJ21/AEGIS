@@ -61,7 +61,7 @@ def usd(value):
 def gather(book, day, record, closes, changes=None, sectors=None):
     """Everything one decision may know. `closes` = {available, rows: [[day, cents]]} for SPY. `book` is the journal.
 
-    `sectors` = {source, covers, available, labels: {share: sector}}. They change no decision. A share without one is saved as unknown.
+    `sectors` = {source, covers, available, labels, closes}, see `peer_facts.facts`. They change no decision. A share without one is saved as unknown.
     """
     return dict(dict(sectors=sectors) if sectors else {}, session=str(day), record=record, closes=closes, changes=changes or {}, earlier=earlier([r["event"] for r in book.records()], str(day)))
 
@@ -143,7 +143,7 @@ def adapter(facts, now):
     made = dict(session=day, available=known, universe=universe, changes=facts["changes"], regime=label, plans=plans, passed=passed)
     if s := facts.get("sectors"):
         known.append(dict(source=s["source"], covers=s["covers"], available=s["available"], sha256=journal.digest_of(s)))
-        made["peers"] = dict(source=s["source"], labels={name: [s["labels"].get(name), peer_facts.reaction(record["bars"].get(name, []), closes["rows"])] for name in universe})
+        made["peers"] = dict(source=s["source"], labels=peer_facts.facts(s, day, {name: record["bars"].get(name, []) for name in universe}, closes["rows"]))
     return made
 
 
@@ -281,8 +281,8 @@ def snapshot(bars, day, started, since="", count=100):
     return dict(schema=1, source="market-history", started=started.isoformat(), symbols=sorted(bars), bars={k: [b for b in v if since <= b[0] <= str(day)][-count:] for k, v in bars.items()}, errors={})
 
 
-def rehearse(folder, seed=1, first="2025-02-03", count=60, bars=None, since=""):
-    """An invented stretch from start to last result: decide after each close, settle once the last bar is final."""
+def rehearse(folder, seed=1, first="2025-02-03", count=60, bars=None, since="", labels=None):
+    """An invented stretch from start to last result: decide after each close, settle once the last bar is final. `labels` = {share: sector}."""
     bars, clock, base = bars or invented(seed, first, count), [None], Path(folder).resolve()
     book = journal.Journal(base/"journal", base/"another-drive", lambda: clock[0])
     i = sessions.DAYS.index(date.fromisoformat(first))
@@ -295,7 +295,8 @@ def rehearse(folder, seed=1, first="2025-02-03", count=60, bars=None, since=""):
         clock[0] = ready+timedelta(minutes=5)
         if n < count:
             closes = dict(available=ready.isoformat(), rows=[[b[0], b[4]] for b in bars["SPY"] if b[0] <= str(day)][-CLOSES:])
-            book.decide(gather(book, day, record, closes), adapter)
+            peers = labels and dict(source="Sectors and closes, invented", covers=str(day), available=ready.isoformat(), labels=labels, closes={k: [[b[0], b[4]] for b in v if b[0] <= str(day)][-CLOSES:] for k, v in bars.items()})
+            book.decide(gather(book, day, record, closes, sectors=peers), adapter)
             if plans := [setup.Plan(**p) for p in book.records()[-1]["event"]["plans"]]:
                 waiting.append((day, plans))
         clock[0] += timedelta(minutes=5)

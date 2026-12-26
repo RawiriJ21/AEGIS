@@ -18,18 +18,32 @@ ENOUGH, JUMP = 120, Fraction(1, 4)                           # Shared daily move
 NOBODY = {"unknown", "none", "other", "n/a", "na", "-", "?"}
 
 
-def reaction(bars, closes):
+def reaction(own, closes):
     """How much a share usually moves when SPY moves 1, from daily closes known before the decision. None when that cannot be said.
 
-    `bars` = daily bars of one share, `closes` = [[day, SPY close]]. A move of 25% may be a split, so then nothing is said.
+    Both are [[day, close]], of the share and of SPY. A move of 25% may be a split, so then nothing is said.
     """
-    own, market = {b[0]: b[4] for b in bars}, [(str(d), c) for d, c in closes]
+    own, market = {str(d): c for d, c in own}, [(str(d), c) for d, c in closes]
     moves = [(own[d]/own[e]-1, c/b-1) for (e, b), (d, c) in zip(market, market[1:]) if d in own and e in own]
     if len(moves) < ENOUGH or any(abs(a) >= JUMP for a, _ in moves):
         return None
     x, y = sum(m for _, m in moves)/len(moves), sum(a for a, _ in moves)/len(moves)
     spread = sum((m-x)**2 for _, m in moves)
     return round(sum((m-x)*(a-y) for a, m in moves)/spread, 4) if spread else None
+
+
+def facts(given, day, bars, spy):
+    """The labels for one decision. `given` = {source, covers, available, labels: {share: sector}, closes: {share: [[day, close]]}}.
+
+    The strategy sees 100 days, which is too short for a reaction, so the closes come apart from it. Where both show one day they must agree.
+    """
+    if any(d > day for rows in given["closes"].values() for d, _ in rows):
+        raise ValueError("The closes for the market reaction hold a later session")
+    out = {}
+    for share, seen in bars.items():
+        rows, same = given["closes"].get(share, []), {b[0]: b[4] for b in seen}
+        out[share] = [given["labels"].get(share), reaction(rows, spy) if all(same.get(d, c) == c for d, c in rows) else None]
+    return out
 
 
 def check(peers, universe, sources):

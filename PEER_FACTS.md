@@ -5,7 +5,9 @@
 | Saved with each decision | From | When it is not known |
 | --- | --- | --- |
 | Sector of every share in the universe | A list with its source, day and time, like every other input | `None`. Never "Other", which would make strangers into peers |
-| Usual market reaction: how much a share moves when SPY moves 1 | Daily closes before the decision, at least 120 shared moves | `None`, also after a move of 25%, which may be a split |
+| Usual market reaction: how much a share moves when SPY moves 1 | Up to 220 daily closes before the decision, at least 120 shared moves | `None`, also after a move of 25%, which may be a split |
+
+The strategy itself sees 100 days, so these closes are a separate input. My first version used those 100 days, and every reaction came out as unknown. Only a run from the first decision to the last row showed it.
 
 They change no decision. A journal without them reads and repeats exactly as before. No sector list is chosen or downloaded. That needs Rawiri's approval.
 

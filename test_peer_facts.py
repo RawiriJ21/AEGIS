@@ -1,6 +1,7 @@
 """Sector and market reaction, frozen before any result, and one length for every trade. Hand examples on invented bars."""
 from pathlib import Path
 import random
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -132,7 +133,7 @@ class Reaction(unittest.TestCase):
             spy.append(spy[-1]*(1+m))
             share.append(share[-1]*(1+beta*m+rng.gauss(0, noise)))
         days = [str(d) for d in sessions.DAYS[-600:-600+n+1]]
-        return [[d, c, c, c, c, 1] for d, c in zip(days, share)], [[d, c] for d, c in zip(days, spy)]
+        return [[d, c] for d, c in zip(days, share)], [[d, c] for d, c in zip(days, spy)]
 
     def test_a_known_reaction_is_found(self):
         for beta in (-0.5, 0, 1, 1.7):
@@ -143,7 +144,7 @@ class Reaction(unittest.TestCase):
     def test_too_little_or_a_possible_split_gives_none(self):
         own, spy = self.path(1.0)
         self.assertEqual((pf.reaction(own[-121:], spy) is None, pf.reaction(own[-120:], spy), pf.reaction([], spy)), (False, None, None))
-        self.assertIsNone(pf.reaction([b if n < 100 else [b[0], *(x/2 for x in b[1:5]), 1] for n, b in enumerate(own)], spy))
+        self.assertIsNone(pf.reaction([[d, c if n < 100 else c/2] for n, (d, c) in enumerate(own)], spy))
         self.assertIsNone(pf.reaction(own, [[d, 40000] for d, _ in spy]))
         self.assertIsNone(pf.reaction([b for n, b in enumerate(own) if n % 2], spy))        # A day in between is missing, so no daily move is known.
 
@@ -154,17 +155,43 @@ class Adapter(unittest.TestCase):
         with patch.object(Path, "read_bytes", lambda path: real(path)+(b"#" if path.name == "peer_facts.py" else b"")):
             self.assertNotEqual(swing.code(), before)
 
-    def test_sectors_change_no_decision(self):
-        known, now = facts(bars(), 20)
-        plain = swing.adapter(known, now)
-        s = dict(source="Sector list, invented", covers=str(sessions.DAYS[START+19]), available=known["record"]["started"], labels={name: "Chips" for name in plain["universe"][1:]})
-        rich = swing.adapter(dict(known, sectors=s), now)
+    def given(self, n=20, **change):
+        known, now = facts(bars(), n)
+        day = known["session"]
+        closes = {k: [[b[0], b[4]] for b in v if b[0] <= day][-swing.CLOSES:] for k, v in bars().items()}
+        return known, now, dict(dict(source="Sector list, invented", covers=day, available=known["record"]["started"], labels={k: "Chips" for k in closes if k != "AAPL"}, closes=closes), **change)
+
+    def test_sectors_change_no_decision_and_reactions_are_numbers(self):
+        known, now, s = self.given()
+        plain, rich = swing.adapter(known, now), swing.adapter(dict(known, sectors=s), now)
         self.assertEqual({k: v for k, v in rich.items() if k not in ("peers", "available")}, {k: v for k, v in plain.items() if k != "available"})
-        self.assertEqual((rich["available"][:-1], rich["available"][-1]["source"], rich["peers"]["source"]), (plain["available"], s["source"], s["source"]))
+        self.assertEqual((rich["available"][:-1], rich["available"][-1]["source"], rich["peers"]["source"], "peers" in plain), (plain["available"], s["source"], s["source"], False))
         labels = rich["peers"]["labels"]
-        self.assertEqual((set(labels), labels[plain["universe"][0]][0]), (set(plain["universe"]), None))
-        self.assertEqual("peers" in plain, False)
+        self.assertEqual((set(labels), labels["AAPL"][0], labels["SPY"]), (set(plain["universe"]), None, ["Chips", 1.0]))
+        for name, (_, beta) in labels.items():               # The invented shares all follow their market one for one.
+            with self.subTest(name):
+                self.assertAlmostEqual(beta, 1, delta=0.5)
         pf.check(rich["peers"], rich["universe"], {a["source"] for a in rich["available"]})
+
+    def test_later_closes_are_refused_and_a_disagreement_says_nothing(self):
+        known, now, s = self.given()
+        later = dict(s["closes"], AMD=[*s["closes"]["AMD"], [str(sessions.DAYS[START+21]), 1]])
+        with self.assertRaisesRegex(ValueError, "later session"):
+            swing.adapter(dict(known, sectors=dict(s, closes=later)), now)
+        split = dict(s["closes"], AMD=[[d, c//2] for d, c in s["closes"]["AMD"]], JPM=[])          # Adjusted for a split on one side only.
+        labels = swing.adapter(dict(known, sectors=dict(s, closes=split)), now)["peers"]["labels"]
+        self.assertEqual((labels["AMD"], labels["JPM"], labels["CLF"][1] is None), (["Chips", None], ["Chips", None], False))
+
+    def test_from_the_first_decision_to_comparable_rows(self):
+        with TemporaryDirectory() as folder:
+            prices = swing.invented(3, "2025-02-03", 60)
+            book = swing.rehearse(Path(folder), 3, bars=prices, labels={k: "One" for k in prices})
+            swing.verify(book)
+            rows, left = pf.rows(book, {b[0]: (swing.usd(b[1]), swing.usd(b[4])) for b in prices["SPY"]})
+            entered = sum(r["outcome"]["result"] != "no_entry" for r in book.ledger()[0].rows() if r["decision"]["action"] == "enter")+sum(o["result"] != "no_entry" for o in book.ledger()[0].shadows().values())
+            self.assertGreater(len(rows), 0)
+            self.assertEqual((len(rows), set(left)), (entered, {"not entered"}))
+            self.assertFalse(any(r["result"] is None for r in rows))
 
 
 if __name__ == "__main__":
