@@ -52,6 +52,8 @@ Orders are placed by Rawiri by hand. No part is called ready because it earned m
 
 ## Where to resume
 
+**All open drafts are sorted in [one list](docs/DRAFTS_SORTED.md)**, 27 December 2026: what is needed soon, what can wait, and what is already inside a later draft.
+
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
 | **Now** | Paper trading, approvals and sources | **One review for all of it: [the pack](docs/THENA_PAPER_PACK.md)**, ten drafts up to [#146](https://github.com/RawiriJ21/AEGIS/pull/146) (T94). Two choices for Rawiri come with it. Before: Thena reviews [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78) and [#79](https://github.com/RawiriJ21/AEGIS/pull/79). The code is written, tested with invented data and locked. Permissions and the check with real inputs are in the [readiness checklist](PAPER_READINESS.md). No fixed start date | Its final check is complete, then a separate change switches it on |

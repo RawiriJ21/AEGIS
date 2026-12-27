@@ -249,6 +249,8 @@ evidence notices, coverage report or draft sizing yet. Each has its own tests.
 
 ## Open work by PR
 
+**Sorted on 27 December 2026 in [one list](docs/DRAFTS_SORTED.md)**: needed soon, can wait, already inside a later draft.
+
 | Item | Version | What remains |
 | --- | --- | --- |
 | P4 · [#15](https://github.com/RawiriJ21/AEGIS/pull/15) | `fcb7995` · reviewed by Claude Code · **merged** | Payouts are left out of its result |
