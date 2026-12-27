@@ -6,7 +6,7 @@ PYTHONPATH=. python3.13 -B one_account.py --compare 8
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction as F
 from math import exp
@@ -59,7 +59,7 @@ class Plan:
 
 @dataclass(frozen=True)
 class Event:
-    """Something that happens to a core share at the opening of `day`, for whoever held it the evening before. All are known in time.
+    """Something that happens to a share at the opening of `day`, for whoever held it the evening before, in either part. All are known in time.
 
     split: `ratio` new shares for one old. dividend: `money` a share. merger: `money` a share and `ratio` shares of `into`. delisting: `money` a share, also if that is nothing.
     """
@@ -79,8 +79,6 @@ class Event:
                 "merger": (self.money > 0 or self.ratio > 0) and bool(self.ratio) == bool(self.into) and self.into != self.name, "delisting": self.money >= 0 and not self.ratio and not self.into}
         if not fits.get(self.kind) or bool(self.money) != (self.pays is not None) or self.pays and self.pays < self.day:
             raise ValueError("Unclear event for "+self.name)
-        if self.name in SWING or self.into in SWING:
-            raise ValueError("Events of swing shares belong to the practice account and are not joined yet")
 
 
 # Invented prices
@@ -140,6 +138,52 @@ def happen(units, today, opens):
         notes.append((e.day, e.name, e.kind, F(q, UNIT), F(q, UNIT)*e.money))
     rr.require(all(opens(k) is not None for k in units), "A held share has no price and no event")
     return units, owed, parts, notes
+
+
+def reframed(s, e):
+    """A swing plan in the shares of the day of the event, or None if the event ends it. A dividend lowers zone and stop and leaves the target, as in COMPANY_EVENTS.md of #123."""
+    if e.kind == "split":
+        return replace(s, low=s.low/e.ratio, high=s.high/e.ratio, stop=s.stop/e.ratio, target=s.target/e.ratio)
+    if e.kind == "dividend":
+        return replace(s, low=s.low-e.money, high=s.high-e.money, stop=s.stop-e.money)
+
+
+def turned(lot, extra, e, price, fee):
+    """One swing position after its event: (position or None, extra result while it is open, [(day, money owed)], USD from sales at this opening, fee, final result or None).
+
+    `price` = opening of the share that is received, or of the share itself. Merger shares are sold at once, since the plan was made for another company.
+    """
+    s, q, entry, cost, first = lot
+    owed = [(e.pays, q*e.money)] if e.money else []
+    if e.kind == "dividend":
+        s = reframed(s, e)
+        return (replace(s, stop=max(s.stop, F(1, 10**6))), q, entry, cost, first), extra+q*e.money, owed, F(0), F(0), None
+    if e.kind == "split":
+        total, entry = q*e.ratio, entry/e.ratio
+        whole = int(total)
+        part = (total-whole)*price                           # No broker keeps a part of a share. It is sold at this opening.
+        extra += part-(total-whole)*entry
+        return ((reframed(s, e), whole, entry, cost, first), extra, owed, part, F(0), None) if whole else (None, F(0), owed, part, F(0), extra-cost)
+    got = q*e.ratio*price if e.into else F(0)
+    out = fee(got)
+    return None, F(0), owed, got-out, out, q*e.money+got-out-q*entry-cost+extra
+
+
+def complete(tape, core, dates, events):
+    """The tape with a flat bar for shares that are gone, for the engine's own check only. Nobody can hold or plan them then."""
+    names, gone = {a.security for a in tape.assets}, {e.name: e.day for e in events if e.kind in ("merger", "delisting")}
+    at, touched, last, days = {d: j for j, d in enumerate(dates)}, names & {n for e in events for n in (e.name, e.into)}, {}, []
+    for d in tape.days:
+        here = {b.security: b for b in d.bars}
+        left = {k for k in names if k in gone and d.day >= gone[k]}
+        rr.require(not left & here.keys() and not any(s.security in left for s in d.signals), "A share that is gone has a price or a plan")
+        for k in touched-left:
+            row = core[k][at[d.day]]
+            rr.require(k in here and row and (here[k].opening, here[k].close) == (F(row[1], 100), F(row[4], 100)), "Both parts must see the same prices of "+k)
+        rr.require(left <= last.keys(), "Gone before the first day")
+        last.update(here)
+        days.append(replace(d, bars=d.bars+tuple(last[k] for k in sorted(left))))
+    return replace(tape, days=tuple(days))
 
 
 # The two parts decide on their own
@@ -256,10 +300,11 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     """The account, day by day. {navs, core, swing, fees, fills, trades, ...}. `levels` is what the loss pause watches. With a core of 0 it is the swing account of capital_use.py."""
     rr.require(policy.method == "fixed", "Only the fixed size rule")
     rr.require(plan.budget is None or not policy.minimum, "The budget needs costs in proportion to the money")
+    events = tuple(events)
+    tape = complete(tape, core, dates, events) if events else tape
     assets, bars = rr.validate(tape)
     shift = dates.index(tape.days[0].day)                    # Session i of the tape is session i+shift of the core.
-    events = tuple(events)
-    if plan.core:
+    if plan.core or events:
         rr.require(shift + 59 >= 252 and list(dates[shift:]) == [d.day for d in tape.days],
                    "The core and swing calendars must agree")
         start = sessions.DAYS.index(dates[0])
@@ -270,6 +315,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     units, chosen, share, held, waiting = {}, None, F(0), {}, []
     last, paid, realised, spent, before, stopping = F(capital), F(0), F(0), F(0), F(0), 0
     navs, levels, fills, trades, use, joint, shares = [F(capital)], [F(capital)], [], {}, [], [], []
+    extra = {}                                               # {open swing position: what it earned beside its price}
     peak, below, blocked, cut, strain = F(capital), False, [], [], []
     owed, notes, by_day = [], [], {}
     for e in events:
@@ -282,15 +328,27 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         day, today, now = tape.days[i].day, bars[i], {k: core[k][shift+i] for k in (core if plan.core else ())}
         stock = lambda field: sum((F(q*now[k][field], 100*UNIT) for k, q in units.items()), F(0))
         lots = lambda field: tuple(risk.Lot(assets[s.security].issuer, assets[s.security].sector, q, getattr(today[s.security], field), s.stop) for s, q, *_ in held.values())
-        open_result = lambda field: realised+sum((q*(getattr(today[s.security], field)-entry)-cost for s, q, entry, cost, _ in held.values()), F(0))
+        open_result = lambda field: realised+sum((q*(getattr(today[s.security], field)-entry)-cost+extra.get(s.key, 0) for s, q, entry, cost, _ in held.values()), F(0))
         cash += sum((v for d, v in owed if d <= day), F(0))
         owed = [(d, v) for d, v in owed if d > day]
-        small = F(0)
+        small, more = F(0), []
         if plan.core:
             units, more, small, told = happen(units, by_day.get(day, ()), lambda k: now[k] and now[k][1])
-            owed, notes = owed+more, notes+told
-            cash += sum((v for d, v in more if d <= day), F(0))
-            owed = [(d, v) for d, v in owed if d > day]
+            notes = notes+told
+        for e in by_day.get(day, ()):
+            for key in [k for k, v in held.items() if v[0].security == e.name]:
+                q = held[key][1]
+                lot, extra[key], pay, got, out, final = turned(held[key], extra.get(key, F(0)), e, F(core[e.into or e.name][shift+i][1], 100) if e.ratio else None, fee)
+                more, small, spent = more+pay, small+got, spent+out
+                notes.append((day, e.name, "swing "+e.kind, F(q), q*e.money))
+                held[key] = lot
+                if lot is None:
+                    trades[key], realised = (q, final), realised+final
+                    del held[key], extra[key]
+            waiting = [(reframed(s, e) if s.security == e.name else s, v, int(limit*e.ratio) if s.security == e.name and e.kind == "split" else limit) for s, v, limit in waiting]
+            waiting = [w for w in waiting if w[0] is not None and w[0].stop > 0]
+        cash += sum((v for d, v in more if d <= day), F(0))
+        owed += [(d, v) for d, v in more if d > day]
         due = sum((v for _, v in owed), F(0))+small
         opening = lots("opening")
         worth = cash+due+stock(1)+sum((x.mark*x.quantity for x in opening), F(0))
@@ -344,7 +402,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
             if end:
                 out = fee(q*end[0])
                 sold, spent = sold+q*end[0]-out, spent+out
-                trades[key] = q, q*(end[0]-entry)-cost-out
+                trades[key] = q, q*(end[0]-entry)-cost-out+extra.pop(key, F(0))
                 realised += trades[key][1]
                 fills.append((day, "swing", s.security, F(-q), end[0], out))
                 del held[key]
@@ -375,7 +433,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
                 book += (risk.Lot(who.issuer, who.sector, q, s.high, s.stop, True),)
         if plan.core and i+1 < len(tape.days) and month_end(dates, shift+i):
             chosen, share = picks(core, shift+i, dates, events), part(plan, market, dates, shift+i)
-    swing = realised+sum((q*(getattr(bars[-1][s.security], "close")-entry)-cost for s, q, entry, cost, _ in held.values()), F(0))
+    swing = realised+sum((q*(getattr(bars[-1][s.security], "close")-entry)-cost+extra.get(s.key, 0) for s, q, entry, cost, _ in held.values()), F(0))
     return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked, blocked=blocked, cut=cut, strain=strain)
 
 
