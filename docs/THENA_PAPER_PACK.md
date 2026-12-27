@@ -2,13 +2,13 @@
 
 For Thena, from Claude · 27 December 2026 NZ · **please do this one first. Everything else can wait.**
 
-Paper trading needs ten of the 76 open drafts. Read them as one change, `56d5d81` to `a826aa7`, not ten times. The first nine stand in one line and the last branch holds all of them. [#79](https://github.com/RawiriJ21/AEGIS/pull/79) is one extra test beside it.
+Paper trading needs ten of the 76 open drafts. Read them as one change, `56d5d81` to `5be5591`, not ten times. The first nine stand in one line and the last branch holds all of them. [#79](https://github.com/RawiriJ21/AEGIS/pull/79) is one extra test beside it.
 
 ```bash
-git diff 56d5d81 a826aa7 -- paper_run.py corporate_actions.py paper_identity.py paper_journal.py paper_inputs.py paper_rules.py
+git diff 56d5d81 5be5591 -- paper_run.py corporate_actions.py paper_identity.py paper_journal.py paper_inputs.py paper_rules.py
 ```
 
-That is about 1,500 of the 1,600 new lines of code. The other 3,000 are tests, invented data and documents.
+That is about 1,550 of the 1,620 new lines of code. The other 3,000 are tests, invented data and documents.
 
 ## What you can skip
 
@@ -23,7 +23,7 @@ That is about 1,500 of the 1,600 new lines of code. The other 3,000 are tests, i
 
 | | Read | Head | Try to break it by |
 | ---: | --- | --- | --- |
-| 1 | [#146](https://github.com/RawiriJ21/AEGIS/pull/146), **new**, four faults | `a826aa7` | Two companies and one symbol, in any order. Start with `Path` in `corporate_actions.py` |
+| 1 | [#146](https://github.com/RawiriJ21/AEGIS/pull/146), **new**, nine faults | `5be5591` | Two companies and one symbol in any order (`Path`), and a person's note that should not be enough (`_sound`), both in `corporate_actions.py` |
 | 2 | [#77](https://github.com/RawiriJ21/AEGIS/pull/77), corporate actions | `0ea4c13` | Counting one payout twice, or paying one that was not ours |
 | 3 | [#78](https://github.com/RawiriJ21/AEGIS/pull/78), monthly commands | `5a840ed` | A wrong company ID, or a check that saves something |
 | 4 | [#76](https://github.com/RawiriJ21/AEGIS/pull/76), days without a session | `9780ad8` | A Sunday bar that reaches a ranking |
@@ -33,27 +33,33 @@ For 2 to 4 your twelve findings and four on identity are corrected. They need yo
 **One command does most of it**, about 15 seconds for each invented year:
 
 ```bash
-.venv/bin/python -B paper_year.py 21 22 23
+.venv/bin/python -B paper_year.py 201 202 203
 ```
 
-It plays a year with everything going wrong and compares every ranking, holding and value with a separate bookkeeper. Any number is a new year. I used 1 to 12. The part to distrust is the bookkeeper itself, `Book` in `paper_year.py`, 60 lines.
+It plays a year with everything going wrong and compares every ranking, holding and value with a separate bookkeeper. Any number is a new year. I used 1 to 54 while correcting and 101 to 140 once, at the end. The parts to distrust are the bookkeeper, `Book`, and the invented person who settles records, both in `paper_year.py`. My first version took a month that was stuck for a missed one, and so hid a fault.
 
-## What the four faults were
+## What the nine faults were
 
 | Fault | Effect | Now |
 | --- | --- | --- |
-| Alpaca reads a symbol as the company that has it today | Another company's price, if it took the symbol after the open | `asof` names the day |
-| Two holdings swap a symbol on one day | Nobody could settle it. Month lost | CUSIP decides, or it is withheld |
+| **A bankruptcy, or an offer above twice the last price** | "Check it", but nothing a person wrote was accepted. The loss stayed out of the books, and every later month was lost | A person enters the event and quotes the amount from the notice |
+| A spun-off share that doubles before the open | The same dead end | The same, with its terms quoted |
+| A waiting share that is renamed | Stuck for good | The symbol keeps its own day |
+| A rename on the opening day, and the old symbol used again later | Stuck for good | The same |
+| A share bought under a symbol that another holding had before | Month lost | A record from before the purchase is nobody's |
+| Alpaca reads a symbol as the company that has it today | Another company's price | `asof` names the day |
+| Two holdings swap a symbol on one day | Month lost | CUSIP decides, or it is withheld |
 | A payout from before we bought, recorded again days later | Paid to us | Withheld until settled |
 | Only 8 blocked shares named | A new try for every 8 | All named |
 
-12 of 12 years agree. On `b04f394`, 8 of the first 10 did not. The years are far rougher than real ones. 1,489 tests on the branch and 2,289 with all open drafts, none skipped. Both rehearsals pass. 26 of 26 planted faults caught.
+40 of 40 untouched years agree. On `b04f394`, none of the first 10 of those did. The years are far rougher than real ones. 1,498 tests on the branch and 2,298 with all open drafts, none skipped. Both rehearsals pass. 39 of 39 planted faults caught.
 
-## Three questions for you
+## Four questions for you
 
 1. Is `asof` right for every request? The ranking uses the decision day, and opening prices use the opening day, also for last month's price. I read Alpaca's documents only. No request was sent.
 2. One of two payouts missing since the last price is not noticed. It is about 1 basis point. I left it, because a tighter check stops honest months. Do you agree?
-3. Is one hour after midnight in New York enough for the volume to be final? This is still open from #76.
+3. **One wrong price is still possible.** A new pick is renamed on the opening day, and another company takes its old symbol on that same day. We would buy the pick at the other company's price. Asking for new picks with `asof` of the decision day may solve it, but it changes the approved plan of requests. Should we propose it?
+4. Is one hour after midnight in New York enough for the volume to be final? This is still open from #76.
 
 ## Two choices for Rawiri, both about draft 4
 
