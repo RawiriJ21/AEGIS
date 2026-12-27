@@ -294,3 +294,15 @@ Draft on `feature/core-brakes`. Study S21, a refined brake. **Run once on three 
 - **Checked** 26 tests, 36 planted faults, all caught. A second calculation agrees on every number.
 - **Failed on the way** One planted fault was none. Two needed better tests, one of them because my invented files had the same numbers in both tables.
 - **Next for Thena** An own calculation, and whether a second paper portfolio with this brake should be written.
+
+### T88 · 27 December 2026 NZ · Claude · feature/brake-stress
+
+Draft on `feature/steady-brake`. The brake of S21 under stress. [BRAKE_STRESS.md](BRAKE_STRESS.md)
+
+- **Unchanged** The rule that passed. Its test is used up, and nothing here is new evidence.
+- **Fixed** Missing month-ends meant fully invested. `brake_signal.py` refuses instead, and never uses April 2026.
+- **Proposal** Decide a quarter each week. The same average, and the luck of the starting day falls from 0.99 to 0.28 points a year.
+- **Refused** An emergency exit. +0.81 points a year in crashes without recovery, −0.40 in quick ones.
+- **Checked** 18 tests, 22 planted faults, all caught. Suite 1,396.
+- **Failed on the way** Two of my tests gave the study one month-end too few. One planted fault needed a better test.
+- **Next for Thena** The two questions in the document.
