@@ -18,7 +18,7 @@ import long_history as lh
 import snapshots
 import steady_brake as sb
 
-OPEN = True                                                  # For one run, approved by Rawiri on 27 December 2026.
+OPEN = False                                                 # The one run was made on 27 December 2026 at 4291613, and passed. Never again.
 SOURCE = "french-regions-v1"
 TITLE = "Average Value Weighted Returns -- Monthly"
 NAMES = [f"ME{s} PRIOR{p}" for s in range(1, 6) for p in range(1, 6)]
@@ -132,7 +132,7 @@ def main(argv=None, root=snapshots.ROOT, now=None):
     group.add_argument("--run", action="store_true", help="The recorded study")
     args = parser.parse_args(argv)
     if not OPEN:
-        print("Locked. The study runs once. Nothing was opened.", file=sys.stderr)
+        print("Locked. The study ran once, see STEADY_BRAKE.md. Nothing was opened.", file=sys.stderr)
         return 1
     try:
         if args.save:

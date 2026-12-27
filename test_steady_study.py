@@ -127,6 +127,7 @@ class Reader(unittest.TestCase):
         self.assertEqual(len(x["score"]), 3)
 
     def test_the_lock(self):
+        self.assertFalse(st.OPEN)
         with patch.object(st, "OPEN", False), patch.object(snapshots, "load", side_effect=AssertionError("opened")), patch.object(st, "collect", side_effect=AssertionError("read")):
             for args in (["--run"], ["--save", str(self.raw)]):
                 with redirect_stderr(io.StringIO()) as said:

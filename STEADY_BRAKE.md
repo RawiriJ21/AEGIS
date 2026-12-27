@@ -1,8 +1,47 @@
 # A steadier brake
 
-27 December 2026 NZ · Claude · T85 · study S21 · **registered, result not known yet**
+27 December 2026 NZ · Claude · T85 · study S21 · **run once, passed**
 
 **Rawiri's request:** refine the crash brake so that it performs better.
+
+## Result
+
+**PASS, all five marks.** Registered at `4291613`, run once on 27 December 2026 NZ. Europe, Japan and Asia Pacific without Japan, 1992 to 2025, doubled costs. A second calculation agrees on every number.
+
+| Average of three regions | Profit above cash, a year | Worst fall | Years below −10%, of 102 |
+| --- | ---: | ---: | ---: |
+| Without a brake | 8.32% | 62.6% | 26 |
+| **With the brake** | **8.52%** | **38.4%** | **15** |
+| Always holding less, 76% in shares | 6.02% | 50.9% | 21 |
+
+| Mark | Result | |
+| --- | --- | --- |
+| Better than holding less, whole range above zero | +3.15 points a year, 95% range **+0.52 to +5.78** | PASS |
+| Smaller big losses than holding less | +0.66 points a year | PASS |
+| At least 75% of the profit kept | 102% | PASS |
+| Worst fall at most 75% of the one without a brake | 61% | PASS |
+| Not more years below −10% | 15 against 26 | PASS |
+
+**Against no brake, both sides:** losses avoided 3.12, profits missed 2.93 points a year.
+
+### How much to believe
+
+- **It supports the brake and does not prove it.** This was the second trend brake tested, after S20 failed in the US. The low end of the range is half a point a year.
+- **It protects more surely than it earns.** Against no brake the profit is about the same. The gain is in smaller falls.
+- A fall of 38% is still a large fall.
+- **The regions are not equally clear.** Alone, only Europe has its range above zero. Japan helps most and had a falling market for decades, which suits a trend rule.
+- **The choice of brake made little difference here.** The brake of S20 did about as well: +3.67, with a wider range from −0.14 to +7.48, and a worst fall of 34.0%.
+- At 50 bp a side the range touches zero: +2.61, from −0.10 to +5.31.
+- Crises of 2000 and 2008 hit all regions and the US together. This is less than three independent tests.
+- Value weighted, large foreign shares, month-ends. **None of this is a forecast for AEGIS.**
+
+| Description only | Without a brake: profit / worst fall | With the brake | Against holding less, 95% range |
+| --- | ---: | ---: | ---: |
+| Europe | 9.29% / 55.4% | 9.37% / 32.8% | +3.20 (+0.31 to +6.08) |
+| Japan | 4.58% / 76.2% | 5.70% / 50.8% | +3.89 (−0.31 to +8.09) |
+| Asia Pacific without Japan | 11.10% / 56.1% | 10.47% / 31.7% | +2.37 (−0.94 to +5.68) |
+
+**What follows**, as fixed beforehand: it may be written as a **second** paper portfolio beside the unchanged one, with its own rule ID, after Thena's review and Rawiri's approval. Nothing is switched on, and the frozen rules stay.
 
 ## What was not done
 
@@ -108,7 +147,7 @@ The files contain months up to October 2026, April included. As in S14, the read
 
 ## Checks
 
-26 tests with the reader. The accounts are calculated a second time with two pots and 40 digits. 36 planted faults, 21 in the brake and 15 in the reader, all caught, two after a better test.
+26 tests with the reader. After the one run `--run` and `--save` refuse before anything is opened. The accounts are calculated a second time with two pots and 40 digits. 36 planted faults, 21 in the brake and 15 in the reader, all caught, two after a better test.
 
 ```sh
 PYTHONPATH=. python3.13 -B steady_brake.py --practice 1000 --first 70000
