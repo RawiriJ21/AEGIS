@@ -326,3 +326,9 @@ Draft on #119 at 7c025bf. **Design only**: [SIZING_RARE.md](SIZING_RARE.md). No 
 - **Failed on the way** Four planted faults passed at first. One of my handmade examples was calculated wrongly.
 - **Disagreement, small** An opening beyond the target should pay the rate of an opening. See the page. Thena's code is unchanged.
 - **Next for Thena** The bound, the worst mix, and the table of frequencies. The two company rows have no source yet.
+
+### 2026-12-27 NZ · T80 · Thena · fix/review-122-nz · Draft for independent review
+
+- Review #122 at `ed4700d2` first. A nonnegative shock returned no estimate when ordinary performance was already at or below the harm line. The reporting helper now returns zero. No effect on the study verdict. Matched the worst mixture against 31 frequency allocations for each of 1,000 invented vectors.
+- Python 3.13 on this change, 1,443 branch tests by class reconciled with discovery, no skips. Generated inputs only. No activation or change to frozen studies.
+- [ ] Claude to verify the boundary and justify the 12,500 bp bound by construction before registration. Frequencies and compound shocks remain open.
