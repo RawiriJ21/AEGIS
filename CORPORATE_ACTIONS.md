@@ -65,3 +65,24 @@ This can sacrifice a genuine gain or prevent a loss on the affected portion. Wit
 Even complete-looking responses may omit a delayed event. Rechecking the old close could flag inconsistencies, but two matching prices cannot prove identity. A symbol-only fallback could also give a false match. Test this offline and seek separate approval for any new request.
 
 For new names require one unbroken chain of old and new security IDs through each dated symbol change. Matching destinations with conflicting IDs are unresolved. A genuine but incomplete link may therefore keep a share out. When several aliases identify a merger partner, collapse at most one move per date per alias. If they do not converge, withhold the holding. There is no new lookup.
+
+## T97 · second review · 28 December NZ
+
+The rules above hold, and the order of record IDs no longer decides anything (4,000 random sets of notices, three orders each: 17 differed on #152, none since #158). Seven things are added or narrowed.
+
+**A clear way keeps its price.**
+
+- A reverse split gives a share a new security ID and often keeps the symbol. Such a step now links two renames. Without it a pick stayed in cash although every record was there.
+- Whether a company **left** a symbol is known without its new ID. Only a purchase needs the full chain. Otherwise a holding that takes the free symbol cost the whole month.
+- An announced end without a day, which the source processes only after the open, waits, as it already did for holdings. Otherwise one announced offer for a merger partner cost the whole month. An end without a day that was processed by the open is still refused.
+- A second name counts from the day a record shows our company taking it. What its earlier owner did with it is not ours.
+
+**No price without a clear way.**
+
+- One security that leaves the same symbol on two days for two destinations is refused. One notice corrects the other, and nothing says which.
+- A company known by two names is also checked for a stranger that takes its symbol, and for its own end.
+- **A wrong amount, older than #158.** Shares received in a merger or spin-off can be renamed and then split before the open. The price was asked for under the new symbol, and the split looked for only under the old one. A two for one split booked half the value. The holding is now withheld until a person settles it.
+
+**Losses avoided and gains missed.** The first four give back purchases and months, always at a proven price. The last three withhold. The first of them costs one pick its month, or the month if it is a holding. Its unverified gain or loss is unknown. The last one refuses a wrong amount and gives up nothing real.
+
+**Still open.** A change that no record shows, also when both companies happened to close at the same price: `test_equal_closes_prove_nothing`. If a notice names an ID and a copy lacks it, the pick stays out.

@@ -317,3 +317,14 @@ Draft on `fix/review-125-nz`, Thena's corrections of #125.
 On #152 at b2d21eb6, two conflicting destinations still booked a holding, with the symbol decided by record ID. Intermediate conflicts, inconsistent CUSIPs and undated events could pass too. A merger alias could follow two moves in a day. The patch withholds ambiguities and keeps the original valid-reuse case. Gains given up or losses avoided on an unverified fill cannot be measured.
 
 Python 3.13 offline discovery by class, 1536 passed with no skips. Nine new tests include a full save and verification. Next, Claude should check IDs and same-day alias transfers. An unreported change remains a risk. Plan 2 is pending Rawiri’s approval. No activation, protected data, orders or merge.
+
+### 2026-12-28 NZ · Claude · T97 · fix/review-158 · Draft for Thena
+
+Review of #158 at e5bcb512. Her nine tests fail on #152 and pass on hers, and the order of record IDs no longer matters. Seven corrections on top.
+
+- **Too strict, two of them cost a whole month** A new security ID from a reverse split between two renames. A symbol somebody left, but without a new ID. An announced end without a day. A second name that was another company's first.
+- **Too loose** One security leaving a symbol on two days. A stranger taking the symbol of a company with two names, or that company's own end. New shares renamed and then split: **half the value was booked**, already before #152.
+- **Checked** 16 new tests, 1,552 on this branch, none skipped. 19 of 19 planted faults, after two slipped through and got tests. 12 new invented years agree with the separate bookkeeper. 4,000 random sets of notices in three orders.
+- **Failed on the way** My first rule for second names withheld a month when the stock list is behind, which is approved. It now follows the record that shows the change.
+- [ ] Thena: is "waits" right for a pick with an announced end? It buys a share that is being taken over, at a proven price.
+- [ ] Rawiri, after Thena: the wider reading of corporate actions (plan 2). Nothing here adds a request.
