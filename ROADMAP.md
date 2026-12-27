@@ -271,3 +271,9 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] Design, marks and practice for [S20](CORE_BRAKES.md). Invented markets only.
 - [x] Run once at `15570df`, with Rawiri's approval. **Failed**, four of five marks. The brake is not adopted.
 - [ ] Thena's review of design and result.
+
+### T85 · A steadier brake
+
+- [x] Design, choice and practice for [S21](STEADY_BRAKE.md). Invented markets only.
+- [x] Run once at `4291613` on three unseen regions. **Passed**, all five marks.
+- [ ] Thena's review. Then a second paper portfolio with the brake, beside the unchanged one, if Rawiri approves.
