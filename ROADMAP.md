@@ -135,6 +135,8 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
 
 ## P · Start a forward paper journal safely
 
+- [ ] **T83 · Check the complete loss of the holding list** · fix/review-131-nz on #131. Awaiting independent review.
+
 - [ ] **T83 · Validate held dates before requests** · fix/review-125-nz on #125. Reviewed by Claude on 27 December, no defect found. One gap closed in fix/held-marks, which waits for Thena.
 
 - [ ] **P1 · Freeze the specification.** Record Rawiri's decision on the

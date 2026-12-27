@@ -185,7 +185,7 @@ def actions(journal, feed, settled=(), extra=None):
     records = journal.records()
     history, opening, booked = journal._history(records), v1.schedule(day)["opening"].date(), counted(journal)
     held = ca.positions(history)
-    if not held:
+    if not held and not inputs.mark_days(history):
         return dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[]), None
     listed = journal.audit(next(r["digest"] for r in reversed(records) if r["event"]["kind"] == "decision"))["roster"]["rows"]
     extra = extra or {}
