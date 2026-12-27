@@ -70,7 +70,7 @@ class Log:
     def events(self):
         return [r["event"] for r in self.records()]
 
-    def append(self, make):
+    def append(self, make, *, deadline=None):
         """`make(events, now)` returns the new event. It runs while this program alone may write, so nothing can slip in between."""
         with snapshots.database(self.folder, True) as db:
             db.isolation_level = None
@@ -87,6 +87,12 @@ class Log:
                 payload = encode(dict(before=rows[-1]["digest"] if rows else "", saved=now.isoformat(), event=event))
                 digest = sha256(payload.encode()).hexdigest()
                 db.execute("INSERT INTO events VALUES (?,?,?)", (len(rows)+1, payload, digest))
+                # Recheck after calculation, encoding and insert, while rollback is still possible.
+                finished = self._now()
+                if finished < now:
+                    raise ValueError("The computer's clock has moved back during the save")
+                if deadline is not None and finished >= deadline:
+                    raise ValueError("The deadline passed during the save. Record the missed window")
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:

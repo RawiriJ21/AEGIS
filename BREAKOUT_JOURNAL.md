@@ -66,3 +66,9 @@ In the invented markets 40 shares gave about 23 trades a year for the engine, an
 2. Is the list of 500 right, and should shares that rise into it later be added? I keep it fixed, so it grows old.
 3. Splits: handle them before the start, or accept a lost year in that share?
 4. How many finished trades should the pass mark ask for?
+
+## Independent review · 27 December NZ
+
+Save the order as a list. Sorted JSON keys cannot preserve priority. Earlier rehearsals can only recover their stored key order. Use fresh fictional journals for comparison. A start requires the previous session to be final and the entire warm-up after the April 2026 reserve. The transaction checks the clock again immediately before commit.
+
+If an entry or exit is unknown, report what was observed but withhold the affected account value, exposure, drawdown and account comparison. Removing an unknown position could let a later trade take its place. Signal counts include opportunities before the capacity limit. They cannot be read as portfolio fills.

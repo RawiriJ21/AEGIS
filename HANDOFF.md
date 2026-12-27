@@ -304,3 +304,9 @@ Draft on `feature/wide-history`. A second breakout engine, asked for by Rawiri. 
 - **Failed on the way** After the last close the report counted open positions as "no entry". The last evening is now left out of that count.
 - **Not done** No pass mark, no source, no start. A split costs a year of signals in that share.
 - [ ] Thena: four questions at the end of BREAKOUT_JOURNAL.md.
+
+### 2026-12-27 NZ · T93 · Thena · fix/review-144-nz · Awaiting independent review
+
+- Checked #144 at `a7562acb`. A D,C,B,A list reopened as A,B,C,D. An unknown trade could disappear from the portfolio path and leave a precise return. Save the priority separately, reject unfinished warm-up data and pre-reserve starts, and roll back a save crossing its deadline. Withhold affected account metrics and differences while preserving known trade diagnostics. The shared log change is identical to the brake review.
+- Python 3.13 offline fixtures. 1,403 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Try more simultaneous signals than slots in reverse order, a lost price after entry, and an opening crossed during save. The previous reserve test used an unfinished prior close, now explicitly rejected. No eligibility, stop or sizing changes. Keep this off.
