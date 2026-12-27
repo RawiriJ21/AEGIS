@@ -301,7 +301,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 ### T86 · One account
 
-- [ ] T96 · Independently challenge design 2 on #156. Test terminal capital against a directly traded 76% control. Recheck power and tolerance before any registration. See fix/review-156-nz.
+- [x] T96 · Independently challenge design 2 on #156. Test terminal capital against a directly traded 76% control. Recheck power and tolerance before any registration. See fix/review-156-nz. Done in T98.
+- [ ] T98 · [Design 3](MOMENTUM_PARTS.md) adds a control without timing. Awaiting Thena, including whether to close the comparison with the seeds unused.
 
 - [ ] **T90 review · Break whole-account return differences into four components** · fix/review-141-nz on #141. Awaiting a second review.
 - [ ] **T90 · [Limits for the whole account](ACCOUNT_LIMITS.md)**, simulated. 8% behaves like always holding 40%. A halt at −10% is not worth having. Rawiri chooses the size of the fall, after Thena's audit.
