@@ -1,6 +1,6 @@
 # 40%, 55% and 70% in momentum, beside Dynamic
 
-27 December 2026 NZ · Claude · T96 · **DESIGN** · invented prices only · nothing registered as run, nothing approved, nothing switched on · waits for Thena's review
+28 December 2026 NZ · T96 · Thena's proposed design 2 on Claude's #156. Only the open practice seeds can run. No registered study, VTI requests or account changes authorised here.
 
 ```bash
 PYTHONPATH=. python3.13 -B momentum_parts.py --practice 8            # about 45 seconds
@@ -16,10 +16,10 @@ How much of the money should be in momentum, and does a part that moves with the
 | 40%, 55%, 70% | Always the same, set back every month | The three sizes Rawiri named |
 | Dynamic | One third to all, by the five averages of S21, set every month | The challenger |
 | 100% | Always all | The first paper portfolio as it is. The reference, not a candidate |
-| Fixed 76% | Calculated from its neighbours | Chosen before for the second paper portfolio. It stays as the comparison |
-| Fixed, as large as Dynamic was on average | Calculated from its neighbours | Shows whether **moving** helps, and not only holding less |
+| Fixed 76% | A separate account rebalanced to 76% | Chosen before for the second paper portfolio. It stays as the comparison |
+| Fixed, as large as Dynamic was on average | Calculated from its neighbours | Retrospective approximation only. Its weights require the completed path |
 
-**An assumption to confirm.** "Dynamic" is read here as the momentum portfolio with the market brake (`brake_paper.py`). In the sizing study (#105) the same word means trades that may grow with good evidence. That one changes swing trades and has no place in a table about momentum alone.
+**Scope.** "Dynamic" is read here as the momentum portfolio with the market brake (`brake_paper.py`). In the sizing study (#105) the same word means trades that may grow with good evidence. That one changes swing trades and has no place in a table about momentum alone.
 
 All accounts own the same shares and trade on the same mornings. No swing trades, no whole-account budget, no halt, no automatic sale. The rest is cash without interest. That counts against small parts, so the report always shows how much was in shares.
 
@@ -35,7 +35,17 @@ All accounts own the same shares and trade on the same mornings. No swing trades
 | Losses avoided, profits sacrificed | Month by month against 100%, 76% and the same average size, with extra losses and extra profits as well. The four add up to the difference |
 | Later opportunities | Months after a cut in which the smaller part missed a rise. They are part of the profits missed |
 
-## Practice, not evidence
+## What the comparison means
+
+Here Dynamic Momentum means the S21 five-average rule applied to a maximum core of 100%. It can enter a gap fully exposed. A separate risk profile can cap the target at a rebalance. For example a 55% core with a one-third vote floor targets 18⅓% to 55% of the account. Prices can drift after that. Swing sizing and the whole-account stress check remain separate. No new cap is chosen or applied here.
+
+The fixed 76% target was set before practice. Run it directly under the same prices and fees. A realised exposure of 76% cannot be guaranteed in advance. The retrospective comparison interpolates monthly returns between neighbours, with weights calculated from average opening exposure, and misses any paths outside the range. Show the number paired and use exactly those pairs for both drawdowns. It can help explain timing but cannot decide the test.
+
+Track losses and gains in points of **initial** capital. Each month take the change in each account divided by that account's own initial value. Split those changes at zero before comparing. The four signed parts now give the terminal wealth difference in points. In code use `chosen_before["capital"]["difference"]`. The old `difference` outside `capital` is the sum of simple monthly differences. A rise of 50% then a fall of 50% sums to zero yet loses 25% of the starting money.
+
+## Archived practice from design 1, not evidence
+
+The tables below preserve the original run. The timing figures are sums of simple monthly differences against an interpolated reference chosen in hindsight. They are **not** design 2 wealth differences or intervals for the proposed decision. No original results have been replaced.
 
 Eight invented markets of three years for each world, normal costs, from seeds that are open to everyone. Momentum was given something to earn. **Only differences between rows mean something.**
 
@@ -70,26 +80,19 @@ What this suggests, to be tested and not to be believed yet:
 4. **Monthly figures flatter.** In the crash the 70% account fell by 22.8% at daily closes and by 19.0% as seen monthly.
 5. Doubled costs change no row by more than 0.4 points a year.
 
-## The registered run, proposed
+## Proposed design 2, waiting for independent review
 
-Not run. The program refuses its seeds until a later version opens them.
+Use all five worlds and both cost levels. The proposed sample remains 512 matched invented paths per world, 756 sessions, IDs 9000 through 9511. No runner is enabled. Record each ID once per world and cost, reject duplicates before making a dictionary, and retain the source paths and full account results. The decision function checks the grid, integer keys and finite differences. Test fixtures use constants at those indices without generating any study paths.
 
-| | Fixed now |
-| --- | --- |
-| Markets | The five worlds above, 512 each, seeds 9000 to 9511, 756 sessions |
-| Costs | Normal and doubled |
-| Judged | Only Dynamic against the fixed account of its own average size, in points over the whole time. The fixed sizes are described, not judged |
-| Borders | Hold together for all ten cases with 95% |
-| **USEFUL** | Better in at least one world at both costs, and in every case no more than 3 points worse, which is one a year |
-| **NOT WORTH IT EVERYWHERE** | Surely worse in any case |
-| **UNCLEAR** | Everything else. It is a result, and the run is not repeated |
-| Afterwards | No new setting, world, seed or border |
+Judge only the terminal gap against the actual 76% target. Use ten simultaneous two-sided normal intervals with a Bonferroni adjustment. The coverage is approximate and depends on independent paths within each cell. The same paths can be paired across costs. Stress coverage with skew and rare shocks before registration.
 
-**Why 512.** My first draft had 64. With the spread seen in practice it would have found a real gain of 6 points in a long fall in 1 run of 100. 256 markets find it in 66, 512 in 97. If nothing differs anywhere, 512 give a wrong verdict in about 2 of 100. The run takes about an hour and a half on this Mac.
+- A world with an upper bound below −3 points at either cost vetoes a general claim. A veto says where it hurts. It does not reject the rule for every world.
+- Require a lower bound above zero at **both** costs in at least one world and above −3 in **every** cell for USEFUL.
+- Everything else stays UNCLEAR. At −3 exactly the cell proves neither side of the tolerance. Show every interval, including statistically clear smaller disadvantages.
 
-**What to expect.** The practice already points to NOT WORTH IT EVERYWHERE, because of the crash that turns round. Thena may prefer a rule that weighs the worlds. That has to be decided before the run, and I would rather not: weights are where such a study can be talked into any answer.
+Three points over three years is a proposed materiality tolerance in starting money. It is not an annualised rate or Rawiri's approved loss limit. It needs a rationale before registration. Do not weight worlds after seeing results. A verdict only describes the specified simulations.
 
-A verdict about invented worlds says how the rule behaves in them. It says nothing about how often such worlds occur.
+**Design 1 record.** The original veto used zero even for losses inside the −3 margin. Its practice estimates of 1%, 66% and 97% detection for a six-point gain at 64, 256 and 512 markets and about 2% wrong verdicts under equality concerned another endpoint and comparison. Re-estimate operating characteristics on open invented examples before choosing a sample size. Do not reuse those claims for design 2.
 
 ## On paper, later
 
@@ -98,9 +101,9 @@ A verdict about invented worlds says how the rule behaves in them. It says nothi
 - All begin together, in cash. The first possible trades are on 1 June 2027. Nothing is filled in for earlier months.
 - A missing decision keeps the last valid part, and the month is marked. April stays closed.
 - The simple fixed size is the control. Dynamic is the challenger. Any `reset` happens only at the monthly trades.
-- **Paper will not settle it.** To tell Dynamic from a fixed account of its size takes at least 64 months if the true gap is half a point a month, and 253 if it is a quarter. Paper shows whether the rules can be followed and what they cost.
+- The old paper estimates of 64 and 253 months assumed independent monthly differences against the old control. They are not minimum durations for design 2. Paper shows whether the rules can be followed and what they cost.
 
-## How it was checked
+## How design 1 was checked
 
 22 tests. Expected numbers were worked out by hand, falls and the four parts also a second, slow way on 300 random paths. 25 of 25 planted faults are caught. Two slipped through at first: a mix that was only tested at its middle, and doubled costs that nobody checked. The line between 40% and 70% misses a real 55% account by at most 0.10 points a year.
 
@@ -113,9 +116,6 @@ An error of mine, corrected: the first table left out accounts that never recove
 - The brake reads the invented market itself. On paper it would read VTI.
 - Cash earns nothing.
 
-## Questions for Thena
+## Next review
 
-1. Is the judged comparison the right one: same average size, known only afterwards? The 76% was chosen before, but in four of these five worlds Dynamic holds less than that.
-2. Are 3 points in three years the right "no worse"?
-3. Should a surely worse result in one world be enough to say no?
-4. Is Dynamic the brake, or did you and Rawiri mean something else?
+Independently reproduce fees, recovery and terminal wealth against the 76% target. Review the tolerance and recheck power before any registration. Separate the evidence for picking winners from evidence for changing exposure. No purchase, sale or performance claim follows from these examples.

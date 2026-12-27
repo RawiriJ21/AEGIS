@@ -7,7 +7,7 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
-from math import ceil, sqrt
+from math import ceil, isfinite, sqrt
 from statistics import NormalDist, fmean, stdev
 import sys
 
@@ -16,16 +16,16 @@ import adaptive_risk as risk
 import one_account as oa
 from steady_brake import votes
 
-VERSION, STATUS = "aegis.momentum-parts.design1", "DESIGN. Practice only. The registered seeds stay closed until Thena has reviewed it"
+VERSION, STATUS = "aegis.momentum-parts.design2", "DESIGN. Practice only. The registered seeds stay closed until Thena has reviewed it"
 FIXED = (40, 55, 70, 100)                                    # 100 is the first paper portfolio as it is. It is the reference, not a candidate.
-PLANS = {**{f"{n}%": oa.Plan(n, swing=False) for n in FIXED}, "Dynamic": oa.Plan(100, swing=False, brake=votes)}
+PLANS = {**{f"{n}%": oa.Plan(n, swing=False) for n in FIXED}, "76%": oa.Plan(76, swing=False), "Dynamic": oa.Plan(100, swing=False, brake=votes)}
 REFERENCE, MOVING = "100%", "Dynamic"
 PRACTICE = range(400, 432)                                   # Open to everyone, so nothing seen here can count as evidence.
 CLOSED = range(9000, 9512)                                  # For the one registered run. This file refuses them. 64 markets would have found a real gain of 6 points in 1 run of 100, 512 find it in 97.
 SESSIONS = 756                                               # Three years. Long enough to see whether a fall is made good.
 COSTS = (1, 2)
 CHOSEN = 0.76                                               # The fixed comparison of the second paper portfolio, chosen before its first month.
-MARGIN = 3.0                                                # Points in three years, one a year. A proposal: this much worse is still "no worse".
+MARGIN = 3.0                                                # Proposed tolerance in points of initial capital over the whole horizon.
 SIDES = ("losses_avoided", "profits_missed", "extra_profits", "extra_losses")
 
 
@@ -59,15 +59,20 @@ def month_ends(values, days):
     return [values[0], *(v for v, d, after in zip(values[1:], days, [*days[1:], None]) if after is None or (after.year, after.month) != (d.year, d.month))]
 
 
-def split(mine, other):
-    """What `mine` did against `other`, month by month, in points of each month's money. The four parts add up to the difference."""
-    grown = lambda v: [100*(b/a-1) for a, b in zip(v, v[1:])]
+def _parts(mine, other, initial):
+    """Monthly changes in points of starting capital or of each month’s starting balance."""
+    grown = lambda v: [100*(b-a)/(v[0] if initial else a) for a, b in zip(v, v[1:])]
     out = dict.fromkeys(SIDES, 0.0)
     for a, b in zip(grown(mine), grown(other), strict=True):
         loss, profit = min(a, 0)-min(b, 0), max(a, 0)-max(b, 0)
         for x, up, down in ((loss, "losses_avoided", "extra_losses"), (profit, "extra_profits", "profits_missed")):
             out[up if x > 0 else down] += abs(x)
     return dict(out, difference=sum(grown(mine))-sum(grown(other)))
+
+
+def split(mine, other):
+    """Keep the original simple-month diagnostic. Only capital measures the ending wealth gap."""
+    return dict(_parts(mine, other, False), capital=_parts(mine, other, True))
 
 
 def measure(x):
@@ -102,39 +107,53 @@ def like(accounts, at):
 def one(job):
     """One invented market. {name: figures}, each against 100%, and Dynamic also against fixed accounts of its own average size and of 76%."""
     world, seed, count, costs = job
-    if seed in CLOSED:
-        raise ValueError("Those seeds are for the registered run")
+    if type(seed) is not int or seed not in PRACTICE:
+        raise ValueError("Practice seeds only. The registered run stays closed")
     data, policy = al.prepare(world, seed, count), risk.revised("balanced", carry_close=True)
     got = {k: measure(oa.run(*data, policy, replace(p, costs=costs))) for k, p in PLANS.items()}
     for m in got.values():
         m["against"] = split(m["months"], got[REFERENCE]["months"])
     mine = got[MOVING]
-    for name, at in (("same_size", mine["use"]), ("chosen_before", CHOSEN)):
-        if other := like(got, at):
-            mine[name] = dict(split(mine["months"], other), worst=falls(other)["worst"],
-                              gaps=[100*(b/a-d/c) for a, b, c, d in zip(mine["months"], mine["months"][1:], other, other[1:])])
+    # A 76% target is a real policy. Its realised average exposure need not be 76%.
+    for name, other in (("chosen_before", got["76%"]["months"]), ("same_size", like(got, mine["use"]))):
+        mine[name] = None if other is None else dict(split(mine["months"], other), worst=falls(other)["worst"],
+            gaps=[100*(b/a-d/c) for a, b, c, d in zip(mine["months"], mine["months"][1:], other, other[1:])])
     return world, got
 
 
 def months_needed(gaps, effect, luck=0.05, miss=0.20):
-    """Months until a true difference of `effect` points a month shows, if months were independent. They are not, so this is the least."""
+    """Months until a true difference of `effect` points a month shows, if months were independent. Dependence can change this estimate."""
     z = NormalDist().inv_cdf
     return ceil(((z(1-luck)+z(1-miss))*stdev(gaps)/effect)**2)
 
 
 def judge(found):
-    """The verdict on Dynamic. found = {(world, costs): [difference against a fixed account of its own average size, in points over the whole time, one a market]}.
+    """Proposed gate. Each world and cost maps seed IDs to terminal differences vs the actual 76% account.
 
-    Both borders hold together for all worlds and costs with 95%. PROPOSED, and not to be changed after the registered run has begun.
+    No generator here. Reject incomplete data before computing even one interval.
     """
+    if set(found) != {(w, c) for w in al.WORLDS for c in COSTS} or any(type(c) is not int for _, c in found):
+        raise ValueError("Need all five worlds at both costs")
+    for cell in found.values():
+        if not isinstance(cell, dict) or set(cell) != set(CLOSED) or any(type(k) is not int for k in cell):
+            raise ValueError("Need every registered market exactly once")
+        if any(type(v) not in (int, float) or not isfinite(v) for v in cell.values()):
+            raise ValueError("Need finite differences")
+    return _illustrate({k: [v[s] for s in CLOSED] for k, v in found.items()})
+
+
+def _illustrate(found):
+    """Arithmetic examples only. Approximate simultaneous normal intervals with a Bonferroni correction."""
     z, rows = NormalDist().inv_cdf(1-0.05/(2*len(found))), {}
     for key, each in found.items():
         half = z*stdev(each)/sqrt(len(each))
         rows[key] = fmean(each)-half, fmean(each)+half
     worlds = {w for w, _ in found}
-    if any(high < 0 for _, high in rows.values()):
+    if set(found) != {(w, c) for w in worlds for c in COSTS}:
+        return "UNCLEAR", rows
+    if any(high < -MARGIN for _, high in rows.values()):
         return "NOT WORTH IT EVERYWHERE", rows
-    if all(low > -MARGIN for low, _ in rows.values()) and any(all(rows[w, c][0] > 0 for c in COSTS if (w, c) in rows) for w in worlds):
+    if all(low > -MARGIN for low, _ in rows.values()) and any(all(rows[w, c][0] > 0 for c in COSTS) for w in worlds):
         return "USEFUL", rows
     return "UNCLEAR", rows
 
@@ -150,21 +169,23 @@ def practice(seeds, count=SESSIONS, costs=1):
 def show(found, count, costs=1):
     print(f"AEGIS · 40, 55 and 70% momentum beside Dynamic · {VERSION}\n{STATUS}\nInvented prices, {'normal' if costs == 1 else 'doubled'} costs. Momentum was given something to earn, so only differences between rows mean something.")
     for world, rows in found.items():
-        print(f"\n{world} · {len(rows)} markets of {count} sessions\n{'':9}{'a year':>8}{'worst fall':>12}{'seen monthly':>14}{'worst day':>11}{'made good after':>17}{'never':>7}{'in shares':>11}{'costs':>8}   against 100%: losses avoided, profits missed")
+        print(f"\n{world} · {len(rows)} markets of {count} sessions\n{'':9}{'a year':>8}{'worst fall':>12}{'seen monthly':>14}{'worst day':>11}{'made good after':>17}{'never':>7}{'in shares':>11}{'costs':>8}   against 100% in points of initial capital: losses avoided, profits missed")
         for k in PLANS:
             m = [r[k] for r in rows]
             mean, waits = lambda f: 100*fmean(x[f] for x in m), [x["up"] for x in m]
             print(f"{k:9}{mean('year'):+7.1f}%{mean('worst'):11.1f}%{mean('seen_monthly'):13.1f}%{100*min(x['day'] for x in m):10.1f}%{usual(waits):>17}{waits.count(None):>7}{mean('use'):10.0f}%{mean('costs'):7.2f}%"
-                  f"{fmean(x['against']['losses_avoided'] for x in m):18.1f}{fmean(x['against']['profits_missed'] for x in m):16.1f}")
-        for name, title in (("same_size", "a fixed account of its own average size"), ("chosen_before", f"a fixed {CHOSEN*100:.0f}%, chosen before")):
-            same = [r[MOVING][name] for r in rows if name in r[MOVING]]
+                  f"{fmean(x['against']['capital']['losses_avoided'] for x in m):18.1f}{fmean(x['against']['capital']['profits_missed'] for x in m):16.1f}")
+        for name, title in (("same_size", "a retrospective exposure approximation"), ("chosen_before", f"a fixed {CHOSEN*100:.0f}%, chosen before")):
+            paired = [r[MOVING] for r in rows if r[MOVING][name] is not None]
+            same = [r[name] for r in paired]
+            print(f"  {title} · {len(same)}/{len(rows)} pairs · points of initial capital")
             if len(same) > 1:
-                part, each = {s: fmean(x[s] for x in same) for s in SIDES}, [s["difference"] for s in same]
+                part, each = {s: fmean(x["capital"][s] for x in same) for s in SIDES}, [s["capital"]["difference"] for s in same]
                 print(f"  Dynamic against {title}: losses avoided {part['losses_avoided']:.1f}, extra losses {part['extra_losses']:.1f}, extra profits {part['extra_profits']:.1f}, profits missed {part['profits_missed']:.1f}, together {fmean(each):+.1f} ± {1.96*stdev(each)/sqrt(len(each)):.1f}"
-                      f" · worst fall seen monthly {100*fmean(r[MOVING]['seen_monthly'] for r in rows):.1f}% against {100*fmean(s['worst'] for s in same):.1f}%")
+                      f" · worst fall seen monthly {100*fmean(r['seen_monthly'] for r in paired):.1f}% against {100*fmean(s['worst'] for s in same):.1f}%")
     every = [r for rows in found.values() for r in rows]
-    gaps = [g for r in every if "same_size" in r[MOVING] for g in r[MOVING]["same_size"]["gaps"]]
-    print("\nMonths of paper trading before Dynamic can be told from a fixed account of its size, at the least: "+", ".join(f"{months_needed(gaps, e):,} for {e:.2f} points a month" for e in (0.1, 0.25, 0.5)))
+    gaps = [g for r in every for g in r[MOVING]["chosen_before"]["gaps"]]
+    print("\nMonths of paper trading before Dynamic can be told from the fixed 76% account, assuming independent months: "+", ".join(f"{months_needed(gaps, e):,} for {e:.2f} points a month" for e in (0.1, 0.25, 0.5)))
     real = [abs(r["55%"]["year"]-between([(r[k]["use"], r[k]["year"]) for k in ("40%", "70%")], r["55%"]["use"])) for r in every]
     print(f"The line between 40% and 70% misses the real 55% account by {100*max(real):.2f} points a year at most.")
 
