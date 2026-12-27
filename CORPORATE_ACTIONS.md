@@ -91,7 +91,7 @@ The rules above hold, and the order of record IDs no longer decides anything (4,
 
 Review of Thena's #163. Her six cases fail on #159 and are right. The security IDs in the notices can decide more, in both directions.
 
-| 12,000 invented true histories, a third with a split that matters | #159 | #163 | Now |
+| 12,000 invented true histories, 40% with a split that matters | #159 | #163 | Now |
 | --- | ---: | ---: | ---: |
 | **Wrong symbol or missed split** | **209** | 0 | 0 |
 | Right price | 2,968 | 2,666 | **3,973** |
