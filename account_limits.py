@@ -69,9 +69,20 @@ def match(pool, count, seeds):
 
 
 def sides(rows, a, b, cost):
-    """(losses avoided, profits missed, difference, its range) of b against a, in points of the starting money, one number for each market."""
+    """(improvements, deteriorations, difference, its range) of b against a, in points of the starting money, one number for each market."""
     gap = [100*(x[b, cost]["end"]-x[a, cost]["end"]) for x in rows]
     return fmean(max(0, g) for g in gap), fmean(max(0, -g) for g in gap), fmean(gap), 1.96*stdev(gap)/sqrt(len(gap)) if len(gap) > 1 else float("nan")
+
+
+def attribution(rows, a, b, cost):
+    """Per-market change in losses and gains, in points of starting capital."""
+    losses, gains = [], []
+    for row in rows:
+        old, new = (100*row[k, cost]["end"] for k in (a, b))
+        losses.append(min(new, 0)-min(old, 0))
+        gains.append(max(new, 0)-max(old, 0))
+    return dict(avoided=fmean(max(0, v) for v in losses), missed=fmean(max(0, -v) for v in gains),
+                extra_profit=fmean(max(0, v) for v in gains), extra_loss=fmean(max(0, -v) for v in losses))
 
 
 def compare(seeds, count, first=100):
@@ -88,7 +99,11 @@ def compare(seeds, count, first=100):
             m = lambda f, c=1: fmean(x[k, c][f] for x in rows)
             print(f"{k:24}{m('year')*100:+7.1f}%{m('year', 2)*100:+9.1f}%{m('worst')*100:11.1f}%{min(x[k, 1]['day'] for x in rows)*100:10.1f}%{m('under')*100:11.0f}%{m('use')*100:10.1f}%{max(x[k, 1]['strain'] for x in rows)*100:8.1f}%{m('trades'):7.1f}{m('blocked')*100:7.1f}%")
         for a, b in (("no budget", "8%"), (SAME, "8%"), ("8%", "8%, never smaller"), ("8%", "8% and stop at -10%"), ("no budget", "stop at -10% alone"), ("no budget", "12%"), ("8%", "8% with brake")):
-            print(f"  {b+' against '+a:52}"+" · ".join(f"{c}x costs: avoided {up:5.2f}, missed {down:5.2f}, together {gap:+6.2f} ± {luck:.2f}" for c in (1, 2) for up, down, gap, luck in [sides(rows, a, b, c)]))
+            for c in (1, 2):
+                _, _, gap, luck = sides(rows, a, b, c)
+                r = attribution(rows, a, b, c)
+                print(f"  {b+' against '+a:52} {c}x costs · losses avoided {r['avoided']:.2f}, profits missed {r['missed']:.2f}, "
+                      f"extra profit {r['extra_profit']:.2f}, extra loss {r['extra_loss']:.2f}, together {gap:+.2f} ± {luck:.2f}")
     return found, part
 
 

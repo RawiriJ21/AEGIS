@@ -185,6 +185,14 @@ class Gaps(unittest.TestCase):
 
 
 class Report(unittest.TestCase):
+    def test_changes_in_profit_are_not_changes_in_loss(self):
+        for a, b, expected in ((10, 13, (0, 0, 3, 0)), (-10, -13, (0, 0, 0, 3)),
+                               (-8, 4, (8, 0, 4, 0)), (8, -4, (0, 8, 0, 4))):
+            rows = [{("a", 1): dict(end=a/100), ("b", 1): dict(end=b/100)}]*2
+            self.assertEqual(al.attribution(rows, "a", "b", 1),
+                             dict(zip(("avoided", "missed", "extra_profit", "extra_loss"), expected)))
+            self.assertAlmostEqual(al.sides(rows, "a", "b", 1)[2], b-a)
+
     def test_both_sides(self):
         rows = [{("a", 1): dict(end=0.10), ("b", 1): dict(end=v)} for v in (0.13, 0.06, 0.10)]
         up, down, gap, luck = al.sides(rows, "a", "b", 1)

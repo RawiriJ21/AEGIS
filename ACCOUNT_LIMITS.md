@@ -33,7 +33,9 @@ From [Thena's review](ONE_ACCOUNT.md#independent-review--27-december-2026-nz). `
 | Always 40%, no budget | +9.5 / 6.0 / −1.6 | −1.7 / 14.4 / −1.3 | +10.0 / 13.2 / −1.6 | +4.9 / 12.5 / −10.5 | +1.4 / 18.3 / −18.0 |
 | 12% budget | +14.3 / 8.7 / −2.0 | −2.7 / 20.4 / −1.9 | +14.3 / 19.4 / −2.5 | +7.3 / 18.0 / −12.4 | +1.8 / 26.3 / −21.3 |
 
-**Losses avoided and profits missed**, in points of the starting money over two years, normal costs. Doubled costs change no row by more than half a point.
+**Historical table of positive and negative return differences**. These totals combine losses avoided with extra profits, and profits missed with extra losses. They cannot identify the two effects separately. The corrected report shows all four. No rerun here.
+
+Original differences in points of the starting money over two years, normal costs. Doubled costs change no row by more than half a point.
 
 | | Rising | Long fall | Crash and back | −20% | −35% |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -50,7 +52,7 @@ Time below the highest close was the same with and without a budget, 87 to 95% o
 1. **The budget is a smaller momentum part under another name.** Against always holding 40% the difference is about half a point or less in two years, part of it from the missing swing trades. Its own effect is small: after a rise it takes the extra away at the next monthly trades.
 2. **It is no guarantee.** On the morning with −35% it lost up to 14%. In the slow fall the account lost 14% from its peak on average, because nothing limits a fall that comes in small steps.
 3. **Swing trades nearly disappear.** The core comes first and takes the whole budget: about one swing trade in two years in place of 11 to 14. With a core of 35% they return. That is the price of the order, and swing trades have shown no profit so far.
-4. **The halt at −10% is not worth having.** It avoided 0.1 to 0.4 points in the long fall, and missed 1.4 to 2.6 in the crash that recovered. It holds back purchases just when prices are low.
+4. **The halt at −10% is not worth having.** It was ahead by 0.1 to 0.4 points in the long fall, and behind by 1.4 to 2.6 in the crash that recovered. It holds back purchases just when prices are low.
 5. **`hold` earned more, and it is not the same limit.** The core grew to 47% of the account, and 12.5% was at risk in place of 8%. The gain is the larger part in shares.
 6. **The brake of S21 with the budget** helps in the long fall (2.0 / 0.5) and costs in the crash that recovers (0.0 / 5.4), as before.
 
