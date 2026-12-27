@@ -7,6 +7,7 @@ PYTHONPATH=. python3.13 -B one_account.py --compare 8
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from datetime import date
 from fractions import Fraction as F
 from math import exp
 from random import Random
@@ -43,6 +44,29 @@ class Plan:
             raise ValueError("Use a core of 0 to 100% and a known pause")
 
 
+@dataclass(frozen=True)
+class Event:
+    """Something that happens to a core share at the opening of `day`, for whoever held it the evening before. All are known in time.
+
+    split: `ratio` new shares for one old. dividend: `money` a share. merger: `money` a share and `ratio` shares of `into`. delisting: `money` a share, also if that is nothing.
+    """
+    day: date
+    name: str
+    kind: str
+    money: F = F(0)
+    pays: date | None = None                                 # Until then the money is owed. It counts and cannot be spent.
+    ratio: F = F(0)
+    into: str = ""
+
+    def __post_init__(self):
+        fits = {"split": self.ratio > 0 and self.ratio != 1 and not self.money and not self.into, "dividend": self.money > 0 and not self.ratio and not self.into,
+                "merger": (self.money > 0 or self.ratio > 0) and bool(self.ratio) == bool(self.into) and self.into != self.name, "delisting": self.money >= 0 and not self.ratio and not self.into}
+        if not fits.get(self.kind) or bool(self.money) != (self.pays is not None) or self.pays and self.pays < self.day:
+            raise ValueError("Unclear event for "+self.name)
+        if self.name in SWING or self.into in SWING:
+            raise ValueError("Events of swing shares belong to the practice account and are not joined yet")
+
+
 # Invented prices
 
 def world(name, seed, count):
@@ -74,6 +98,34 @@ def world(name, seed, count):
     return {k: bars[k][WARM-219:] for k in cs.NAMES}, {k: bars[k] for k in POOL}, bars["SPY"], dates
 
 
+def happen(units, today, opens):
+    """The core after the events of one opening. (units, [(day, money owed)], money of parts of a millionth, notes)"""
+    units, owed, parts, notes = dict(units), [], F(0), []
+    rr.require(len({e.name for e in today}) == len(today) and not {e.into for e in today} & {e.name for e in today}, "Two events for one share on one day")
+
+    def turn(name, count):                                   # Whole millionths stay. What is less is sold at the opening.
+        nonlocal parts
+        rr.require(opens(name) is not None, "No price for "+name)
+        whole = int(count)
+        units[name] = units.get(name, 0)+whole
+        parts += (count-whole)*F(opens(name), 100*UNIT)
+
+    for e in today:
+        rr.require((opens(e.name) is None) == (e.kind in ("merger", "delisting")), "A share that is gone has a price, or the other way round: "+e.name)
+        q = units.get(e.name, 0)
+        if not q:
+            continue
+        if e.money:
+            owed.append((e.pays, F(q, UNIT)*e.money))
+        if e.kind != "dividend":
+            del units[e.name]
+        if e.ratio:
+            turn(e.into or e.name, q*e.ratio)
+        notes.append((e.day, e.name, e.kind, F(q, UNIT), F(q, UNIT)*e.money))
+    rr.require(all(opens(k) is not None for k in units), "A held share has no price and no event")
+    return units, owed, parts, notes
+
+
 # The two parts decide on their own
 
 def month_end(dates, i):
@@ -82,9 +134,19 @@ def month_end(dates, i):
     return following.month != dates[i].month
 
 
-def picks(prices, i):
-    """The strongest fifth after the close of session i: growth from 252 to 21 sessions ago. Ties by name."""
-    growth = {k: F(rows[i-21][4], rows[i-252][4]) for k, rows in prices.items()}
+def picks(prices, i, dates=None, events=()):
+    """The strongest fifth after the close of session i: growth from 252 to 21 sessions ago. Ties by name. Splits and dividends in between are no loss."""
+    growth = {k: F(rows[i-21][4], rows[i-252][4]) for k, rows in prices.items() if rows[i] and rows[i-252]}
+    at = {d: j for j, d in enumerate(dates or ())}
+    for e in events:
+        j = at[e.day]
+        if e.name in growth and i-252 < j <= i-21:
+            if e.kind == "split":
+                growth[e.name] *= e.ratio
+            elif e.kind == "dividend":
+                before = F(prices[e.name][j-1][4], 100)
+                growth[e.name] *= before/(before-e.money)
+    rr.require(len(growth) >= PICKS, "Too few shares to choose from")
     return tuple(sorted(growth, key=lambda k: (-growth[k], k))[:PICKS])
 
 
@@ -118,7 +180,7 @@ def settle(held, cash, worth, share, chosen, opens, fee):
     return after(low)
 
 
-def run(tape, core, market, dates, policy, plan, capital=10000):
+def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     """The account, day by day. {navs, core, swing, fees, fills, trades, ...}. `levels` is what the loss pause watches. With a core of 0 it is the swing account of capital_use.py."""
     rr.require(policy.method == "fixed", "Only the fixed size rule")
     assets, bars = rr.validate(tape)
@@ -128,21 +190,34 @@ def run(tape, core, market, dates, policy, plan, capital=10000):
     units, chosen, share, held, waiting = {}, None, F(0), {}, []
     last, paid, realised, spent, before, stopping = F(capital), F(0), F(0), F(0), F(0), 0
     navs, levels, fills, trades, use, joint, shares = [F(capital)], [F(capital)], [], {}, [], [], []
+    owed, notes, by_day = [], [], {}
+    for e in events:
+        rr.require(e.day in dates and e.name in core, "Event outside the prices")
+        by_day.setdefault(e.day, []).append(e)
     if plan.core:
-        chosen, share = picks(core, shift+59), part(plan, market, dates, shift+59)
+        chosen, share = picks(core, shift+59, dates, events), part(plan, market, dates, shift+59)
         rr.require(month_end(dates, shift+59), "The account begins after a month-end")
     for i in range(60, len(tape.days)):
         day, today, now = tape.days[i].day, bars[i], {k: core[k][shift+i] for k in (core if plan.core else ())}
         stock = lambda field: sum((F(q*now[k][field], 100*UNIT) for k, q in units.items()), F(0))
         lots = lambda field: tuple(risk.Lot(assets[s.security].issuer, assets[s.security].sector, q, getattr(today[s.security], field), s.stop) for s, q, *_ in held.values())
         open_result = lambda field: realised+sum((q*(getattr(today[s.security], field)-entry)-cost for s, q, entry, cost, _ in held.values()), F(0))
+        cash += sum((v for d, v in owed if d <= day), F(0))
+        owed = [(d, v) for d, v in owed if d > day]
+        small = F(0)
+        if plan.core:
+            units, more, small, told = happen(units, by_day.get(day, ()), lambda k: now[k] and now[k][1])
+            owed, notes = owed+more, notes+told
+            cash += sum((v for d, v in more if d <= day), F(0))
+            owed = [(d, v) for d, v in owed if d > day]
+        due = sum((v for _, v in owed), F(0))+small
         opening = lots("opening")
-        worth = cash+stock(1)+sum((x.mark*x.quantity for x in opening), F(0))
+        worth = cash+due+stock(1)+sum((x.mark*x.quantity for x in opening), F(0))
         grown = lambda result: F(round(circuit.close*(1+(result-before)/last)*10**9), 10**9)
         level = grown(open_result("opening")) if plan.pause == "swing" else worth
         circuit = circuit.mark(policy, day, "open", level)
         if chosen is not None:                               # The core goes first. It is the part with evidence.
-            units, moved, fees, cash = settle(units, cash, worth, share, chosen, {k: v[1] for k, v in now.items()}, fee)
+            units, moved, fees, cash = settle(units, cash, worth, share, [k for k in chosen if now[k]], {k: v[1] for k, v in now.items() if v}, fee)
             units = {k: q for k, q in units.items() if q}
             fills += [(day, "core", k, F(n, UNIT), F(now[k][1], 100), fee(F(abs(n)*now[k][1], 100*UNIT))) for k, n in moved if n]
             paid, chosen = paid+fees, None
@@ -175,7 +250,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000):
                 fills.append((day, "swing", s.security, F(-q), end[0], out))
                 del held[key]
         closing = lots("close")
-        nav = cash+sold+stock(4)+sum((x.mark*x.quantity for x in closing), F(0))
+        nav = cash+due+sold+stock(4)+sum((x.mark*x.quantity for x in closing), F(0))
         rr.require(nav > 0, "Nothing left")
         result = open_result("close")
         level = grown(result) if plan.pause == "swing" else nav
@@ -186,7 +261,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000):
         stopping += paused
         navs.append(nav)
         levels.append(level)
-        last, before, cash = nav, result, cash+sold
+        last, before, cash = nav, result, cash+sold+small
         shares.append(dict(units))
         waiting, book = [], closing
         for s in sorted(tape.days[i].signals if plan.swing else (), key=lambda s: (s.decided, s.security, s.key)):
@@ -197,9 +272,9 @@ def run(tape, core, market, dates, policy, plan, capital=10000):
             if q:
                 book += (risk.Lot(who.issuer, who.sector, q, s.high, s.stop, True),)
         if plan.core and i+1 < len(tape.days) and month_end(dates, shift+i):
-            chosen, share = picks(core, shift+i), part(plan, market, dates, shift+i)
+            chosen, share = picks(core, shift+i, dates, events), part(plan, market, dates, shift+i)
     swing = realised+sum((q*(getattr(bars[-1][s.security], "close")-entry)-cost for s, q, entry, cost, _ in held.values()), F(0))
-    return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, paused=stopping, locked=circuit.locked)
+    return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked)
 
 
 def room(policy, equity, units, now, field, name, price):

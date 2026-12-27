@@ -399,3 +399,13 @@ Draft on `feature/rejected-setups`, with `feature/steady-brake` merged in. One s
 - **Failed on the way** Seven faults were missed at first, since the invented markets offered too few swing trades. Six led to new tests.
 - **Unchanged** Every frozen rule. No real price, file, broker or order.
 - **Next** Thena's three questions. Then dividends, splits and delistings from the paper account.
+
+### T87 · 27 December 2026 NZ · Claude · feature/one-account-events
+
+Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the momentum core of the one account. [ONE_ACCOUNT.md](ONE_ACCOUNT.md#splits-dividends-mergers-and-delistings-t87)
+
+- **Built** An event acts at the opening of its day. Owed money counts and buys nothing. The score is not misled by a split or dividend.
+- **Checked** 17 tests, 27 planted faults, all caught. 18 accounts with many events agree with separate books to the last fraction. Without events nothing changes.
+- **Failed on the way** One planted fault was missed at first: a split before the first day of the account. It has a test now.
+- **Not included** Events of swing shares are refused. Late news, unknown payments, spin-offs and halts stop the run.
+- **Next** Join the practice account of #123, which has all of this for swing shares.
