@@ -109,17 +109,23 @@ def one(job):
     for name, rule in b2.variants().items():
         rows = [(s, t) for s, bars in enumerate(series) for t in b2.replay(bars, states, rule)]
         done = [(s, t) for s, t in rows if t["status"] == "trade"]
+        whole = [t for _, t in done if t["entry"] <= days-rule.hold]          # Known at the entry. A trade that the end of the data cuts off is no result of the rule, and to leave out only those still running would leave out the winners.
         for s, t in done:
             begin = t["entry"] if rule.entry == "retest" else t["signal"]     # The way back to the level belongs to neither.
             t["over"] = t["net_bp"]-(1 if t["side"] == "long" else -1)*10000*betas[s]*(market[t["exit"]]/market[begin]-1)
         path, used = account(series, done, days)
-        out[name] = dict(trades=[(t["state"], t["net_bp"], t["double_bp"], t["over"], t["days"], t["r"]) for _, t in done], none=len(rows)-len(done),
+        out[name] = dict(trades=[(t["state"], t["net_bp"], t["double_bp"], t["over"], t["days"], t["r"]) for t in whole], late=len(done)-len(whole), none=len(rows)-len(done),
                          year=path[-1]**(b2.YEAR/(len(path)-1))-1, worst=fall(path), used=used)
     return world, out
 
 
 def spread(values):
     return f"{fmean(values):+7.0f} ± {1.96*stdev(values)/sqrt(len(values)):<4.0f}" if len(values) > 1 else f"{'—':>14}"
+
+
+def open_years(rule):
+    """Years in which a counted trade can start. The last `hold` sessions belong to trades that would be cut off."""
+    return YEARS-1-rule.hold/b2.YEAR
 
 
 def practice(markets, first=0):
@@ -130,16 +136,16 @@ def practice(markets, first=0):
     print(f"AEGIS · {b2.VERSION} · {markets} invented markets a world, {STOCKS} stocks, {YEARS-1} years, seeds from {first} · no real price")
     for world, x in found.items():
         print(f"\n{world}\n{'':27}{'trades/year':>12}{'days':>6}{'winners':>9}{'net bp a trade':>16}{'at 2× costs':>15}{'beyond market':>15}{'account/year':>14}{'worst fall':>12}{'in use':>8}")
-        for name in b2.variants():
+        for name, rule in b2.variants().items():
             runs = [m[name] for m in x]
             all_ = [t for m in runs for t in m["trades"]]
             each = lambda k: [fmean(t[k] for t in m["trades"]) for m in runs if m["trades"]]
-            print(f"{name:27}{len(all_)/len(x)/(YEARS-1):12.0f}{fmean(t[4] for t in all_):6.0f}{fmean(t[1] > 0 for t in all_)*100:8.0f}%  {spread(each(1))} {spread(each(2))} {spread(each(3))}"
+            print(f"{name:27}{len(all_)/len(x)/open_years(rule):12.0f}{fmean(t[4] for t in all_):6.0f}{fmean(t[1] > 0 for t in all_)*100:8.0f}%  {spread(each(1))} {spread(each(2))} {spread(each(3))}"
                   f"{fmean(m['year'] for m in runs)*100:+12.2f}%{fmean(m['worst'] for m in runs)*100:11.1f}%{fmean(m['used'] for m in runs)*100:7.0f}%")
         for title, states in (("falling", ("falling",)), ("mixed", ("mixed",))):
             left = [t[1] for m in x for t in m["longs in any market"]["trades"] if t[0] in states]
-            per = 100*len(x)*(YEARS-1)
-            print(f"  longs started in {title:8} markets: {len(left)/len(x)/(YEARS-1):4.0f} a year · losses {-sum(v for v in left if v < 0)/per:6.0f}% · profits {sum(v for v in left if v > 0)/per:6.0f}% of one position, a year")
+            per = 100*len(x)*open_years(b2.V2)
+            print(f"  longs started in {title:8} markets: {len(left)/len(x)/open_years(b2.V2):4.0f} a year · losses {-sum(v for v in left if v < 0)/per:6.0f}% · profits {sum(v for v in left if v > 0)/per:6.0f}% of one position, a year")
     return found
 
 
