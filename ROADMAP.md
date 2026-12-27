@@ -58,6 +58,8 @@ Mark paused or blocked work explicitly. Move the next action up as work lands.
 
 ## M · Measure every strategy consistently
 
+- [ ] **T80 · Report zero frequency for harm already present** · fix/review-122-nz on #122. Awaiting independent review.
+
 [Performance proposal](https://github.com/RawiriJ21/AEGIS/pull/24/files) ·
 [Engineering review](https://github.com/RawiriJ21/AEGIS/pull/24#pullrequestreview-6455603687)
 

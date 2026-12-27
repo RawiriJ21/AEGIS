@@ -85,6 +85,12 @@ class Mixes(unittest.TestCase):
     def test_rare_years_that_only_help_add_nothing(self):
         self.assertEqual(sr.worst({s: 500 for s in sr.strata()}), 0)
 
+    def test_ordinary_harm_needs_no_rare_event(self):
+        for base in (-50, -60):
+            for shock in (0, 30, -30):
+                with self.subTest(base=base, shock=shock):
+                    self.assertEqual(sr.breaking(base, [shock]), 0.0)
+
     def test_breaking_point(self):
         self.assertAlmostEqual(sr.breaking(0, [-10_000]*3), 0.005)      # Thena's example: ruin in 0.5% of years uses up the whole margin.
         self.assertAlmostEqual(sr.breaking(10, [-3000]), 0.02)

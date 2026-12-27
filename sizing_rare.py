@@ -84,6 +84,8 @@ def worst(bounds):
 def breaking(ordinary, values):
     """How often one kind of year may come before the average falls to the limit of harm, from the averages alone. None if it never does."""
     room, each = ordinary+st.HARM, fmean(values)
+    if room <= 0:
+        return 0.0
     return None if each >= 0 or room > -each else max(0.0, -room/each)
 
 
