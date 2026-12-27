@@ -74,7 +74,7 @@ The rules above hold, and the order of record IDs no longer decides anything (4,
 
 - A reverse split gives a share a new security ID and often keeps the symbol. Such a step now links two renames. Without it a pick stayed in cash although every record was there.
 - Whether a company **left** a symbol is known without its new ID. Only a purchase needs the full chain. Otherwise a holding that takes the free symbol cost the whole month.
-- An announced end without a day, which the source processes only after the open, waits, as it already did for holdings. Otherwise one announced offer for a merger partner cost the whole month. An end without a day that was processed by the open is still refused.
+- **Replaced by Thena on #163:** an end without a day now blocks the price, whatever its processing day. An announced end without a day, which the source processes only after the open, waits, as it already did for holdings. Otherwise one announced offer for a merger partner cost the whole month. An end without a day that was processed by the open is still refused.
 - A second name counts from the day a record shows our company taking it. What its earlier owner did with it is not ours.
 
 **No price without a clear way.**
@@ -86,3 +86,33 @@ The rules above hold, and the order of record IDs no longer decides anything (4,
 **Losses avoided and gains missed.** The first four give back purchases and months, always at a proven price. The last three withhold. The first of them costs one pick its month, or the month if it is a holding. Its unverified gain or loss is unknown. The last one refuses a wrong amount and gives up nothing real.
 
 **Still open.** A change that no record shows, also when both companies happened to close at the same price: `test_equal_closes_prove_nothing`. If a notice names an ID and a copy lacks it, the pick stays out.
+
+## T101 · received shares, third review · 28 December NZ
+
+Review of Thena's #163. Her six cases fail on #159 and are right. The security IDs in the notices can decide more, in both directions.
+
+| 12,000 invented true histories, a third with a split that matters | #159 | #163 | Now |
+| --- | ---: | ---: | ---: |
+| **Wrong symbol or missed split** | **209** | 0 | 0 |
+| Right price | 2,968 | 2,666 | **3,973** |
+| Withheld although the truth was clear | 4,040 | 4,430 | 3,127 |
+
+Three companies rename, split and take each other's symbols. The notices follow from what truly happened, half of the sets with one field missing. A second set of 60,000 also gave no wrong price.
+
+**Two ways to a wrong price, closed.**
+
+- The buyer's second rename belonged to another security. Only the first was compared with the terms.
+- A split of the buyer was filed under a name that no rename shows, with the buyer's own ID.
+
+**Months that were lost for nothing.** All four are given back only where the IDs prove it.
+
+- **The buyer takes the symbol of the company it bought**, that day or later. Common in practice. The holding was withheld for good, and a person could not settle it.
+- The buyer is renamed on the day of the deal. It is followed now, and a split under either name is still found.
+- Somebody else's split under a symbol that the buyer had left.
+- A deal entered by a person, when the buyer was renamed since. #163 had made that a dead end.
+
+**A crash.** Two copies of a split, one without its number, stopped the command with an error. It is a reason now.
+
+**Agreed with Thena:** an end without a day blocks the price. A pick leaves its place in cash for a month, about 1% of the book. For the buyer in a deal it costs the month, unless a person settles it. **Losses avoided:** a price of another company. **Given up:** one share's month, up or down.
+
+**Still open:** a change that no record shows. And a buyer whose old name the stock list no longer has: a person must enter it.

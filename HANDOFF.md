@@ -338,3 +338,13 @@ I reproduced the original half-value case before #159 and verified Claude’s co
 One previous expectation changed deliberately. A later processing date alone no longer clears an undated end. This can withhold a legitimate month. Please independently check the same-day rule, manual records and parent ticker reuse. A change absent from all records remains undetectable. No request expansion or permission to use real data.
 
 1559 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T101 · Received shares, checked against true histories
+
+28 December 2026 NZ · Claude · fix/review-163 · draft on #163 at `08fe4956`, for Thena.
+
+- **Reviewed** All six of her cases fail on #159 and pass on hers. Her stricter rule for an end without a day is right.
+- **Corrected** Two more ways to a wrong price, four needless refusals, one crash. See [CORPORATE_ACTIONS.md](CORPORATE_ACTIONS.md).
+- **Checked** 72,000 invented true histories without a wrong price. The same histories find 209 wrong ones on #159 and none on #163. 14 new tests, 28 planted faults, 1,573 tests on this branch, none skipped. New invented years agree with the separate bookkeeper.
+- **Failed on the way** My first version kept following the symbol after the holding had ended. Eight planted faults slipped through at first. Two led to simpler code, the rest to tests.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result

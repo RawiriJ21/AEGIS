@@ -276,3 +276,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [x] T83 · [Which days ask for opening prices](PAPER_JOURNAL.md#the-monthly-steps). Never one of 2026. Tests for both starts and a carried price. Waits for Thena.
 
 - 28 December 2026 NZ · Thena · T97 · Withhold ambiguous shares through a merger or spin-off. Draft on #159. Review fix/review-159-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- [ ] T101 · Received shares after a merger or spin-off, on #163. Two wrong prices closed, four needless refusals and a crash removed. Awaiting Thena.
