@@ -467,7 +467,7 @@ def compose(key, events, after, until):
                 evidence=" · ".join(f"{e['ex']} {e['kind']}{' '+e['ref'] if 'ref' in e else ''}: {e['evidence']}" for e in sorted(events, key=lambda e: (e["ex"], str(e.get("ref", ""))))))
 
 
-def _explained(key, action, p, opens):
+def _explained(key, action, p, opens, events=()):
     """The dated events must agree with the provider's own adjusted prices. Any difference stops the run.
 
     Adjusted prices show that a payout happened, but not its size in dollars. Its size also depends on the
@@ -493,7 +493,12 @@ def _explained(key, action, p, opens):
         if cash/raw0 > 2*slack:
             raise ValueError(f"The dated payout for {key} is not in the provider's adjusted prices")
     elif cash and not min(raw0, raw1*ratio)/2 <= cash/paid <= 2*max(raw0, raw1*ratio):
-        raise ValueError(f"The dated {'spin-off' if action.get('spun') else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size")
+        # A new share can really double before the open. The adjusted prices keep its first value, so a person must have read the terms.
+        terms = [("{} for {}".format(*e["ratio"]), e["evidence"]) for e in events if e["kind"] == "spin"]
+        if terms and all(re.search(rf"(?<![\d.,]){t}(?![\d.,]*\d)", said) for t, said in terms):
+            return
+        raise ValueError(f"The dated {'spin-off' if terms else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size"+(
+                         f". If the company's notice says the same, settle the record with that event and write {' and '.join(t for t, _ in terms)} in its evidence" if terms else ""))
 
 
 def _units(items, day):
@@ -538,7 +543,7 @@ def actions_from(prices, events, days, opening, opens=None, used=None):
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
         try:
-            _explained(k, actions.get(k, same), p, opens or {})
+            _explained(k, actions.get(k, same), p, opens or {}, events.get(k) or ())
         except ValueError as exc:
             problems.append(str(exc))
     if problems:

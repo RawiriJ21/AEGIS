@@ -247,20 +247,26 @@ def describe(r):
 
 
 def positions(history, labels=None):
-    """What must be known about each holding: its symbol then and now, since when it is held, and its last real price and day."""
+    """What must be known about each holding: its symbol then, the day of that symbol, its symbol now, since when it is held, and its last real price and day."""
     done = [e for e in history if e["kind"] == "rebalance"]
     if not done:
         return {}
-    names = lambda events: rules._labels(events, "symbols")
-    last, latest, found = done[-1], {**names(history), **(labels or {})}, {}
-    then = {**names(history[:next(i for i, e in enumerate(history) if e is last)]), **(labels or {})}
+    names = lambda events: {**rules._labels(events, "symbols"), **(labels or {})}
+    # A symbol belongs to the day of the decision before the last real price. A share that waits without a price keeps both, also when it is renamed.
+    last, latest, found, then = done[-1], names(history), {}, {}
+    for i, e in enumerate(history):
+        if e["kind"] == "decision":
+            named = e["day"]
+        elif e["kind"] == "rebalance":
+            then[e["session"]] = names(history[:i]), named
     for key in sorted({k for b in last["books"].values() for k in b["holdings"]}):
         since = None
         for e in reversed(done):
             if not any(key in b["holdings"] for b in e["books"].values()):
                 break
             since = e["session"]
-        found[key] = dict(symbols=[then[key], latest[key]], since=since, marked=last["marked"][key], mark=last["marks"][key])
+        old, named = then[last["marked"][key]]
+        found[key] = dict(symbols=[old[key], latest[key]], named=named, since=since, marked=last["marked"][key], mark=last["marks"][key])
     return found
 
 
@@ -297,15 +303,16 @@ class Path:
     def __init__(self, records, place, until):
         self.reasons, self.links, (then, latest) = [], [], place["symbols"]
         moves = sorted((r for r in records if r.get("new_symbol") and r["kind"] in ("name_change", "reverse_split") and r["day"]), key=lambda r: (r["day"], r["id"]))
-        self.spans, name, start = [], then, place["marked"]
+        named = place.get("named", place["marked"])              # A share can be renamed after the decision, on the very day of its price.
+        self.spans, name, start = [], then, named
         for r in reversed(moves):                                # Back to when it was first held.
-            if place["since"] < r["day"] <= place["marked"] and r["new_symbol"] == name and r["symbol"] != name and (not self.links or r["day"] < start):
+            if place["since"] < r["day"] <= named and r["new_symbol"] == name and r["symbol"] != name and (not self.links or r["day"] < start):
                 self.spans.append((name, r["day"], start))
                 self.links.append((r["cusip"], r["new_cusip"]))
                 name, start = r["symbol"], r["day"]
         self.spans.append((name, "", start))
-        name, start = then, place["marked"]
-        for day, group in groupby((r for r in moves if place["marked"] < r["day"] <= str(until) and r["new_symbol"] != r["symbol"]), key=lambda r: r["day"]):
+        name, start = then, named
+        for day, group in groupby((r for r in moves if named < r["day"] <= str(until) and r["new_symbol"] != r["symbol"]), key=lambda r: r["day"]):
             group = list(group)
             if r := next((r for r in group if r["symbol"] == name), None):
                 self.spans.append((name, start, day))
@@ -325,7 +332,7 @@ class Path:
             self.reasons.append(f"the stock list calls it {latest}, but the dated renames lead to {name}")
         elif latest not in (then, name):
             self.symbol, self.undated = latest, f"{then} is now {latest} in the stock list, with no dated rename"
-            self.spans.append((latest, place["marked"], "9999"))
+            self.spans.append((latest, named, "9999"))
 
     def cusips(self, records):
         """Groups of CUSIPs that a record links to each other. More than one group means more than one security."""
@@ -522,7 +529,9 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         if path.undated:
             result["lines"].append((key, "", path.undated, "accepted, because the company ID is the same"))
         for r in mine:
-            if taken.setdefault(r["id"], key) != key:
+            if r["day"] and r["day"] <= place["since"] and r["id"] not in booked:
+                pass                                             # From before we held it, when the symbol could be another company's. It counts for nothing here.
+            elif taken.setdefault(r["id"], key) != key:
                 reasons.append(f"the record {r['id']} also belongs to {taken[r['id']]}")
         factors = {f for r in mine if r["kind"] in SPLITS and r["day"] and not r["missing"] and (f := ratio(r))}
         early = [r for r in mine if r["day"] and r["day"] <= place["since"] and r["id"] not in booked]   # Not ours to be paid, but a copy of it could be dated later.
@@ -632,7 +641,11 @@ def _sound(key, events, using, place, until, ids, records, by_hand):
                 later := [x for x in records if x["symbol"] == symbol and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
             reasons.append(f"{describe(later[0])}: the new shares had an event of their own before the open")
     if action["into"] is None and not action.get("spun") and not Fraction(place["mark"], 2) <= action["cash"] <= 2*place["mark"]:
-        reasons.append(f"the takeover pays {action['cash']/1e6:,.2f} for a share last priced {place['mark']/1e6:,.2f}. Check it")
+        # Real, but rare: a bankruptcy, or an offer of twice the price. A person must have read it. The notice states the takeover alone, without earlier payouts.
+        amount = next(f"{e['cash']/1e6:,.2f}" for e in events if e["kind"] == "takeover")
+        if not any(e["kind"] == "takeover" and amount in re.findall(r"\d[\d,]*\.\d\d(?!\d)", e["evidence"]) for _, e in by_hand):
+            reasons.append(f"the takeover pays {action['cash']/1e6:,.2f} for a share last priced {place['mark']/1e6:,.2f}. Check it. If the company's notice says so, "
+                           f"settle the record with that event and write {amount} in its evidence")
     return reasons
 
 

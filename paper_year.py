@@ -129,6 +129,7 @@ class Year:
         self.months = [m for m in rules._months() if v1.schedule(m)["opening"].date() <= DAYS[END-9]]
         self.opens = [v1.schedule(m)["opening"].date() for m in self.months]
         self.paid, self.copies, self.hidden = [], [], []      # (day, company, record), (company, second record of one payout), records that arrive late
+        self.ends, self.spins = [], []                         # (company, record of its end), (company, record, the event as its notice says it)
         buyers = rnd.sample(world.companies[4:], 40)           # Merger partners and takers of old names, without events of their own.
         rest = [c for c in world.companies[4:] if c not in buyers]
         pool = rnd.sample(rest, len(rest))
@@ -136,13 +137,13 @@ class Year:
         renamed = take(14)
         for c in renamed:
             d = self.day()
-            while d in self.opens:                             # A new pick renamed on the opening day itself just waits in cash. See PAPER_RULES.md.
-                d = DAYS[AT[d]+1]
             self.free(c, d)
             self.rename(c, d, f"Z{c.names[0][1][1:]}Q")
         for c in renamed[:5]:                                  # Another company takes the old name, often on the same day.
             d = DAYS[AT[c.names[1][0]]+rnd.choice([0, 0, 1, 2, 9])]
-            self.rename(buyers.pop(), c.names[1][0] if d in self.opens else d, c.names[0][1])
+            while d in self.opens:                             # Known limit: on an opening day itself nobody can tell the two apart. See PAPER_RULES.md.
+                d = DAYS[AT[d]+1]
+            self.rename(buyers.pop(), d, c.names[0][1])
         pool = rnd.sample(pool+renamed, len(pool)+14)
         for c in take(18):
             self.taken_over(c, None if rnd.random() < .5 else buyers.pop())
@@ -193,8 +194,8 @@ class Year:
             return
         last = c.price(DAYS[AT[d]-1])
         if buyer is None:
-            cash = round(last*rnd.uniform(1, 1.3), 6)
-            self.add("cash_merger", c, d, rate=cash, currency="USD")
+            cash = rnd.choice([0, round(last*rnd.uniform(1, 1.3), 6), round(last*rnd.uniform(1, 1.3), 6), round(last*rnd.uniform(1.8, 3), 6)])
+            self.ends.append((c, self.add("cash_merger", c, d, rate=cash, currency="USD") if cash else self.add("worthless_removal", c, d)))
             c.gone, c.end = d, (cash, None, None)
             return
         n, m = rnd.randint(1, 5), rnd.choice([1, 1, 1, 2, 3, 7])
@@ -210,9 +211,16 @@ class Year:
             return
         n, m, part = rnd.randint(1, 3), rnd.randint(1, 6), rnd.uniform(.08, .3)
         new = Company(len(self.world.companies), rnd, first=DAYS[min(AT[d]+rnd.choice([0, 0, 0, 1, 2, 4, 9, 25, 40]), END-2)])
-        new.scale(d, c.price(DAYS[AT[d]-1])*part*m/n)
+        worth = c.price(DAYS[AT[d]-1])*part
+        m = max(m, int(8*n/worth)+1)                           # A new share costs USD 8 or more, so its price is what the parent lost.
+        new.scale(d, worth*m/n)
+        if rnd.random() < .3:                                  # Some double or more before we can sell them.
+            up, x = DAYS[AT[max(d, new.first)]+rnd.choice([0, 0, 1, 3])], rnd.uniform(2, 4)
+            new.base = {t: p*x if t >= up else p for t, p in new.base.items()}
         self.world.companies.append(new)
-        self.add("spin_off", c, d, new_symbol=new.symbol(d), source_rate=m, new_rate=n)["new_cusip"] = f"{new.n:07}00"
+        r = self.add("spin_off", c, d, new_symbol=new.symbol(d), source_rate=m, new_rate=n)
+        r["new_cusip"] = f"{new.n:07}00"
+        self.spins.append((c, r, dict(kind="spin", ex=str(d), ratio=[F(n, m).numerator, F(n, m).denominator], cash=0, into=new.key)))
         c.events.append(dict(kind="spin", day=d, part=1-part, new=new, ratio=F(n, m)))
 
     def split(self, c):
@@ -314,6 +322,11 @@ def failures(rnd):
     return fail
 
 
+def journal_records(journal, feed, settled, new):
+    """The corporate action records as the person sees them."""
+    return run.actions(journal, feed, list(settled.values()), new)[1]["capture"]["records"]
+
+
 def expect(fine, *said):
     if not fine:
         raise AssertionError(" · ".join(map(str, said)))
@@ -326,6 +339,8 @@ def play(seed, months=11):
     books = {f"{name}.{case}": Book(count, *rules.CASES[case]) for name, count in rules.BOOKS.items() for case in rules.CASES}
     settled, corrected, worst = {}, [], 0.0
     held = lambda c: next((b.lots[c][1] for b in books.values() if c in b.lots), None)
+    ending = lambda r, c: dict(id=r["id"], of=ca.stamp(r), finding=ca.REPLACE, evidence=f"Invented notice of the company: {c.end[0]:,.2f} a share",
+                               event=dict(kind="takeover", ex=str(c.gone), ratio=[0, 1], cash=round(c.end[0]*1e6), into=None))
     note = lambda r, why: dict(id=r["id"], of=ca.stamp(r), finding=ca.LEAVE, evidence=why)
     with TemporaryDirectory() as folder:
         journal, first = Journal(Path(folder).resolve()/"AEGIS", lambda: now["is"]), rnd.choice(year.months[1:3])
@@ -357,9 +372,11 @@ def play(seed, months=11):
             expect([c.key for c in ranked] == [k for k, _ in journal.history()[-1]["ranking"]], day, "the rankings differ")
 
             waiting = set().union(*(b.waiting(opening) for b in books.values()))
-            wanted = {name: b.rebalance(opening, ranked, waiting) for name, b in books.items()}
+            # A pick renamed on this very day is asked for under its old symbol. It waits in cash, unless some book holds it and so reads its rename.
+            unseen = {c for c in ranked if opening in [d for d, _ in c.names] and not held(c)}
+            wanted = {name: b.rebalance(opening, ranked, waiting | unseen) for name, b in books.items()}
             needed = set(ranked).union(*(b.became(c, n, since, opening)[0] for b in books.values() for c, (n, since, _) in b.lots.items()))
-            short = sum(not c.trades(opening) for c in needed) > rules.GAPS or any(blank > rules.WEIGHT for blank, _ in wanted.values())
+            short = sum(not c.trades(opening) or c in unseen for c in needed) > rules.GAPS or any(blank > rules.WEIGHT for blank, _ in wanted.values())
             known, done, forgotten = {r["id"] for r in doc["rows"]}, False, rnd.random() < .05
             new = {e["new"].symbol(opening): dict(id=e["new"].key, source="invented spin-off notice", effective=str(e["day"]), available=datetime.combine(e["day"], time(8), NY).isoformat())
                    for c in world.companies for e in c.events if e["kind"] == "spin" and e["new"].key not in known and e["day"] <= opening}
@@ -390,11 +407,23 @@ def play(seed, months=11):
                         result, trail = run.actions(journal, feed, list(settled.values()), new)
                         records = {r["id"]: r for r in trail["capture"]["records"]}
                         fresh = {r["id"]: note(records[r["id"]], "The company's notice shows one payout only") for c, _, r in year.copies if c.key in result["withheld"] and r["id"] in records}
-                        fresh |= {r["id"]: note(records[r["id"]], "Already in the books with the older amount") for r in corrected if r["id"] in records}
+                        fresh |= {r["id"]: note(records[r["id"]], "Already in the books with the older amount") for c, d, r in corrected if r["id"] in records and not (held(c) and held(c) < d)}
+                        fresh |= {k: dict(note(b["record"], "The source gave it another ID and amount"), id=k) for k, b in trail["booked"].items() if k not in records and b["holding"] in result["withheld"]}
+                        fresh |= {r["id"]: ending(records[r["id"]], c) for c, r in year.ends if c.gone <= opening and r["id"] in records and c.key in result["withheld"]}
                         expect(any(settled.get(k) != n for k, n in fresh.items()), day, "nobody can settle this", result["withheld"])
                         settled |= fresh
                         seen["settled by a person"] += 1
                         continue
+                    if "need dated evidence" in text:
+                        world.fail = lambda: None
+                        records = {r["id"]: r for r in journal_records(journal, feed, settled, new)}
+                        fresh = {r["id"]: dict(id=r["id"], of=ca.stamp(records[r["id"]]), finding=ca.REPLACE, event=e, evidence="Invented notice: new shares {} for {}".format(*e["ratio"]))
+                                 for c, r, e in year.spins if f"spin-off for {c.key} does not fit" in text and r["id"] in records}
+                        if any(settled.get(k) != n for k, n in fresh.items()):
+                            settled |= fresh
+                            seen["settled by a person"] += 1
+                            continue
+                        expect(any(r["id"] in late and d <= opening and held(c) and held(c) < d for d, c, r in year.paid), day, "nobody can settle this", text)
                     if isinstance(exc, rules.Withheld):
                         expect(short, day, "withheld, but the bookkeeper sees enough prices", text)
                 if not done:
@@ -420,14 +449,14 @@ def play(seed, months=11):
                 vars(books[name]).update(mine)
             seen["recorded"] += 1
             seen["held at an old price"] += len(event["carried"])
-            past = [r for d, _, r in year.paid if d <= opening and any(r is x for _, x in feed.rows)]
-            for r in rnd.sample(past, min(2, len(past))):      # Afterwards the source changes an ID or an amount.
+            past = [(c, d, r) for d, c, r in year.paid if d <= opening and any(r is x for _, x in feed.rows)]
+            for c, d, r in rnd.sample(past, min(2, len(past))):      # Afterwards the source changes an ID or an amount.
                 if rnd.random() < .5:
                     r["id"] = f"11111111-0000-4000-8000-{rnd.randrange(10**12):012}"
                     seen["given a new ID"] += 1
-                elif r not in corrected:
+                elif not any(r is x for *_, x in corrected):
                     r["rate"] = round(r["rate"]*1.01+.0001, 6)
-                    corrected.append(r)
+                    corrected.append((c, d, r))
                     seen["corrected later"] += 1
         checked = journal.verify()
         expect(checked["unaudited"] == 0, "a record has no audit trail")

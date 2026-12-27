@@ -1,6 +1,6 @@
 """Whole invented years against a separate bookkeeper, and one small test for each fault they found. No real company, price or event."""
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date
+from datetime import date, datetime, timezone
 from io import StringIO
 import unittest
 from unittest.mock import patch
@@ -12,7 +12,7 @@ import paper_run as run
 import paper_year
 from sessions import volume_final
 from test_corporate_actions import HELD, OPEN, Case as Records, place
-from test_paper_run import DEC, JAN, Case as Months
+from test_paper_run import DEC, FEB, JAN, Case as Months
 
 SWAP = "2027-01-20"
 
@@ -106,6 +106,13 @@ class Swaps(Records):
         self.assertTrue(got["withheld"])
         self.assertEqual(got["events"], {})
 
+    def test_a_payout_without_a_cusip_belongs_to_nobody(self):
+        self.swap(1, 2)
+        self.add("cash_dividend", "AAA", SWAP, rate=0.5, cusip=None)
+        got = ca.collect(self.capture(self.HELD), self.HELD, OPEN, {"ZZZ": "CIK-1", "AAA": "CIK-2"})
+        self.assertRegex(str(got["withheld"]), "also belongs to CIK-1")
+        self.assertNotIn("CIK-2", got["events"])
+
     def test_a_symbol_taken_while_the_holder_stays_is_still_withheld(self):
         self.swap(1, 2)
         self.feed.drop(self.feed.rows[0][1])
@@ -132,6 +139,96 @@ class Copies(Records):
         self.assertEqual(self.action()["cash"], 500_000)
         self.add("cash_dividend", "AAA", HELD, rate=0.3)                     # Close, but another amount.
         self.assertEqual(self.action()["cash"], 500_000)
+
+
+class DeadEnds(Records):
+    """Each of these stopped every later month, and nothing a person wrote could settle it."""
+    TAKEOVER = dict(kind="takeover", ex="2027-01-15", ratio=[0, 1], into=None, evidence="replaced below")
+
+    def settle(self, row, cash, evidence):
+        return [dict(self.note(row, ca.REPLACE, event=dict(self.TAKEOVER, cash=cash)), evidence=evidence)]
+
+    def test_a_large_offer_needs_its_amount_in_the_evidence(self):
+        row = self.add("cash_merger", "AAA", "2027-01-15", rate=216.79, currency="USD")
+        self.withheld("pays 216.79 for a share last priced 100.00.*write 216.79 in its evidence")
+        for evidence in ("The company's notice, read by hand", "The notice says 1216.79 a share", "The notice says 216.795 a share", "The notice says 21.67 a share"):
+            with self.subTest(evidence):
+                self.withheld("last priced", settled=self.settle(row, 216_790_000, evidence))
+        self.withheld("last priced", settled=self.settle(row, 226_790_000, "The notice says 216.79 a share"))
+        self.withheld("last priced", settled=[dict(self.note(row, ca.SEPARATE), evidence="The notice says 216.79 a share")])     # The person did not enter the event.
+        got = self.collect(settled=self.settle(row, 216_790_000, "The notice says 216.79 a share"))
+        self.assertEqual((got["withheld"], got["events"]["CIK-1"][0]["cash"], got["by_hand"]), ({}, 216_790_000, ["CIK-1"]))
+
+    def test_a_worthless_share_can_reach_the_books(self):
+        row = self.add("worthless_removal", "AAA", "2027-01-15")
+        self.withheld("a person must settle this kind")
+        self.withheld("pays 0.00", settled=self.settle(row, 0, "The court's notice, read by hand"))
+        got = self.collect(settled=self.settle(row, 0, "The court's notice: holders receive 0.00 a share"))
+        self.assertEqual((got["withheld"], got["events"]["CIK-1"][0]["cash"]), ({}, 0))
+
+    def test_the_amount_is_the_takeover_alone(self):
+        """A payout of the same month is counted too, but the takeover's notice does not mention it."""
+        self.add("cash_dividend", "AAA", "2027-01-08", rate=1.5)
+        row = self.add("worthless_removal", "AAA", "2027-01-15")
+        self.withheld("pays 1.50 .*write 0.00", settled=self.settle(row, 0, "The court's notice, read by hand"))
+        self.assertEqual(self.collect(settled=self.settle(row, 0, "Holders receive 0.00 a share"))["withheld"], {})
+
+    def test_a_rename_from_before_the_purchase_belongs_to_nobody_here(self):
+        """AAA became ZZZ, then BBB took AAA. Later we bought BBB under the symbol AAA, beside ZZZ."""
+        self.add("name_change", "AAA", "2027-01-06", old_cusip="111111100", new_symbol="ZZZ", new_cusip="111111118")
+        self.add("name_change", "BBB", "2027-01-07", old_cusip="222222200", new_symbol="AAA", new_cusip="222222218")
+        held = {"CIK-1": place("ZZZ", marked="2027-01-20"), "CIK-2": place("AAA", since="2027-01-20", marked="2027-01-20")}
+        got = ca.collect(self.capture(held), held, OPEN, {"ZZZ": "CIK-1", "AAA": "CIK-2"})
+        self.assertEqual((got["withheld"], got["events"], got["renamed"]), ({}, {}, {}))
+        held["CIK-2"]["since"] = HELD                                        # Held all along, so it matters whose record it is.
+        self.add("cash_dividend", "AAA", "2027-01-21", rate=0.5, cusip="222222218")
+        self.assertEqual(list(ca.collect(self.capture(held), held, OPEN, {"ZZZ": "CIK-1", "AAA": "CIK-2"})["events"]), ["CIK-2"])
+
+    def test_a_rename_on_the_day_of_the_price(self):
+        """The symbol is from the decision on 29 January, the price from 1 February. The share was renamed on that day, and another took its symbol later."""
+        self.add("name_change", "AAA", "2027-02-01", old_cusip="111111100", new_symbol="ZZZ", new_cusip="111111118")
+        self.add("name_change", "BBB", "2027-02-03", old_cusip="222222200", new_symbol="AAA", new_cusip="222222218")
+        held, now = {"CIK-1": dict(place("AAA", "ZZZ", marked="2027-02-01"), named="2027-01-29")}, datetime(2027, 3, 1, 22, tzinfo=timezone.utc)
+        got = ca.collect(self.capture(held, now=now), held, date(2027, 3, 1), {"ZZZ": "CIK-1", "AAA": "CIK-2"})
+        self.assertEqual((got["withheld"], got["lines"][0][3]), ({}, "used for its name"))
+
+
+class Waiting(Months):
+    def test_a_share_that_waits_keeps_the_symbol_of_its_last_price(self):
+        """It has no price in February and is renamed after that decision. Its last real price is from January, under the old symbol."""
+        self.j.start(DEC)
+        for day in (DEC, JAN):
+            self.decide(day)
+            self.record(day)
+        history = self.j.history()
+        key = sorted(ca.positions(history))[0]
+        before = ca.positions(history)[key]
+        self.assertEqual((before["symbols"][0], before["named"], before["marked"]), (before["symbols"][1], str(JAN), str(pi.v1.schedule(JAN)["opening"].date())))
+        later = [dict(history[-2], day=str(FEB), symbols={**history[-2]["symbols"], key: "ZZZ"}),
+                 dict(history[-1], day=str(FEB), session=str(pi.v1.schedule(FEB)["opening"].date()))]      # `marked` still says January.
+        self.assertEqual(ca.positions([*history, *later])[key], dict(before, symbols=[before["symbols"][0], "ZZZ"]))
+
+
+class Spins(unittest.TestCase):
+    """The parent lost a tenth of its price. The new share then tripled before the open."""
+    PRICES = dict(raw=(100, 90), split=(100, 90), all=(90, 90))
+    ACTION = dict(into="A", ratio=[1, 1], cash=0, spun={"N": [1, 3]})
+
+    def said(self, evidence, ratio=(1, 3), opens=90):
+        event = dict(kind="spin", ex="2027-01-15", ratio=list(ratio), into="N", cash=0, evidence=evidence)
+        prices = {k: [x*1_000_000 for x in v] for k, v in self.PRICES.items()}
+        return pi._explained("A", self.ACTION, prices, {"N": opens*1_000_000}, [event])
+
+    def test_it_fits_when_the_new_share_did_not_move(self):
+        self.assertIsNone(self.said("Alpaca corporate actions", opens=30))
+
+    def test_a_new_share_that_tripled_needs_its_terms_in_the_evidence(self):
+        for evidence in ("Alpaca corporate actions", "The notice says 3 for 1", "The notice says 11 for 3", "The notice says 1 for 35", "The notice says 1 for 3.5"):
+            with self.subTest(evidence), self.assertRaisesRegex(ValueError, "does not fit.*write 1 for 3 in its evidence"):
+                self.said(evidence)
+        for evidence in ("The notice says 1 for 3", "The notice says 1 for 3, and no cash.", "1 for 3. Read by hand"):
+            with self.subTest(evidence):
+                self.assertIsNone(self.said(evidence))
 
 
 class Blocked(Months):
