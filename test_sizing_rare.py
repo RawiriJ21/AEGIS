@@ -99,6 +99,32 @@ class Mixes(unittest.TestCase):
         self.assertIsNone(sr.breaking(100, [-120]))
 
 
+class Reach(unittest.TestCase):
+    def test_no_pair_can_go_beyond_it(self):
+        """Every corner: method and smaller size, with the event and without it, from ruin to a gain without limit."""
+        ends = [sr.counted(x) for x in (-10_000, 0, sr.GAIN, 90_000)]
+        pairs = [(a-b)-(c-d) for a in ends for b in ends for c in ends for d in ends]
+        self.assertEqual((min(pairs), max(pairs)), (-sr.REACH, sr.REACH))
+        falls = (0, 10_000)                                  # A fall from a peak is at most the whole peak, so falls stay inside.
+        self.assertLess(max((a-b)-(c-d) for a in falls for b in falls for c in falls for d in falls), sr.REACH)
+
+    def test_a_loss_counts_in_full_and_a_gain_up_to_a_quarter(self):
+        self.assertEqual([sr.counted(x) for x in (-10_000, -9_999, 0, 2_499, 2_500, 2_501)], [-10_000, -9_999, 0, 2_499, 2_500, 2_500])
+        for x in (-10_001, float("nan"), float("inf"), None, True):
+            with self.subTest(x), self.assertRaises(ValueError):
+                sr.counted(x)
+
+    def test_the_worst_unseen_loss_is_not_missed_too_often(self):
+        """Every pair that is seen helps, and the unseen ones lose all that is possible. With the earlier reach of 12,500 this went wrong 400 times too often."""
+        def too_often(reach, family):
+            with patch.object(sr, "REACH", reach):
+                bound = sr.at_least([sr.CLIP]*sr.PAIRS, sr.doubt(family))
+            return (1-(sr.CLIP-bound)/(sr.CLIP+25_000))**sr.PAIRS/sr.doubt(family)
+        for family in sr.questions():
+            self.assertLessEqual(too_often(sr.REACH, family), 1.0001)
+            self.assertGreater(too_often(12_500, family), 400)
+
+
 class Verdict(unittest.TestCase):
     N = 400
 

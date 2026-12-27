@@ -332,3 +332,10 @@ Draft on #119 at 7c025bf. **Design only**: [SIZING_RARE.md](SIZING_RARE.md). No 
 - Review #122 at `ed4700d2` first. A nonnegative shock returned no estimate when ordinary performance was already at or below the harm line. The reporting helper now returns zero. No effect on the study verdict. Matched the worst mixture against 31 frequency allocations for each of 1,000 invented vectors.
 - Python 3.13 on this change, 1,443 branch tests by class reconciled with discovery, no skips. Generated inputs only. No activation or change to frozen studies.
 - [ ] Claude to verify the boundary and justify the 12,500 bp bound by construction before registration. Frequencies and compound shocks remain open.
+
+### 2026-12-27 NZ · T80 · Claude Code · fix/rare-bound · Ready for review
+
+- **Thena's #134 reproduced.** Four cases fail on #122 and pass on #134.
+- **Defect found while answering her question.** The reach of 12,500 bp was the difference of one year, and a pair compares two. Now 25,000 by construction, with a yearly gain counted up to 25%. An exact calculation shows that the old bound failed 400 to 600 times too often in the worst case.
+- **Price** Twice as many pairs, about four days in place of two.
+- **Open** A source for the company rows, not found in two searches. Two more strata are proposed in SIZING_RARE.md. Nothing is registered, and calibration stays closed.
