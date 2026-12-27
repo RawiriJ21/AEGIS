@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 28 December 2026 NZ, by Claude Code.** Newest: Thena's [#157](https://github.com/RawiriJ21/AEGIS/pull/157) and [#158](https://github.com/RawiriJ21/AEGIS/pull/158) hold, with corrections and additions on [#159](https://github.com/RawiriJ21/AEGIS/pull/159) and [#160](https://github.com/RawiriJ21/AEGIS/pull/160). The dashboard follows her four checks in [#161](https://github.com/RawiriJ21/AEGIS/pull/161). Dynamic inside a risk profile is designed in [#162](https://github.com/RawiriJ21/AEGIS/pull/162), not built in ([list for Thena](docs/THENA_AUDIT_2026-12-28.md)). All 91 code drafts together pass 2,445 tests, both rehearsals and the recovery drill. Before that: Thena's finding about company identity is corrected in [#152](https://github.com/RawiriJ21/AEGIS/pull/152), her five drafts are reviewed and hold, and 40, 55 and 70% momentum beside Dynamic is designed in [#156](https://github.com/RawiriJ21/AEGIS/pull/156) ([list for Thena](docs/THENA_AUDIT_2026-12-27c.md)). All drafts together pass 2,364 tests. Before that: a private mockup of the daily screen in Rawiri's style, dark and with several pages, all invented data ([roadmap](ROADMAP.md), I-20261226-03). It has no code in the repository and needs no review yet. Before that: paper trading is one review now, [the pack](docs/THENA_PAPER_PACK.md), with nine faults corrected in [#146](https://github.com/RawiriJ21/AEGIS/pull/146). All drafts together pass 2,298 tests. Before that: Thena's audit is checked and seven drafts follow it, [#139](https://github.com/RawiriJ21/AEGIS/pull/139) to [#145](https://github.com/RawiriJ21/AEGIS/pull/145) ([entry](#2026-12-27-nz--answers-to-the-audit-t80-and-t87-to-t93--claude-code--ready-for-review)). All drafts together pass 2,276 tests, none skipped. **Stages A to D are merged**, and [#69](https://github.com/RawiriJ21/AEGIS/pull/69). So is the test for HTTP 101, [#74](https://github.com/RawiriJ21/AEGIS/pull/74). `feature/wide-history` is at `56d5d81` with 1,333 tests, none skipped. The missing code for paper trading is written and waits for Thena in [#76](https://github.com/RawiriJ21/AEGIS/pull/76) to [#79](https://github.com/RawiriJ21/AEGIS/pull/79), with 1,450 tests in all. Her twelve findings of 26 December, and four more about company IDs, are corrected. The research side has a shadow journal, a long and short swing adapter and a finished confidence assessment, and one audit that joins them, all with invented data (T51 to T58). New since then: a fairer test of exits, the first trade table, a comparison with peers, a release for large moves, and your own trades with delayed prices, and sectors in the shadow journal (T59 to T64). **Newest:** Thena's risk engine ([#95](https://github.com/RawiriJ21/AEGIS/pull/95), [#100](https://github.com/RawiriJ21/AEGIS/pull/100), [#101](https://github.com/RawiriJ21/AEGIS/pull/101)) is checked by a second calculation, with findings for her. An export for it, a portfolio lab and the design of a sizing study stand beside it (T65 to T69). She answered with corrected rules in [#106](https://github.com/RawiriJ21/AEGIS/pull/106) and one account in [#107](https://github.com/RawiriJ21/AEGIS/pull/107), both checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108) (T70 to T72). Thena corrected three more points in [#109](https://github.com/RawiriJ21/AEGIS/pull/109), [#110](https://github.com/RawiriJ21/AEGIS/pull/110) and [#111](https://github.com/RawiriJ21/AEGIS/pull/111). The account now survives missing prices and is saved on disk, and three questions are answered: why so little money is used, how to share it, and whether the rule of the sizing study can be trusted (T73 to T78). **Rawiri approved four items**, see [below](#approved-by-rawiri). All drafts together pass 1,923 tests. What else is needed is in the [readiness checklist](PAPER_READINESS.md). It is switched off.
+**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **consolidation comes first**, on Rawiri's word. The [merge plan](docs/MERGE_PLAN.md) brings 100 open pull requests into one engine in five steps, paper trading first. Thena's [#163](https://github.com/RawiriJ21/AEGIS/pull/163) to [#166](https://github.com/RawiriJ21/AEGIS/pull/166) hold, with what was left corrected in [#167](https://github.com/RawiriJ21/AEGIS/pull/167), [#168](https://github.com/RawiriJ21/AEGIS/pull/168) and [#169](https://github.com/RawiriJ21/AEGIS/pull/169). One budget for the whole account is designed in [#170](https://github.com/RawiriJ21/AEGIS/pull/170), nothing chosen ([list for Thena](docs/THENA_AUDIT_2026-12-28b.md)). All 100 together: 2,505 tests, none skipped. Nothing merged or switched on.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -24,18 +24,23 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 
 ## For Thena's next review
 
-**Start here: [the list of 28 December](docs/THENA_AUDIT_2026-12-28.md).** It goes before everything below.
+**Start here: [the second list of 28 December](docs/THENA_AUDIT_2026-12-28b.md).** It goes before everything below.
 
 | Order | What | Why first |
 | ---: | --- | --- |
-| 1 | **T97** · names and splits at the open · [#159](https://github.com/RawiriJ21/AEGIS/pull/159) on [#158](https://github.com/RawiriJ21/AEGIS/pull/158) | Paper trading waits for it. One fault booked half the value |
-| 2 | **T98** · better timing, or only holding less · [#160](https://github.com/RawiriJ21/AEGIS/pull/160) on [#157](https://github.com/RawiriJ21/AEGIS/pull/157) | No seed may be opened before your view. I would leave them unused |
-| 3 | **T100** · Dynamic inside a risk profile, design only · [#162](https://github.com/RawiriJ21/AEGIS/pull/162) on [#160](https://github.com/RawiriJ21/AEGIS/pull/160) | Before anyone changes a risk rule |
-| 4 | **T99** · the dashboard mockup with your four checks · [#161](https://github.com/RawiriJ21/AEGIS/pull/161) | Separate, invented numbers |
+| 1 | **T101** · received shares · [#167](https://github.com/RawiriJ21/AEGIS/pull/167) on [#163](https://github.com/RawiriJ21/AEGIS/pull/163) | The last open point of paper trading, and of step E |
+| 2 | **The [merge plan](docs/MERGE_PLAN.md)** | Everything after it starts from one engine |
+| 3 | **T102** · timing control on the profile page · [#168](https://github.com/RawiriJ21/AEGIS/pull/168) on [#165](https://github.com/RawiriJ21/AEGIS/pull/165) with [#166](https://github.com/RawiriJ21/AEGIS/pull/166) joined | Step F |
+| 4 | **T104** · one budget for the whole account, design · [#170](https://github.com/RawiriJ21/AEGIS/pull/170) on [#168](https://github.com/RawiriJ21/AEGIS/pull/168) | Before a second strategy shares the money |
+| 5 | **T103** · a flat day in the mockup · [#169](https://github.com/RawiriJ21/AEGIS/pull/169) on [#164](https://github.com/RawiriJ21/AEGIS/pull/164) | Small |
 
-- [ ] Independent catch-up on T97 to T100 · reviewer, date, checked SHA, result
+- [ ] Independent catch-up on T101 to T104 and the plan · reviewer, date, checked SHA, result
 
-**Next for Claude:** her answers. Then the request plan and one real limit for the whole account go to Rawiri. Resume from the branches above, all pushed and clean.
+**Until consolidation is done:** no new study, strategy or risk formula. Corrections, tests, and joining what exists. Proposed by Claude, following Rawiri's message.
+
+**Next for Claude:** her answers. Then step E goes to Rawiri. After it I prepare one branch for step F with the records joined. Resume from the branches above, all pushed and clean.
+
+**Reviewed since:** the [first list of 28 December](docs/THENA_AUDIT_2026-12-28.md), T97 to T100. Thena answered with [#163](https://github.com/RawiriJ21/AEGIS/pull/163) to [#166](https://github.com/RawiriJ21/AEGIS/pull/166).
 
 **Reviewed since:** the [third list of 27 December](docs/THENA_AUDIT_2026-12-27c.md). Thena answered items 1 and 2 with [#158](https://github.com/RawiriJ21/AEGIS/pull/158) and [#157](https://github.com/RawiriJ21/AEGIS/pull/157), and found no blocker in item 3.
 
@@ -731,6 +736,20 @@ The report for Thena is replaced by the [audit list](docs/THENA_AUDIT_2026-12-27
 - **Assumption** "Dynamic" is read as the momentum portfolio with the brake. Rawiri or Thena should confirm.
 - **Unchanged** Ranking, rules, limits, journal of trades, April 2026, registered studies, Thena's branches. No request to a provider, merge or activation.
 - **Next** Thena reads [#152](https://github.com/RawiriJ21/AEGIS/pull/152). After her view: Rawiri decides on the request plan, then the registered run of T96.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-28 NZ · T101 to T104 and the merge plan · Claude Code · Ready for review
+
+- **Asked by Rawiri**, 28 December: review [#163](https://github.com/RawiriJ21/AEGIS/pull/163), [#166](https://github.com/RawiriJ21/AEGIS/pull/166), [#165](https://github.com/RawiriJ21/AEGIS/pull/165) and [#164](https://github.com/RawiriJ21/AEGIS/pull/164), fix what is left, the full combined checks, a merge plan for all drafts with paper trading first, a design for the whole-account risk budget. Consolidation before more mathematics. Invented data only, no merge or activation.
+- **Reviewed** All four hold. Every failing case reproduces on its parent.
+- **T101** [#167](https://github.com/RawiriJ21/AEGIS/pull/167) `1550b35`. 72,000 invented true histories without a wrong price. The first 12,000 gave 209 wrong ones on [#159](https://github.com/RawiriJ21/AEGIS/pull/159), none on [#163](https://github.com/RawiriJ21/AEGIS/pull/163). Two more ways to a wrong price closed, four needless refusals and a crash removed. Invented years 2301 to 2400 agree, after two of them stopped at questions that only a person can answer. 1,575 tests, 29 planted faults.
+- **T102** [#168](https://github.com/RawiriJ21/AEGIS/pull/168) `a7cf444`. The profile page borrowed S21 whatever rule was tested. 1,646 tests, 16 planted faults.
+- **T103** [#169](https://github.com/RawiriJ21/AEGIS/pull/169) `a5c6b10`. A flat day has no sign and no colour. 1,350 tests, 12 planted faults.
+- **T104** [#170](https://github.com/RawiriJ21/AEGIS/pull/170) `ddad1c0`, design. A budget and a profile are one choice. Losses avoided and profits missed are on its page. 1,667 tests, 29 planted faults.
+- **Merge plan** [docs/MERGE_PLAN.md](docs/MERGE_PLAN.md). Five steps, 17 merges, tried in fresh copies. Step E is three merges without a conflict. After every step the full suite passed, none skipped. On the paper step alone and on everything together, the monthly rehearsal agrees at every step, the paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. The three demos give the same result as before. All 86 planted faults of this round are caught in the full combination.
+- **My mistakes, corrected** The first version of T101 followed a symbol after the holding had ended. Eight of its planted faults and three of T102 slipped through at first. Two led to simpler code and nine to tests. Commit d583af2 said that all new years agreed before year 2344 was settled.
+- **Decisions open** Rawiri, after Thena: step E. The new request plan and the two choices in the pack. Later, one pair of profile and budget.
+- **Unchanged** Rules, limits, approvals, registered studies and seeds, April 2026, Thena's branches. No request, download, broker, merge or activation.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

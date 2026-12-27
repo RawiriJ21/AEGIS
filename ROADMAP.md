@@ -1,6 +1,6 @@
 # El Libro de AEGIS · Shared roadmap
 
-**Updated 27 December 2026 NZ · US equities · 0.7.3 preview · research only**
+**Updated 28 December 2026 NZ · US equities · 0.7.3 preview · research only**
 
 [Activity and resume points](HANDOFF.md) · [Working agreement](AGENTS.md) ·
 [Commands and product background](README.md) · [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
@@ -15,6 +15,19 @@ above. Fetch GitHub, check what has changed and pick a ready item. The last
 verified base for this work was `feature/wide-history` at `56d5d81`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
+
+## Now · one engine before more mathematics
+
+Set by Rawiri on 28 December 2026: bring the open work together into one independently verified engine, before its mathematics grows any further.
+
+- [ ] **E · Paper trading.** Three merges, [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#167](https://github.com/RawiriJ21/AEGIS/pull/167), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Waits for Thena's view of [#167](https://github.com/RawiriJ21/AEGIS/pull/167), then Rawiri
+- [ ] **F · One account and its limits.** [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155), [#170](https://github.com/RawiriJ21/AEGIS/pull/170)
+- [ ] **G · Journals, trade table, mockup.** [#112](https://github.com/RawiriJ21/AEGIS/pull/112), [#97](https://github.com/RawiriJ21/AEGIS/pull/97), [#169](https://github.com/RawiriJ21/AEGIS/pull/169) and five small ones
+- [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
+- [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
+- [ ] `main`, its own decision after H
+
+Kept apart: the sizing study [#147](https://github.com/RawiriJ21/AEGIS/pull/147) and the confidence research [#98](https://github.com/RawiriJ21/AEGIS/pull/98). Heads, trees and tests are in the [merge plan](docs/MERGE_PLAN.md). Merging switches nothing on.
 
 ## The direction · put capital to work, or preserve it
 
@@ -52,15 +65,15 @@ Orders are placed by Rawiri by hand. No part is called ready because it earned m
 
 ## Where to resume
 
-**All open drafts are sorted in [one list](docs/DRAFTS_SORTED.md)**, 27 December 2026: what is needed soon, what can wait, and what is already inside a later draft.
+**The [merge plan](docs/MERGE_PLAN.md) of 28 December 2026 comes first.** It replaces the order in the older [sorted list](docs/DRAFTS_SORTED.md), which still shows what is inside what.
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Paper trading, approvals and sources | **One review for all of it: [the pack](docs/THENA_PAPER_PACK.md)**, thirteen drafts up to [#159](https://github.com/RawiriJ21/AEGIS/pull/159) (T97, on T95, which company it is at the open, with a new request plan). Two choices for Rawiri come with it. Before: Thena reviews [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78) and [#79](https://github.com/RawiriJ21/AEGIS/pull/79). The code is written, tested with invented data and locked. Permissions and the check with real inputs are in the [readiness checklist](PAPER_READINESS.md). No fixed start date | Its final check is complete, then a separate change switches it on |
+| **Now** | Paper trading, approvals and sources | **One review for all of it: [the pack](docs/THENA_PAPER_PACK.md)**, up to [#167](https://github.com/RawiriJ21/AEGIS/pull/167) (T101, on T97 and T95, which company it is at the open, with a new request plan). Two choices for Rawiri come with it. Before: Thena reviews [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78) and [#79](https://github.com/RawiriJ21/AEGIS/pull/79). The code is written, tested with invented data and locked. Permissions and the check with real inputs are in the [readiness checklist](PAPER_READINESS.md). No fixed start date | Its final check is complete, then a separate change switches it on |
 | Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged, and so is the test for HTTP 101 ([#74](https://github.com/RawiriJ21/AEGIS/pull/74)) | 1,333 tests pass, none skipped |
 | Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | Designs for later | Thena reviews the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |
-| **Now** | Research · shadow journal, swing adapter, confidence, joined audit, trade table | Thena reviews T51 to T100 in the [handoff](HANDOFF.md#for-thenas-next-review). Invented data only | Her own checks agree, then Rawiri decides about merging |
+| **Now** | Research · shadow journal, swing adapter, confidence, joined audit, trade table | Thena reviews T51 to T104 in the [handoff](HANDOFF.md#for-thenas-next-review). Invented data only | Her own checks agree, then Rawiri decides about merging |
 | **Now** | R1e · One account that recovers and is saved | Built with invented data in [#113](https://github.com/RawiriJ21/AEGIS/pull/113) and [#114](https://github.com/RawiriJ21/AEGIS/pull/114), reviewed by Thena. Safer saving in [#121](https://github.com/RawiriJ21/AEGIS/pull/121) (T79), splits, dividends, mergers and delistings in [#123](https://github.com/RawiriJ21/AEGIS/pull/123) (T82). Both wait for her. Missing: a source | Her own checks agree. Joining other strategies is a later step |
 | **Now** | R1 · Sizing study | **On hold.** Its decision rule fails for rare large years ([#117](https://github.com/RawiriJ21/AEGIS/pull/117), T77). A design that treats them apart is in [#122](https://github.com/RawiriJ21/AEGIS/pull/122) (T80), corrected in [#134](https://github.com/RawiriJ21/AEGIS/pull/134) and [#145](https://github.com/RawiriJ21/AEGIS/pull/145). It still lacks a source for falls of single companies. Thena reviews it | The recorded calibration passes, then the study is registered and runs once |
 | **Now** | R1a to R1d · Risk engine and single account | Her corrections in [#106](https://github.com/RawiriJ21/AEGIS/pull/106) and account in [#107](https://github.com/RawiriJ21/AEGIS/pull/107) are checked in [#108](https://github.com/RawiriJ21/AEGIS/pull/108). Thena reviewed that and corrected three points in [#109](https://github.com/RawiriJ21/AEGIS/pull/109), [#110](https://github.com/RawiriJ21/AEGIS/pull/110) and [#111](https://github.com/RawiriJ21/AEGIS/pull/111). I checked them, and one gap is closed in [#112](https://github.com/RawiriJ21/AEGIS/pull/112) | Both calculations agree, done |

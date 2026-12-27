@@ -6,6 +6,8 @@
 
 **Added 28 December:** [#157](https://github.com/RawiriJ21/AEGIS/pull/157) to [#162](https://github.com/RawiriJ21/AEGIS/pull/162). [#159](https://github.com/RawiriJ21/AEGIS/pull/159) is now the last one of paper trading. [#162](https://github.com/RawiriJ21/AEGIS/pull/162) holds [#141](https://github.com/RawiriJ21/AEGIS/pull/141), [#150](https://github.com/RawiriJ21/AEGIS/pull/150), [#156](https://github.com/RawiriJ21/AEGIS/pull/156), [#157](https://github.com/RawiriJ21/AEGIS/pull/157) and [#160](https://github.com/RawiriJ21/AEGIS/pull/160). [#161](https://github.com/RawiriJ21/AEGIS/pull/161) is the dashboard mockup, on its own.
 
+**Since 28 December the [merge plan](MERGE_PLAN.md) gives the order.** [#163](https://github.com/RawiriJ21/AEGIS/pull/163) to [#170](https://github.com/RawiriJ21/AEGIS/pull/170) came on top: [#167](https://github.com/RawiriJ21/AEGIS/pull/167) is now the last one of paper trading, [#170](https://github.com/RawiriJ21/AEGIS/pull/170) holds [#141](https://github.com/RawiriJ21/AEGIS/pull/141) and everything of the profiles, [#169](https://github.com/RawiriJ21/AEGIS/pull/169) is the mockup.
+
 **In short:** 76 drafts are 13 pieces of work. Reading the last draft of each line is enough, because it holds all earlier ones.
 
 | | Drafts | What to do |

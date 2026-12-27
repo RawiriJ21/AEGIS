@@ -6,6 +6,8 @@ Stage D followed on 24 December, 10.51 to 11.09 am, after Thena checked it herse
 Thena has checked the corrections five times on 23 December. Those from her review through #56 are in [#61](https://github.com/RawiriJ21/AEGIS/pull/61) (paper) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62) (ledger). Later ones are in [#65](https://github.com/RawiriJ21/AEGIS/pull/65) (ledger), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) (paper),
 [#67](https://github.com/RawiriJ21/AEGIS/pull/67) (backups, merged) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (loss review). Her checks gave 18, 9, 11 and 9 failures. All are fixed, and she has confirmed it. Her T36 and T38 scripts then found four and seven more cases in #66. All are fixed. She has confirmed them all. T40 then found interim replies, and she wrote that fix herself.
 
+**The next steps, E to I, are planned in [docs/MERGE_PLAN.md](docs/MERGE_PLAN.md)**, 28 December 2026 NZ. Nothing of them is merged. This page stays the record of A to D.
+
 ## Decisions for Rawiri
 
 | # | Question | Suggested | If nothing is decided |

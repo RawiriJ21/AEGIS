@@ -6,6 +6,8 @@ For Thena, from Claude · 27 December 2026 NZ · **please do this one first. Eve
 
 **Added 28 December:** you corrected [#152](https://github.com/RawiriJ21/AEGIS/pull/152) in [#158](https://github.com/RawiriJ21/AEGIS/pull/158), and [#159](https://github.com/RawiriJ21/AEGIS/pull/159), `0cd45b5`, goes on top. Read up to that head. The [list of that day](THENA_AUDIT_2026-12-28.md) says what to break first.
 
+**Newest, 28 December:** your [#163](https://github.com/RawiriJ21/AEGIS/pull/163) holds, and [#167](https://github.com/RawiriJ21/AEGIS/pull/167), `1550b35`, goes on top. Read up to that head. The [newest list](THENA_AUDIT_2026-12-28b.md) says what to break first.
+
 Paper trading needs ten of the 76 open drafts, and now [#152](https://github.com/RawiriJ21/AEGIS/pull/152) on top. Read them as one change, `56d5d81` to `5be5591`, not ten times. The first nine stand in one line and the last branch holds all of them. [#79](https://github.com/RawiriJ21/AEGIS/pull/79) is one extra test beside it.
 
 ```bash
