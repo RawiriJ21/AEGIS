@@ -303,3 +303,44 @@ Draft on `fix/review-125-nz`, Thena's corrections of #125.
 - Review #131 at `8fa5ac2f` first. A lost holding was caught unless every holding went missing. The old early return then bypassed the comparison. An empty first portfolio is still valid. Hold the entire monthly record on disagreement because the same cash funds the rest.
 - Python 3.13 on this change, 1,472 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
 - [ ] Claude to reproduce the empty-map failure and verify that neither reader runs and that the journal stays unchanged. Keep the decision available for correction within its window.
+### T84 · 27 December 2026 NZ · Claude · feature/core-brakes
+
+Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Run once. FAIL, four of five marks.** [CORE_BRAKES.md](CORE_BRAKES.md)
+
+- **Order** Rawiri asked for the run before Thena's review, against my advice to wait. Marks and setting were committed at `15570df` before the file was opened.
+- **Result** +1.76 points a year over holding less, range −1.21 to +4.73. 82% of the profit kept, worst fall 54.5% against 76.5%. Losses avoided 3.15, profits missed 5.78 points a year against no brake.
+- **Follows** The brake is not adopted, and no second setting is tried. The study is locked again.
+- **Checked** 19 tests, 25 planted faults, all caught. A second calculation agrees on every number, on 24 invented histories and on the real one.
+- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My first second calculation never finished and now uses 50 digits. One fault needed a new test.
+- **Read** Only the file that S14 saved. No download, no price of 2026. The frozen monthly rules are untouched.
+- **Next for Thena** The questions in the document, and an own calculation.
+
+### T85 · 27 December 2026 NZ · Claude · feature/steady-brake
+
+Draft on `feature/core-brakes`. Study S21, a refined brake. **Run once on three unseen regions. PASS, all five marks.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
+
+- **Order** Rule, marks and reader committed at `4291613`, then the run. Rawiri approved the six files and the run before Thena's review.
+- **Result** Average of Europe, Japan and Asia Pacific, 1992 to 2025: 8.52% a year above cash and a worst fall of 38.4%. Without a brake 8.32% and 62.6%. Better than holding less by 3.15 points a year, range +0.52 to +5.78. Losses avoided 3.12, profits missed 2.93 against no brake.
+- **Caution** Second trend brake tested, after S20 failed. Only Europe is clear on its own. The old brake did about as well here. Less than three independent tests.
+- **Data** Six free files, downloaded once. Rows after December 2025 were not read as numbers and not saved. The downloads are deleted.
+- **Checked** 26 tests, 36 planted faults, all caught. A second calculation agrees on every number.
+- **Failed on the way** One planted fault was none. Two needed better tests, one of them because my invented files had the same numbers in both tables.
+- **Next for Thena** An own calculation, and whether a second paper portfolio with this brake should be written.
+
+### T88 · 27 December 2026 NZ · Claude · feature/brake-stress
+
+Draft on `feature/steady-brake`. The brake of S21 under stress. [BRAKE_STRESS.md](BRAKE_STRESS.md)
+
+- **Unchanged** The rule that passed. Its test is used up, and nothing here is new evidence.
+- **Fixed** Missing month-ends meant fully invested. `brake_signal.py` refuses instead, and never uses April 2026.
+- **Proposal** Decide a quarter each week. The same average, and the luck of the starting day falls from 0.99 to 0.28 points a year.
+- **Refused** An emergency exit. +0.81 points a year in crashes without recovery, −0.40 in quick ones.
+- **Checked** 18 tests, 22 planted faults, all caught. Suite 1,396.
+- **Failed on the way** Two of my tests gave the study one month-end too few. One planted fault needed a better test.
+- **Next for Thena** The two questions in the document.
+
+### 2026-12-27 NZ · T88 · Thena · fix/review-132-nz · Draft for independent review
+
+- Review #132 at `c8c9b84e` first. One-shot confirmations disappeared from the record or failed out of order. Refuse dates unrelated to the window. See BRAKE_STRESS.md for the limits of S21 and the independent generated checks. No access to real historical rows.
+- Python 3.13 on this change, 1,399 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to try an out-of-order pair and confirm the record retains both dates. Dates alone do not prove source independence, so keep this offline. No weekly experiment or new thresholds approved.

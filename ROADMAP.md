@@ -270,3 +270,17 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261223-03 · R1 · Prefill a journal entry from the original setup. Confirm actual fills, timestamps, quantities and fees, handle partial exits and reject duplicate confirmations. Reconcile realised results and remaining shares. Keep manual trades separate from simulations.
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
 - [x] T83 · [Which days ask for opening prices](PAPER_JOURNAL.md#the-monthly-steps). Never one of 2026. Tests for both starts and a carried price. Waits for Thena.
+
+### T84 · A brake on the momentum core
+
+- [x] Design, marks and practice for [S20](CORE_BRAKES.md). Invented markets only.
+- [x] Run once at `15570df`, with Rawiri's approval. **Failed**, four of five marks. The brake is not adopted.
+- [ ] Thena's review of design and result.
+
+### T85 · A steadier brake
+
+- [ ] **T88 · Keep confirmations for each flagged month** · fix/review-132-nz on #132. Awaiting independent review.
+
+- [x] Design, choice and practice for [S21](STEADY_BRAKE.md). Invented markets only.
+- [x] Run once at `4291613` on three unseen regions. **Passed**, all five marks.
+- [ ] Thena's review. Then a second paper portfolio with the brake, beside the unchanged one, if Rawiri approves.
