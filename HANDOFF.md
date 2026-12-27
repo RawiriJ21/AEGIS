@@ -260,6 +260,17 @@ Do not paste market data or long terminal output.
 - **Checks** 16 new tests, 22 planted faults caught. Full suite in the PR.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-28 NZ · T100 · Claude · design/profile-overlay · Draft for Thena
+
+- **Designed** Dynamic momentum as an option inside Conservative, Balanced and Aggressive. Read [the page](PROFILE_OVERLAY.md). Mathematics, tests and practice only. **No account, limit or preset uses it.**
+- **Rule** The profile is a maximum at the rebalance, the floor is a third of that maximum. For 55%: 18⅓ to 55%, and 3⅔ to 11 points on a morning with −20% before costs. Off by default, never lifted by wins, never above the account budget.
+- **Proposed, not approved** 40, 55 and 70% as the three maximums. Cash taken out of momentum isn't spent on swings, which the running account doesn't do today.
+- **Result, open practice seeds only** Balanced with Dynamic did about the same as plain Conservative. Better in the long fall, worse in every sharp one.
+- **With the 8% budget** all three profiles hold the same 39.6% in good months. Rawiri should choose either a budget or a profile as the real limit.
+- **Unchanged** S21 at full size is still the challenger. The swing sizes of #105 are separate.
+- **Checks** 20 tests, 25 planted faults caught. Full suite in the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
 ### Copy for each update
 
 ```md
