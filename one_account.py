@@ -31,6 +31,18 @@ WORLDS = {"rising": "An ordinary rising market", "long fall": "A year that loses
 
 
 @dataclass(frozen=True)
+class Budget:
+    """Thena's proposal for the whole account, T90. Not approved, and off unless a plan names it. It limits what is bought and sells nothing by itself."""
+    stress: int = 800                                        # bp of the account that may be lost, costs included, if everything falls by 20%.
+    breach: str = "reset"                                    # At the monthly trades. "reset" sets the core to what fits. "hold" never makes it smaller than it is because of the budget.
+    fall: int | None = None                                  # bp below the highest close from which nothing is increased. None: no such rule.
+
+    def __post_init__(self):
+        if type(self.stress) is not int or not 0 < self.stress <= 10000 or self.breach not in ("reset", "hold") or self.fall is not None and (type(self.fall) is not int or not 0 < self.fall < 10000):
+            raise ValueError("A budget needs whole basis points and a known answer to a breach")
+
+
+@dataclass(frozen=True)
 class Plan:
     """What Rawiri chooses. `core` is the part of the account that momentum may use, in whole percent."""
     core: int
@@ -38,9 +50,10 @@ class Plan:
     pause: str = "swing"                                     # Whose losses stop new swing trades: those of the swing trades, or of the whole account.
     brake: object = None                                     # None, or a function from monthly market returns to the part of `core` that is used.
     costs: int = 1
+    budget: Budget | None = None
 
     def __post_init__(self):
-        if type(self.core) is not int or not 0 <= self.core <= 100 or type(self.swing) is not bool or self.pause not in ("swing", "whole") or self.costs not in (1, 2):
+        if type(self.core) is not int or not 0 <= self.core <= 100 or type(self.swing) is not bool or self.pause not in ("swing", "whole") or self.costs not in (1, 2) or type(self.budget) not in (Budget, type(None)):
             raise ValueError("Use a core of 0 to 100% and a known pause")
 
 
@@ -187,6 +200,26 @@ def settle(held, cash, worth, share, chosen, opens, fee, *, ceilings=None):
     return after(low)
 
 
+def stressed(policy, held, pending=0):
+    """What a fall of 20% in everything costs, in USD: the loss, selling the rest at doubled costs, and buying first what is only planned. The measure of the swing limit."""
+    every = F(held)+pending
+    return every/5+policy.fee(every*F(4, 5), 2)+policy.fee(F(pending), 2)
+
+
+def spare(policy, plan, equity, core, lots):
+    """USD of new purchases for which the budget still has room beside the core and every swing position, each counted once."""
+    used = stressed(policy, core)+sum((stressed(policy, *((0, x.mark*x.quantity) if x.pending else (x.mark*x.quantity, 0))) for x in lots), F(0))
+    return max(F(0), equity*plan.budget.stress*risk.BP-used)/stressed(policy, 0, 1)
+
+
+def allowed(policy, plan, share, equity, worth, core, lots, below):
+    """The part of the account that the core may have after its monthly trades. Swing positions that exist count first."""
+    now, fits = core/worth, spare(policy, plan, equity, F(0), lots)/worth      # As if all of the core were bought anew, which counts its costs a little too high.
+    if below:
+        fits = min(fits, now)
+    return min(share, max(fits, now) if plan.budget.breach == "hold" else fits)
+
+
 def validate_series(core, market, dates, events):
     """Generated universe with one continuous listing per security until a documented exit."""
     at = {day: i for i, day in enumerate(dates)}
@@ -222,6 +255,7 @@ def validate_series(core, market, dates, events):
 def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     """The account, day by day. {navs, core, swing, fees, fills, trades, ...}. `levels` is what the loss pause watches. With a core of 0 it is the swing account of capital_use.py."""
     rr.require(policy.method == "fixed", "Only the fixed size rule")
+    rr.require(plan.budget is None or not policy.minimum, "The budget needs costs in proportion to the money")
     assets, bars = rr.validate(tape)
     shift = dates.index(tape.days[0].day)                    # Session i of the tape is session i+shift of the core.
     events = tuple(events)
@@ -236,6 +270,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     units, chosen, share, held, waiting = {}, None, F(0), {}, []
     last, paid, realised, spent, before, stopping = F(capital), F(0), F(0), F(0), F(0), 0
     navs, levels, fills, trades, use, joint, shares = [F(capital)], [F(capital)], [], {}, [], [], []
+    peak, below, blocked, cut, strain = F(capital), False, [], [], []
     owed, notes, by_day = [], [], {}
     for e in events:
         rr.require(e.day in dates and e.name in core, "Event outside the prices")
@@ -262,7 +297,13 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         grown = lambda result: F(round(circuit.close*(1+(result-before)/last)*10**9), 10**9)
         level = grown(open_result("opening")) if plan.pause == "swing" else worth
         circuit = circuit.mark(policy, day, "open", level)
+        if plan.budget and plan.budget.fall:                 # Last evening or at this opening. It ends by itself when the account is back.
+            below = min(last, worth) <= peak*(1-plan.budget.fall*risk.BP)
+        blocked.append(below)
         if chosen is not None:                               # The core goes first. It is the part with evidence.
+            if plan.budget:
+                fits = allowed(policy, plan, share, min(last, worth), worth, stock(1), opening, below)
+                cut, share = cut+[(day, share, fits)], fits
             # Existing swing lots are still held at this opening, even if a stop is hit later today.
             limits = {}
             for s, q, *_ in held.values():
@@ -280,8 +321,11 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         for s, volume, limit in waiting:
             price, who = today[s.security].opening, assets[s.security]
             q = 0
-            if limit and s.low <= price <= s.high and not stopped:
-                q = cu.largest(policy, equity, budget, book, s, who.issuer, who.sector, volume, price, price, frozenset(), min(limit, room(policy, equity, units, now, 1, s.security, price)))[0]
+            if limit and s.low <= price <= s.high and not stopped and not below:
+                most = min(limit, room(policy, equity, units, now, 1, s.security, price))
+                if plan.budget:
+                    most = min(most, int(spare(policy, plan, equity, stock(1), book)//price))
+                q = cu.largest(policy, equity, budget, book, s, who.issuer, who.sector, volume, price, price, frozenset(), most)[0]
             if limit:
                 book += (risk.Lot(who.issuer, who.sector, limit, s.high, s.stop, True),)
             if q:
@@ -293,6 +337,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         full = stock(1)+sum((q*today[s.security].opening for s, q, *_ in held.values()), F(0))
         use.append(full/worth)
         joint.append(full/5/worth)
+        strain.append(stressed(policy, full)/worth)
         sold = F(0)
         for key, (s, q, entry, cost, first) in list(held.items()):
             end = rr.exit_at(s, today[s.security], i-first+1, policy.ambiguity)
@@ -315,20 +360,23 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         stopping += paused
         navs.append(nav)
         levels.append(level)
-        last, before, cash = nav, result, cash+sold+small
+        last, before, cash, peak = nav, result, cash+sold+small, max(peak, nav)
         shares.append(dict(units))
         waiting, book = [], closing
         for s in sorted(tape.days[i].signals if plan.swing else (), key=lambda s: (s.decided, s.security, s.key)):
             who, q, volume = assets[s.security], 0, rr.trailing(bars, i, assets[s.security], s, ()).volume
             if not paused and not any(x.mark <= x.stop for x in book) and not any(x.issuer == who.issuer for x in book):
-                q = cu.largest(policy, nav, cash, book, s, who.issuer, who.sector, volume, s.high, s.low, frozenset(), room(policy, nav, units, now, 4, s.security, s.high))[0]
+                most = room(policy, nav, units, now, 4, s.security, s.high)
+                if plan.budget:
+                    most = min(most, int(spare(policy, plan, nav, stock(4), book)//s.high))
+                q = cu.largest(policy, nav, cash, book, s, who.issuer, who.sector, volume, s.high, s.low, frozenset(), most)[0]
             waiting.append((s, volume, q))
             if q:
                 book += (risk.Lot(who.issuer, who.sector, q, s.high, s.stop, True),)
         if plan.core and i+1 < len(tape.days) and month_end(dates, shift+i):
             chosen, share = picks(core, shift+i, dates, events), part(plan, market, dates, shift+i)
     swing = realised+sum((q*(getattr(bars[-1][s.security], "close")-entry)-cost for s, q, entry, cost, _ in held.values()), F(0))
-    return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked)
+    return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked, blocked=blocked, cut=cut, strain=strain)
 
 
 def room(policy, equity, units, now, field, name, price):

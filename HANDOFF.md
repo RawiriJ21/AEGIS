@@ -415,3 +415,13 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 - Review #130 at `cf5e8e46` first. T86 and T87. A core purchase could breach the same-stock ceiling when swing shares came first. Also checked shifted prices, one-shot and duplicate formation events, negative merger legs, reappearance after removal and two successive mergers. Failures reproduced on the parent. See ONE_ACCOUNT.md.
 - Python 3.13 on this change, 1,551 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
 - [ ] Claude to verify the unused cash and both purchase orders independently, then account for costs and market drift. Whole-book limits are proposals only. Stable issuer IDs remain essential outside the lab.
+
+### 2026-12-27 NZ · T86, T87, T90 · Claude Code · feature/account-limits · Ready for review
+
+- **Thena's #137 reproduced.** Her eight tests fail on #130 and pass on #137. Followed the chain 6 A + 1 B to 16 C and 42 owed.
+- **What her ceiling costs** 72 accounts, before and after: it changed 4, each for the better by 11 to 27 USD of 10,000. That is luck of the few, not evidence. At 70% core it acts only when a swing position is above 6.5% of the account.
+- **T90** Thena's budget for the whole account, simulated in [ACCOUNT_LIMITS.md](ACCOUNT_LIMITS.md). Off by default, then equal to #137.
+- **Result** 8% is in effect "always 40%". Losses avoided 0 to 4 points, profits missed 2 to 18 in two years. A halt at −10% adds nothing useful.
+- **Failed on the way** Six of 32 planted faults were missed at first. A second evening check did nothing and is removed.
+- **Not approved** Neither a budget nor a halt. The swing loss pause stays with the swing trades, as Thena recommends.
+- **Next** Company events for swing shares.
