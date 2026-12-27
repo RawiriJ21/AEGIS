@@ -426,6 +426,8 @@ def execute(history, day, opens, actions, *, observed, source):
     if len(unpriced) > GAPS:
         raise Withheld("Too many opening prices are missing. Withhold both books", [[1, [k]] for k in unpriced], GAPS)
     books, marks, marked = {}, dict(opens), dict.fromkeys(opens, str(w["opening"].date()))
+    waiting = {k for k, (into, _, _, spun) in changes.items() if into is not None and into not in opens or not set(spun) <= set(opens)}
+    buyable = {k: p for k, p in opens.items() if k not in waiting}      # A holding that waits keeps its old price, so no book may buy the same share at today's.
     elapsed = (w["opening"].date()-date.fromisoformat(last["session"])).days if last else 0
     for name, count in BOOKS.items():
         for case, (bp, yearly) in CASES.items():
@@ -444,12 +446,12 @@ def execute(history, day, opens, actions, *, observed, source):
                         held[into] = held.get(into, 0.0)+value*ratio*opens[into]/last["marks"][key]
                     for new, each in spun.items():  # Shares, not cash. They are sold here at a real price and cost, unless ranked.
                         held[new] = held.get(new, 0.0)+value*each*opens[new]/last["marks"][key]
-            book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
-            unknown = fsum(stuck.values())/book["value"]+sum(k not in opens and k not in stuck for k in ranked[:count])/count
+            book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, buyable, bp)
+            unknown = fsum(stuck.values())/book["value"]+sum(k not in buyable and k not in stuck for k in ranked[:count])/count
             if unknown > WEIGHT+1e-9:
-                waits = {k: {*([into] if into else []), *spun}-set(opens) for k in stuck for into, _, _, spun in [changes.get(k, (k, 1.0, 0, {}))]}
+                waits = {k: {*([into] if into else []), *spun}-set(opens) for k in {*stuck, *(waiting & set(opens))} for into, _, _, spun in [changes.get(k, (k, 1.0, 0, {}))]}
                 raise Withheld(f"Names worth {unknown:.1%} of the {name} book have no opening price. Withhold both books",
-                               [*([v/book["value"], waits[k]] for k, v in sorted(stuck.items())), *([1/count, [k]] for k in ranked[:count] if k not in opens and k not in stuck)], WEIGHT+1e-9)
+                               [*([v/book["value"], waits[k]] for k, v in sorted(stuck.items())), *([1/count, waits.get(k, [k])] for k in ranked[:count] if k not in buyable and k not in stuck)], WEIGHT+1e-9)
     return dict(rule=RULE, kind="rebalance", day=str(day), session=str(w["opening"].date()), observed=observed.isoformat(),
                 source=source, actions=actions, unpriced=unpriced, marks=marks, marked=marked,
                 carried=sorted({k for b in books.values() for k in b["stuck"]}), books=books)

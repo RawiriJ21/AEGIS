@@ -344,3 +344,11 @@ Draft on `feature/steady-brake`. The brake of S21 under stress. [BRAKE_STRESS.md
 - Review #132 at `c8c9b84e` first. One-shot confirmations disappeared from the record or failed out of order. Refuse dates unrelated to the window. See BRAKE_STRESS.md for the limits of S21 and the independent generated checks. No access to real historical rows.
 - Python 3.13 on this change, 1,399 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
 - [ ] Claude to try an out-of-order pair and confirm the record retains both dates. Dates alone do not prove source independence, so keep this offline. No weekly experiment or new thresholds approved.
+
+### 2026-12-27 NZ · T92 · Claude Code · fix/spin-pick · Ready for review
+
+- **Defect in draft 4**, found while building the second portfolio. A share could be bought at one price and saved at another, when the other book waits for a spun-off share. In the example the momentum book was paid 0.3% of its value for a spin-off that it never had. [PAPER_RULES.md](PAPER_RULES.md) explains it.
+- **Correction** No book buys a share that a holding is waiting for. Its place stays in cash for a month and counts towards the 5% limit.
+- **Checked** 4 new tests, three of them fail without the correction. 5 planted faults, all caught.
+- [ ] Thena: draft 4 is an approved text. Do you see this as a correction of it, or as a change that needs Rawiri again?
+- [ ] Thena: is a price for each book better? It buys a month earlier and changes every saved record.
