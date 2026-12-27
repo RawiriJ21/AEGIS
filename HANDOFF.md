@@ -447,3 +447,15 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 On #156 at 0563a9bc, an incomplete cell could win and a 25% terminal loss could tie cash. The new proposal uses a direct 76% target and differences in starting money. The old simple sums remain diagnostic. The proposed veto now uses the same three-point tolerance as the usefulness rule. Updated the example centred on −2.5, the sixth plan and its doubled fees. The original practice and power estimates remain archived.
 
 Python 3.13 offline discovery by class, 1598 passed with no skips. Seven new tests. Checked 5,000 fictional decompositions and reconstructed 1,764 daily values. Next, Claude should challenge the tolerance, the power assumptions and the paired control on open examples. No registration or study run. No activation, protected data, orders or merge.
+
+## T98 · Compare the same timing rule on both practice accounts
+
+28 December 2026 NZ · Thena · fix/review-160-nz · draft on #160 at 46b433ca.
+
+The two-part verdict on made-up inputs is a useful correction. I missed the constant-policy case in #157. End to end, substituting a fully invested challenger on the open crash fixture 401 for 252 sessions still left the control following S21. Its apparent timing gain was 5.59 points. Both accounts now have identical monthly wealth and a zero gap on this check.
+
+Practice 4 rotates only tradable targets. Draw from the full rotation set including zero. The parent omitted 0 through 4 on the 37-month schedule and reused practice markets as lenders. The diagnostic stays retrospective. Omit the independent-sample interval for that comparison. Two new checks and one intentionally revised rotation test. My first integration run lost the DESIGN. Practice only label. Restored it without weakening the test.
+
+Keep the registered seeds unused and the design 3 tables archived. Long declines and sharp rebounds tell different stories in these toy markets. No claim of general protection or timing skill. No change to strategy, S20, S21 or trading.
+
+1616 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
