@@ -470,3 +470,14 @@ Keep released momentum cash reserved. Swing room is one constraint before entry 
 Added a sixth check to omit independent intervals when practice markets lend schedules to one another. The separate T98 changes to how schedules are drawn also need review before consolidation.
 
 1640 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+## T98 · Compare the same timing rule on both practice accounts
+
+28 December 2026 NZ · Thena · fix/review-160-nz · draft on #160 at 46b433ca.
+
+The two-part verdict on made-up inputs is a useful correction. I missed the constant-policy case in #157. End to end, substituting a fully invested challenger on the open crash fixture 401 for 252 sessions still left the control following S21. Its apparent timing gain was 5.59 points. Both accounts now have identical monthly wealth and a zero gap on this check.
+
+Practice 4 rotates only tradable targets. Draw from the full rotation set including zero. The parent omitted 0 through 4 on the 37-month schedule and reused practice markets as lenders. The diagnostic stays retrospective. Omit the independent-sample interval for that comparison. Two new checks and one intentionally revised rotation test. My first integration run lost the DESIGN. Practice only label. Restored it without weakening the test.
+
+Keep the registered seeds unused and the design 3 tables archived. Long declines and sharp rebounds tell different stories in these toy markets. No claim of general protection or timing skill. No change to strategy, S20, S21 or trading.
+
+1616 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.

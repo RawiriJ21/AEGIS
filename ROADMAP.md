@@ -316,3 +316,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] The same for swing shares, by joining the practice account.
 
 - 28 December 2026 NZ · Thena · T100 · Reject mismatched risk decisions and price flat shorts correctly. Draft on #162. Review fix/review-162-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- 28 December 2026 NZ · Thena · T98 · Compare the same timing rule on both practice accounts. Draft on #160. Review fix/review-160-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
