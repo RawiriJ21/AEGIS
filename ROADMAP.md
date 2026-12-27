@@ -135,6 +135,8 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
 
 ## P · Start a forward paper journal safely
 
+- [ ] **T83 · Validate held dates before requests** · fix/review-125-nz on #125. Awaiting independent review.
+
 - [ ] **P1 · Freeze the specification.** Record Rawiri's decision on the
   eligible universe, tie rules, verified source, timing, cost assumptions,
   missed sessions, evidence policy and start date. Proposed ranking uses

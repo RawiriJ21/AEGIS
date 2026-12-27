@@ -191,7 +191,9 @@ def actions(journal, feed, settled=(), extra=None):
     extra = extra or {}
     paper_identity.check_ids(extra, listed, now, until=opening)   # Before anything is requested.
     ids = {**{r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}, **{s: item["id"] for s, item in extra.items()}}
-    since, until = ca.span([date.fromisoformat(p["marked"]) for p in held.values()], now.astimezone(NY).date())
+    marked = [date.fromisoformat(p["marked"]) for p in held.values()]
+    inputs.held_plan(day, history, marked)
+    since, until = ca.span(marked, now.astimezone(NY).date())
     symbols = {s for p in held.values() for s in p["symbols"]} | {b["record"]["symbol"] for b in booked.values() if (b["record"]["process"] or "") >= str(since)}
     capture = ca.read(feed, symbols, since, until, journal.clock)
     paper_identity.check_ids(extra, listed, datetime.fromisoformat(capture["started"]), capture, opening)

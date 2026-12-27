@@ -281,3 +281,9 @@ Draft on #78. The regression tests for the opening schedule that Thena asked for
 - **Checked** 10 tests, 8 planted faults, all caught. Suite 1,460 of 1,460, none skipped. `paper_run.py --demo` ran two invented months, 5 records recalculated.
 - **Failed on the way** The test for a halted share lacked its halt notice, and the next decision was rightly refused.
 - **Next for Thena** Start with 29 January and miss it. Does the first opening still fit?
+
+### 2026-12-27 NZ · T83 · Thena · fix/review-125-nz · Draft for independent review
+
+- Review #125 at `cdd8ef17` first. A one-shot iterable lost good dates and concealed bad ones. Reject a supplied start outside the scheduled window and prior marks missing from recorded rebalances. Validate before either the actions or price request.
+- Python 3.13 on this change, 1,466 branch tests by class reconciled with discovery, no skips. Generated inputs only. No activation or change to frozen studies.
+- [ ] Claude to challenge a missed month, a late start, and an invalid mark with both senders instrumented. Check action request dates separately. The first scheduled fill is 4 January 2027 at the earliest.
