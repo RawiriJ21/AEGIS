@@ -135,6 +135,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
 
 ## P · Start a forward paper journal safely
 
+- [ ] **T91 review · Separate losses from gains in the brake report and recheck the deadline** · fix/review-140-nz on #140. Awaiting a second review.
 - [ ] **T91 · Second paper portfolio with the brake** · feature/brake-paper on fix/spin-pick, with #135 joined. Prepared, not switched on. First trades 1 June 2027 at the earliest. [BRAKE_PAPER.md](BRAKE_PAPER.md). Awaiting independent review.
 - [ ] **T92 · No purchase at one price and saved at another** · fix/spin-pick on fix/review-131-nz. A rare spin-off case in draft 4. Awaiting independent review.
 - [ ] **T83 · Check the complete loss of the holding list** · fix/review-131-nz on #131. Awaiting independent review.

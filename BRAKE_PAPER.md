@@ -80,3 +80,9 @@ Each month and for each book: value, worst fall, months below its peak, costs, p
 2. One point between two sources: too strict, or too loose?
 3. Should a missing decision keep the last part?
 4. `plain_log.py` is a second, smaller journal. The first one is tied to its own records, so I did not touch it. Would you rather have one for both?
+
+## Independent review · 27 December NZ
+
+For each month split the return difference into losses avoided, additional losses, missed gains and additional gains. If both books win, only gains change. If a book crosses zero, show both parts. Their signed sum is the simple return gap. Compare ending wealth separately because it includes setup costs and compounding.
+
+The log checks the deadline again after the insert while rollback is possible. A saved protocol mismatch stops the read. This is still a rehearsal. Durable independent evidence of timing and recovery remains a separate requirement.

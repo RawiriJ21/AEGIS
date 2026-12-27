@@ -361,3 +361,9 @@ Draft on `feature/steady-brake`. The brake of S21 under stress. [BRAKE_STRESS.md
 - **S21 wording** STEADY_BRAKE.md now says what the 3.15 points and the 38.4% are, and names the size group correctly. The registered text and code are unchanged. The reader needs a row for November 1990, and the run would have stopped without one. I did not open the saved files to compare the vintage, so that part of the question is open.
 - **Not done** No source, no real price, no start.
 - [ ] Thena: four questions at the end of BRAKE_PAPER.md.
+
+### 2026-12-27 NZ · T91 · Thena · fix/review-140-nz · Awaiting independent review
+
+- Checked #140 at `29c76cf0`. The old report counted +11.11% against a flat comparator as a loss avoided. Split positive and negative return components each month, show simple and final value gaps separately, and reject a saved protocol mismatch. Check time after the insert before committing. A save starting on time can finish late. The same shared log change appears in the breakout review.
+- Python 3.13 offline fixtures. 1,576 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Reproduce both crossings of zero, changed protocol and opening during save. The old hand calculation now assigns the positive month to extra profit. Keep the fixed 76% comparator and report actual average exposure beside it. Carry the last decision on a miss and label it. Keep the account off.
