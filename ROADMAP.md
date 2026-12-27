@@ -182,6 +182,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 
 ## B · Breakouts and related research
 
+- [ ] **T93 · Prospective breakout journal** · feature/breakout-journal on fix/breakout-ends. Prepared, not switched on, and breakouts stay parked. First possible evening 4 May 2027. [BREAKOUT_JOURNAL.md](BREAKOUT_JOURNAL.md). Awaiting independent review.
 - [ ] **T89 · Count only trades that had their full time** · fix/breakout-ends on fix/review-133-nz. Awaiting independent review.
 - [ ] **T89 · Align first tradable day and reject stale signal maps** · fix/review-133-nz on #133. Awaiting independent review.
 

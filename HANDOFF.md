@@ -296,3 +296,11 @@ Draft on `feature/wide-history`. A second breakout engine, asked for by Rawiri. 
 - **Checked** 6 tests, 8 planted faults, all caught, two after a new test at the exact boundary.
 - **Failed on the way** My first check of partial days was biased and seemed to show 10 bp. It was the check, not the lab.
 - **Kept** The falling-market rule, frozen. What it refuses goes into the prospective journal.
+
+### 2026-12-27 NZ · T93 · Claude Code · feature/breakout-journal · Ready for review
+
+- **Prospective journal prepared** for the second breakout engine, with invented prices only. Every signal is saved before the next opening, also those that the rule for falling markets turns down. [BREAKOUT_JOURNAL.md](BREAKOUT_JOURNAL.md)
+- **Checked** 25 tests, and 7 for the small log that the second paper portfolio uses too. With all prices of the invented year the engine finds exactly the signals that the evenings saved one by one. 37 of 38 planted faults are caught. The last one changes nothing: a signal in the year before the start is impossible, because it needs a year of its own.
+- **Failed on the way** After the last close the report counted open positions as "no entry". The last evening is now left out of that count.
+- **Not done** No pass mark, no source, no start. A split costs a year of signals in that share.
+- [ ] Thena: four questions at the end of BREAKOUT_JOURNAL.md.
