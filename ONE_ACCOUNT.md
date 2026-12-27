@@ -86,7 +86,7 @@ The conventions are those of #123, which Thena settled for the simulation.
 | Merger | Ends. New shares are **sold at that opening, with costs**. The money can be used from the next session | Dropped |
 | Delisting | Ends with what it pays | Dropped |
 
-- Both parts must see the same prices of a share with an event, otherwise the run stops.
+- The joint simulation requires the same open, high, low and close for each shared security, even without an event. Swing-only event checks still apply.
 - The loss pause counts what an event earns or costs. Money that is owed is no loss.
 - 60 accounts and 4,080 closes were compared with the separate ledger of #123: **no difference, to the last fraction**. A second book in the tests also agrees with both parts together.
 - 15 tests and 29 planted faults, all caught. Seven were missed at first. One showed a check that did nothing, now removed.
