@@ -236,6 +236,17 @@ class Review(fixtures.Notices):
         self.assertEqual(path(*renamed, end("PPP", "2027-01-22", B)).reasons, [])
         self.assertTrue(path(*renamed, end("PPP", "2027-01-22", C)).reasons)
 
+    def test_an_old_dividend_of_a_stranger_under_our_new_symbol(self):
+        """Our share took the symbol months ago, and that rename is no longer among the notices asked for. AEGIS cannot know whose it was, and a person can say it."""
+        row = self.add("cash_dividend", "PPP", "2026-12-29", rate=0.25, cusip=D, process_date="2027-01-28", payable_date="2027-01-28")
+        held = place("PPP", since="2026-11-02")
+        seen = fixtures.ca.read(self.feed, ["PPP"], fixtures.date(2026, 11, 1), fixtures.date(2027, 5, 1), lambda: fixtures.datetime(2027, 2, 1, 22, tzinfo=fixtures.v1.NY))
+        ask = lambda *notes: fixtures.ca.collect(seen, {"CIK-1": held}, T, {"PPP": "CIK-1"}, settled=list(notes), dates=fixtures.ca.dates({"PPP": "CIK-1"}, {}, fixtures.DAY))
+        self.assertIn("arrived after its month was saved", str(ask()["withheld"]))
+        note = dict(id=row["id"], of=fixtures.ca.stamp(seen["records"][0]), finding=fixtures.ca.LEAVE, evidence="The security ID belongs to another company")
+        got = ask(note)
+        self.assertEqual((got["withheld"], got["events"]), ({}, {}))
+
     def test_never_a_wrong_price_in_a_true_history(self):
         """Three invented companies rename, split and take each other's symbols. The notices follow from what truly happened.
 

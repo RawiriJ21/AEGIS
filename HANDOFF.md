@@ -345,6 +345,6 @@ One previous expectation changed deliberately. A later processing date alone no 
 
 - **Reviewed** All six of her cases fail on #159 and pass on hers. Her stricter rule for an end without a day is right.
 - **Corrected** Two more ways to a wrong price, four needless refusals, one crash. See [CORPORATE_ACTIONS.md](CORPORATE_ACTIONS.md).
-- **Checked** 72,000 invented true histories without a wrong price. The same histories find 209 wrong ones on #159 and none on #163. 14 new tests, 28 planted faults, 1,573 tests on this branch, none skipped. New invented years agree with the separate bookkeeper.
-- **Failed on the way** My first version kept following the symbol after the holding had ended. Eight planted faults slipped through at first. Two led to simpler code, the rest to tests.
+- **Checked** 72,000 invented true histories without a wrong price. The same histories find 209 wrong ones on #159 and none on #163. 15 new tests, 28 planted faults, 1,574 tests on this branch, none skipped. 54 new invented years agree with the separate bookkeeper.
+- **Failed on the way** Year 2302 stopped at a stranger's old dividend, on #159 and #163 as well. AEGIS was right to ask. My invented person could not answer, and now can. My first version kept following the symbol after the holding had ended. Eight planted faults slipped through at first. Two led to simpler code, the rest to tests.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result

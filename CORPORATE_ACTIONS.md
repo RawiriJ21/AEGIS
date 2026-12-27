@@ -113,6 +113,8 @@ Three companies rename, split and take each other's symbols. The notices follow 
 
 **A crash.** Two copies of a split, one without its number, stopped the command with an error. It is a reason now.
 
+**One needless question left as it is.** Invented year 2302: another company had paid a dividend under a symbol that our share took later, and the rename was already too old for the notices we ask for. AEGIS stops and asks a person, who can see on the notice whose it is. That works, and a test pins it. Asking further back would remove the question, but it changes the approved plan of requests. It came up in 1 of 54 new years.
+
 **Agreed with Thena:** an end without a day blocks the price. A pick leaves its place in cash for a month, about 1% of the book. For the buyer in a deal it costs the month, unless a person settles it. **Losses avoided:** a price of another company. **Given up:** one share's month, up or down.
 
 **Still open:** a change that no record shows. And a buyer whose old name the stock list no longer has: a person must enter it.

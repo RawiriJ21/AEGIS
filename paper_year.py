@@ -422,6 +422,13 @@ def play(seed, months=11):
                         fresh |= {r["id"]: note(records[r["id"]], "Already in the books with the older amount") for c, d, r in corrected if r["id"] in records and not (held(c) and held(c) < d)}
                         fresh |= {k: dict(note(b["record"], "The source gave it another ID and amount"), id=k) for k, b in trail["booked"].items() if k not in records and b["holding"] in result["withheld"]}
                         fresh |= {r["id"]: ending(records[r["id"]], c) for c, r in year.ends if c.gone <= opening and r["id"] in records and c.key in result["withheld"]}
+                        # An old symbol of a stranger, whose rename is no longer among the notices asked for. Only the security ID on the notice tells.
+                        for key in result["withheld"]:
+                            own, said = next(c for c in world.companies if c.key == key), {s for reason in result["withheld"][key] for s in reason.split()}
+                            strange = [r for r in records.values() if r["symbol"] in said and r["day"] and r["cusip"] and r["cusip"][:7] != f"{own.n:07}" and "arrived after its month was saved" in str(result["withheld"][key])]
+                            fresh |= {r["id"]: note(r, "The security ID on the notice belongs to another company") for r in strange if r["kind"] == "cash_dividend"}
+                            if strange:
+                                seen["dividend of a stranger"] += 1
                         expect(any(settled.get(k) != n for k, n in fresh.items()), day, "nobody can settle this", result["withheld"])
                         settled |= fresh
                         seen["settled by a person"] += 1
