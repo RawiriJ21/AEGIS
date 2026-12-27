@@ -54,6 +54,8 @@ SPLITS = ("forward_split", "reverse_split", "stock_dividend")
 MERGERS = ("stock_merger", "stock_and_cash_merger")
 AUTOMATIC = ("cash_dividend", *SPLITS, "spin_off", "cash_merger", *MERGERS)
 OPTIONAL = ("payable_date", "record_date", "sub_type", "due_bill_on_date", "due_bill_off_date", "due_bill_redemption_date", "expiration_date")
+ENDS = ("cash_merger", *MERGERS, "worthless_removal", "redemption")  # After these a bar under the same symbol is another company's.
+PLAN = 2  # What is read for a rebalance. 1 was the holdings alone. 2 adds every share that is about to be bought.
 LEAVE, SEPARATE, REPLACE = "leave out", "separate", "replace"  # What a person can settle about one record.
 FINDINGS = (LEAVE, SEPARATE, REPLACE)
 
@@ -281,17 +283,61 @@ def check_note(note):
     return note
 
 
-def current(key, ids, records, until):
+def current(key, ids, records, until, dates=()):
     """The symbol of a company at the open. If it is known by two, the dated renames must lead from both to one."""
     names = [s for s, k in ids.items() if k == key]
     if len(names) < 2:
-        return names[0] if names else None
+        return None if not names else at_open(names[0], dates[names[0]], records, until)[0] or None if names[0] in dates else names[0]
     moves, ends = sorted((r["day"], r["id"], r["symbol"], r["new_symbol"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol") and r["day"] and r["day"] <= until), set()
     for name in names:
         for _, _, old, new in moves:
             name = new if old == name else name
         ends.add(name)
     return ends.pop() if len(ends) == 1 else None
+
+
+def picks(history):
+    """The ranked shares that no book holds yet, {company ID: symbol}, and the day those symbols are from."""
+    plan = rules._state(history)[1]
+    held = positions(history)
+    return ({k: plan["symbols"][k] for k, _ in plan["ranking"] if k not in held}, plan["day"]) if plan else ({}, None)
+
+
+def dates(ids, given, day):
+    """The day on which each symbol is known to mean its company: that of the decision, or the one a person gave with evidence."""
+    return {s: given[s]["effective"] if s in given else str(day) for s in ids}
+
+
+def at_open(symbol, since, records, until):
+    """The symbol at the open of the share that had `symbol` on the day `since`: (symbol, None).
+
+    ("", why) means that share had ended by then, and (None, why) that the records cannot tell. A price is asked for in neither case.
+    """
+    until = str(until)
+    path = Path(records, dict(symbols=[symbol, symbol], since=since, marked=since), until)
+    names, renames, mine = {s for s, *_ in path.spans}, [r for r in records if r["kind"] == "name_change"], {c for pair in path.links for c in pair}
+    # A buyer often takes the symbol of the company it bought, on the same day. That end is not its own.
+    before = lambda r: r["cusip"] not in mine and any(s == r["symbol"] and first == r["day"] for s, first, _ in path.spans)
+    if gone := next((r for r in records if r["kind"] in ENDS and r["day"] and since < r["day"] <= until and path.ours(r) and not before(r)), None):
+        return "", describe(gone)
+    if path.reasons:
+        return None, path.reasons[0]
+    for r in renames:
+        if names & {r["symbol"], r["new_symbol"]} and (r["day"] is None or since < r["day"] <= until and r["new_symbol"] is None):
+            return None, f"{describe(r)}: no usable {', '.join(r['missing'])}"
+    if any(r["symbol"] == symbol != r["new_symbol"] and r["day"] == since for r in renames) and not any(r.get("new_symbol") == symbol and r["day"] == since for r in records):
+        return None, f"{symbol} was given up on {since} itself, but the stock list of that day still shows it"
+    if len({r["symbol"] for r in renames if r["new_symbol"] == path.symbol != r["symbol"] and since < (r["day"] or "") <= until and r["day"] == path.spans[-1][1]}) > 1:
+        return None, f"two shares take the symbol {path.symbol} on {path.spans[-1][1]}"
+    return path.symbol, None
+
+
+def taken_from(key, symbol, ids, dates, records, until):
+    """The company that the stock list gives `symbol`, unless that company is `key`, or its records show that it had left the symbol by the open."""
+    owner = ids.get(symbol, key)
+    if owner == key or symbol in dates and at_open(symbol, dates[symbol], records, until)[0] not in (None, symbol):
+        return None
+    return owner
 
 
 class Path:
@@ -465,10 +511,13 @@ def as_record(e, names):
     return dict(numbers, kind=kind, day=e["ex"], details={})
 
 
-def paired(booked, records):
-    """{new record ID: old record ID} where the source gave the same record another ID. One for one, so a withdrawn payout cannot hide behind an equal one."""
+def paired(booked, records, left=()):
+    """{new record ID: old record ID} where the source gave the same record another ID. One for one, so a withdrawn payout cannot hide behind an equal one.
+
+    `left` holds the copies a person left out. They were never the counted record.
+    """
     known, found = {r["id"] for r in records}, {}
-    fresh = [r for r in records if r["id"] not in booked]
+    fresh = [r for r in records if r["id"] not in booked and r["id"] not in left]
     for number, b in sorted(booked.items()):
         if number not in known and (again := next((r for r in fresh if r["id"] not in found and terms(r) == terms(b["record"])), None)):
             found[again["id"]] = number
@@ -492,7 +541,7 @@ def agrees(key, action, records, ids):
     return reasons
 
 
-def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
+def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fresh=None, dates=None):
     """Dated events for each holding, and the holdings that must be withheld.
 
     held     from `positions`
@@ -501,6 +550,11 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
     booked   {record ID: {"holding", "record"}} for records already counted in an earlier month
     used     from `paper_rules.counted`, payouts already counted, also those entered by hand
     settled  what a person decided, see `check_note`
+    fresh    {company ID: symbol} for shares about to be bought, from `picks`
+    dates    {symbol: the day on which `ids` is known to be right}
+
+    A share about to be bought has no earlier price that could show a mix-up. So its symbol at the open comes from dated renames. If they cannot
+    tell, `renamed` holds None and it gets no price: the rules leave its place in cash, as for any other missing price. `unsure` has the reason.
 
     The past is never rewritten. A record that arrives, changes or disappears after its month was saved withholds the holding.
     """
@@ -509,7 +563,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         if notes.setdefault(note["id"], note) is not note:
             raise ValueError(f"Two settled notes for the record {note['id']}")
     records, taken = capture["records"], {}
-    present, again = {r["id"]: r for r in records}, paired(booked, records)
+    present, again = {r["id"]: r for r in records}, paired(booked, records, {r["id"] for r in records if (n := notes.get(r["id"])) and n["finding"] == LEAVE and n["of"] == stamp(r)})
 
     def lost(number, b):
         """Why a record that is already in the books no longer stands, or None. A person's note about its present terms settles it."""
@@ -520,11 +574,13 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         if r is None:
             return "withdrawn after it was counted" if seen(b["record"], capture) and number not in again.values() else None
         return "changed after it was counted" if stamp(r) != stamp(b["record"]) else None
-    result = dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[])
+    result, dates = dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[], unsure={}), dates or {}
     for key, place in sorted(held.items()):
         path = Path(records, place, until)
         reasons, events, using, by_hand = list(path.reasons), [], [], []
-        mine = sorted((r for r in records if path.ours(r)), key=lambda r: (r["day"] or "9999", r["id"]))
+        # A payout of another holding, counted before we bought this one under the symbol that the other had then, is never this one's.
+        theirs = lambda r: r["day"] and r["day"] <= place["since"] and booked.get(r["id"], dict(holding=key))["holding"] != key
+        mine = sorted((r for r in records if path.ours(r) and not theirs(r)), key=lambda r: (r["day"] or "9999", r["id"]))
         say = lambda r, status: result["lines"].append((key, r["id"], describe(r), status))
         if path.undated:
             result["lines"].append((key, "", path.undated, "accepted, because the company ID is the same"))
@@ -603,9 +659,9 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
                 say(b["record"], "WITHHELD")
         if odd := sorted({e["into"] for e in events if e["into"]}-set(ids.values())):
             reasons.append(f"{odd[0]} is not a company in the stock list")
-        if ids.get(path.symbol, key) != key and not any(e["kind"] in ("merger", "takeover") for e in events):
-            reasons.append(f"its symbol {path.symbol} belongs to {ids[path.symbol]} in the stock list")
-        after = {e["into"]: current(e["into"], ids, records, until) for e in events if e["into"]}
+        if not any(e["kind"] in ("merger", "takeover") for e in events) and (owner := taken_from(key, path.symbol, ids, dates, records, until)):
+            reasons.append(f"its symbol {path.symbol} belongs to {owner} in the stock list")
+        after = {e["into"]: current(e["into"], ids, records, until, dates) for e in events if e["into"]}
         if odd := sorted(k for k, s in after.items() if s is None and k in ids.values()):
             reasons.append(f"{odd[0]} has more than one symbol, and the dated renames do not say which one it has at the open")
         if not reasons and events:
@@ -620,6 +676,16 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
         result["renamed"].update(after)
         result["booked"].update({r["id"]: dict(holding=key, record=r) for r in (*using, *(r for r, _ in by_hand))})
         result["by_hand"] += [key] if by_hand else []
+    for key, symbol in sorted((fresh or {}).items()):
+        name, why = at_open(symbol, dates[symbol], records, until)
+        if name and (owner := taken_from(key, name, ids, dates, records, until)):
+            name, why = None, f"{name} belongs to {owner} in the stock list"
+        if why:
+            result["unsure"][key], result["renamed"][key] = why, None
+            result["lines"].append((key, "", f"{symbol} is not bought", why))
+        elif name != symbol:
+            result["renamed"][key] = name
+            result["lines"].append((key, "", f"{symbol} is now {name}", "used for its name"))
     for number, b in sorted(booked.items()):                     # A share that was replaced or sold since. Its past value is still in the books.
         if b["holding"] not in held and (why := lost(number, b)):
             result["withheld"].setdefault(b["holding"], []).append(f"{describe(b['record'])}: {why}")
@@ -634,11 +700,12 @@ def _sound(key, events, using, place, until, ids, records, by_hand):
         action = inputs.compose(key, events, date.fromisoformat(place["marked"]), date.fromisoformat(until))
     except ValueError as exc:
         return [str(exc)]
+    own = {r["id"] for r in (*using, *(r for r, _ in by_hand))}  # A new company can take the symbol its parent leaves. These are the parent's.
     using = [*using, *(as_record(e, {k: s for s, k in ids.items()}) for _, e in by_hand)]
     reasons = agrees(key, action, using, ids)
     for r in using:                                              # New shares can have a split or payout of their own before the open.
         if (symbol := r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])) and (
-                later := [x for x in records if x["symbol"] == symbol and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
+                later := [x for x in records if x["symbol"] == symbol and x["id"] not in own and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
             reasons.append(f"{describe(later[0])}: the new shares had an event of their own before the open")
     if action["into"] is None and not action.get("spun") and not Fraction(place["mark"], 2) <= action["cash"] <= 2*place["mark"]:
         # Real, but rare: a bankruptcy, or an offer of twice the price. A person must have read it. The notice states the takeover alone, without earlier payouts.

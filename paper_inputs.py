@@ -555,6 +555,8 @@ def one_each(ids, symbols):
     """Two securities can never use one ticker's price. A reused ticker needs a dated rename or event for the old holder."""
     used = {}
     for k in sorted(ids):
+        if symbols[k] is None:
+            raise ValueError(f"The symbol of {k} at the open is not known, so it cannot have a price")
         if used.setdefault(symbols[k], k) != k:
             raise ValueError(f"{used[symbols[k]]} and {k} both point to {symbols[k]}. Settle which security it is")
 
@@ -570,6 +572,10 @@ def wanted(day, history, events=None, renamed=None):
     replaced = {k for k, a in actions.items() if a["into"] != k}
     ids = ({k for k, _ in plan["ranking"]} | set(days) | {a["into"] for a in actions.values() if a["into"]}
            | {s for a in actions.values() for s in a.get("spun", ())}) - replaced
+    # A share about to be bought whose name the records cannot settle. See `corporate_actions.at_open`. Nothing is asked for it.
+    if held := sorted((unsure := {k for k, s in (renamed or {}).items() if s is None})-{k for k, _ in plan["ranking"]} | unsure & set(days)):
+        raise ValueError("Only a share that is about to be bought can be left without a symbol · "+", ".join(held[:5]))
+    ids -= unsure
     # A name can be ranked before the open and gone by it. It then has no price, and the rules handle that.
     if missing := sorted(ids-set(symbols)):
         raise ValueError("No symbol for "+", ".join(missing[:5]))
@@ -673,7 +679,7 @@ def cause(day, history, error, audit):
     if v1.encode([parts, limit]) != v1.encode([audit["short"][k] for k in ("parts", "limit")]):
         raise ValueError("The saved shortage of prices does not follow from the saved prices")
     symbols = wanted(day, history, audit["events"], audit["renamed"])[0]
-    return rules.MISSING if rules.lacking(parts, limit, [k for _, names in parts for k in names if symbols[k] in refused]) else rules.OURS
+    return rules.MISSING if rules.lacking(parts, limit, [k for _, names in parts for k in names if symbols[k] is None or symbols[k] in refused]) else rules.OURS
 
 
 def main(argv=None):

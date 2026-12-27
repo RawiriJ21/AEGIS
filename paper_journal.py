@@ -419,10 +419,12 @@ def counted_after(counted, event, audit):
 def check_trail(past, day, audit):
     """The dated events must follow from the saved corporate action records, worked out again."""
     t, opening = audit["trail"], v1.schedule(day)["opening"].date()
-    held, capture = corporate_actions.positions(past), t["capture"]
-    if not capture["finished"] <= audit["started"] or not {s for p in held.values() for s in p["symbols"]} <= set(capture["symbols"]):
-        raise ValueError("The corporate action records do not cover every holding, or were read after the prices")
-    got = json.loads(v1.encode(corporate_actions.collect(capture, held, opening, t["ids"], booked=t["booked"], used=rules.counted(past), settled=t["settled"])))
+    if t.get("plan") != corporate_actions.PLAN:
+        raise ValueError("The corporate action records were read under another plan")
+    held, (fresh, named), capture = corporate_actions.positions(past), corporate_actions.picks(past), t["capture"]
+    if not capture["finished"] <= audit["started"] or not {s for p in held.values() for s in p["symbols"]} | set(fresh.values()) <= set(capture["symbols"]):
+        raise ValueError("The corporate action records do not cover every holding and every share to be bought, or were read after the prices")
+    got = json.loads(v1.encode(corporate_actions.collect(capture, held, opening, t["ids"], booked=t["booked"], used=rules.counted(past), settled=t["settled"], fresh=fresh, dates=corporate_actions.dates(t["ids"], t["given"], named))))
     if got["withheld"] or (got["events"], got["renamed"], got["booked"]) != (audit["events"], audit["renamed"], t["using"]):
         raise ValueError("The dated events do not follow from the saved corporate action records")
 
@@ -538,6 +540,8 @@ def take_opening(journal, day, send, *, source, events=None, renamed=None, trail
     `trail` holds the corporate action records that `events` and `renamed` came from. It is saved with the result and checked again.
     """
     _allowed(journal, send)
+    if journal.live and not trail:
+        raise ValueError("The real paper journal needs the corporate action records behind every name. No request was made")
     if not isinstance(source, str) or not source.strip():  # Our own settings come first. A mistake here is not a failed try.
         raise ValueError("Missing source. No request was made")
     try:                                                     # So the saved try can be followed again from exactly these.

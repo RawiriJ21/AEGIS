@@ -141,8 +141,6 @@ class Year:
             self.rename(c, d, f"Z{c.names[0][1][1:]}Q")
         for c in renamed[:5]:                                  # Another company takes the old name, often on the same day.
             d = DAYS[AT[c.names[1][0]]+rnd.choice([0, 0, 1, 2, 9])]
-            while d in self.opens:                             # Known limit: on an opening day itself nobody can tell the two apart. See PAPER_RULES.md.
-                d = DAYS[AT[d]+1]
             self.rename(buyers.pop(), d, c.names[0][1])
         pool = rnd.sample(pool+renamed, len(pool)+14)
         for c in take(18):
@@ -187,6 +185,17 @@ class Year:
         r = self.add("name_change", c, d, new_symbol=name)
         r["id"] = f"{self.rnd.randrange(16**8):08x}{r['id'][8:]}"     # Which record comes first says nothing.
         c.names.append((d, name))
+
+    def rename_picks(self, day, opening, ranked, held, rnd):
+        """New picks are renamed between the decision and the open, most often on the opening day itself, and others take their names."""
+        busy = {r[f] for _, r in [*self.feed.rows, *((0, r) for _, r in self.hidden)] for f in r if f.endswith("symbol") if max(r.get("ex_date") or "", r.get("effective_date") or "", r["process_date"]) >= str(day-timedelta(days=14))}
+        still = lambda c: c.names[-1][0] < day and c.symbol(day) not in busy and not c.first and not c.gone
+        new, others = [c for c in ranked if still(c) and not held(c)], [c for c in self.world.companies[4:] if still(c) and c not in ranked]
+        for c in rnd.sample(new, min(rnd.choice([0, 1, 2, 3]), len(new))):
+            old, d = c.symbol(day), rnd.choice([opening, opening, DAYS[AT[day]+1]])
+            self.rename(c, d, Market.symbol(c.n)+"VWXYBCDFGHJK"[len(c.names)])
+            if others and rnd.random() < .7:
+                self.rename(others.pop(rnd.randrange(len(others))), opening, old)
 
     def taken_over(self, c, buyer):
         d, rnd = self.day(), self.rnd
@@ -335,7 +344,7 @@ def expect(fine, *said):
 def play(seed, months=11):
     """One invented year. Returns what happened. Any difference with the bookkeeper stops it."""
     year, now, seen = Year(seed), {}, Counter()
-    rnd, world, feed = year.rnd, year.world, year.feed
+    rnd, world, feed, names = year.rnd, year.world, year.feed, random.Random(f"names {seed}")
     books = {f"{name}.{case}": Book(count, *rules.CASES[case]) for name, count in rules.BOOKS.items() for case in rules.CASES}
     settled, corrected, worst = {}, [], 0.0
     held = lambda c: next((b.lots[c][1] for b in books.values() if c in b.lots), None)
@@ -371,12 +380,15 @@ def play(seed, months=11):
             ranked = world.ranking(day)
             expect([c.key for c in ranked] == [k for k, _ in journal.history()[-1]["ranking"]], day, "the rankings differ")
 
+            year.rename_picks(day, opening, ranked, held, names)
             waiting = set().union(*(b.waiting(opening) for b in books.values()))
-            # A pick renamed on this very day is asked for under its old symbol. It waits in cash, unless some book holds it and so reads its rename.
-            unseen = {c for c in ranked if opening in [d for d, _ in c.names] and not held(c)}
-            wanted = {name: b.rebalance(opening, ranked, waiting | unseen) for name, b in books.items()}
+            wanted = {name: b.rebalance(opening, ranked, waiting) for name, b in books.items()}
+            for c in ranked:
+                if not held(c) and c.symbol(day) != c.symbol(opening):
+                    seen["bought under a new name"] += 1
+                    seen["bought while another took its name"] += world.find(c.symbol(day), opening) is not None
             needed = set(ranked).union(*(b.became(c, n, since, opening)[0] for b in books.values() for c, (n, since, _) in b.lots.items()))
-            short = sum(not c.trades(opening) or c in unseen for c in needed) > rules.GAPS or any(blank > rules.WEIGHT for blank, _ in wanted.values())
+            short = sum(not c.trades(opening) for c in needed) > rules.GAPS or any(blank > rules.WEIGHT for blank, _ in wanted.values())
             known, done, forgotten = {r["id"] for r in doc["rows"]}, False, rnd.random() < .05
             new = {e["new"].symbol(opening): dict(id=e["new"].key, source="invented spin-off notice", effective=str(e["day"]), available=datetime.combine(e["day"], time(8), NY).isoformat())
                    for c in world.companies for e in c.events if e["kind"] == "spin" and e["new"].key not in known and e["day"] <= opening}

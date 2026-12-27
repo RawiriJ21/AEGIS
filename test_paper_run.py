@@ -497,6 +497,7 @@ class Month(Case):
     def test_a_company_id_given_by_hand_cannot_replace_a_checked_one(self):
         """Thena's T50. A merger could be booked into the wrong company."""
         key, buyer, _ = self.january()
+        self.feed.log.clear()                                              # The first month read the names of its new shares.
         for extra, words in (({buyer["symbol"]: proof("CIK-9999999-COMMON")}, "cannot replace it"), ({"NEWCO": proof("CIK-WRONG")}, "must look like"), ({"NEWCO": proof(5)}, "must look like"), (["NEWCO"], "given as")):
             with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, words):
                 run.actions(self.j, self.feed, extra=extra)
@@ -553,6 +554,7 @@ class Month(Case):
 
     def test_a_company_id_needs_dated_evidence(self):
         key, buyer, _ = self.january()
+        self.feed.log.clear()                                              # The first month read the names of its new shares.
         fine = proof("CIK-9999999-COMMON")
         for change, words in ((None, "needs available, effective, id, source"), ("CIK-9999999-COMMON", "needs available"), ({k: v for k, v in fine.items() if k != "source"}, "needs available"), (dict(fine, extra=1), "needs available"),
                               (dict(fine, source=" "*20), "written source"), (dict(fine, source=5), "written source"), (dict(fine, effective="soon"), "effective day"), (dict(fine, effective="20270120"), "effective day"),
