@@ -211,6 +211,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **R3** · Expand liquidity, fundamentals and investment research with
   dated filings, source evidence, valuation, dilution and cash generation.
   Track feed interruptions and stale data before live observation.
+- [ ] **T99 · [Dashboard mockup](mockup/README.md)** with Thena's four checks, R4. Invented numbers, no connection. Awaiting Thena, then Rawiri's ideas.
 - [ ] **R4** · Once engine outputs are stable, build a private local dashboard,
   alerts and daily briefs that reconcile to the terminal. Keep execution manual.
   A read-only prototype with invented data is in [#59](https://github.com/RawiriJ21/AEGIS/pull/59).
