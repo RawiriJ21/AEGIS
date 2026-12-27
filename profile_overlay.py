@@ -7,7 +7,7 @@ PYTHONPATH=. python3.13 -B profile_overlay.py --practice 8        # invented pri
 import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction as F
 from statistics import fmean, stdev
 import sys
@@ -165,7 +165,9 @@ def one(job):
     other, days = al.prepare(world, mp.lender(seed), count)[2:]
     for name in MOST:
         policy = risk.revised(name, carry_close=True)
-        for k, plan in dict(plans(name), Lent=oa.Plan(MOST[name], swing=False, brake=mp.lent(other, days, shift+59, seed))).items():
+        every = plans(name)
+        every["Lent"] = replace(every["Dynamic"], brake=mp.lent(other, days, shift+59, seed, every["Dynamic"]))
+        for k, plan in every.items():
             x = oa.run(tape, core, market, dates, policy, plan)
             m = mp.measure(x)
             navs = [float(v) for v in x["navs"]]

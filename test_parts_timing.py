@@ -1,4 +1,6 @@
 """T98. Better timing, or only more in shares? Hand-made numbers and open practice seeds only."""
+from contextlib import redirect_stdout
+from io import StringIO
 import unittest
 from unittest.mock import patch
 
@@ -105,6 +107,14 @@ class Schedule(unittest.TestCase):
         self.assertAlmostEqual(brake([0.0]*len(days))[-1], expected, places=5)
         self.assertEqual(len(brake([0.0]*len(days))),
                          sum(oa.month_end(days, i) for i in range(last)))
+
+    def test_the_report_gives_the_borrowed_comparison_no_interval(self):
+        out = StringIO()
+        with redirect_stdout(out):
+            mp.show({"crash": [mp.one(("crash", seed, COUNT, 1))[1] for seed in (401, 402)]}, COUNT)
+        lines = [s for s in out.getvalue().splitlines() if "Dynamic against" in s]
+        self.assertEqual(["±" in s for s in lines], ["rotated" not in s for s in lines])
+        self.assertTrue(any("rotated" in s for s in lines) and any("±" in s for s in lines))
 
     def test_it_knows_nothing_of_this_market(self):
         brake = mp.lent(self.other, self.dates, self.first, 401)

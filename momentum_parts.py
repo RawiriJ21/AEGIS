@@ -106,15 +106,17 @@ def like(accounts, at):
     return None
 
 
-def lent(market, dates, first, seed):
-    """Rotate a different practice market's tradable decisions using a separate draw.
+def lent(market, dates, first, seed, plan=None):
+    """The plan whose timing is asked about, or `PLANS[MOVING]`, with its months moved round.
+
+    Rotate a different practice market's tradable decisions using a separate draw.
 
     Include the identity rotation. Excluding it tells the control which month
     it cannot draw. A terminal close has no following opening in this account.
     This is a retrospective diagnostic, never an executable forecast.
     """
     ends = [j for j in range(len(dates)-1) if oa.month_end(dates, j)]
-    brake = PLANS[MOVING].brake
+    brake = (plan or PLANS[MOVING]).brake
     shares = ([1.0]*len(ends) if brake is None else
               list(brake([market[b][4]/market[a][4]-1 for a, b in zip(ends, ends[1:])]+[0.0])))
     if len(shares) != len(ends):

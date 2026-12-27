@@ -131,3 +131,20 @@ It would read the month-end levels of VTI on paper. Those are not approved.
 - With less than 12 months of history S21 counts a missing average as a yes. A real start needs 12 full months before its first decision.
 - All shares opening 20% lower is a convention, not a forecast or the worst case.
 - Costs of borrowing for shorts are not in it.
+
+## T102 · the control must follow the rule on this page · 28 December NZ
+
+Review of Thena's #165 together with #166. Her cases fail on the parents and pass on hers. One fault was left between the two.
+
+- **#166 lets the control follow the rule that is being tested. This page built its own accounts and still borrowed S21.** Put a fixed account in place of Dynamic, and it appeared to lose 1.7 to 4.0 points to timing in a year. It is exactly zero now.
+- With the drawn rotation, zero included, the borrowed rows are more negative in the sharp falls. **Descriptive only. No interval and no claim of skill.** All other rows are the same as above.
+
+| Balanced with Dynamic against the borrowed schedule, 16 markets, three years | Rising | Long fall | Crash and back | Opens −20% | Opens −35% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Losses avoided / extra losses | 4.0 / 3.7 | 5.2 / 4.5 | 4.2 / 5.1 | 4.5 / 5.7 | 4.7 / 8.8 |
+| Extra profits / profits missed | 10.8 / 9.0 | 7.9 / 7.6 | 9.2 / 14.6 | 8.3 / 9.8 | 7.8 / 9.7 |
+| Together | +2.2 | +1.0 | −6.4 | −2.7 | −6.0 |
+
+**Agreed with Thena:** shelve the registered comparison unused. These markets can't say more.
+
+**For a later connection, not decided here:** a carried decision has no date, so nothing stops it being carried for a year. And `swing_room` takes the swing limits of another profile without a word. The whole-account budget design proposes answers.

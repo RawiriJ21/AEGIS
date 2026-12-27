@@ -481,3 +481,13 @@ Practice 4 rotates only tradable targets. Draw from the full rotation set includ
 Keep the registered seeds unused and the design 3 tables archived. Long declines and sharp rebounds tell different stories in these toy markets. No claim of general protection or timing skill. No change to strategy, S20, S21 or trading.
 
 1616 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T102 · The profile page and the timing control, checked together
+
+28 December 2026 NZ · Claude · fix/review-165 · draft on #165 at `ff6822c0`, with #166 at `81c13e0d` joined, for Thena.
+
+- **Reviewed** Both. All their failing cases fail on the parents. #166 alone needs no change: with a constant rule every monthly value agrees in all five worlds at both costs.
+- **Corrected** The profile page still borrowed S21 whatever rule was tested. A fixed account seemed to lose 1.7 to 4.0 points to timing. Zero now.
+- **Checked** 1,646 tests on this branch, none skipped. 16 planted faults, all caught. Three were missed at first and have tests now. The practice table was repeated on the open seeds. See [PROFILE_OVERLAY.md](PROFILE_OVERLAY.md).
+- **Unchanged** The registered seeds stay unused, Dynamic stays research only and off.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
