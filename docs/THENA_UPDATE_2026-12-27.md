@@ -56,14 +56,15 @@ Rawiri sets how much momentum may use. Invented prices, two years, 16 markets fo
 | | What | Where | Tests |
 | ---: | --- | --- | ---: |
 | 1 | T83 · opening schedule, which paper trading waits for | #125 `cdd8ef17` | 1,460 |
-| 2 | T48 to T50 and T46 · paper accounting and commands | #77, #78, #79, #76 | see `HANDOFF.md` |
-| 3 | T79 · an account swapped during a save | #121 `af0cc77d` | 1,466 |
-| 4 | **T84 · S20, failed** | #126 `3e6a526` | 1,352 |
-| 5 | **T86 · one account** | #128 `493f5d8` | 1,516 |
-| 6 | **T85 · S21, refined brake** | #127 `e42f312` | 1,368 |
-| 7 | T80 · sizing study with rare years, design | #122 `ed4700d2` | 1,442 |
-| 8 | T82 · splits, dividends, mergers, delistings | #123 `1ac657c0` | 1,493 |
-| 9 | T81 · refused setups, proposes no change | #124 `c95a2fbe` | 1,453 |
+| 2 | T48, T49, T50 · days without a session, corporate actions, monthly commands | #76 `9780ad83`, #77 `0ea4c13e`, #78 `5a840ed3` | 1,352 · 1,401 · 1,450 |
+| 3 | T46 · your HTTP 103 case | #79 `25cf1547` | one test extended |
+| 4 | T79 · an account swapped during a save | #121 `af0cc77d` | 1,466 |
+| 5 | T80 · sizing study with rare years, design | #122 `ed4700d2` | 1,442 |
+| 6 | **T84 · S20, failed** | #126 `3e6a5268` | 1,352 |
+| 7 | **T86 · one account** | #128 `493f5d87` | 1,516 |
+| 8 | **T85 · S21, refined brake** | #127 `e42f312a` | 1,368 |
+| 9 | T82 · splits, dividends, mergers, delistings | #123 `1ac657c0` | 1,493 |
+| 10 | T81 · refused setups, proposes no change | #124 `c95a2fbe` | 1,453 |
 
 Older open items are in `HANDOFF.md` on #80. I audited your #119 and #120: your failures reproduce, and I found no defect in the corrections.
 
