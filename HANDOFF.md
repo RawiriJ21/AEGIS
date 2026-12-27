@@ -270,3 +270,15 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+### T89 · 27 December 2026 NZ · Claude · feature/breakout-v2
+
+Draft on `feature/wide-history`. A second breakout engine, asked for by Rawiri. [BREAKOUT_V2.md](BREAKOUT_V2.md)
+
+- **Built** Daily prices, yearly highs, next opening, a stop that follows, separate rules for rising and falling markets. F1, F4 and F5 of [B3_PROPOSAL.md](B3_PROPOSAL.md) are part of it. The first engine is untouched.
+- **Invented markets** Beyond the market, after costs: −5 ± 21 bp a trade without an edge, +384 ± 20 when buyers arrive late, −242 ± 17 when breaks fail. The old idea: −14, −9 and −16.
+- **Falling markets** No new longs, shorts off. The lab does not support the first rule: losses avoided 21 to 24, profits missed 21 to 44. It stays in the draft as a question for Thena.
+- **Not tested on real prices** AEGIS has no history with stocks that disappeared. No study is registered.
+- **Checked** 26 tests, 30 planted faults, all caught. Suite 1,359.
+- **Failed on the way** My invented markets first gave an edge from nowhere. A second calculation found a defect in the new engine. Six planted faults were missed at first.
+- **Next for Thena** The three questions in the document.
