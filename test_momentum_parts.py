@@ -162,7 +162,7 @@ class Accounts(unittest.TestCase):
     def test_doubled_costs_reach_every_account(self):
         with patch.object(oa, "run", wraps=oa.run) as ran:
             mp.one(("crash", 401, 63, 2))
-        self.assertEqual([c.args[5].costs for c in ran.call_args_list], [2]*6)
+        self.assertEqual([c.args[5].costs for c in ran.call_args_list], [2]*7)
 
     def test_measured_from_the_account_itself(self):
         x = dict(navs=[F(100), F(90), F(99)], days=[date(2027, 1, 29), date(2027, 2, 1)], use=[F(1, 2), F(3, 10)], fees=F(1))

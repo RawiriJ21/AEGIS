@@ -250,6 +250,16 @@ Do not paste market data or long terminal output.
 - **Next** Rawiri decides on the merge. Thena checks T45.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-28 NZ · T98 · Claude · fix/review-157 · Draft for Thena
+
+- **Reviewed** #157 at `c6eeeb1`. Both faults reproduced on #156. Her corrections hold. A second program agrees on 120 accounts: compounded wealth, exposure, fees, and the four parts against the real 76% account.
+- **Challenged** The rule can praise an account for holding more. Always 100% would be USEFUL. Added a control with as much in shares at the wrong months, and USEFUL now needs better timing too. Small sure losses are named beside the verdict.
+- **Failed on the way** My first control kept the months of another market. Every invented fall comes in the middle, so it still knew when. Stopped and rebuilt before any figure was used. Two planted faults slipped through at first, both now tested.
+- **Result, open practice seeds only** Better timing shows in the long fall (+8.5 ± 5.6 points) and nowhere else. Against the real 76% it costs 8 to 10 points in the crash and after both bad mornings.
+- **Thresholds** 512 markets find a +3 gain in 68 of 100 studies, 1,024 in nearly all. Under design 2 the wrong praise came every time, now in 1 or 2 of 100. I would leave the registered seeds unused: the practice already answers the question.
+- **Checks** 16 new tests, 22 planted faults caught. Full suite in the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
 ### Copy for each update
 
 ```md

@@ -16,12 +16,13 @@ import adaptive_risk as risk
 import one_account as oa
 from steady_brake import votes
 
-VERSION, STATUS = "aegis.momentum-parts.design2", "DESIGN. Practice only. The registered seeds stay closed until Thena has reviewed it"
+VERSION, STATUS = "aegis.momentum-parts.design3", "DESIGN. Practice only. The registered seeds stay closed until Thena has reviewed it"
 FIXED = (40, 55, 70, 100)                                    # 100 is the first paper portfolio as it is. It is the reference, not a candidate.
 PLANS = {**{f"{n}%": oa.Plan(n, swing=False) for n in FIXED}, "76%": oa.Plan(76, swing=False), "Dynamic": oa.Plan(100, swing=False, brake=votes)}
-REFERENCE, MOVING = "100%", "Dynamic"
+REFERENCE, MOVING, LENT = "100%", "Dynamic", "Lent"
 PRACTICE = range(400, 432)                                   # Open to everyone, so nothing seen here can count as evidence.
-CLOSED = range(9000, 9512)                                  # For the one registered run. This file refuses them. 64 markets would have found a real gain of 6 points in 1 run of 100, 512 find it in 97.
+CLOSED = range(9000, 9512)                                  # For the one registered run. This file refuses them.
+LENDERS = range(9600, 10112)                                # They lend their schedules, one to each market above. Closed as well.
 SESSIONS = 756                                               # Three years. Long enough to see whether a fall is made good.
 COSTS = (1, 2)
 CHOSEN = 0.76                                               # The fixed comparison of the second paper portfolio, chosen before its first month.
@@ -104,18 +105,42 @@ def like(accounts, at):
     return None
 
 
+def lent(market, dates, first, seed):
+    """The brake of another market of the same kind, with its months moved round. As much in shares and moved about as often, at the wrong times.
+
+    Moving is needed. Every invented fall comes in the middle, so the schedule of another market alone would still know when. `first` is the
+    session of the first decision. The months before it are never used.
+    """
+    ends = [j for j in range(len(dates)) if oa.month_end(dates, j)]
+    shares = votes([market[b][4]/market[a][4]-1 for a, b in zip(ends, ends[1:])]+[0.0])
+    begin = ends.index(first)
+    mine = shares[begin:len(ends)]
+    by = 1+seed % (len(mine)-1)                              # Never zero, and every distance equally often over a long run of seeds.
+    moved = shares[:begin]+mine[by:]+mine[:by]
+    return lambda seen: moved[:len(seen)]
+
+
+def lender(seed):
+    """Which market lends its schedule. In practice the next open one."""
+    return PRACTICE[(PRACTICE.index(seed)+1) % len(PRACTICE)]
+
+
 def one(job):
     """One invented market. {name: figures}, each against 100%, and Dynamic also against fixed accounts of its own average size and of 76%."""
     world, seed, count, costs = job
     if type(seed) is not int or seed not in PRACTICE:
         raise ValueError("Practice seeds only. The registered run stays closed")
     data, policy = al.prepare(world, seed, count), risk.revised("balanced", carry_close=True)
-    got = {k: measure(oa.run(*data, policy, replace(p, costs=costs))) for k, p in PLANS.items()}
+    _, _, other, days = al.prepare(world, lender(seed), count)
+    if list(days) != list(data[3]):
+        raise ValueError("The lent schedule needs the same months")
+    plans = dict(PLANS, **{LENT: replace(PLANS[MOVING], brake=lent(other, days, days.index(data[0].days[0].day)+59, seed))})
+    got = {k: measure(oa.run(*data, policy, replace(p, costs=costs))) for k, p in plans.items()}
     for m in got.values():
         m["against"] = split(m["months"], got[REFERENCE]["months"])
     mine = got[MOVING]
     # A 76% target is a real policy. Its realised average exposure need not be 76%.
-    for name, other in (("chosen_before", got["76%"]["months"]), ("same_size", like(got, mine["use"]))):
+    for name, other in (("chosen_before", got["76%"]["months"]), ("same_size", like(got, mine["use"])), ("lent", got[LENT]["months"])):
         mine[name] = None if other is None else dict(split(mine["months"], other), worst=falls(other)["worst"],
             gaps=[100*(b/a-d/c) for a, b, c, d in zip(mine["months"], mine["months"][1:], other, other[1:])])
     return world, got
@@ -140,6 +165,25 @@ def judge(found):
         if any(type(v) not in (int, float) or not isfinite(v) for v in cell.values()):
             raise ValueError("Need finite differences")
     return _illustrate({k: [v[s] for s in CLOSED] for k, v in found.items()})
+
+
+def verdict(policy, timing):
+    """Design 3, proposed. `policy` is against the real 76% account, `timing` against the lent schedule. Both cover every world, cost and market.
+
+    Against 76% alone, always holding 100% would be USEFUL too, because it holds more of what was given a profit. So USEFUL also needs better
+    timing, surely above zero, in the same world at both costs. It is one more condition, so a wrong USEFUL can only get rarer. A veto stays a veto.
+    Returns (verdict, {"policy": rows, "timing": rows}, the cells that are surely worse than 76%, also when they lie inside the tolerance).
+    """
+    said, rows = judge(policy)
+    _, moved = judge(timing)
+    return _both(said, rows, moved)
+
+
+def _both(said, rows, moved):
+    worlds = {w for w, _ in rows}
+    if said == "USEFUL" and not any(all(rows[w, c][0] > 0 and moved[w, c][0] > 0 for c in COSTS) for w in worlds):
+        said = "UNCLEAR"
+    return said, dict(policy=rows, timing=moved), sorted(k for k, (_, high) in rows.items() if high < 0)
 
 
 def _illustrate(found):
@@ -170,12 +214,12 @@ def show(found, count, costs=1):
     print(f"AEGIS · 40, 55 and 70% momentum beside Dynamic · {VERSION}\n{STATUS}\nInvented prices, {'normal' if costs == 1 else 'doubled'} costs. Momentum was given something to earn, so only differences between rows mean something.")
     for world, rows in found.items():
         print(f"\n{world} · {len(rows)} markets of {count} sessions\n{'':9}{'a year':>8}{'worst fall':>12}{'seen monthly':>14}{'worst day':>11}{'made good after':>17}{'never':>7}{'in shares':>11}{'costs':>8}   against 100% in points of initial capital: losses avoided, profits missed")
-        for k in PLANS:
+        for k in (*PLANS, LENT):
             m = [r[k] for r in rows]
             mean, waits = lambda f: 100*fmean(x[f] for x in m), [x["up"] for x in m]
             print(f"{k:9}{mean('year'):+7.1f}%{mean('worst'):11.1f}%{mean('seen_monthly'):13.1f}%{100*min(x['day'] for x in m):10.1f}%{usual(waits):>17}{waits.count(None):>7}{mean('use'):10.0f}%{mean('costs'):7.2f}%"
                   f"{fmean(x['against']['capital']['losses_avoided'] for x in m):18.1f}{fmean(x['against']['capital']['profits_missed'] for x in m):16.1f}")
-        for name, title in (("same_size", "a retrospective exposure approximation"), ("chosen_before", f"a fixed {CHOSEN*100:.0f}%, chosen before")):
+        for name, title in (("same_size", "a retrospective exposure approximation"), ("chosen_before", f"a fixed {CHOSEN*100:.0f}%, chosen before"), ("lent", "the schedule of another market at other months, so without timing")):
             paired = [r[MOVING] for r in rows if r[MOVING][name] is not None]
             same = [r[name] for r in paired]
             print(f"  {title} · {len(same)}/{len(rows)} pairs · points of initial capital")

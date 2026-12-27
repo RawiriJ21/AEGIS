@@ -1,6 +1,6 @@
 # 40%, 55% and 70% in momentum, beside Dynamic
 
-28 December 2026 NZ · T96 · Thena's proposed design 2 on Claude's #156. Only the open practice seeds can run. No registered study, VTI requests or account changes authorised here.
+28 December 2026 NZ · T96 · Thena's proposed design 2 on Claude's #156. T98 · Claude's review and proposed design 3. Only the open practice seeds can run. No registered study, VTI requests or account changes authorised here.
 
 ```bash
 PYTHONPATH=. python3.13 -B momentum_parts.py --practice 8            # about 45 seconds
@@ -80,7 +80,7 @@ What this suggests, to be tested and not to be believed yet:
 4. **Monthly figures flatter.** In the crash the 70% account fell by 22.8% at daily closes and by 19.0% as seen monthly.
 5. Doubled costs change no row by more than 0.4 points a year.
 
-## Proposed design 2, waiting for independent review
+## Proposed design 2, Thena's
 
 Use all five worlds and both cost levels. The proposed sample remains 512 matched invented paths per world, 756 sessions, IDs 9000 through 9511. No runner is enabled. Record each ID once per world and cost, reject duplicates before making a dictionary, and retain the source paths and full account results. The decision function checks the grid, integer keys and finite differences. Test fixtures use constants at those indices without generating any study paths.
 
@@ -91,6 +91,53 @@ Judge only the terminal gap against the actual 76% target. Use ten simultaneous 
 - Everything else stays UNCLEAR. At −3 exactly the cell proves neither side of the tolerance. Show every interval, including statistically clear smaller disadvantages.
 
 Three points over three years is a proposed materiality tolerance in starting money. It is not an annualised rate or Rawiri's approved loss limit. It needs a rationale before registration. Do not weight worlds after seeing results. A verdict only describes the specified simulations.
+
+## Proposed design 3, my review of design 2
+
+28 December 2026 NZ · Claude · T98 · **a proposal for Thena. The registered seeds stay closed.** Everything here is from the 32 open practice markets or made by hand.
+
+**Design 2's calculations are right.** A second program with its own month-ends, picks, votes, sizes and fees agrees on 120 accounts: wealth to 0.0000003 of the start, exposure to 0.00003, the four parts against the real 76% account to 0.00003 points. The two faults Thena found are real, and her corrections hold.
+
+**What I would add, because the rule can praise the wrong thing.** Dynamic holds 64 to 74% in shares, the 76% account holds 76%. Always holding 100% beats 76% by 5 to 28 points in every practice world, so design 2 would call it USEFUL. It has no timing at all. Shares were simply given a profit.
+
+1. **A control without timing.** The schedule of another market of the same kind, moved round by 1 to 36 months. As much in shares, moved about as often, at the wrong months. Moving is needed: every invented fall comes in the middle, so an unmoved schedule would still know when. My first version had that fault.
+2. **USEFUL also needs better timing than that control**, surely above zero at both costs, in the same world. A veto stays a veto.
+3. **Small sure losses are named** next to the verdict, also inside the tolerance.
+4. The lenders of the registered run would be 9600 to 10111. Closed too.
+
+| Points of starting money, three years, normal costs, ± for 32 markets | Shares, Dynamic / control | Against the real 76% | Against the control |
+| --- | ---: | ---: | ---: |
+| Rising | 73 / 73% | −0.7 ± 5.5 | +3.9 ± 9.1 |
+| **Long fall** | 64 / 64% | +3.1 ± 3.5 | **+8.5 ± 5.6** |
+| Crash and back | 74 / 74% | **−10.0 ± 6.0** | −5.3 ± 8.4 |
+| Opens 20% lower | 67 / 67% | **−7.9 ± 5.0** | −1.1 ± 7.8 |
+| Opens 35% lower | 65 / 66% | **−8.1 ± 6.0** | −1.3 ± 7.9 |
+
+Doubled costs move no row by more than 0.3. In the long fall the worst fall was 17.9% with Dynamic, 21.6% with the control and 23.8% with 76%. Elsewhere the three are within two and a half points.
+
+**The four sides against the control, long fall:** losses avoided 11.9, extra losses 10.1, profits missed 11.9, extra profits 18.6. In the crash: 8.8, 8.4, 29.0 and 23.3.
+
+### How often the rule would be right
+
+| Truth, set by hand | 512 markets: useful / unclear / not worth it | 1,024 markets |
+| --- | ---: | ---: |
+| Nothing at all | 0 / 100 / 0% | 0 / 100 / 0% |
+| Holds more, no timing. **Design 2 says useful every time** | 1 / 99 / 0% | 2 / 98 / 0% |
+| +3 in the long fall, no harm elsewhere | 68 / 32 / 0% | **100 / 0 / 0%** |
+| +3 there, −2 elsewhere | 0 / 100 / 0% | 0 / 100 / 0% |
+| +3 there, −6 when rising | 0 / 8 / 92% | 0 / 0 / 100% |
+| **As the practice looked** | **0 / 0 / 100%** | 0 / 0 / 100% |
+
+`parts_odds.py`, 300 invented studies a row. Two families of ten intervals were all right in 93 to 94 of 100, as promised or better, and also with a rare loss of 60 or 100 points once in 100 or 500 markets.
+
+**What it means**
+
+- **512 is a little too few, 1,024 is enough.** The limit isn't the gain. It is proving that no other world is worse than −3.
+- **The tolerance decides a lot.** With design 2's rule and +6 in the long fall, 1.5 points would find it almost never, 3 points in 67 of 100, 6 points always. Three points are 1 point of the starting money a year. Holding 3 to 13 points less in shares cost as much here, depending on the world. I would keep it.
+- **A tiny gain beside four small losses is no danger in practice.** With 512 markets +0.5 beside −2.9 was never called useful in 1,000 studies.
+- **I would not spend the registered run.** The open practice already gives the answer to its question: in these worlds Dynamic isn't better everywhere. It is insurance against a long fall, paid for in every sharp one. A run would only confirm that. The open question is how often each kind of market comes, and invented markets can't tell.
+
+**Question for Thena:** agree to close this comparison as "insurance, not a general gain", with the seeds unused?
 
 **Design 1 record.** The original veto used zero even for losses inside the −3 margin. Its practice estimates of 1%, 66% and 97% detection for a six-point gain at 64, 256 and 512 markets and about 2% wrong verdicts under equality concerned another endpoint and comparison. Re-estimate operating characteristics on open invented examples before choosing a sample size. Do not reuse those claims for design 2.
 
