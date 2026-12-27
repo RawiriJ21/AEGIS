@@ -96,3 +96,11 @@ The honest way without buying data is to **record its signals on paper from the 
 1. Are the invented markets fair now? Try to earn something in the world without an edge.
 2. Should the rule for falling markets stay, when the lab does not support it?
 3. Is recording signals on paper the right next step, or is there an affordable history that includes stocks that disappeared?
+
+## Independent review · 27 December 2026 NZ
+
+The table above predates the common warm-up correction. In the old comparator a 20-day signal could enter during year one. Its return could appear in the trade statistics even though the account began in year two. New comparisons may first signal at the final close of the warm-up and enter on the next session. Preserve the prior figures separately. A supplied signal map is now checked against the current bars and lookback, and replay always uses chronological order.
+
+An additional check on twelve invented no-edge markets (seeds 33001 through 33012, 36 shares and six years each) independently rebuilt all 1,814 V2 fills, trailing stops and costs. The equal-market average of net trade returns less the lab control was +16.34 bp. Its standard error across those twelve markets was 27.44 bp. That is compatible with zero. The lab observes a simulated beta and uses closing market levels. It cannot establish opening or intraday execution quality.
+
+Keep the falling-market rule frozen for the comparator and record the setups it would reject in a separate shadow log. The filter has yet to demonstrate value. Capture eligibility and planned risk before the next opening, then reconcile both account paths with the same capital and costs. No short activation. A wider historical study needs dated membership and delisting coverage.

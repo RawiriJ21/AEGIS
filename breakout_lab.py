@@ -103,9 +103,11 @@ def one(job):
     series, market, betas = invented(world, seed)
     days = len(market)
     states = b2.market_states(market)
-    out, seen = {}, {n: [b2.signals(bars, n) for bars in series] for n in {r.lookback for r in b2.variants().values()}}
+    # The portfolio begins at index YEAR. A signal at the previous close may enter there.
+    states = [None if i < b2.YEAR-1 else state for i, state in enumerate(states)]
+    out = {}
     for name, rule in b2.variants().items():
-        rows = [(s, t) for s, bars in enumerate(series) for t in b2.replay(bars, states, rule, seen[rule.lookback][s])]
+        rows = [(s, t) for s, bars in enumerate(series) for t in b2.replay(bars, states, rule)]
         done = [(s, t) for s, t in rows if t["status"] == "trade"]
         for s, t in done:
             begin = t["entry"] if rule.entry == "retest" else t["signal"]     # The way back to the level belongs to neither.

@@ -146,10 +146,12 @@ def follow(bars, i, found, states, rule):
 
 
 def replay(bars, states, rule=V2, found=None):
-    """Every signal of one stock in order, with what became of it. One position at a time. `states` is the market at each close, None when unknown. `found` is signals() of the same bars, to save time."""
-    if found is None:
-        check(bars)
-        found = signals(bars, rule.lookback)
+    """Every signal of one stock in order, with what became of it. One position at a time. `states` is the market at each close, None when unknown. `found` is signals() of the same bars, checked when supplied."""
+    check(bars)
+    current = signals(bars, rule.lookback)
+    if found is not None and found != current:
+        raise ValueError("Cached signals disagree with these bars or this lookback")
+    found = current
     if len(bars) != len(states) or any(s is not None and s not in STATES for s in states):
         raise ValueError("Give one market state for each session")
     out, free = [], 0
