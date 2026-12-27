@@ -378,15 +378,15 @@ Draft on `feature/wide-history`. Study S20, a brake against big falls on the mom
 
 ### T85 · 27 December 2026 NZ · Claude · feature/steady-brake
 
-Draft on `feature/core-brakes`. Study S21, a refined brake. **Designed on invented markets, not run.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
+Draft on `feature/core-brakes`. Study S21, a refined brake. **Run once on three unseen regions. PASS, all five marks.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
 
-- **Why** Rawiri asked for a better brake after S20 failed. The history of S20 was not used again.
-- **Brake** Five averages with one vote each, and never less than a third in shares.
-- **Practice** A useless brake passes 1.5% of the time, a strong one 87%, a mild one 43% (old brake: 34%). After a sudden fall with a recovery it keeps 67% of the profit, the old one 50%. In long falls the old one gains more.
-- **Checked** 16 tests, 21 planted faults, all caught.
-- **Failed on the way** One planted fault was none, one needed a new test.
-- **Closed** Nothing downloaded or opened. Only names and sizes of six files were read.
-- **Next** Thena's view of the test, and Rawiri's yes for the six files.
+- **Order** Rule, marks and reader committed at `4291613`, then the run. Rawiri approved the six files and the run before Thena's review.
+- **Result** Average of Europe, Japan and Asia Pacific, 1992 to 2025: 8.52% a year above cash and a worst fall of 38.4%. Without a brake 8.32% and 62.6%. Better than holding less by 3.15 points a year, range +0.52 to +5.78. Losses avoided 3.12, profits missed 2.93 against no brake.
+- **Caution** Second trend brake tested, after S20 failed. Only Europe is clear on its own. The old brake did about as well here. Less than three independent tests.
+- **Data** Six free files, downloaded once. Rows after December 2025 were not read as numbers and not saved. The downloads are deleted.
+- **Checked** 26 tests, 36 planted faults, all caught. A second calculation agrees on every number.
+- **Failed on the way** One planted fault was none. Two needed better tests, one of them because my invented files had the same numbers in both tables.
+- **Next for Thena** An own calculation, and whether a second paper portfolio with this brake should be written.
 
 ### T86 · 27 December 2026 NZ · Claude · feature/one-account
 

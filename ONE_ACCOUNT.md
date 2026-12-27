@@ -16,7 +16,7 @@ It opens no file and no connection. The frozen monthly rules and the swing rules
 | **Who goes first** | The core. It is the part with evidence |
 | **One company in both parts** | At most 10% of the account together |
 | **Borrowing** | Never. Money from a swing sale can be used from the next session on |
-| **Brake** | Optional, the one of [S21](STEADY_BRAKE.md). Not proven |
+| **Brake** | Optional, the one of [S21](STEADY_BRAKE.md). **It passed its one test** on three foreign regions on 27 December, after a first brake had failed in the US. Not approved for paper |
 
 ## What each choice did
 
@@ -43,7 +43,7 @@ It opens no file and no connection. The frozen monthly rules and the swing rules
 1. **Profit and falls both follow the momentum part, almost in proportion.** There is no choice that keeps all of one and none of the other.
 2. **Swing trades hardly matter at their present size.** They use about 1% of the account and moved the result by less than one point in two years. They cannot save the account in a fall, and cannot make it rich.
 3. **At 100% momentum there is no money for swing trades at all.**
-4. **The brake is an insurance with a high price.** It helps in long falls. In a crash that recovers at once it misses far more than it avoids. That is why it needs a test on unseen data first.
+4. **The brake is an insurance with a high price.** It helps in long falls. In a crash that recovers at once it misses far more than it avoids. In that test it was worth its price: losses avoided 3.12, profits missed 2.93 points a year, and a worst fall of 38% against 63%.
 5. **Two swing limits do not fit a whole account:**
    - *Joint fall.* The swing rules allow a loss of 8% if everything falls by 20%. A core of 70% alone loses 14%. The limit therefore covers the swing trades only.
    - *Loss pause.* It stops new swing trades after 2% in a day, 4% in a week or 10% from the peak. Measured on the whole account, the core sets it off, and swing trading then stood still for 20 to 68% of the time. The default measures the swing trades alone.

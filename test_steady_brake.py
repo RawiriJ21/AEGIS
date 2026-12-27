@@ -42,12 +42,20 @@ def second(regions, side):
                     grown.append(end/first-1)
                     first = end
             one[name] = grown, fall
+        paid = []
+        for i in range(0, len(rows), 12):
+            g = D(1)
+            for _, bill in rows[i:i+12]:
+                g *= 1+bill
+            paid.append(g-1)
+        one["cash"] = paid, D(0)
         seen.append((average, one))
     n = len(seen[0][1]["full"][0])
     lost = lambda v: max(D(0), D("-0.1")-v)
     saved = [sum(lost(o["less"][0][i])-lost(o["mine"][0][i]) for _, o in seen)/len(seen) for i in range(n)]
     given = [sum(o["mine"][0][i]-o["less"][0][i] for _, o in seen)/len(seen) for i in range(n)]
-    return dict(held=sum(a for a, _ in seen)/len(seen), saved=sum(saved)/n, given=sum(given)/n, score=(sum(saved)+sum(given))/n,
+    gain = lambda k: sum(o[k][0][i]-o["cash"][0][i] for _, o in seen for i in range(n))/len(seen)/n
+    return dict(each=[a+b for a, b in zip(saved, given)], profit={k: gain(k) for k in ("full", "mine", "less")}, held=sum(a for a, _ in seen)/len(seen), saved=sum(saved)/n, given=sum(given)/n, score=(sum(saved)+sum(given))/n,
                 worst={k: sum(o[k][1] for _, o in seen)/len(seen) for k in ("full", "mine", "less")}, big={k: sum(lost(v) > 0 for _, o in seen for v in o[k][0]) for k in ("full", "mine", "less")})
 
 
@@ -87,6 +95,7 @@ class Judge(unittest.TestCase):
                 for k in ("full", "mine", "less"):
                     self.assertAlmostEqual(x["worst"][k], float(y["worst"][k]), 10)
                     self.assertEqual(x["big"][k], y["big"][k])
+                    self.assertAlmostEqual(x["profit"][k], float(y["profit"][k]), 10)
 
     def test_a_year_counts_once_however_many_regions(self):
         one = sb.invented("mild falls", 2)[0]

@@ -1,4 +1,4 @@
-"""A steadier brake for the monthly momentum core. Study S21, designed and not run, see STEADY_BRAKE.md.
+"""A steadier brake for the monthly momentum core. Study S21, see STEADY_BRAKE.md.
 
 S20 is finished and stays failed. This brake was chosen on invented markets, never on that history. Its only test is on markets that AEGIS has not seen.
 PYTHONPATH=. python3.13 -B steady_brake.py --practice 200
@@ -12,8 +12,8 @@ import sys
 
 import core_brakes as cb
 
-OPEN = False                                                 # Needs Rawiri's approval of the files, and then runs once.
-VERSION = "aegis.steady-brake.S21.v1-design"
+OPEN = False                                                 # This module only practises. The recorded study is steady_study.py.
+VERSION = "aegis.steady-brake.S21.v1"
 SPEEDS = (4, 6, 8, 10, 12)                                   # Months of the five averages. Each has one vote.
 FLOOR = 1/3                                                  # Never less than this in shares.
 REGIONS = ("Europe", "Japan", "Asia Pacific without Japan")
@@ -121,7 +121,7 @@ def main(argv=None):
     parser.add_argument("--run", action="store_true", help="The recorded study. Locked")
     args = parser.parse_args(argv)
     if args.run or not OPEN and not args.practice:
-        print("Locked. Study S21 has no data yet and needs Rawiri's approval of three regions of files. Nothing was opened or loaded.", file=sys.stderr)
+        print("Locked here. The recorded study is in steady_study.py. Nothing was opened or loaded.", file=sys.stderr)
         return 1
     practice(args.practice, args.first)
     return 0
