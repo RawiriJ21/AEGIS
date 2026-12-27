@@ -37,10 +37,11 @@ All kinds together at most **15%** of years, at most one kind in a year. "Held" 
 | --- | --- |
 | Markets with rare years, and with a verdict | Sideways, falling, together, all without an edge |
 | Ordinary years for each | 3,000 |
-| Pairs for each market, kind and severity | 6,000 |
+| Pairs for each market, kind and severity | 12,000, first 6,000 |
 | Margins | 50 bp harm, 50 bp help, 25 bp timing, as before |
 | False claims in the whole study | At most 5%: three families, each half for ordinary and half for rare years |
-| Largest difference of one pair | 12,500 bp. Beyond that the result is UNCLEAR |
+| Largest difference of one pair | **25,000 bp, by construction**, first 12,500. See below |
+| What one account earns in a year | Counts up to 2,500 bp. A loss counts in full |
 | What counts for a claim in one rare pair | At most 100 bp. What speaks against it counts in full |
 
 ## Verdicts
@@ -68,7 +69,28 @@ What the rare years take from the 50 bp in the worst mix, although nothing is wr
 
 So the design answers only if rare events change method and smaller size by similar amounts. If a crash separates them by 1,000 bp, the answer is UNCLEAR, and that is the right answer. **The spread is unknown.** It may be measured on calibration years, before the study and never after.
 
-Time: 180,000 half years and 9,000 whole ones. At 0.3 seconds for an account and 66 accounts, a little over **two days on ten cores**. The largest saving would be fewer strata.
+Time: 360,000 half years and 9,000 whole ones. At 0.3 seconds for an account and 66 accounts, a little over **four days on ten cores**, twice as long as before the corrected bound. The largest saving would be fewer strata.
+
+## The bound, corrected after Thena's review
+
+Thena asked for a bound by construction. **12,500 was not one.** It is the most that method and smaller size can differ in *one* year: one loses everything, 10,000, while the other earns 2,500. A pair compares two such years, with the event and without it, so the most is twice that. To call a larger pair UNCLEAR afterwards does not repair it, because the danger is the pair that was *not* seen.
+
+**What it would have done.** Suppose every pair that is seen helps, and the unseen ones lose everything. Then the old bound was wrong 400 to 600 times more often than promised, about 0.2% in place of 0.0006% for each question.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Reach | 12,500 | **25,000** |
+| Pairs for each stratum | 6,000 | **12,000** |
+| Taken from the 50 bp at a spread of 100 / 300 / 1,000 bp | 13.7 / 33.1 / 95.1 | 13.7 / 33.2 / 95.5 |
+
+It holds because the accounts never borrow, so no year ends below −10,000, and because a gain counts only up to 2,500. The price: a method that earns more than 25% in a year gets no credit for it, and a smaller size neither. Falls stay inside without any cap, since a fall is at most the whole peak.
+
+## Settled, and still open, after the review
+
+- **Costs follow the moment of the sale**, at the target and through it. A sale at the opening after a large move pays five times, also exactly at the target. That is a stress of the design and no estimate. A target order still fills at its target, never better.
+- **Shocks that come together.** One event a year is an assumption. My proposal is one more stratum: a held company falls 40% within the crash with rebounds. It counts inside the 10% of the crash.
+- **Near the loss pause.** My proposal is one more severity for the first kind, chosen on calibration years so that the account ends just beyond its daily pause of 2%. Between "hard" and "extreme" the change may not be even.
+- **The company rows still have no source.** Two searches on 27 December 2026 found counts for the whole market and for falls of 10%, none for falls of 40% in one company. It needs a price history that includes companies which disappeared. **Until then nothing is registered.**
 
 ## One reading I would change
 
@@ -94,4 +116,4 @@ A share that opens **beyond** its target is sold at that opening. With stressed 
 
 ## Checks
 
-21 tests. The bound was checked against **every possible result** of 60 pairs with its exact chance: it was wrong at most as often as promised. The old test, in Thena's example with 1% of years losing 3,000 bp, is certain of a gain in the 1.8% of studies where no such year appears. The worst mix equals every corner of the permitted range. 21 planted faults, all caught. Four needed new tests.
+25 tests. The bound was checked against **every possible result** of 60 pairs with its exact chance: it was wrong at most as often as promised. The old test, in Thena's example with 1% of years losing 3,000 bp, is certain of a gain in the 1.8% of studies where no such year appears. The worst mix equals every corner of the permitted range. 21 planted faults, all caught. Four needed new tests.

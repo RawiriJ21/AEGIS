@@ -23,11 +23,19 @@ KINDS = {
 MOST = 0.15                                                  # At most this often in a year, all kinds together. A year holds at most one of them.
 HOSTS = (("sideways", "none"), ("falling", "none"), ("together", "none"))      # The markets in which rare years are made. Only for these can a verdict be given.
 SIDES = ("money", "fall", "timing")
-PAIRS = 6000                                                 # Years for each host, kind and severity, each run with and without the event.
+PAIRS = 12_000                                                # Years for each host, kind and severity, each run with and without the event.
 YEARS = 3000                                                 # Ordinary years for each host.
-REACH = 12_500                                               # No pair may differ by more, in bp. A whole account is 10,000.
+GAIN = 2_500                                                 # What one account earns in a year counts up to this many bp. A loss counts in full, and without borrowing it ends at 10,000.
+REACH = 2*(10_000+GAIN)                                      # So no pair can differ by more. Method and smaller size differ by at most 12,500, with the event and without it.
 CLIP = 100                                                   # What helps a claim counts up to this many bp in a pair, what hurts it counts in full.
 SPLIT = 0.5                                                  # The part of each family's error that belongs to the rare years.
+
+
+def counted(net):
+    """The year of one account in bp of the starting money, as every comparison takes it. Without this step the reach is a hope and not a bound."""
+    if type(net) not in (int, float) or not isfinite(net) or net < -10_000:
+        raise ValueError("A year of an account that never borrows ends at -10,000 bp or better")
+    return min(net, GAIN)
 
 
 def strata():
@@ -149,7 +157,7 @@ def main(argv=None):
     print(f"All kinds together at most {MOST:.0%} of years. {len(strata())} strata, {len(HOSTS)} hosts, bounds: "+", ".join(f"{k} {v:,}" for k, v in questions().items()))
     print(f"\nWhat a stratum without any true difference takes from the margin of {st.HARM} bp, for each 1% of years:")
     print(f"{'pairs':>7}"+"".join(f"{f'spread {s}':>13}" for s in (0, 100, 300, 1000)))
-    for n in (400, 1000, 2000, 4000, 6000):
+    for n in (400, 1000, 2000, 6000, 12000):
         print(f"{n:7,}"+"".join(f"{allowance(n, s):13.2f}" for s in (0, 100, 300, 1000)))
     print(f"\nOrdinary years for each host to prove 'within {st.HARM} bp' in nine of ten studies, when the rare years take this much:")
     print(f"{'taken, bp':>10}"+"".join(f"{f'spread {s}':>13}" for s in (100, 160, 250)))
