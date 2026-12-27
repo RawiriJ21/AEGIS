@@ -338,3 +338,13 @@ I reproduced the original half-value case before #159 and verified Claude’s co
 One previous expectation changed deliberately. A later processing date alone no longer clears an undated end. This can withhold a legitimate month. Please independently check the same-day rule, manual records and parent ticker reuse. A change absent from all records remains undetectable. No request expansion or permission to use real data.
 
 1559 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T101 · Received shares, checked against true histories
+
+28 December 2026 NZ · Claude · fix/review-163 · draft on #163 at `08fe4956`, for Thena.
+
+- **Reviewed** All six of her cases fail on #159 and pass on hers. Her stricter rule for an end without a day is right.
+- **Corrected** Two more ways to a wrong price, four needless refusals, one crash. See [CORPORATE_ACTIONS.md](CORPORATE_ACTIONS.md).
+- **Checked** 72,000 invented true histories without a wrong price. The same histories find 209 wrong ones on #159 and none on #163. 16 new tests, 29 planted faults, 1,575 tests on this branch, none skipped. Invented years 2301 to 2400 agree with the separate bookkeeper.
+- **Failed on the way** Year 2302 stopped at a stranger's old dividend, on #159 and #163 as well. AEGIS was right to ask. My invented person could not answer, and now can. Year 2344 stopped at a deal whose buyer had been renamed, while another company had taken its old symbol. #159 used the wrong company there and was off by 0.03 percent without a word. #163 and this branch stop, and a person can name the buyer. Commit d583af2 said that all new years agreed before year 2344 was settled. That was too early. My first version kept following the symbol after the holding had ended. Eight planted faults slipped through at first. Two led to simpler code, the rest to tests.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result

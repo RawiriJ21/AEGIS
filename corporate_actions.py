@@ -400,7 +400,7 @@ class Path:
     whole: a share moves once a day at most, and never on from a symbol that it took that same day.
     """
     def __init__(self, records, place, until):
-        self.reasons, self.links, (then, latest) = [], [], place["symbols"]
+        self.reasons, self.links, self.ended, (then, latest) = [], [], None, place["symbols"]
         moves = sorted((r for r in records if r.get("new_symbol") and r["kind"] in ("name_change", "reverse_split") and r["day"]), key=lambda r: (r["day"], r["id"]))
         named = place.get("named", place["marked"])              # A share can be renamed after the decision, on the very day of its price.
         self.spans, name, start = [], then, named
@@ -425,12 +425,19 @@ class Path:
                 self.spans.append((name, start, day))
                 self.links.append((r["cusip"], r["new_cusip"]))
                 name, start = r["new_symbol"], day
+            # The buyer often takes the symbol, on that very day or later. The IDs must show that the end was ours and the new owner is another security.
+            ended = {(r["day"], r["cusip"]) for r in records if r["kind"] in (*MERGERS, "cash_merger") and r["symbol"] == name and r["day"] and max(start, named) < r["day"] <= day and not r["missing"]}
             for r in group if day != start else ():
                 if r["new_symbol"] != name:
                     continue
+                if len(ended) == 1 and (end := next(iter(ended))) and r["cusip"] and r["new_cusip"] and end[1] not in (r["cusip"], r["new_cusip"]) and (not self.links or self.links[-1][1] == end[1]):
+                    self.ended = end[0]
+                    continue
                 again = any(s == r["symbol"] for s, *_ in self.spans)
                 self.reasons.append(f"its rename to {name} is recorded on two days" if again else f"{r['symbol']} takes the symbol {name} on {r['day']}, which this holding still uses")
-        self.spans.append((name, start, "9999"))
+            if self.ended:                                       # Whatever happens under the symbol from here on is not about this holding.
+                break
+        self.spans.append((name, start, self.ended or "9999"))
         # The same security cannot leave one symbol twice. Two notices for two days, with two destinations, are one change that was corrected.
         for r in moves:
             if named < r["day"] <= str(until) and r["new_symbol"] != r["symbol"] and (left := [(last, i) for i, (s, _, last) in enumerate(self.spans) if s == r["symbol"] and named < last < r["day"]]):
@@ -492,7 +499,9 @@ def _twins(a, b, factors=()):
 
 
 def ratio(r):
-    """Shares afterwards for each share before, or None if the record contradicts itself."""
+    """Shares afterwards for each share before, or None if the record contradicts itself or lacks a number."""
+    if None in ((r["rate"],) if r["kind"] == "stock_dividend" else (r["new_rate"], r["old_rate"])):
+        return None
     if r["kind"] == "stock_dividend":
         each = Fraction(r["rate"])                              # Alpaca: a 5% stock dividend is 1.05, and `additional_rate` is then 0.05.
         return each if each > 1 and (r["additional_rate"] is None or Fraction(r["additional_rate"]) == each-1) else None
@@ -767,7 +776,7 @@ def _sound(key, events, using, place, until, ids, records, by_hand, after):
     except ValueError as exc:
         return [str(exc)]
     own = {r["id"] for r in (*using, *(r for r, _ in by_hand))}  # A new company can take the symbol its parent leaves. These are the parent's.
-    using = [*using, *(as_record(e, {k: s for s, k in ids.items()}) for _, e in by_hand)]
+    using = [*using, *(dict(as_record(e, {k: s for s, k in ids.items()}), symbol=r["symbol"]) for r, e in by_hand)]
     reasons = agrees(key, action, using, ids)
     for r in using:
         symbol = r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])
@@ -776,25 +785,35 @@ def _sound(key, events, using, place, until, ids, records, by_hand, after):
         # The buyer's ticker in the terms is dated at delivery. The roster can
         # be newer. Neither an older ticker nor a later processing date proves
         # which shares the opening quote represents.
-        day = r["day"]
-        received = Path(records, dict(symbols=[symbol, symbol], since=day, marked=day), until)
-        expected = after.get(ids[symbol])
+        day, expected = r["day"], after.get(ids[symbol])
+        if "id" not in r and expected:                           # A person names the company, not a symbol. So go back from the open to the day of the deal.
+            back = Path(records, dict(symbols=[expected, expected], since=str(date.fromisoformat(day)-timedelta(days=1)), marked=until), until)
+            symbol = next(s for s, first, _ in back.spans if not first)
         security = r.get("acquirer_cusip") or r.get("new_cusip")
+        # A spun-off company can inherit its parent's old ticker, and that rename is the parent's.
+        parent = r["kind"] == "spin_off" and r.get("symbol") == symbol
+        # Its own rename of that day is followed, if the security ID does not say it is another company's. The terms then name it as it was before.
+        moved = any(x["kind"] == "name_change" and x["day"] == day and x["symbol"] == symbol != x["new_symbol"] and x["cusip"] in (None, security or x["cusip"]) and x["id"] not in own and not parent for x in records)
+        begin = str(date.fromisoformat(day)-timedelta(days=1)) if moved else day
+        received = Path(records, dict(symbols=[symbol, symbol], since=begin, marked=begin), until)
         if received.reasons or received.symbol != expected:
             reasons.append(f"{symbol}: the delivery and stock list disagree about the opening symbol")
         if security and received.links and received.links[0][0] != security:
             reasons.append(f"{symbol}: the first rename does not match the security ID in the terms")
+        if any(new != old for (_, new), (old, _) in zip(received.links, received.links[1:])):
+            reasons.append(f"{symbol}: its renames do not lead from one security ID to the next")
+        known = {security, *(c for pair in received.links for c in pair)}-{None}
+        left = max(last for s, _, last in received.spans if s == symbol)
         for x in records:
-            if x["id"] in own or not (x["symbol"] == symbol or received.ours(x)):
+            # The terms can name the ID of a record that is filed under a symbol which no rename shows.
+            if x["id"] in own or not (x["symbol"] == symbol or x["cusip"] in known or received.ours(x)):
                 continue
+            if x["cusip"] and x["cusip"] not in known and x["day"] and x["day"] > left:
+                continue                                         # Another security under a symbol that these shares had left.
             if x["day"] is None:
                 reasons.append(f"{describe(x)}: an event on the received shares has no effective date")
             elif x["kind"] == "name_change":
-                # A spun-off company can inherit its parent's old ticker.
-                parent = r["kind"] == "spin_off" and r.get("symbol") == symbol
-                if x["day"] == day and x["symbol"] == symbol and x["new_symbol"] != symbol and not parent:
-                    reasons.append(f"{symbol}: the buyer changed its name on the delivery day")
-                elif day < x["day"] <= until and x["missing"]:
+                if begin < x["day"] <= until and x["missing"]:
                     reasons.append(f"{symbol}: incomplete rename of the received shares")
             elif day <= x["day"] <= until:
                 reasons.append(f"{describe(x)}: the new shares had an event of their own before the open")
