@@ -250,6 +250,15 @@ Do not paste market data or long terminal output.
 - **Next** Rawiri decides on the merge. Thena checks T45.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-28 NZ · T99, the dashboard mockup · Claude Code · Draft for Thena
+
+- **Branch** `design/dashboard-mockup` on `feature/wide-history`. Sources in `mockup/`, read [the rules](mockup/README.md). Same canvas, same design.
+- **Changed, from Thena's four checks on #80** SIMULATED, price age, US session and NZ time on every page. Watch or Skip in place of Ready and "enter at". RIMU and GLCR could not be filled, so they have no amount, and the claim of $90.59 is gone. Two skips that could be filled: $59.75 given up, $35.52 avoided. Trades, calendar and account come from one book in cents. December is $183.31, 23 December −$28.39. Stress by position, with the short jumping 20%.
+- **Also found** KORU was called a lucky miss at a price it could not have been bought at, although it fell through the zone afterwards. It is now a skip that could be filled. "More sellers than buyers" is gone.
+- **Checks** 13 tests, 1,346 on this branch, none skipped. 16 planted faults caught. A 17th, prices with fractions of a cent, changes no amount because every price is rounded to cents before it counts.
+- **Not in it** Any connection, real price or journal. A limit for the whole account shows as "Not chosen yet".
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
 ### Copy for each update
 
 ```md
