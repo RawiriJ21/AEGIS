@@ -280,6 +280,24 @@ class Decisions(Case):
         self.assertEqual(got["second"], {str(day): good})
         self.assertEqual(bp.saved(self.s), {str(APR): F(1, 3)})
 
+    def test_two_sources_within_a_point_that_vote_differently(self):
+        """By hand. The last four month-ends are 1200, 900, 600 and 900. That is exactly their average, so ours has one vote of five for shares. The second source says +49.5%, so 897, just below."""
+        days = brake_signal.month_ends(APR)
+        closes = {**dict.fromkeys(days, 1200), days[-3]: 900, days[-2]: 600, days[-1]: 900}
+        read = (v1.schedule(APR)["ready"]+timedelta(minutes=30)).isoformat()
+        other = lambda level: {days[-1]: dict(source="Exchange B", read=read, before=1000, level=level)}
+        for level, want in ((1495, {"4": [True, False]}), (1500, {}), (1505, {})):
+            with self.subTest(level=level):
+                self.s = bp.Signals(self.root/str(level), lambda: self.now)
+                self.now = v1.schedule(APR)["ready"]-timedelta(days=3)
+                self.s.start()
+                got = self.decide(APR, closes, other(level))
+                self.assertEqual((got["disputed"], F(got["share"])), (want, F(1, 3)+F(2, 15)))     # Our source decides, as before.
+                self.assertEqual(bp.saved(self.s), {str(APR): F(7, 15)})
+        event = dict(self.s.log.events()[-1], disputed={"4": [True, False]})
+        with patch.object(self.s.log, "events", lambda: [self.s.log.records()[0]["event"], event]), self.assertRaisesRegex(ValueError, "disputed votes"):
+            bp.saved(self.s)
+
     def test_the_first_month_end_has_no_move_to_confirm(self):
         self.s.start()
         first = brake_signal.month_ends(APR)[0]
