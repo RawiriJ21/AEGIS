@@ -288,10 +288,21 @@ def current(key, ids, records, until, dates=()):
     names = [s for s, k in ids.items() if k == key]
     if len(names) < 2:
         return None if not names else at_open(names[0], dates[names[0]], records, until)[0] or None if names[0] in dates else names[0]
-    moves, ends = sorted((r["day"], r["id"], r["symbol"], r["new_symbol"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol") and r["day"] and r["day"] <= until), set()
+    moves = sorted((r["day"], r["symbol"], r["new_symbol"]) for r in records
+                   if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol")
+                   and r["day"] and r["day"] <= str(until) and r["symbol"] != r["new_symbol"])
+    ends = set()
     for name in names:
-        for _, _, old, new in moves:
-            name = new if old == name else name
+        for _, group in groupby(moves, key=lambda item: item[0]):
+            changes = list(group)
+            destinations = {new for _, old, new in changes if old == name}
+            if not destinations:
+                continue
+            if len(destinations) != 1:
+                return None
+            name = destinations.pop()
+            if len({old for _, old, new in changes if new == name}) != 1:
+                return None
         ends.add(name)
     return ends.pop() if len(ends) == 1 else None
 
@@ -315,20 +326,38 @@ def at_open(symbol, since, records, until):
     """
     until = str(until)
     path = Path(records, dict(symbols=[symbol, symbol], since=since, marked=since), until)
-    names, renames, mine = {s for s, *_ in path.spans}, [r for r in records if r["kind"] == "name_change"], {c for pair in path.links for c in pair}
+    names = {s for s, *_ in path.spans}
+    renames = [r for r in records if r["kind"] == "name_change" or
+               (r["kind"] == "reverse_split" and (r.get("new_symbol") or "new_symbol" in r["missing"]))]
+    mine = {c for pair in path.links for c in pair if c}
     # A buyer often takes the symbol of the company it bought, on the same day. That end is not its own.
     before = lambda r: r["cusip"] not in mine and any(s == r["symbol"] and first == r["day"] for s, first, _ in path.spans)
     if gone := next((r for r in records if r["kind"] in ENDS and r["day"] and since < r["day"] <= until and path.ours(r) and not before(r)), None):
         return "", describe(gone)
     if path.reasons:
         return None, path.reasons[0]
+    for r in records:
+        if r["kind"] in ENDS and r["symbol"] in names and r["day"] is None:
+            return None, f"{describe(r)}: no usable end date"
     for r in renames:
         if names & {r["symbol"], r["new_symbol"]} and (r["day"] is None or since < r["day"] <= until and r["new_symbol"] is None):
             return None, f"{describe(r)}: no usable {', '.join(r['missing'])}"
     if any(r["symbol"] == symbol != r["new_symbol"] and r["day"] == since for r in renames) and not any(r.get("new_symbol") == symbol and r["day"] == since for r in records):
         return None, f"{symbol} was given up on {since} itself, but the stock list of that day still shows it"
-    if len({r["symbol"] for r in renames if r["new_symbol"] == path.symbol != r["symbol"] and since < (r["day"] or "") <= until and r["day"] == path.spans[-1][1]}) > 1:
-        return None, f"two shares take the symbol {path.symbol} on {path.spans[-1][1]}"
+    # A matching ticker alone cannot connect two different securities. This
+    # path starts at the decision, so all its links go forward in time.
+    previous = None
+    for name, first, last in path.spans:
+        if not first or last == "9999":
+            continue
+        links = {(r["cusip"], r["new_cusip"]) for r in renames
+                 if r["symbol"] == name and r["day"] == last and r["new_symbol"] != name}
+        if len(links) != 1:
+            return None, f"{name} has conflicting security IDs on {last}"
+        old, new = links.pop()
+        if not old or not new or previous is not None and previous != old:
+            return None, f"{name} has no continuous security ID through {last}"
+        previous = new
     return path.symbol, None
 
 
@@ -361,6 +390,14 @@ class Path:
         for day, group in groupby((r for r in moves if named < r["day"] <= str(until) and r["new_symbol"] != r["symbol"]), key=lambda r: r["day"]):
             group = list(group)
             if r := next((r for r in group if r["symbol"] == name), None):
+                # A record ID cannot decide which company to price. Check every
+                # step, including intermediate names and reverse splits.
+                if len({m["new_symbol"] for m in group if m["symbol"] == name}) > 1:
+                    self.reasons.append(f"{name} has conflicting destinations on {day}")
+                    break
+                if len({m["symbol"] for m in group if m["new_symbol"] == r["new_symbol"]}) > 1:
+                    self.reasons.append(f"two shares take the symbol {r['new_symbol']} on {day}")
+                    break
                 self.spans.append((name, start, day))
                 self.links.append((r["cusip"], r["new_cusip"]))
                 name, start = r["new_symbol"], day

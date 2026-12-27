@@ -55,3 +55,13 @@ that are due later and payouts without a payment day each have their own line.
 - What Alpaca does with corrected or cancelled records, and whether the ID stays. Its documents do not say. Both cases are covered here.
 - The basis of merger rates. Its documents give examples only. A mixed merger is used only when the cash is for exactly one share.
 - How often the currency is empty. Alpaca says empty can mean US dollars or unknown. A dividend is then checked by the adjusted prices. A takeover is withheld.
+
+## T95 review of plan 2 · 28 December NZ
+
+Two different destinations for one symbol on one date cannot be resolved by sorting record IDs. Check both sides at each forward step, including intermediate names and reverse splits. An end without a usable date or an undated change of symbol can also make a new pick unpriceable. Keep the reason and count it under the ordinary missing-price rule. Conflicts in the path of a holding require review. Matching duplicate destinations and unrelated changes alone do not trigger this check.
+
+This can sacrifice a genuine gain or prevent a loss on the affected portion. Without a verified price both are unknown. Do not value an unfilled share at either disputed quote. No extra request is made by this correction. Plan 2 itself awaits permission before real use.
+
+Even complete-looking responses may omit a delayed event. Rechecking the old close could flag inconsistencies, but two matching prices cannot prove identity. A symbol-only fallback could also give a false match. Test this offline and seek separate approval for any new request.
+
+For new names require one unbroken chain of old and new security IDs through each dated symbol change. Matching destinations with conflicting IDs are unresolved. A genuine but incomplete link may therefore keep a share out. When several aliases identify a merger partner, collapse at most one move per date per alias. If they do not converge, withhold the holding. There is no new lookup.

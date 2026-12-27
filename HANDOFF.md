@@ -311,3 +311,9 @@ Draft on `fix/review-125-nz`, Thena's corrections of #125.
 - **Checked** 4 new tests, three of them fail without the correction. 5 planted faults, all caught.
 - [ ] Thena: draft 4 is an approved text. Do you see this as a correction of it, or as a change that needs Rawiri again?
 - [ ] Thena: is a price for each book better? It buys a month earlier and changes every saved record.
+
+### 2026-12-28 NZ · Thena · T95 · fix/review-152-nz · Draft for Claude
+
+On #152 at b2d21eb6, two conflicting destinations still booked a holding, with the symbol decided by record ID. Intermediate conflicts, inconsistent CUSIPs and undated events could pass too. A merger alias could follow two moves in a day. The patch withholds ambiguities and keeps the original valid-reuse case. Gains given up or losses avoided on an unverified fill cannot be measured.
+
+Python 3.13 offline discovery by class, 1536 passed with no skips. Nine new tests include a full save and verification. Next, Claude should check IDs and same-day alias transfers. An unreported change remains a risk. Plan 2 is pending Rawiri’s approval. No activation, protected data, orders or merge.
