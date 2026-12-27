@@ -101,9 +101,13 @@ class Component extends DCLogic {
   whole(x) { return Math.sign(x) * Math.round(Math.abs(x)); }
   add(list) { return list.reduce((a, x) => a + this.cents(x), 0) / 100; }
   // One answer for the ticker, the cards and the page of a share. Only a real and fresh price inside the zone can say Enter.
+  fresh(age) {
+    return Number.isFinite(age) && age >= 0 && Number.isFinite(this.quotes.fresh) && this.quotes.fresh > 0 && age <= this.quotes.fresh;
+  }
   judge(t, p, age) {
     if (t.skip) return { verdict: 'Skip', zoneWord: 'Reference zone', verdictInk: 'var(--soft)', zoneInk: 'var(--soft)' };
-    const inside = p >= t.zone[0] && p <= t.zone[1], ok = inside && !t.second && this.quotes.real && age <= this.quotes.fresh;
+    const inside = Number.isFinite(p) && p > 0 && t.zone.every(Number.isFinite) && p >= t.zone[0] && p <= t.zone[1];
+    const ok = inside && t.ready === true && !t.second && this.quotes.real === true && this.fresh(age);
     return { verdict: ok ? 'Enter' : 'Watch' + (t.second ? ', second in line' : inside ? ', price in the zone' : ''), zoneWord: 'Entry zone', verdictInk: 'var(--hot)', zoneInk: 'var(--hot)' };
   }
   // One book for the calendar, the trades and the account. The first two lines were invented once. Everything else follows from the trades.
@@ -115,7 +119,9 @@ class Component extends DCLogic {
     const num = (x, d = 2) => Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
     const usd = (x, d = 2) => '$' + num(x, d), plus = (x, d = 2) => (x < 0 ? '−' : '+') + usd(x, d), pc = (x, d = 1) => (x < 0 ? '−' : '+') + num(x, d) + '%';
     const UP = 'var(--up)', DOWN = 'var(--down)', ink = (x) => (x < 0 ? DOWN : UP);
-    const px = (sym) => Math.round(100 * this.stocks[sym][2] * (1 + (this.noise[sym] || 0))) / 100, age = Math.max(0, Math.round((this.clock() - this.seen) / 1000)), old = age > this.quotes.fresh;
+    const px = (sym) => Math.round(100 * this.stocks[sym][2] * (1 + (this.noise[sym] || 0))) / 100;
+    const now = this.clock(), known = Number.isSafeInteger(now) && Number.isSafeInteger(this.seen) && this.seen >= 0 && now >= this.seen;
+    const age = known ? (now - this.seen) / 1000 : NaN, old = !this.fresh(age), seconds = Math.ceil(age);
     const face = (sym, side) => ({ sym, name: this.stocks[sym][0], side, sideInk: side === 'Long' ? UP : DOWN, arrow: side === 'Long' ? 'M1 9 L5 2 L9 9 Z' : 'M1 2 L5 9 L9 2 Z', see: see(sym) });
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const nice = (day) => +day.slice(3) + ' ' + months[+day.slice(0, 2) - 1].slice(0, 3);
@@ -161,14 +167,14 @@ class Component extends DCLogic {
       const p = px(t.sym), long = t.side === 'Long', worst = long ? t.zone[1] : t.zone[0], away = p > t.zone[1] ? p / t.zone[1] - 1 : p < t.zone[0] ? p / t.zone[0] - 1 : 0;
       return { ...face(t.sym, t.side), n: t.n, zone: num(t.zone[0]) + ' to ' + num(t.zone[1]), first: usd(long ? t.zone[1] : t.zone[0]), now: usd(p), away: away ? num(100 * away, 1) + '% ' + (away > 0 ? 'above' : 'below') + ' the entry zone' : 'In the entry zone now', stop: usd(t.stop), target: usd(t.target), loss: plus(this.net(t, t.stop, worst)), win: plus(this.net(t, t.target, worst)), ...this.judge(t, p, age), short: t.short, ready: !!t.ready, m: mini(t.sym, t, 'var(--ink)') };
     });
-    const missed = this.gone.map((t) => { const worst = t.side === 'Long' ? t.zone[1] : t.zone[0], r = t.group === 'skip' ? this.net(t, t.end, worst) : null; return { ...face(t.sym, t.side), r, group: t.group, zone: num(t.zone[0]) + ' to ' + num(t.zone[1]), now: usd(px(t.sym)), say: t.say, then: t.then, would: r == null ? 'No amount' : plus(r), ink: r == null ? 'var(--soft)' : ink(r), word: { nofill: 'Could not be filled', unknown: 'Unknown', capacity: 'No room' }[t.group] || (r < 0 ? 'Loss avoided' : 'Profit given up'), m: mini(t.sym, t, 'var(--soft)') }; });
+    const missed = this.gone.map((t) => { const worst = t.side === 'Long' ? t.zone[1] : t.zone[0], r = t.group === 'skip' ? this.net(t, t.end, worst) : null; return { ...face(t.sym, t.side), r, group: t.group, zone: num(t.zone[0]) + ' to ' + num(t.zone[1]), now: usd(px(t.sym)), say: t.say, then: t.then, would: r == null ? 'No amount' : plus(r), ink: r == null ? 'var(--soft)' : ink(r), word: { nofill: 'Could not be filled', unknown: 'Unknown', capacity: 'No room' }[t.group] || (r < 0 ? 'Loss avoided' : r > 0 ? 'Profit given up' : 'Flat after costs'), m: mini(t.sym, t, 'var(--soft)') }; });
     const skipped = missed.filter((m) => m.r != null), gaveUp = add(skipped.map((m) => Math.max(0, m.r))), spared = add(skipped.map((m) => Math.min(0, m.r)));
     const groups = [['skip', 'You could have bought these'], ['nofill', 'No price in the zone, so no trade'], ['unknown', 'Nobody knows'], ['capacity', 'No room for it']].map(([g, name]) => ({ name, list: missed.filter((m) => m.group === g) }));
     const moves = Object.keys(this.stocks).map((sym) => ({ sym, v: 100 * (px(sym) / this.stocks[sym][1] - 1) })).sort((a, b) => b.v - a.v);
     const move = (m) => ({ ...face(m.sym, 'Long'), pct: pc(m.v), price: usd(px(m.sym)), width: Math.min(100, Math.abs(m.v) * 12) });
     // Ended trades and the calendar.
     const done = this.done.map((t) => { const r = this.net(t, t.out); return { ...face(t.sym, t.side), day: t.day, when: nice(t.day), n: t.n, r, inn: usd(t.inn), out: usd(t.out), end: t.end, result: plus(r), ink: ink(r) }; });
-    const sums = (l) => ({ total: plus(add(l.map((t) => t.r))), ink: ink(add(l.map((t) => t.r))), won: l.filter((t) => t.r > 0).length, lost: l.filter((t) => t.r <= 0).length, best: l.length ? plus(Math.max(...l.map((t) => t.r))) : '', worst: l.length ? plus(Math.min(...l.map((t) => t.r))) : '' });
+    const sums = (l) => ({ total: plus(add(l.map((t) => t.r))), ink: ink(add(l.map((t) => t.r))), won: l.filter((t) => t.r > 0).length, lost: l.filter((t) => t.r < 0).length, flat: l.filter((t) => t.r === 0).length, best: l.length ? plus(Math.max(...l.map((t) => t.r))) : '', worst: l.length ? plus(Math.min(...l.map((t) => t.r))) : '' });
     const shut = { '11-26': 'Holiday', '12-25': 'Holiday' };
     const cell = (day) => {
       const l = done.filter((t) => t.day === day), sum = add(l.map((t) => t.r)), now = day === '12-28', later = day > '12-28', on = s.day === day && l.length > 0, big = Math.abs(sum);
@@ -204,7 +210,7 @@ class Component extends DCLogic {
     return {
       nav: [['home', 'Home'], ['trades', 'Trades'], ['chances', 'Opportunities'], ['calendar', 'Calendar'], ['news', 'News'], ['money', 'Money']].map(([page, name]) => { const on = s.page === page || (s.page === 'stock' && s.back === page); return { name, on: on ? 'page' : undefined, ink: on ? 'var(--ink)' : 'var(--soft)', line: on ? 'var(--hot)' : 'transparent', go: go({ page }) }; }),
       isHome: s.page === 'home', isTrades: s.page === 'trades', isChances: s.page === 'chances', isCalendar: s.page === 'calendar', isNews: s.page === 'news', isMoney: s.page === 'money', isStock: s.page === 'stock',
-      tape, tapeState: s.still ? 'paused' : 'running', stillWord: s.still ? 'Play' : 'Pause', flipStill: set({ still: !s.still }), liveInk: old ? 'var(--soft)' : UP, quoteAge: 'Prices ' + (age < 2 ? 'just now' : age < 120 ? age + ' seconds old' : Math.floor(age / 60) + ' minutes old') + (old ? ', delayed' : ''),
+      tape, tapeState: s.still ? 'paused' : 'running', stillWord: s.still ? 'Play' : 'Pause', flipStill: set({ still: !s.still }), liveInk: old ? 'var(--soft)' : UP, quoteAge: !known ? 'Price age unknown' : 'Prices ' + (seconds < 2 ? 'just now' : seconds < 120 ? seconds + ' seconds old' : Math.floor(age / 60) + ' minutes old') + (old ? ', delayed' : ''),
       hero, heroGain: plus(hero.gain), heroInk: ink(hero.gain), heroPct: pc(hero.pct, 2), heroWord: { Today: 'today', Month: 'this month', Year: 'this year' }[s.range], total: usd(total, 0), clear: set({ h: null, c: null }), ranges: pick(['Today', 'Month', 'Year'], 'range', { h: null }),
       open, openTotal: plus(openNow), openInk: ink(openNow), next, lead: next[0], others: next.slice(1), missed, groups, skips: { gaveUp: usd(gaveUp), spared: usd(-spared), net: usd(add([gaveUp, spared])), word: add([gaveUp, spared]) > 0 ? 'given up' : 'saved' },
       ups: moves.slice(0, 4).map(move), downs: moves.slice(-4).reverse().map(move), strip,

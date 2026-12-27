@@ -84,10 +84,41 @@ out({pages,stocks,months,ended:trades.ended,rows:trades.done,raw:{open:c.open,ne
                          {"PNMU": "Watch", "BLFN": "Watch, second in line", "SCWR": "Skip", "MRDF": "Skip"})
 
     def test_only_a_real_fresh_price_inside_the_zone_can_say_enter(self):
-        got = script("""const t={zone:[10,11]},r=[];for(const real of [false,true])for(const [p,age] of [[10.5,1],[10,15],[10.5,16],[9.99,1],[11.01,1]]){c.quotes.real=real;r.push(c.judge(t,p,age).verdict)}
+        got = script("""const t={zone:[10,11],ready:true},r=[];for(const real of [false,true])for(const [p,age] of [[10.5,1],[10,15],[10.5,16],[9.99,1],[11.01,1]]){c.quotes.real=real;r.push(c.judge(t,p,age).verdict)}
 c.quotes.real=true;r.push(c.judge({...t,second:true},10.5,1).verdict,c.judge({...t,skip:true},10.5,1).verdict);out(r)""")
         inside = "Watch, price in the zone"
         self.assertEqual(got, [inside, inside, inside, "Watch", "Watch", "Enter", "Enter", inside, "Watch", "Watch", "Watch, second in line", "Skip"])
+
+    def test_freshness_and_readiness_are_explicit(self):
+        got = script("""
+const t=c.next[0], check=(x,p=52.4,a=0)=>c.judge(x,p,a).verdict;
+c.quotes.real=true;
+const r=[check(t),check({...t,ready:false}),check({...t,ready:undefined}),
+ check(t,'52.4'),check(t,52.4,null),check(t,52.4,-1),check(t,52.4,NaN)];
+c.quotes.real='false';r.push(check(t));c.quotes.real=true;
+c.quotes.fresh=Infinity;r.push(check(t));out(r)""")
+        self.assertEqual(got[0], "Enter")
+        self.assertNotIn("Enter", got[1:])
+
+    def test_clock_boundaries_on_all_views(self):
+        rows = script("""
+c.clock=()=>100000;c.quotes.real=true;c.stocks.PNMU[2]=52.4;
+out([85000,84999,100001,null,'99999',NaN].map(s=>{
+ c.seen=s;const v=put({page:'stock',sym:'PNMU'});
+ return [v.lead.verdict,v.tape.find(x=>x.sym==='PNMU').verdict,v.stock.head,v.quoteAge,v.liveInk]
+}))""")
+        self.assertEqual(rows[0][:3], ["Enter"]*3)
+        for i, row in enumerate(rows[1:]):
+            self.assertEqual(row[:3], ["Watch, price in the zone"]*3)
+            self.assertIn("unknown" if i else "delayed", row[3])
+            self.assertEqual(row[4], "var(--soft)")
+
+    def test_zero_after_costs_is_flat(self):
+        got = script("""
+c.done=[{...c.done[0],side:'Long',n:1,inn:5,out:5.01,day:'12-23'}];
+const v=put({page:'calendar',month:12,day:'12-23'});
+out([v.ended,v.monthSum,v.daySum].map(x=>[x.won,x.lost,x.flat]))""")
+        self.assertEqual(got, [[0, 0, 1]]*3)
 
     def test_the_ticker_the_card_and_the_share_agree(self):
         cards = {r["sym"]: r for r in self.d["pages"]["chances"]["next"]}

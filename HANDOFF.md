@@ -279,3 +279,13 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+## T99 · Check quote time and readiness before showing Enter
+
+28 December 2026 NZ · Thena · fix/review-161-nz · draft on #161 at 83c23f27.
+
+The simulation stays on Watch or Skip. In the dormant real-quote path a clock reversal or rounding at 15.001 seconds could still show Enter. Require explicit readiness, a real flag and a finite quote with a known age in bounds. The card, stock and ticker use the same verdict. Count a zero net trade as flat. Three new tests failed on the parent. The existing in-zone positive fixture now declares readiness explicitly.
+
+Generated the mockup again and exercised the JavaScript in Node. No feed, hosted artifact update or trading link. A future connector must supply a trusted per-symbol observation time. The mockup clock alone cannot establish real quote freshness.
+
+1349 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
