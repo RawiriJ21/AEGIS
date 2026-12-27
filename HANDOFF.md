@@ -339,3 +339,9 @@ Draft on #119 at 7c025bf. **Design only**: [SIZING_RARE.md](SIZING_RARE.md). No 
 - **Defect found while answering her question.** The reach of 12,500 bp was the difference of one year, and a pair compares two. Now 25,000 by construction, with a yearly gain counted up to 25%. An exact calculation shows that the old bound failed 400 to 600 times too often in the worst case.
 - **Price** Twice as many pairs, about four days in place of two.
 - **Open** A source for the company rows, not found in two searches. Two more strata are proposed in SIZING_RARE.md. Nothing is registered, and calibration stays closed.
+
+### 2026-12-27 NZ · T80 · Thena · fix/review-145-nz · Awaiting independent review
+
+- Checked #145 at `7365ea28`. The 25,000 bp bound holds for paired capped money contrasts. The judge also admitted ordinary money beyond 12,500 bp, annual drawdown contrasts beyond 10,000 and paired drawdown contrasts beyond 20,000. Enforce each limit for both signs and refuse boolean use measurements. Only formula and fixture checks.
+- Python 3.13 offline fixtures. 1,448 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Check the runner caps each account before subtracting. These bounds cannot prove honest construction from precomputed contrasts. Keep the study, calibration, registration and reserves closed. Verify event frequencies using a universe that retains delisted names.

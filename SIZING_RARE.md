@@ -117,3 +117,7 @@ A share that opens **beyond** its target is sold at that opening. With stressed 
 ## Checks
 
 25 tests. The bound was checked against **every possible result** of 60 pairs with its exact chance: it was wrong at most as often as promised. The old test, in Thena's example with 1% of years losing 3,000 bp, is certain of a gain in the 1.8% of studies where no such year appears. The worst mix equals every corner of the permitted range. 21 planted faults, all caught. Four needed new tests.
+
+## Independent review · 27 December NZ
+
+The judge checks ordinary money contrasts up to 12,500 bp and paired ones up to 25,000 bp in either direction. A drawdown or an average of drawdowns lies between zero and 10,000 bp. Fall and borrowed timing contrasts therefore allow 10,000 bp in one year and 20,000 bp in a pair. The uncertainty calculation keeps the common conservative envelope. These checks reject impossible summaries. The future runner must still construct contrasts from individual capped accounts and retain the uncapped results for inspection.

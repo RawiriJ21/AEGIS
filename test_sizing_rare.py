@@ -144,6 +144,25 @@ class Verdict(unittest.TestCase):
     def verdicts(self, *study):
         return {r["verdict"] for r in sr.judge(*study).values()}
 
+    def test_impossible_results_block_the_verdict(self):
+        with patch.object(sr, "REACH", 25000):
+            for side, maximum in (("money", 12500), ("fall", 10000), ("timing", 10000)):
+                for paired in (False, True):
+                    limit = maximum*(1+paired)
+                    for sign in (1, -1):
+                        self.assertTrue(sr.possible(side, sign*limit, paired))
+                        self.assertFalse(sr.possible(side, sign*(limit+1), paired))
+                    ordinary, rare, use = self.study()
+                    sample = rare if paired else ordinary
+                    key = next(iter(sample))
+                    sample[key][side] = (limit+1,)+sample[key][side][1:]
+                    self.assertEqual(sr.judge(ordinary, rare, use)[key[0][0] if paired else key[0]]["verdict"], "UNCLEAR")
+
+    def test_true_is_not_full_exposure(self):
+        ordinary, rare, use = self.study()
+        use["adaptive"] = (True, True)
+        self.assertEqual(sr.judge(ordinary, rare, use)["adaptive"]["verdict"], "UNCLEAR")
+
     def test_the_four_verdicts(self):
         self.assertEqual(self.verdicts(*self.study()), {"ONLY SMALLER"})
         self.assertEqual(self.verdicts(*self.study(fall=120, timing=90)), {"USEFUL"})

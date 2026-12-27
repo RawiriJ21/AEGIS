@@ -58,6 +58,7 @@ Mark paused or blocked work explicitly. Move the next action up as work lands.
 
 ## M · Measure every strategy consistently
 
+- [ ] **T80 review · Reject impossible ordinary and paired sizing contrasts** · fix/review-145-nz on #145. Awaiting a second review.
 - [ ] **T80 · A bound by construction** · fix/rare-bound on fix/review-122-nz. 25,000 bp in place of 12,500, twice the pairs. Awaiting independent review.
 - [ ] **T80 · Report zero frequency for harm already present** · fix/review-122-nz on #122. Awaiting independent review.
 
