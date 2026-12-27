@@ -82,7 +82,7 @@ class Signals:
             if now >= v1.schedule(FIRST)["opening"]:
                 raise ValueError("Too late for the first month")
             return dict(kind="start", protocol=PROTOCOL, fingerprint=digest_of(PROTOCOL))
-        return self.log.append(make)
+        return self.log.append(make, deadline=v1.schedule(FIRST)["opening"])
 
     def decide(self, day, closes, source, second=()):
         """`closes` = {month-end: level}, `source` = {source, asked, answered}, `second` = {month-end: {source, read, before, level}} for large moves."""
@@ -119,7 +119,7 @@ class Signals:
             old = next((e for e in reversed(events) if e["kind"] == "signal"), None)
             return dict(kind="signal", day=str(day), share=str(got["share"]), above={str(k): v for k, v in got["above"].items()}, closes=got["closes"], source=dict(source),
                         second={str(d): dict(second[d]) for d in sorted(second)}, revised=revised(old, got["closes"]), frozen=now.isoformat())
-        return self.log.append(make)
+        return self.log.append(make, deadline=v1.schedule(day)["opening"])
 
     def none(self, day, reason):
         """No decision was made in time. The part of the month before stays. It can only be said once it is too late."""
@@ -220,15 +220,25 @@ def report(played, case=rules.MAIN):
         doc["books"][n] = dict(value=path[-1], worst_fall=worst, below_peak=under, longest_below=longest, fees=fsum(b["fees"] for b in each), traded=fsum(b["traded"] for b in each), in_cash=fsum(b["cash"]/b["value"] for b in each)/len(each))
     grown = {n: [b/a-1 for a, b in zip(path, path[1:])] for n, path in paths.items()}
     for n in ("full", "fixed"):
-        gap = [a-b for a, b in zip(grown["brake"], grown[n])]
-        doc["against"][n] = dict(losses_avoided=fsum(max(0.0, g) for g in gap), profits_missed=fsum(max(0.0, -g) for g in gap), difference=paths["brake"][-1]-paths[n][-1])
+        # Keep the setup gap separate. The monthly changes are simple returns,
+        # whereas difference includes compounding and the initial purchases.
+        changes = list(zip(grown["brake"], grown[n]))
+        gap = [a-b for a, b in changes]
+        loss = [min(a, 0)-min(b, 0) for a, b in changes]
+        profit = [max(a, 0)-max(b, 0) for a, b in changes]
+        doc["against"][n] = dict(losses_avoided=fsum(max(0, g) for g in loss), profits_missed=fsum(max(0, -g) for g in profit),
+                               extra_losses=fsum(max(0, -g) for g in loss), extra_profits=fsum(max(0, g) for g in profit),
+                               simple_gap=fsum(gap), opening_gap=paths["brake"][0]-paths[n][0], difference=paths["brake"][-1]-paths[n][-1])
     return doc
 
 
 def saved(signals):
     """{decision day: part} from a log, checked again from the levels it was made of."""
     found = {}
-    for e in signals.log.events():
+    events = signals.log.events()
+    if events and (events[0].get("protocol") != PROTOCOL or events[0].get("fingerprint") != digest_of(PROTOCOL)):
+        raise ValueError("The saved decisions belong to another protocol")
+    for e in events:
         if e["kind"] == "signal":
             closes = {date.fromisoformat(d): v for d, v in e["closes"].items()}
             if str(brake_signal.decide(date.fromisoformat(e["day"]), closes, map(date.fromisoformat, e["second"]))["share"]) != e["share"]:
@@ -281,7 +291,9 @@ def demo(months=14):
     for n, b in doc["books"].items():
         print(f"{n:8}{b['worst_fall']*100:11.1f}%{b['below_peak']:19}{b['fees']*100:8.2f}%{b['in_cash']*100:8.0f}%")
     for n, a in doc["against"].items():
-        print(f"Brake against {n:6} losses avoided {a['losses_avoided']*100:5.1f} points · profits missed {a['profits_missed']*100:5.1f}")
+        print(f"Brake against {n:6} losses avoided {a['losses_avoided']*100:5.1f} points · profits missed {a['profits_missed']*100:5.1f}"
+              f" · extra losses {a['extra_losses']*100:5.1f} · extra profits {a['extra_profits']*100:5.1f}"
+              f" · final value gap {a['difference']*100:+.2f} points")
     return played, doc
 
 

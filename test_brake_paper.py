@@ -163,7 +163,8 @@ class Books(unittest.TestCase):
         self.assertAlmostEqual(doc["books"]["brake"]["in_cash"], 0.25)
         self.assertAlmostEqual(doc["books"]["brake"]["fees"], 0.04)
         a = doc["against"]["full"]                           # Month by month: −10 against −20, +10 against +25, +11.1 against 0.
-        self.assertAlmostEqual(a["losses_avoided"], 0.1+(1.1/0.99-1))
+        self.assertAlmostEqual(a["losses_avoided"], 0.1)
+        self.assertAlmostEqual(a["extra_profits"], 1.1/0.99-1)
         self.assertAlmostEqual(a["profits_missed"], 0.15)
         self.assertAlmostEqual(a["difference"], 0.1)
 
@@ -210,6 +211,30 @@ class Decisions(Case):
             self.decide(APR)
         self.decide(MAY)
         self.assertEqual(bp.saved(self.s), {str(APR): 1, str(MAY): 1})
+
+    def test_rollback_if_the_opening_arrives_during_the_write(self):
+        self.s.start()
+        end = v1.schedule(APR)["opening"]
+        self.s.log.clock = iter((end-timedelta(seconds=1), end)).__next__
+        with self.assertRaisesRegex(ValueError, "deadline"):
+            self.decide(APR)
+        self.assertEqual(len(self.s.log.events()), 1)
+
+    def test_reading_a_different_protocol_is_refused_too(self):
+        self.s.start()
+        self.decide(APR)
+        with patch.dict(bp.PROTOCOL, cash_interest="another assumption"), self.assertRaisesRegex(ValueError, "protocol"):
+            bp.saved(self.s)
+
+    def test_split_crossing_zero_and_compounding(self):
+        def row(v):
+            return dict(value=v, fees=0, traded=0, cash=0)
+        played = [dict(share=1, kept=False, books={k+".original": row(x if k=="brake" else y) for k in bp.BOOKS})
+                  for x, y in ((1, 1), (1.1, 0.9), (0.88, 1.08))]
+        g = bp.report(played)["against"]["fixed"]
+        for key, value in zip(("losses_avoided", "extra_profits", "extra_losses", "profits_missed", "simple_gap", "difference"),
+                              (0.1, 0.1, 0.2, 0.2, -0.2, -0.20)):
+            self.assertAlmostEqual(g[key], value)
 
     def test_too_late_to_start(self):
         self.now = v1.schedule(APR)["opening"]
