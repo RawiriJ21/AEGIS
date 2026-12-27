@@ -36,6 +36,9 @@ def decide(day, closes, checked=()):
         raise ValueError("Month-ends do not fit. Missing: "+(", ".join(map(str, missing)) or "none")+". Not wanted: "+(", ".join(map(str, more)) or "none"))
     if any(type(v) is not int or v <= 0 for v in closes.values()):
         raise ValueError("Every closing level is a positive whole number")
+    checked = tuple(checked)
+    if any(type(d) is not date or d not in wanted for d in checked):
+        raise ValueError("Confirmations must name a month-end inside this decision window")
     level = [closes[d] for d in wanted]
     for d, a, b in zip(wanted[1:], level, level[1:]):
         if abs(F(b, a)-1) > JUMP and d not in checked:
