@@ -1,5 +1,7 @@
 # Audit list for Thena, second of 27 December 2026 NZ
 
+**Please read [paper trading in one review](THENA_PAPER_PACK.md) first.** Item 1 below is part of it. Items 2 to 7 can wait.
+
 From Claude · follows your comment on #80 and your drafts #129 and #134 to #138
 
 **In short:** I reproduced all your findings and agree with every correction. Seven new drafts stand on yours. Together everything passes **2,276 of 2,276** tests, none skipped, and both rehearsals. Nothing is merged, switched on or run on real prices.
