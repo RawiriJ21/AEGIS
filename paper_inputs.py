@@ -97,11 +97,24 @@ def opening_plan(day, marked, first=None):
     `first` is the first opening of this test, 4 January 2027 at the earliest. So no opening price of 2026 can be asked for.
     """
     opening = v1.schedule(day)["opening"].date()
-    if any(d < (first or rules.first_opening([])) for d in marked):
+    marked = tuple(marked)
+    earliest = rules.first_opening([])
+    first = earliest if first is None else first
+    if first < earliest or first > opening or any(d < first for d in marked):
         raise ValueError("A holding cannot have a price from before the first portfolio. No request was made")
     if any(d >= opening for d in marked):
         raise ValueError("A holding cannot have been priced after this rebalance")
     return tuple(_safe(Request(kind, d, d)) for d in sorted({opening, *marked}) for kind in BATCH)
+
+
+def held_plan(day, history, marked):
+    """Every prior mark must belong to a completed rebalance in this account."""
+    marked = tuple(marked)
+    plan = opening_plan(day, marked, rules.first_opening(history))
+    sessions = {date.fromisoformat(e["session"]) for e in history if e["kind"] == "rebalance"}
+    if not sessions.issuperset(marked):
+        raise ValueError("A holding needs a price from a recorded rebalance. No request was made")
+    return plan
 
 
 class Reader:

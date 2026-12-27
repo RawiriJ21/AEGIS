@@ -562,7 +562,7 @@ def _take_opening(journal, day, send, source, events, renamed, trail):
         nonlocal sent
         sent = journal.begin(day, started, request)
 
-    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values(), rules.first_opening(history)), send, first, journal.clock, final, announce)
+    reader = inputs.Reader(inputs.held_plan(day, history, inputs.mark_days(history).values()), send, first, journal.clock, final, announce)
     try:
         opens, actions, found = inputs.opening_rows(day, history, reader, events, renamed)
         audit = dict(reader.facts(), **found, **({"trail": trail} if trail else {}), fetches=reader.fetches, started=started.isoformat(), finished=journal.clock().isoformat())
