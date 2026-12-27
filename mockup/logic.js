@@ -117,8 +117,8 @@ class Component extends DCLogic {
     const go = (x) => () => { this.setState({ h: null, c: null, ...x }); try { (document.scrollingElement || document.documentElement).scrollTop = 0; } catch (e) {} };
     const see = (sym) => go({ page: 'stock', sym, back: s.page === 'stock' ? s.back : s.page });
     const num = (x, d = 2) => Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-    const usd = (x, d = 2) => '$' + num(x, d), plus = (x, d = 2) => (x < 0 ? '−' : '+') + usd(x, d), pc = (x, d = 1) => (x < 0 ? '−' : '+') + num(x, d) + '%';
-    const UP = 'var(--up)', DOWN = 'var(--down)', ink = (x) => (x < 0 ? DOWN : UP);
+    const usd = (x, d = 2) => '$' + num(x, d), sign = (x) => (x < 0 ? '−' : x > 0 ? '+' : ''), plus = (x, d = 2) => sign(x) + usd(x, d), pc = (x, d = 1) => sign(x) + num(x, d) + '%';
+    const UP = 'var(--up)', DOWN = 'var(--down)', ink = (x) => (x < 0 ? DOWN : x > 0 ? UP : 'var(--ink)');
     const px = (sym) => Math.round(100 * this.stocks[sym][2] * (1 + (this.noise[sym] || 0))) / 100;
     const now = this.clock(), known = Number.isSafeInteger(now) && Number.isSafeInteger(this.seen) && this.seen >= 0 && now >= this.seen;
     const age = known ? (now - this.seen) / 1000 : NaN, old = !this.fresh(age), seconds = Math.ceil(age);
@@ -178,7 +178,7 @@ class Component extends DCLogic {
     const shut = { '11-26': 'Holiday', '12-25': 'Holiday' };
     const cell = (day) => {
       const l = done.filter((t) => t.day === day), sum = add(l.map((t) => t.r)), now = day === '12-28', later = day > '12-28', on = s.day === day && l.length > 0, big = Math.abs(sum);
-      const look = !l.length ? ['var(--lift)', 'var(--soft)'] : sum > 0 ? (big > 40 ? ['#4FDB93', '#0E2419'] : big > 20 ? ['#27734F', '#F6F0F4'] : ['#1E4A37', '#F6F0F4']) : big > 40 ? ['#FF7566', '#34100C'] : big > 25 ? ['#9E3B38', '#F6F0F4'] : ['#5A2A2F', '#F6F0F4'];
+      const look = !l.length ? ['var(--lift)', 'var(--soft)'] : sum === 0 ? ['var(--lift2)', 'var(--ink)'] : sum > 0 ? (big > 40 ? ['#4FDB93', '#0E2419'] : big > 20 ? ['#27734F', '#F6F0F4'] : ['#1E4A37', '#F6F0F4']) : big > 40 ? ['#FF7566', '#34100C'] : big > 25 ? ['#9E3B38', '#F6F0F4'] : ['#5A2A2F', '#F6F0F4'];
       return { d: +day.slice(3), fill: later ? 'transparent' : look[0], ink: look[1], ring: on ? 'var(--ink)' : now ? 'var(--hot)' : 'transparent', money: l.length ? plus(sum, 0) : now ? 'Open' : shut[day] || '', count: l.length ? (l.length === 1 ? '1 trade' : l.length + ' trades') : '', pick: l.length ? set({ day }) : undefined, off: !l.length, say: nice(day) + (l.length ? ', ' + plus(sum) + ', ' + l.length + ' ended' : ', no ended trades') };
     };
     const grid = []; for (let d = new Date(2026, s.month - 1, 1); d.getMonth() === s.month - 1; d.setDate(d.getDate() + 1)) { if (d.getDay() % 6 === 0) continue; if (!grid.length) for (let i = 1; i < d.getDay(); i++) grid.push({ d: '', fill: 'transparent', ring: 'transparent', off: true, ink: 'var(--soft)', money: '', count: '', say: 'Empty' }); grid.push(cell(String(s.month).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))); }

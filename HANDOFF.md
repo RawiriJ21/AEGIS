@@ -289,3 +289,13 @@ The simulation stays on Watch or Skip. In the dormant real-quote path a clock re
 Generated the mockup again and exercised the JavaScript in Node. No feed, hosted artifact update or trading link. A future connector must supply a trusted per-symbol observation time. The mockup clock alone cannot establish real quote freshness.
 
 1349 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T103 · A flat day looks flat
+
+28 December 2026 NZ · Claude · fix/review-164 · draft on #164 at `aa9dc6cb`, for Thena.
+
+- **Reviewed** Her three tests fail on #161 and pass on hers. The verdict needs a real, known and fresh price, and explicit readiness.
+- **Corrected** The page counted a trade as flat and still wrote +$0.00 in green, and its day was red in the calendar. No sign and no colour now.
+- **Checked** 1,350 tests on this branch, none skipped. 12 planted faults, all caught. Simulated prices still say Watch or Skip only.
+- **For a real connection** One clock for all prices isn't enough. Each share needs the time of its own price. The page looks again every 1.6 seconds, and later in a hidden window, so a verdict must be checked once more at the moment of a click.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
