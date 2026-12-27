@@ -59,6 +59,9 @@ class Event:
     into: str = ""
 
     def __post_init__(self):
+        if (type(self.day) is not date or (self.pays is not None and type(self.pays) is not date)
+                or any(type(x) not in (F, int) or x < 0 for x in (self.money, self.ratio))):
+            raise ValueError("Require dated, nonnegative exact event terms")
         fits = {"split": self.ratio > 0 and self.ratio != 1 and not self.money and not self.into, "dividend": self.money > 0 and not self.ratio and not self.into,
                 "merger": (self.money > 0 or self.ratio > 0) and bool(self.ratio) == bool(self.into) and self.into != self.name, "delisting": self.money >= 0 and not self.ratio and not self.into}
         if not fits.get(self.kind) or bool(self.money) != (self.pays is not None) or self.pays and self.pays < self.day:
@@ -145,6 +148,7 @@ def picks(prices, i, dates=None, events=()):
                 growth[e.name] *= e.ratio
             elif e.kind == "dividend":
                 before = F(prices[e.name][j-1][4], 100)
+                rr.require(before > e.money, "Dividend adjustment needs a positive remaining price")
                 growth[e.name] *= before/(before-e.money)
     rr.require(len(growth) >= PICKS, "Too few shares to choose from")
     return tuple(sorted(growth, key=lambda k: (-growth[k], k))[:PICKS])
@@ -160,12 +164,15 @@ def part(plan, market, dates, i):
     return F(plan.core, 100)*F(round(share*10**6), 10**6)
 
 
-def settle(held, cash, worth, share, chosen, opens, fee):
-    """{share: units} after the monthly trades at the opening. Equal parts after costs, never with money that is not there."""
+def settle(held, cash, worth, share, chosen, opens, fee, *, ceilings=None):
+    """{share: units} after the monthly trades at the opening. Equal targets after costs. Leave any amount above an issuer ceiling in cash."""
     value = lambda k, q: F(q*opens[k], 100*UNIT)
 
     def after(part):
         new = {k: int(F(part, 10000)*100*UNIT//opens[k]) for k in chosen} if part else {}
+        if ceilings:
+            for k in new.keys() & ceilings.keys():
+                new[k] = min(new[k], ceilings[k])
         moved = [(k, new.get(k, 0)-held.get(k, 0)) for k in sorted(held.keys() | new.keys())]
         fees = sum((fee(value(k, abs(n))) for k, n in moved), F(0))
         left = cash-sum((value(k, n) for k, n in moved), F(0))-fees
@@ -180,11 +187,50 @@ def settle(held, cash, worth, share, chosen, opens, fee):
     return after(low)
 
 
+def validate_series(core, market, dates, events):
+    """Generated universe with one continuous listing per security until a documented exit."""
+    at = {day: i for i, day in enumerate(dates)}
+    removed, seen = {}, set()
+    for e in events:
+        rr.require(e.day in at and e.name in core and (not e.into or e.into in core), "Event outside the prices")
+        rr.require((e.day, e.name) not in seen, "Two events for one share on one day")
+        seen.add((e.day, e.name))
+        if e.kind in ("merger", "delisting"):
+            rr.require(e.name not in removed, "Repeated removal")
+            removed[e.name] = at[e.day]
+    for e in events:
+        rr.require(not e.into or (e.day, e.into) not in seen, "Two events for one share on one day")
+        rr.require(at[e.day] <= removed.get(e.name, len(dates)), "Event after removal")
+        rr.require(at[e.day] < removed.get(e.into, len(dates)), "No price for "+e.into)
+    expected = list(map(str, dates))
+    def check(name, rows):
+        rr.require(len(rows) == len(dates), "Incomplete series")
+        end = removed.get(name, len(dates))
+        for i, (r, day) in enumerate(zip(rows, expected)):
+            if i >= end:
+                rr.require(r is None, "A share that is gone has a price")
+            else:
+                rr.require(r is not None, "A share has no price and no event")
+                rr.require(len(r) == 6 and r[0] == day and all(type(x) is int and x > 0 for x in (r[1], r[4])),
+                           "Expected positive opens and closes on the correct sessions")
+    for name, rows in core.items():
+        check(name, rows)
+    if market is not None:
+        check(None, market)
+
+
 def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     """The account, day by day. {navs, core, swing, fees, fills, trades, ...}. `levels` is what the loss pause watches. With a core of 0 it is the swing account of capital_use.py."""
     rr.require(policy.method == "fixed", "Only the fixed size rule")
     assets, bars = rr.validate(tape)
     shift = dates.index(tape.days[0].day)                    # Session i of the tape is session i+shift of the core.
+    events = tuple(events)
+    if plan.core:
+        rr.require(shift + 59 >= 252 and list(dates[shift:]) == [d.day for d in tape.days],
+                   "The core and swing calendars must agree")
+        start = sessions.DAYS.index(dates[0])
+        rr.require(list(dates) == list(sessions.DAYS[start:start+len(dates)]), "Core calendar gap")
+        validate_series(core, market if plan.brake is not None else None, dates, events)
     fee = lambda x: policy.fee(x, plan.costs)
     circuit, cash = risk.Circuit.start(capital), F(capital)
     units, chosen, share, held, waiting = {}, None, F(0), {}, []
@@ -217,7 +263,15 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         level = grown(open_result("opening")) if plan.pause == "swing" else worth
         circuit = circuit.mark(policy, day, "open", level)
         if chosen is not None:                               # The core goes first. It is the part with evidence.
-            units, moved, fees, cash = settle(units, cash, worth, share, [k for k in chosen if now[k]], {k: v[1] for k, v in now.items() if v}, fee)
+            # Existing swing lots are still held at this opening, even if a stop is hit later today.
+            limits = {}
+            for s, q, *_ in held.values():
+                k = s.security
+                if k in chosen:
+                    available = min(last, worth)*policy.caps[2]*risk.BP - q*today[k].opening
+                    limits[k] = max(0, int(available*100*UNIT//now[k][1]))
+            units, moved, fees, cash = settle(units, cash, worth, share, [k for k in chosen if now[k]],
+                                             {k: v[1] for k, v in now.items() if v}, fee, ceilings=limits)
             units = {k: q for k, q in units.items() if q}
             fills += [(day, "core", k, F(n, UNIT), F(now[k][1], 100), fee(F(abs(n)*now[k][1], 100*UNIT))) for k, n in moved if n]
             paid, chosen = paid+fees, None
