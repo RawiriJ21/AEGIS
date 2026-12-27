@@ -75,17 +75,36 @@ class Schedule(unittest.TestCase):
             self.assertAlmostEqual(a, b, places=5)
         self.assertGreater(max(abs(a-b) for a, b in zip(theirs, got)), 0.1)
 
-    def test_every_distance_and_never_none(self):
+    def test_every_distance_including_zero(self):
         theirs = [s for i, s in self.months(self.other) if i >= self.first]
         n, found = len(theirs), set()
-        for seed in range(400, 400+n-1):
-            plan = oa.Plan(100, swing=False, brake=mp.lent(self.other, self.dates, self.first, seed))
+        for shift in range(n):
+            with patch.object(mp, "Random") as rng:
+                rng.return_value.randrange.return_value = shift
+                plan = oa.Plan(100, swing=False, brake=mp.lent(self.other, self.dates, self.first, 401))
+                rng.return_value.randrange.assert_called_once_with(n)
             got = tuple(round(float(oa.part(plan, self.data[2], self.dates, i)), 4) for i, _ in self.months(self.other) if i >= self.first)
             turns = [k for k in range(n) if tuple(round(x, 4) for x in theirs[k:]+theirs[:k]) == got]
             self.assertTrue(turns)
-            self.assertIn(1+seed % (n-1), turns)
+            self.assertIn(shift, turns)
             found.add(got)
         self.assertGreater(len(found), n//2)
+
+    def test_constant_candidate_has_no_timing_advantage(self):
+        for brake in (None, lambda seen: [1.0]*len(seen)):
+            with patch.dict(mp.PLANS, {mp.MOVING: oa.Plan(100, swing=False, brake=brake)}):
+                moved = mp.lent(self.other, self.dates, self.first, 401)
+                self.assertEqual(set(moved([0.0]*len(self.dates))), {1.0})
+
+    def test_no_trade_after_the_last_close(self):
+        last = [i for i, _ in self.months(self.other) if i > self.first][0]
+        days = self.dates[:last+1]
+        brake = mp.lent(self.other, days, self.first, 401)
+        # Only the first decision can trade. No second target can be rotated in.
+        expected = float(oa.part(mp.PLANS[mp.MOVING], self.other, days, self.first))
+        self.assertAlmostEqual(brake([0.0]*len(days))[-1], expected, places=5)
+        self.assertEqual(len(brake([0.0]*len(days))),
+                         sum(oa.month_end(days, i) for i in range(last)))
 
     def test_it_knows_nothing_of_this_market(self):
         brake = mp.lent(self.other, self.dates, self.first, 401)

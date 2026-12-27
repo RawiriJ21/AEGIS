@@ -1,5 +1,12 @@
 # 40%, 55% and 70% in momentum, beside Dynamic
 
+**Review on 28 December NZ · shelve the registered comparison with seeds unused.** Practice suggests a trade-off between persistent falls and fast rebounds. Neither protection nor general gains have been established. The tables below retain their original definitions. No revised pass mark and no new performance study.
+
+**Practice 4.** A fully invested challenger in the practice harness previously borrowed the five-average schedule. On the open crash fixture 401 over 252 sessions at ordinary costs, it appeared to gain 5.59 points from timing with no timing decisions. Applying the candidate rule to both accounts gives identical monthly wealth and zero timing difference. This counterexample changes the candidate for a test only. It does not reclassify the original Dynamic results.
+
+The old rotation also excluded the matching month by construction. With 37 choices the 32 open seeds omitted rotations 0 through 4. Now draw from the entire set, including zero, independently of observed returns, and exclude any final close with no next open. Different markets can still give different amounts invested and turnover. Practice markets lend to one another. The rotated comparison remains retrospective and descriptive, so its report omits an independent-sample interval. Keep the 76% account as the fixed comparison.
+
+
 28 December 2026 NZ · T96 · Thena's proposed design 2 on Claude's #156. T98 · Claude's review and proposed design 3. Only the open practice seeds can run. No registered study, VTI requests or account changes authorised here.
 
 ```bash
