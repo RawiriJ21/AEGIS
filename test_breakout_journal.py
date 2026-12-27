@@ -243,6 +243,33 @@ class Evening(unittest.TestCase):
             for field in ("value", "worst_fall", "in_use"):
                 self.assertIsNone(account[field])
 
+    def test_what_was_known_before_the_gap_stays(self):
+        """Every split or lost price in an open trade would otherwise hide the account for the rest of the journal."""
+        self.begin()
+        self.tonight(0)
+        self.assertIsNone(self.j.report()["until_the_gap"])
+        self.tonight(1)
+        whole = self.j.report()
+        self.tonight(2, bars={"A": None})
+        self.tonight(3, bars={"B": None})                                    # A second gap later changes nothing.
+        doc = self.j.report()
+        self.assertFalse(any(a["complete"] for a in doc["accounts"].values()))
+        self.assertEqual((doc["until_the_gap"]["evenings"], doc["until_the_gap"]["day"]), (2, str(DAYS[AT+1])))
+        self.assertEqual(doc["until_the_gap"]["accounts"], {k: {f: a[f] for f in ("value", "worst_fall", "in_use")} for k, a in whole["accounts"].items()})
+        self.assertEqual(doc["until_the_gap"]["account_difference"], whole["rule"]["account_difference"])
+        with redirect_stdout(io.StringIO()) as said:
+            bj.show(doc)
+        self.assertIn(f"until {DAYS[AT+1]}, the evening before the first gap", said.getvalue())
+
+    def test_a_gap_at_the_entry_itself(self):
+        self.begin()
+        self.tonight(0)
+        whole = self.j.report()
+        self.tonight(1, bars={"A": None})
+        doc = self.j.report()
+        self.assertEqual((doc["until_the_gap"]["evenings"], doc["accounts"]["v2"]["complete"]), (1, False))
+        self.assertEqual(doc["until_the_gap"]["accounts"]["v2"]["value"], whole["accounts"]["v2"]["value"])
+
     def test_deadline_crossed_while_working(self):
         self.begin()
         end = bj.opening(DAYS[AT+1])

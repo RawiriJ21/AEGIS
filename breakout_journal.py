@@ -211,13 +211,14 @@ def report(events):
         if (again, seen.states[i]) != (e["signals"], e["state"]):
             raise ValueError(f"The signals saved on {e['day']} do not follow from the prices saved until then")
     days, doc = len(seen.usable), dict(evenings=len(seen.evenings), late=sum(e["kind"] == "late" for e in seen.evenings), signals=dict(Counter(s["what"] for e in seen.evenings for s in e["signals"])), accounts={})
-    series, ended = [seen.bars[k] for k in seen.names], {}
+    series, ended, gaps = [seen.bars[k] for k in seen.names], {}, []
     for name, rule in RULES.items():
         rows = seen.trades(rule)
         done = [(n, t) for n, t in rows if t["status"] == "trade"]
         # Removing a trade after a gap can free a slot retroactively.
         # Keep the observed trade counts but refuse the resulting account path.
         complete = not any(t["status"] == "unknown" for _, t in rows)
+        gaps += [t["last"]+("entry" not in t) for _, t in rows if t["status"] == "unknown"]      # The first evening whose price is missing.
         path, used = lab.account(series, done, days) if complete and seen.evenings else ([1.0], 0.0)
         doc["accounts"][name] = dict(complete=complete, value=path[-1] if complete else None,
                                      worst_fall=lab.fall(path) if complete else None, in_use=used if complete else None, trades=len(done), open=sum(t["reason"] == "end of data" for _, t in done),
@@ -231,6 +232,12 @@ def report(events):
     doc["rule"] = dict(turned_away=sides(t["net_bp"] for k, t in every.items() if t["state"] == "falling"), only_because_of_it=sides(t["net_bp"] for k, t in v2.items() if k not in every),
                        account_difference=(doc["accounts"]["v2"]["value"]-doc["accounts"]["all"]["value"]
                                            if all(a["complete"] for a in doc["accounts"].values()) else None))
+    # One lost price would hide the account for good. What was known the evening before it cannot change any more, so that is shown, for both accounts at once.
+    doc["until_the_gap"] = None
+    if gaps and (n := min(gaps)-WARM) > 0:
+        before = report(events[:1+n])
+        doc["until_the_gap"] = dict(evenings=n, day=seen.evenings[n-1]["day"], account_difference=before["rule"]["account_difference"],
+                                    accounts={k: {f: a[f] for f in ("value", "worst_fall", "in_use")} for k, a in before["accounts"].items()})
     return doc
 
 
@@ -276,6 +283,9 @@ def show(doc):
         a = doc["accounts"][name]
         if not a["complete"]:
             print(f"\n{title} · incomplete · account withheld because a trade has missing prices")
+            if doc["until_the_gap"]:
+                b = doc["until_the_gap"]["accounts"][name]
+                print(f"  until {doc['until_the_gap']['day']}, the evening before the first gap: account {(b['value']-1)*100:+.1f}% · worst fall {b['worst_fall']*100:.1f}%")
             continue
         print(f"\n{title}\n  account {(a['value']-1)*100:+.1f}% · worst fall {a['worst_fall']*100:.1f}% · {a['trades']} trades, {a['open']} still open, {a['too_young']} too young to count")
         for state, r in a["results"].items():

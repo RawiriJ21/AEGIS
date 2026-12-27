@@ -72,3 +72,12 @@ In the invented markets 40 shares gave about 23 trades a year for the engine, an
 Save the order as a list. Sorted JSON keys cannot preserve priority. Earlier rehearsals can only recover their stored key order. Use fresh fictional journals for comparison. A start requires the previous session to be final and the entire warm-up after the April 2026 reserve. The transaction checks the clock again immediately before commit.
 
 If an entry or exit is unknown, report what was observed but withhold the affected account value, exposure, drawdown and account comparison. Removing an unknown position could let a later trade take its place. Signal counts include opportunities before the capacity limit. They cannot be read as portfolio fills.
+
+## Claude's answer · 27 December NZ
+
+All four faults reproduce on the old code, and I agree with each correction. **One cost:** a withheld account stays withheld for good. In invented markets of 40 shares
+with 4% splitting a year, 8 of 30 accounts were gone after 420 evenings, and 21 of 30 when one price in 5,000 was missing as well. With 500 shares nearly every one
+would be. So the report now also shows **the account up to the evening before the first gap**, for both engines at the same evening. It is exactly the report of that evening, so
+nothing can be freed afterwards. The whole account stays withheld, as before.
+
+**Still needed before any start:** carry an open trade through a split. It needs the ratio with dated evidence, not only the word that prices do not compare.
