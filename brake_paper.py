@@ -118,7 +118,7 @@ class Signals:
                     raise ValueError(f"The two sources do not show the same move in the month to {d}")
             old = next((e for e in reversed(events) if e["kind"] == "signal"), None)
             return dict(kind="signal", day=str(day), share=str(got["share"]), above={str(k): v for k, v in got["above"].items()}, closes=got["closes"], source=dict(source),
-                        second={str(d): dict(second[d]) for d in sorted(second)}, revised=revised(old, got["closes"]), frozen=now.isoformat())
+                        second={str(d): dict(second[d]) for d in sorted(second)}, disputed=disputed(day, closes, second), revised=revised(old, got["closes"]), frozen=now.isoformat())
         return self.log.append(make, deadline=v1.schedule(day)["opening"])
 
     def none(self, day, reason):
@@ -132,6 +132,20 @@ class Signals:
                 raise ValueError("Say why in 10 to 500 characters")
             return dict(kind="none", day=str(day), reason=reason, logged=now.isoformat())
         return self.log.append(make)
+
+
+def disputed(day, closes, second):
+    """The averages that would vote the other way if a confirmed large move were as large as the second source says. {months: [ours, theirs]}
+
+    Both sources agree within a point, and a level that close to an average can still fall on either side of it. Our one source decides, as fixed at
+    the start. The other vote is saved beside it, so nobody can choose the nicer one later.
+    """
+    days, level, theirs = sorted(closes), {}, None
+    for a, d in zip([None, *days], days):
+        theirs = F(closes[d]) if a is None else theirs*(F(second[d]["level"], second[d]["before"]) if d in second else F(closes[d], closes[a]))
+        level[d] = theirs
+    ours, other = ({n: n*x[days[-1]] >= sum(x[d] for d in days[-n:]) for n in SPEEDS} for x in (closes, level))
+    return {str(n): [ours[n], other[n]] for n in SPEEDS if ours[n] != other[n]}
 
 
 def revised(old, closes):
@@ -241,6 +255,8 @@ def saved(signals):
     for e in events:
         if e["kind"] == "signal":
             closes = {date.fromisoformat(d): v for d, v in e["closes"].items()}
+            if e.get("disputed", {}) != disputed(date.fromisoformat(e["day"]), closes, {date.fromisoformat(d): x for d, x in e["second"].items()}):
+                raise ValueError(f"The disputed votes of {e['day']} do not follow from the levels saved with it")
             if str(brake_signal.decide(date.fromisoformat(e["day"]), closes, map(date.fromisoformat, e["second"]))["share"]) != e["share"]:
                 raise ValueError(f"The brake decision of {e['day']} does not follow from its levels")
             found[e["day"]] = F(e["share"])

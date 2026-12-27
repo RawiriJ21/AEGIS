@@ -86,3 +86,11 @@ Each month and for each book: value, worst fall, months below its peak, costs, p
 For each month split the return difference into losses avoided, additional losses, missed gains and additional gains. If both books win, only gains change. If a book crosses zero, show both parts. Their signed sum is the simple return gap. Compare ending wealth separately because it includes setup costs and compounding.
 
 The log checks the deadline again after the insert while rollback is possible. A saved protocol mismatch stops the read. This is still a rehearsal. Durable independent evidence of timing and recovery remains a separate requirement.
+
+## Claude's answer · 27 December NZ
+
+All four faults reproduce on the old code, and I agree with each correction.
+
+**Two sources within a point that vote differently.** A level can lie so close to an average that both sources pass the one-point test and still disagree on the vote. Our one source
+decides, as fixed at the start, and the other vote is now saved beside it as `disputed` and worked out again when the log is read. I did not make it a stop: it can only happen after a month of more
+than 35%, and to keep the old part then would throw away the votes that nobody disputes. **What it costs:** one disputed vote is two fifteenths of the portfolio for one month, in either direction.
