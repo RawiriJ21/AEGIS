@@ -71,6 +71,7 @@ class Request(NamedTuple):
     adjustment: str  # "raw", "split", or "all", which includes splits and dividends
     first: date
     last: date
+    names: date | None = None  # The day on which each symbol means its company. Without it Alpaca takes the day of the request.
 
 
 def _safe(request):
@@ -87,8 +88,8 @@ def ranking_plan(day):
     w = v1.schedule(day)
     if v1.protected(w):
         raise ValueError("Refused. The April 2026 reserve stays closed")
-    return tuple(map(_safe, (Request("raw", w["liquid"][0], w["liquid"][-1]), Request("all", w["start"], w["start"]),
-                             Request("all", w["end"], w["end"]))))
+    return tuple(map(_safe, (Request("raw", w["liquid"][0], w["liquid"][-1], day), Request("all", w["start"], w["start"], day),
+                             Request("all", w["end"], w["end"], day))))
 
 
 def opening_plan(day, marked, first=None):
@@ -104,7 +105,7 @@ def opening_plan(day, marked, first=None):
         raise ValueError("A holding cannot have a price from before the first portfolio. No request was made")
     if any(d >= opening for d in marked):
         raise ValueError("A holding cannot have been priced after this rebalance")
-    return tuple(_safe(Request(kind, d, d)) for d in sorted({opening, *marked}) for kind in BATCH)
+    return tuple(_safe(Request(kind, d, d, opening)) for d in sorted({opening, *marked}) for kind in BATCH)
 
 
 def held_plan(day, history, marked):
@@ -298,6 +299,8 @@ class Alpaca:
     def __call__(self, request, symbols, token):
         query = dict(symbols=",".join(symbols), timeframe="1Day", feed="sip", adjustment=request.adjustment,
                      start=f"{request.first}T00:00:00Z", end=close(request.last).strftime("%Y-%m-%dT%H:%M:%SZ"), sort="asc", limit=3000)
+        if request.names:                                    # A share can be renamed, and its old symbol reused, before we ask.
+            query["asof"] = str(request.names)
         if token:
             query["page_token"] = token
         return feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?"+urlencode(query), paper=self.paper)
@@ -464,7 +467,7 @@ def compose(key, events, after, until):
                 evidence=" · ".join(f"{e['ex']} {e['kind']}{' '+e['ref'] if 'ref' in e else ''}: {e['evidence']}" for e in sorted(events, key=lambda e: (e["ex"], str(e.get("ref", ""))))))
 
 
-def _explained(key, action, p, opens):
+def _explained(key, action, p, opens, events=()):
     """The dated events must agree with the provider's own adjusted prices. Any difference stops the run.
 
     Adjusted prices show that a payout happened, but not its size in dollars. Its size also depends on the
@@ -490,7 +493,12 @@ def _explained(key, action, p, opens):
         if cash/raw0 > 2*slack:
             raise ValueError(f"The dated payout for {key} is not in the provider's adjusted prices")
     elif cash and not min(raw0, raw1*ratio)/2 <= cash/paid <= 2*max(raw0, raw1*ratio):
-        raise ValueError(f"The dated {'spin-off' if action.get('spun') else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size")
+        # A new share can really double before the open. The adjusted prices keep its first value, so a person must have read the terms.
+        terms = [("{} for {}".format(*e["ratio"]), e["evidence"]) for e in events if e["kind"] == "spin"]
+        if terms and all(re.search(rf"(?<![\d.,]){t}(?![\d.,]*\d)", said) for t, said in terms):
+            return
+        raise ValueError(f"The dated {'spin-off' if terms else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size"+(
+                         f". If the company's notice says the same, settle the record with that event and write {' and '.join(t for t, _ in terms)} in its evidence" if terms else ""))
 
 
 def _units(items, day):
@@ -535,7 +543,7 @@ def actions_from(prices, events, days, opening, opens=None, used=None):
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
         try:
-            _explained(k, actions.get(k, same), p, opens or {})
+            _explained(k, actions.get(k, same), p, opens or {}, events.get(k) or ())
         except ValueError as exc:
             problems.append(str(exc))
     if problems:
@@ -577,12 +585,12 @@ def opening_rows(day, history, reader, events=None, renamed=None):
     symbols, ids, replaced = wanted(day, history, events, renamed)
     days, events, opening = mark_days(history), dict(events or {}), v1.schedule(day)["opening"].date()
     names = {symbols[k] for k in ids}
-    now = {kind: reader.fetch(Request(kind, opening, opening), names) for kind in BATCH}
+    now = {kind: reader.fetch(Request(kind, opening, opening, opening), names) for kind in BATCH}
     opens = {k: now["raw"][symbols[k]][opening][0] for k in sorted(ids) if opening in now["raw"].get(symbols[k], {})}
     prices, revised, last = {}, {}, [e for e in history if e["kind"] == "rebalance"][-1:]
     for past in sorted(set(days.values())):
         group = {k for k, d in days.items() if d == past and k in opens and k not in replaced}
-        old = {kind: reader.fetch(Request(kind, past, past), {symbols[k] for k in group}) for kind in BATCH} if group else {}
+        old = {kind: reader.fetch(Request(kind, past, past, opening), {symbols[k] for k in group}) for kind in BATCH} if group else {}
         gaps = [k for k in sorted(group) if any(d not in got[kind].get(symbols[k], {}) for got, d in ((old, past), (now, opening)) for kind in BATCH)]
         if gaps:
             named = next((k for k in gaps if symbols[k] not in reader.refused), gaps[0])

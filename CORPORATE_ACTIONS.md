@@ -10,7 +10,7 @@ python corporate_actions.py --demo
 ## What it does
 
 1. **Reads** all records for every holding, and for the names they lead to: a new symbol, a buyer or a spun-off company.
-2. **Decides** which records belong to each holding, by dated renames and CUSIP. A symbol alone is not enough, because symbols get reused.
+2. **Decides** which records belong to each holding, by dated renames and CUSIP. A symbol alone is not enough, because symbols get reused. On a day when one share leaves a symbol and another takes it, the CUSIP decides.
 3. **Turns** clear records into events, and **withholds** a holding with the reason when they are not clear.
 4. **Calculates twice.** Shares and cash are each worked out a second way from the source's own numbers. Either difference withholds the holding.
 5. The existing check against the provider's adjusted prices still follows. It catches a payout that has no record at all.
@@ -34,7 +34,7 @@ One withheld holding still stops the month, before any price is requested. That 
 | A buyer or new company that is not in the stock list | It has no company ID, so no price can be tied to it. A person can add one with dated evidence, see [PAPER_JOURNAL.md](PAPER_JOURNAL.md) |
 | A takeover paying less than half or more than twice the last price | Nothing else checks a share that no longer trades |
 
-A person settles one record with a note: `leave out`, `separate` (a second real payout, with its own evidence) or `replace` (with a dated event).
+A person settles one record with a note: `leave out`, `separate` (a second real payout, with its own evidence) or `replace` (with a dated event). Two events need more, because their size looks wrong: a takeover or a worthless share far from its last price, and a new share that more than doubled. The evidence must then quote the notice, `216.79` or `1 for 3`. The program says exactly what to write.
 The note holds a fingerprint of the terms. If the source changes the record later, the note stops counting.
 A replaced record is remembered as counted. The second calculation covers a person's event together with all the others, so one note never switches it off.
 A company named in a note must be in the stock list. A record without a date can only be used with a note that gives one.

@@ -729,7 +729,7 @@ class Commands(Case):
         if url.path == "/v1/corporate-actions":
             return self.feed(q, token)
         self.assertEqual((url.path, q["feed"], q["timeframe"]), ("/v2/stocks/bars", "sip", "1Day"))
-        return self.market(pi.Request(q["adjustment"], date.fromisoformat(q["start"][:10]), date.fromisoformat(q["end"][:10])), q["symbols"].split(","), token)
+        return self.market(pi.Request(q["adjustment"], date.fromisoformat(q["start"][:10]), date.fromisoformat(q["end"][:10]), date.fromisoformat(q["asof"])), q["symbols"].split(","), token)
 
     def keys(self):
         self.prompts += 1
@@ -802,7 +802,7 @@ class Commands(Case):
         self.assertEqual(code, 0, text)
         self.assertIn("COMPLETE · 517 stocks", text)
         self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.root.rglob("*") if p.is_file()}, before)
-        self.assertEqual({(r.adjustment, r.first, r.last) for r, _, _ in self.market.log}, {tuple(r) for r in pi.ranking_plan(DEC)})
+        self.assertEqual({tuple(r) for r, _, _ in self.market.log}, {tuple(r) for r in pi.ranking_plan(DEC)})
         self.market.edit = lambda page: page.update(bars={})
         code, text = self.run_main("--check", str(DEC), *self.files(DEC), price=False, actions=False, check=str(DEC))
         self.assertEqual((code, "NOT COMPLETE" in text), (3, True))        # Thena's T50. It ended as if all was well.
