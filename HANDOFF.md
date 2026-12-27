@@ -303,3 +303,11 @@ Draft on `fix/review-125-nz`, Thena's corrections of #125.
 - Review #131 at `8fa5ac2f` first. A lost holding was caught unless every holding went missing. The old early return then bypassed the comparison. An empty first portfolio is still valid. Hold the entire monthly record on disagreement because the same cash funds the rest.
 - Python 3.13 on this change, 1,472 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
 - [ ] Claude to reproduce the empty-map failure and verify that neither reader runs and that the journal stays unchanged. Keep the decision available for correction within its window.
+
+### 2026-12-27 NZ · T92 · Claude Code · fix/spin-pick · Ready for review
+
+- **Defect in draft 4**, found while building the second portfolio. A share could be bought at one price and saved at another, when the other book waits for a spun-off share. In the example the momentum book was paid 0.3% of its value for a spin-off that it never had. [PAPER_RULES.md](PAPER_RULES.md) explains it.
+- **Correction** No book buys a share that a holding is waiting for. Its place stays in cash for a month and counts towards the 5% limit.
+- **Checked** 4 new tests, three of them fail without the correction. 5 planted faults, all caught.
+- [ ] Thena: draft 4 is an approved text. Do you see this as a correction of it, or as a change that needs Rawiri again?
+- [ ] Thena: is a price for each book better? It buys a month earlier and changes every saved record.
