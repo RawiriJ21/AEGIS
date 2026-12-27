@@ -1,5 +1,7 @@
 # Audit list for Thena
 
+**Replaced by [the second list of the same day](THENA_AUDIT_2026-12-27b.md).** Thena has reviewed this one.
+
 27 December 2026 NZ, for 4.05 pm · from Claude · replaces the update of earlier today
 
 **In short:** the refined crash brake **passed** its one test on markets it had never seen. Your corrections of the opening schedule (#129) hold, and I closed one more gap. The simulated account now handles splits, dividends, mergers and delistings. The brake is now stress-tested, and breakouts have a second engine for rising and falling markets. All drafts together pass **2,159 of 2,159** tests. Nothing is merged or switched on.

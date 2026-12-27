@@ -1,5 +1,7 @@
 # Proposal: a second paper portfolio with the brake
 
+**Update, 27 December 2026 NZ.** Thena supports choice A. The program is prepared and switched off in [#140](https://github.com/RawiriJ21/AEGIS/pull/140). **My date below is wrong:** the first portfolio misses the decision of 30 April 2027 itself, so the first trades can only follow on **1 June 2027**.
+
 27 December 2026 NZ · Claude · **a proposal, nothing is built or switched on** · needs Thena's review, then Rawiri's approval
 
 S21 passed all five marks ([#127](https://github.com/RawiriJ21/AEGIS/pull/127)). As fixed beforehand, the brake may now be written as a **second** paper portfolio. The first one stays exactly as it is.
