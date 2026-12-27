@@ -129,6 +129,7 @@ class Year:
         self.months = [m for m in rules._months() if v1.schedule(m)["opening"].date() <= DAYS[END-9]]
         self.opens = [v1.schedule(m)["opening"].date() for m in self.months]
         self.paid, self.copies, self.hidden = [], [], []      # (day, company, record), (company, second record of one payout), records that arrive late
+        self.deals = []                                        # (company, record, the terms as the company's notice says them)
         self.ends, self.spins = [], []                         # (company, record of its end), (company, record, the event as its notice says it)
         buyers = rnd.sample(world.companies[4:], 40)           # Merger partners and takers of old names, without events of their own.
         rest = [c for c in world.companies[4:] if c not in buyers]
@@ -213,6 +214,7 @@ class Year:
         r = self.add("stock_and_cash_merger" if cash else "stock_merger", c, d, acquirer_symbol=buyer.symbol(DAYS[AT[d]-1]), acquirer_rate=n, acquiree_rate=m, **(dict(cash_rate=cash, currency="USD") if cash else {}))
         r["acquirer_cusip"] = f"{buyer.n:07}00"
         c.gone, c.end = d, (cash, buyer, F(n, m))
+        self.deals.append((c, r, dict(kind="merger", ex=str(d), ratio=[F(n, m).numerator, F(n, m).denominator], cash=round(cash*1e6), into=buyer.key)))
 
     def spin_off(self, c):
         d, rnd = self.day(), self.rnd
@@ -422,6 +424,12 @@ def play(seed, months=11):
                         fresh |= {r["id"]: note(records[r["id"]], "Already in the books with the older amount") for c, d, r in corrected if r["id"] in records and not (held(c) and held(c) < d)}
                         fresh |= {k: dict(note(b["record"], "The source gave it another ID and amount"), id=k) for k, b in trail["booked"].items() if k not in records and b["holding"] in result["withheld"]}
                         fresh |= {r["id"]: ending(records[r["id"]], c) for c, r in year.ends if c.gone <= opening and r["id"] in records and c.key in result["withheld"]}
+                        # The buyer was renamed since, so its symbol in the terms is nobody's or another company's by now.
+                        moved = [k for k, why in result["withheld"].items() if "disagree about the opening symbol" in str(why) or "is not in the stock list" in str(why)]
+                        fresh |= {r["id"]: dict(id=r["id"], of=ca.stamp(records[r["id"]]), finding=ca.REPLACE, event=e, evidence="Invented notice: {} new shares for {}, cash {:.6f}".format(*e["ratio"], e["cash"]/1e6))
+                                  for c, r, e in year.deals if c.key in moved and r["id"] in records and c.gone <= opening}
+                        if moved:
+                            seen["deal entered by a person"] += 1
                         # An old symbol of a stranger, whose rename is no longer among the notices asked for. Only the security ID on the notice tells.
                         for key in result["withheld"]:
                             own, said = next(c for c in world.companies if c.key == key), {s for reason in result["withheld"][key] for s in reason.split()}

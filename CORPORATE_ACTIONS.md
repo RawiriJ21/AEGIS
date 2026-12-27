@@ -113,7 +113,7 @@ Three companies rename, split and take each other's symbols. The notices follow 
 
 **A crash.** Two copies of a split, one without its number, stopped the command with an error. It is a reason now.
 
-**One needless question left as it is.** Invented year 2302: another company had paid a dividend under a symbol that our share took later, and the rename was already too old for the notices we ask for. AEGIS stops and asks a person, who can see on the notice whose it is. That works, and a test pins it. Asking further back would remove the question, but it changes the approved plan of requests. It came up in 1 of 54 new years.
+**Two questions left to a person.** Invented year 2302: another company had paid a dividend under a symbol that our share took later, and the rename was already too old for the notices we ask for. AEGIS stops and asks a person, who can see on the notice whose it is. That works, and a test pins it. Asking further back would remove the question, but it changes the approved plan of requests. It came up in 1 of 100 new years. The other is year 2344: the terms name the buyer by a symbol that another company has by now. AEGIS stops, and the person names the buyer. Before #163 the wrong company was used, without a word. That also came up in 1 of 100.
 
 **Agreed with Thena:** an end without a day blocks the price. A pick leaves its place in cash for a month, about 1% of the book. For the buyer in a deal it costs the month, unless a person settles it. **Losses avoided:** a price of another company. **Given up:** one share's month, up or down.
 

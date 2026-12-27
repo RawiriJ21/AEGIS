@@ -247,6 +247,19 @@ class Review(fixtures.Notices):
         got = ask(note)
         self.assertEqual((got["withheld"], got["events"]), ({}, {}))
 
+    def test_the_buyers_old_symbol_is_another_companys_by_now(self):
+        """Year 2344. The terms say BUY, and the stock list gives BUY to a stranger. Never the stranger's price, and a person can name the buyer."""
+        row = self.deal()
+        self.rename("BUY", "NEW", "2027-01-26", A, A)
+        self.rename("STR", "BUY", "2027-01-26", D, D, n=6)
+        ids = {"AAA": "CIK-1", "NEW": "CIK-4", "BUY": "CIK-7"}
+        seen = fixtures.ca.read(self.feed, ["AAA"], fixtures.date(2026, 11, 1), fixtures.date(2027, 5, 1), lambda: fixtures.datetime(2027, 2, 1, 22, tzinfo=fixtures.v1.NY))
+        ask = lambda *notes: fixtures.ca.collect(seen, {"CIK-1": place()}, T, ids, settled=list(notes), dates=fixtures.ca.dates(ids, {}, fixtures.DAY))
+        self.assertIn("BUY: the delivery and stock list disagree", str(ask()["withheld"]))
+        event = dict(kind="merger", ex="2027-01-20", cash=0, into="CIK-4", ratio=[1, 1])
+        got = ask(dict(id=row["id"], of=fixtures.ca.stamp(next(r for r in seen["records"] if r["id"] == row["id"])), finding=fixtures.ca.REPLACE, evidence="Invented company notice, read by hand", event=event))
+        self.assertEqual((got["withheld"], got["renamed"].get("CIK-4"), [e["into"] for e in got["events"]["CIK-1"]]), ({}, "NEW", ["CIK-4"]))
+
     def test_never_a_wrong_price_in_a_true_history(self):
         """Three invented companies rename, split and take each other's symbols. The notices follow from what truly happened.
 
