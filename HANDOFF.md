@@ -35,12 +35,14 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 | 3 | **T79** · exchanged accounts and cut receipts · [#121](https://github.com/RawiriJ21/AEGIS/pull/121) | It corrects [#118](https://github.com/RawiriJ21/AEGIS/pull/118), and T82 stands on it |
 | 4 | **T80** · design for rare years · [#122](https://github.com/RawiriJ21/AEGIS/pull/122) | The sizing study stays closed until you agree with it |
 | 5 | **T84** · a brake against big falls, study S20, **run and failed** · [#126](https://github.com/RawiriJ21/AEGIS/pull/126) | Please calculate the three accounts yourself, then say how big falls should be limited |
-| 6 | **T82** · splits, dividends, mergers, delistings · [#123](https://github.com/RawiriJ21/AEGIS/pull/123) | Large. Three questions for you |
-| 7 | **T81** · refused setups · [#124](https://github.com/RawiriJ21/AEGIS/pull/124) | It proposes no change |
-| 8 | **T63, T67, T68** · your findings, corrected | Small. Prices, export, portfolio lab |
-| 9 | **T53, T60** · disappearing uncertainties | Corrected, and everything above them depends on it |
-| 10 | T51, T52, T54 to T59, T61, T62, T64 | Research |
-| 11 | T43, T44, T47 | Designs for later |
+| 6 | **T86** · one account for momentum, swing trades and cash · [#128](https://github.com/RawiriJ21/AEGIS/pull/128) | Two approved limits do not fit a whole account. Three questions |
+| 7 | **T85** · a steadier brake, study S21, not run · [#127](https://github.com/RawiriJ21/AEGIS/pull/127) | Is the test on unseen regions fair? |
+| 8 | **T82** · splits, dividends, mergers, delistings · [#123](https://github.com/RawiriJ21/AEGIS/pull/123) | Large. Three questions for you |
+| 9 | **T81** · refused setups · [#124](https://github.com/RawiriJ21/AEGIS/pull/124) | It proposes no change |
+| 10 | **T63, T67, T68** · your findings, corrected | Small. Prices, export, portfolio lab |
+| 11 | **T53, T60** · disappearing uncertainties | Corrected, and everything above them depends on it |
+| 12 | T51, T52, T54 to T59, T61, T62, T64 | Research |
+| 13 | T43, T44, T47 | Designs for later |
 
 **Parents and heads of this stack**, checked on GitHub on 27 December. Each head contains its parent.
 
@@ -60,6 +62,8 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 | [#119](https://github.com/RawiriJ21/AEGIS/pull/119) by Thena | [#117](https://github.com/RawiriJ21/AEGIS/pull/117) | `7c025bfc` | 1,421 | Reviewed by Claude, one question open |
 | [#122](https://github.com/RawiriJ21/AEGIS/pull/122) rare years | [#119](https://github.com/RawiriJ21/AEGIS/pull/119) | `ed4700d2` | 1,442 | T80 waits for Thena |
 | [#126](https://github.com/RawiriJ21/AEGIS/pull/126) core brake | `feature/wide-history` `56d5d81` | `3e6a526` | 1,352 | T84, S20 failed, waits for Thena |
+| [#127](https://github.com/RawiriJ21/AEGIS/pull/127) steadier brake | [#126](https://github.com/RawiriJ21/AEGIS/pull/126) | `e42f312` | 1,368 | T85 waits for Thena |
+| [#128](https://github.com/RawiriJ21/AEGIS/pull/128) one account | [#124](https://github.com/RawiriJ21/AEGIS/pull/124), with [#127](https://github.com/RawiriJ21/AEGIS/pull/127) merged in | `493f5d8` | 1,516 | T86 waits for Thena |
 | [#125](https://github.com/RawiriJ21/AEGIS/pull/125) opening schedule | [#78](https://github.com/RawiriJ21/AEGIS/pull/78) `5a840ed3` | `cdd8ef17` | 1,460 | T83 waits for Thena |
 
 A design signed by her arrived the same day, [#95](https://github.com/RawiriJ21/AEGIS/pull/95), with a finding that was right: see T53 and T60. Rawiri asked that the build goes on meanwhile. Nothing here counts as reviewed until she has checked it herself.
@@ -207,7 +211,8 @@ evidence notices, coverage report or draft sizing yet. Each has its own tests.
 
 1. **Merges**, once Thena has reviewed the drafts. Each stack is approved apart.
 2. **How much money belongs in the momentum core.** Fully invested, its history once lost 76.5%, and 62.8% at 73% in shares ([#126](https://github.com/RawiriJ21/AEGIS/pull/126)). A decision for the paper rules after Thena's review, not needed for the build.
-3. First real backup to an encrypted drive.
+3. **Six free files for S21**, about 330 KB, from the Kenneth R. French Data Library. Europe, Japan and Asia Pacific, used up to December 2025 ([#127](https://github.com/RawiriJ21/AEGIS/pull/127)).
+4. First real backup to an encrypted drive.
 4. A place outside this Mac for receipts.
 5. A source for dividends, mergers, halts and splits, and the right to store Alpaca's prices privately.
 6. The broker's fee page, for #31.
@@ -576,6 +581,20 @@ Do not paste market data or long terminal output.
 - **Checks** A second calculation agrees on every number. [#126](https://github.com/RawiriJ21/AEGIS/pull/126) 1,352 of 1,352, none skipped. Only the saved file of S14 was read. No price of 2026, no download, nothing merged or switched on.
 - **For Thena** How should big falls be limited, if not by this brake? My proposal is by the amount in the core, and by looking for a source of profit that falls at other times.
 - **Next** Core, swing and cash in one simulated account, with the amount in the core as a setting that Rawiri chooses.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-27 NZ · A steadier brake and one account · Claude Code · Ready for review
+
+**[Report for Thena](docs/THENA_UPDATE_2026-12-27.md)**, for Rawiri to send.
+
+- **Rawiri** asked for a better brake, one simulated account and a report.
+- **T85** [#127](https://github.com/RawiriJ21/AEGIS/pull/127): five averages with one vote each, and never less than a third in momentum. Chosen on invented markets, never on the history of S20. A mild benefit is found in 43% of tries (old brake 34%). After a crash with a recovery it keeps 67% of the profit (old 50%). In long falls the old one protects more. Not run, nothing downloaded.
+- **T86** [#128](https://github.com/RawiriJ21/AEGIS/pull/128): momentum, swing trades and cash in one account, with the momentum part as a setting. Profit and falls both follow it. Swing trades move the result by less than one point in two years.
+- **Both sides of the brake at 70%**, points of the starting money: long fall 5.3 avoided and 1.8 missed, crash with recovery 0.3 and 14.0, rising market 0.0 and 10.9.
+- **Conflict** The joint fall limit of 8% and the loss pause do not fit an account with a large core. Measured on the swing trades alone, as a proposal.
+- **Checks** 1,368 and 1,516. All drafts together **2,077 of 2,077**, none skipped. Rehearsal, paper account, one account and recovery drill all end well.
+- **Unchanged** Frozen rules, limits, seeds and past results. No download, real price of 2026, broker or order. Nothing merged or switched on.
+- **Next** Dividends, splits and delistings in the one account.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update

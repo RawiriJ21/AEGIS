@@ -33,6 +33,8 @@ unfinished. `audit` tested the software or data, not a strategy.
 
 **Designed and not run:** when does a smaller position help, and what does it cost? Ten invented markets, five sizing methods. [#105](https://github.com/RawiriJ21/AEGIS/pull/105) waits for Thena. It gets a row before it runs.
 
+**Designed and not run, S21:** does a steadier brake, chosen on invented markets, help in Europe, Japan and Asia Pacific, 1992 to 2025? No data yet. [#127](https://github.com/RawiriJ21/AEGIS/pull/127).
+
 ## What this adds up to
 
 - **One study in 20 passed a mark set in advance.** It is a published result about broad portfolios, before
