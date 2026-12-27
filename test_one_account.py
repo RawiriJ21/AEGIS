@@ -289,6 +289,22 @@ class Together(unittest.TestCase):
         self.assertEqual([f for f in a["fills"] if f[0] <= day], [f for f in b["fills"] if f[0] <= day])
         self.assertNotEqual(a["navs"], b["navs"])
 
+    def test_later_prices_of_a_share_that_both_parts_hold_change_nothing_either(self):
+        """The test before leaves these seven out, because both parts must see the same price. Here both see the changed one."""
+        tape, core, market, dates = data()
+        a, cut = account(oa.Plan(70, brake=votes)), 50
+        day = a["days"][cut]
+        i, core2 = dates.index(day), deepcopy(core)
+        for name in oa.SWING:
+            for row in core2[name][i+1:]:
+                row[1:5] = [v*2 for v in row[1:5]]
+        twice = lambda b: replace(b, opening=b.opening*2, high=b.high*2, low=b.low*2, close=b.close*2) if b.security in oa.SWING else b
+        later = replace(tape, days=tuple(d if d.day <= day else replace(d, bars=tuple(map(twice, d.bars))) for d in tape.days))
+        b = oa.run(later, core2, market, dates, POLICY, oa.Plan(70, brake=votes))
+        self.assertEqual(a["navs"][:cut+2], b["navs"][:cut+2])
+        self.assertEqual([f for f in a["fills"] if f[0] <= day], [f for f in b["fills"] if f[0] <= day])
+        self.assertNotEqual(a["navs"], b["navs"])
+
     def test_joint_fall_of_everything_is_a_fifth_of_what_is_held(self):
         x = account(oa.Plan(70))
         self.assertTrue(all(j == u/5 for j, u in zip(x["joint"], x["use"])))
