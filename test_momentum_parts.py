@@ -104,24 +104,24 @@ class Verdict(unittest.TestCase):
     def verdict(self, **means):
         """Eight markets for each world with a spread of about one point."""
         spread = (-1.5, -1, -.5, 0, 0, .5, 1, 1.5)
-        return mp.judge({(w, c): [m+s for s in spread] for w, m in means.items() for c in mp.COSTS})[0]
+        return mp._illustrate({(w, c): [m+s for s in spread] for w, m in means.items() for c in mp.COSTS})[0]
 
     def test_all_three(self):
         self.assertEqual(self.verdict(up=0, down=5), "USEFUL")
         self.assertEqual(self.verdict(up=0, down=0), "UNCLEAR")
-        self.assertEqual(self.verdict(up=-2.5, down=5), "NOT WORTH IT EVERYWHERE")
+        self.assertEqual(self.verdict(up=-2.5, down=5), "UNCLEAR")
         self.assertEqual(self.verdict(up=-20, down=50), "NOT WORTH IT EVERYWHERE")
 
     def test_a_gain_at_one_cost_is_not_enough(self):
         found = {("down", 1): [4, 5, 6], ("down", 2): [-1, 0, 1], ("up", 1): [-1, 0, 1], ("up", 2): [-1, 0, 1]}
-        self.assertEqual(mp.judge(found)[0], "UNCLEAR")
+        self.assertEqual(mp._illustrate(found)[0], "UNCLEAR")
 
     def test_no_worse_has_to_be_shown(self):
         """A wide spread is no proof that nothing is lost."""
-        self.assertEqual(mp.judge({("up", 1): [-30, 0, 30], ("down", 1): [9, 10, 11]})[0], "UNCLEAR")
+        self.assertEqual(mp._illustrate({("up", 1): [-30, 0, 30], ("down", 1): [9, 10, 11]})[0], "UNCLEAR")
 
     def test_the_border_by_hand(self):
-        low, high = mp.judge({("up", 1): [1, 2, 3], ("up", 2): [1, 2, 3]})[1]["up", 1]      # 1 − 0.05/4 gives 2.2414, times 1/√3.
+        low, high = mp._illustrate({("up", 1): [1, 2, 3], ("up", 2): [1, 2, 3]})[1]["up", 1]      # 1 − 0.05/4 gives 2.2414, times 1/√3.
         self.assertAlmostEqual(low, 2-2.2414/3**.5, 4)
         self.assertAlmostEqual(high, 2+2.2414/3**.5, 4)
 
@@ -135,7 +135,7 @@ class Accounts(unittest.TestCase):
 
     def test_no_swing_trades_and_the_right_parts(self):
         self.assertEqual({k: (p.core, p.swing, p.budget, p.brake is not None) for k, p in mp.PLANS.items()},
-                         {"40%": (40, False, None, False), "55%": (55, False, None, False), "70%": (70, False, None, False), "100%": (100, False, None, False), "Dynamic": (100, False, None, True)})
+                         {"40%": (40, False, None, False), "55%": (55, False, None, False), "70%": (70, False, None, False), "76%": (76, False, None, False), "100%": (100, False, None, False), "Dynamic": (100, False, None, True)})
 
     def test_more_in_shares_means_more_of_everything(self):
         got = market()
@@ -162,7 +162,7 @@ class Accounts(unittest.TestCase):
     def test_doubled_costs_reach_every_account(self):
         with patch.object(oa, "run", wraps=oa.run) as ran:
             mp.one(("crash", 401, 63, 2))
-        self.assertEqual([c.args[5].costs for c in ran.call_args_list], [2]*5)
+        self.assertEqual([c.args[5].costs for c in ran.call_args_list], [2]*6)
 
     def test_measured_from_the_account_itself(self):
         x = dict(navs=[F(100), F(90), F(99)], days=[date(2027, 1, 29), date(2027, 2, 1)], use=[F(1, 2), F(3, 10)], fees=F(1))

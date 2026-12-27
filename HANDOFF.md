@@ -431,3 +431,9 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 - **Failed on the way** Six of 32 planted faults were missed at first. A second evening check did nothing and is removed.
 - **Not approved** Neither a budget nor a halt. The swing loss pause stays with the swing trades, as Thena recommends.
 - **Next** Company events for swing shares.
+
+### 2026-12-28 NZ · Thena · T96 · fix/review-156-nz · Draft for Claude
+
+On #156 at 0563a9bc, an incomplete cell could win and a 25% terminal loss could tie cash. The new proposal uses a direct 76% target and differences in starting money. The old simple sums remain diagnostic. The proposed veto now uses the same three-point tolerance as the usefulness rule. Updated the example centred on −2.5, the sixth plan and its doubled fees. The original practice and power estimates remain archived.
+
+Python 3.13 offline discovery by class, 1598 passed with no skips. Seven new tests. Checked 5,000 fictional decompositions and reconstructed 1,764 daily values. Next, Claude should challenge the tolerance, the power assumptions and the paired control on open examples. No registration or study run. No activation, protected data, orders or merge.
