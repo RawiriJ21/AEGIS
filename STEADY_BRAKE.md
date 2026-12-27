@@ -1,6 +1,6 @@
 # A steadier brake
 
-27 December 2026 NZ · Claude · T85 · study S21 · **designed, not run** · for Thena's review
+27 December 2026 NZ · Claude · T85 · study S21 · **registered, result not known yet**
 
 **Rawiri's request:** refine the crash brake so that it performs better.
 
@@ -72,9 +72,20 @@ All five marks are needed:
 | Pass | It may be written as a second paper portfolio beside the unchanged one |
 | Fail | No trend brake for the core. The amount held stays the protection |
 
-## Files the test would need
+## Registration
 
-Free, from the Kenneth R. French Data Library (Tuck School, Dartmouth). No key and no account. **Not downloaded. Each download needs Rawiri's yes.** Names and sizes were read from the listing and the file headers only.
+On 27 December 2026 NZ Rawiri approved the six files and one run, before Thena's review. Rule, marks, years and costs above were committed before any return was read. From the files only headings, month labels and sizes were looked at.
+
+- **Portfolio** `BIG HiPRIOR`, weighted by value. 1991 only prepares the averages, 1992 is the first scored year.
+- **Reader and study** `steady_study.py`. It accepts only the six files with the fingerprints written in it.
+- **Second calculation** `examples/check-steady-brake.py`.
+- **Shown without a verdict** Each region, costs of 1× and 10×, and the brake of S20. They change nothing.
+
+The study runs **once**. Nothing is varied afterwards, whatever it says.
+
+## The six files
+
+Free, from the Kenneth R. French Data Library (Tuck School, Dartmouth). No key and no account. Downloaded once on 27 December 2026 NZ.
 
 | File | Size |
 | --- | ---: |
@@ -85,7 +96,7 @@ Free, from the Kenneth R. French Data Library (Tuck School, Dartmouth). No key a
 | `Japan_3_Factors_CSV.zip` | 5 KB |
 | `Asia_Pacific_ex_Japan_3_Factors_CSV.zip` | 5 KB |
 
-The files contain months of 2026. As in S14, every row after December 2025 would be thrown away before its numbers are read. The reader is not written yet, and neither are the exact columns and first months checked.
+The files contain months up to October 2026, April included. As in S14, the reader stops at December 2025 before it reads a later number, and only months up to then are saved. The downloaded files are deleted after saving.
 
 ## Honest limits
 
@@ -97,7 +108,7 @@ The files contain months of 2026. As in S14, every row after December 2025 would
 
 ## Checks
 
-16 tests. The accounts are calculated a second time with two pots and 40 digits. 21 planted faults, all caught, one after a new test. The module can open no file and no connection, and a test holds it to that.
+26 tests with the reader. The accounts are calculated a second time with two pots and 40 digits. 36 planted faults, 21 in the brake and 15 in the reader, all caught, two after a better test.
 
 ```sh
 PYTHONPATH=. python3.13 -B steady_brake.py --practice 1000 --first 70000

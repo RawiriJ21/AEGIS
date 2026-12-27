@@ -29,6 +29,8 @@ unfinished. `audit` tested the software or data, not a strategy.
 
 **S20, failed:** a ten-month trend brake on the momentum core, registered at `15570df` and run once on 27 December 2026. See [CORE_BRAKES.md](CORE_BRAKES.md). Its row is in the shared register of [#80](https://github.com/RawiriJ21/AEGIS/pull/80), beside S17 to S19.
 
+**Registered, result not known yet, S21:** a steadier brake in Europe, Japan and Asia Pacific, 1992 to 2025. One run, marks fixed in advance. See [STEADY_BRAKE.md](STEADY_BRAKE.md).
+
 ## What this adds up to
 
 - **One study in 16 passed a mark set in advance.** It is a published result about broad portfolios, before
