@@ -56,6 +56,25 @@ It opens no file and no connection. The frozen monthly rules and the swing rules
 
 These differences are small and not shown to be more than luck.
 
+## Splits, dividends, mergers and delistings (T87)
+
+They now work in the momentum core, where nearly all the money is. An event acts at the opening of its day, for whoever held the share the evening before.
+
+| Event | Core share | Money |
+| --- | --- | --- |
+| Split | New number of shares. A rest below a millionth is sold | From the next day |
+| Dividend | Unchanged | Owed from that day, usable on the day of payment |
+| Merger | Ends. New shares stay until the next monthly trades, as in the paper rules | Owed until the day of payment |
+| Delisting | Ends | What it pays, also if that is nothing |
+
+- **Owed money counts and buys nothing** before its day.
+- The choice of shares is not misled: a split or dividend within the year is no loss and no gain in the score.
+- A chosen share that is gone at the opening leaves its part in cash.
+- **Events of swing shares are refused**, not guessed. The practice account of [#123](https://github.com/RawiriJ21/AEGIS/pull/123) has them, and joining it is a later step.
+- **Every event is known in time here.** Late news, unknown payments, spin-offs and halts are not simulated. Such a run stops with a reason.
+
+17 tests, most of them with one event worked out by hand. One runs 18 accounts with up to 70 events each against **separate books that know only the movements and the events: no difference, to the last fraction**. 27 planted faults, all caught, one after a new test.
+
 ## Checks
 
 - 28 tests. **With a core of 0 it equals the existing swing account to the last fraction**, on the scan and with an offer for every share on every evening.
@@ -72,7 +91,7 @@ python3.13 -B -m unittest test_one_account
 ## Honest limits
 
 - 100 invented shares in place of 500. Seven of them can be in both parts.
-- No dividends, splits, delistings or missing prices. The paper account of the monthly rules handles those and is not joined yet.
+- Company events work for the momentum core only, see below. Missing prices stop the run.
 - No tax and no interest. Cash of 30% would earn something in reality.
 - Two years a market is short. The falls are what I put in, not a forecast.
 - Invented momentum has no sudden collapse of its own. Real momentum has had them.

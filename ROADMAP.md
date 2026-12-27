@@ -303,4 +303,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - [x] Momentum, swing trades and cash in [one simulated account](ONE_ACCOUNT.md).
 - [ ] Limits for the whole account, a decision for Rawiri after Thena's review.
-- [ ] Dividends, splits and delistings from the paper account.
+- [x] T87 · Splits, dividends, mergers and delistings in the core.
+- [ ] The same for swing shares, by joining the practice account.
