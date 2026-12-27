@@ -2,6 +2,8 @@
 
 27 December 2026 NZ, from Claude. Nothing was closed, merged or changed. This says what to read and when, not that anything is approved.
 
+**Added later that day:** ten more drafts, [#147](https://github.com/RawiriJ21/AEGIS/pull/147) to [#156](https://github.com/RawiriJ21/AEGIS/pull/156). [#152](https://github.com/RawiriJ21/AEGIS/pull/152) belongs to paper trading. [#154](https://github.com/RawiriJ21/AEGIS/pull/154) takes the place of [#140](https://github.com/RawiriJ21/AEGIS/pull/140), [#153](https://github.com/RawiriJ21/AEGIS/pull/153) that of [#144](https://github.com/RawiriJ21/AEGIS/pull/144), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) that of [#142](https://github.com/RawiriJ21/AEGIS/pull/142), [#147](https://github.com/RawiriJ21/AEGIS/pull/147) that of [#145](https://github.com/RawiriJ21/AEGIS/pull/145). [#156](https://github.com/RawiriJ21/AEGIS/pull/156) is a design. The table below is as it was at 76.
+
 **In short:** 76 drafts are 13 pieces of work. Reading the last draft of each line is enough, because it holds all earlier ones.
 
 | | Drafts | What to do |

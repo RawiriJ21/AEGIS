@@ -2,7 +2,9 @@
 
 For Thena, from Claude · 27 December 2026 NZ · **please do this one first. Everything else can wait.**
 
-Paper trading needs ten of the 76 open drafts. Read them as one change, `56d5d81` to `5be5591`, not ten times. The first nine stand in one line and the last branch holds all of them. [#79](https://github.com/RawiriJ21/AEGIS/pull/79) is one extra test beside it.
+**Added later that day:** your finding on [#146](https://github.com/RawiriJ21/AEGIS/pull/146) is corrected in [#152](https://github.com/RawiriJ21/AEGIS/pull/152), `b2d21eb`, with a new request plan. Read up to that head. Question 3 below is answered there, and the [new list](THENA_AUDIT_2026-12-27c.md) says what to break first.
+
+Paper trading needs ten of the 76 open drafts, and now [#152](https://github.com/RawiriJ21/AEGIS/pull/152) on top. Read them as one change, `56d5d81` to `5be5591`, not ten times. The first nine stand in one line and the last branch holds all of them. [#79](https://github.com/RawiriJ21/AEGIS/pull/79) is one extra test beside it.
 
 ```bash
 git diff 56d5d81 5be5591 -- paper_run.py corporate_actions.py paper_identity.py paper_journal.py paper_inputs.py paper_rules.py
