@@ -193,7 +193,9 @@ reserve closed independently. Do not share credentials or vendor archives.
 - [ ] **B3** · Before reopening, resolve F1 sub-cent precision, F4 tiny
   reversal risk and F5 EMA warm-up. Document the missing pre-open interval,
   time-aligned SPY, quotes, size, costs, halts and short availability.
-  Rules are proposed in [B3_PROPOSAL.md](B3_PROPOSAL.md). Nothing is built.
+  Rules are proposed in [B3_PROPOSAL.md](B3_PROPOSAL.md). Built into a second engine in
+  [BREAKOUT_V2.md](BREAKOUT_V2.md) (T89), with invented prices only. Halts, quotes and short
+  availability are still missing. The first engine stays frozen.
 - [ ] **B4** · Require a reason to expect an edge beyond costs, adequate
   independent dates, a predeclared rule, coverage checks and feasibility
   under the [audit criteria](https://github.com/RawiriJ21/AEGIS/pull/22/files).
