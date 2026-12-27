@@ -20,8 +20,8 @@ class Register(unittest.TestCase):
                 self.assertEqual(number, link)
 
     def test_summary_matches_the_table(self):
-        self.assertEqual(sum(r[4] == "passed" for r in ROWS), 1)
-        self.assertIn(f"One study in {len(ROWS)} passed", TEXT)
+        self.assertEqual(sum(r[4] == "passed" for r in ROWS), 2)
+        self.assertIn(f"Two studies in {len(ROWS)} passed", TEXT)
 
 
 if __name__ == "__main__":
