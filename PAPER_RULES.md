@@ -190,6 +190,20 @@ Opening prices are then recorded any time from 5 January at 11:00 to 12 January 
 - [ ] A full rehearsal with fake inputs, reviewed by both contributors (P4).
 - [ ] The rule ID changes from draft to final, and the file is frozen.
 
+## Corrected on 27 December 2026: a spin-off that waits
+
+Take a share that only the comparison with all 500 holds. It opens at 5 after a spin-off, and the new share has no price yet, so the
+holding waits at its last real price of 10. In the same month the momentum book buys that share for the first time, at 5. Both books
+use one saved price, so the purchase at 5 was saved at 10. A month later the momentum book was paid for a spin-off that it never had,
+or lost half of the purchase, depending on what was recorded. It is 1% of the book.
+
+Now **no book buys a share that another holding is waiting for**. Its place stays in cash for one month and counts towards the 5%
+limit. The other answer is a saved price for each book. It would buy one month earlier and change the format of every record, so I
+did not choose it. The rule for the formula, the lists and the costs is the same.
+
+**What it costs.** One pick of the 100 starts a month late, only when this rare case happens. In a month with 4% of other prices
+missing it can also stop the whole month.
+
 ## Known limits
 
 - Opening prices are assumed fills. Real orders would differ.
