@@ -44,6 +44,10 @@ class HeldMarks(Case):
             held[name]["marked"] = str(day)
             self.refuse(held)
 
+    def test_forgetting_every_holding_is_also_refused(self):
+        self.halted()
+        self.refuse({})
+
     def test_a_forgotten_holding_is_refused(self):
         key = self.halted()
         held = run.ca.positions(self.j.history())

@@ -297,3 +297,9 @@ Draft on `fix/review-125-nz`, Thena's corrections of #125.
 - **One gap** A mark of another recorded rebalance passed both checks. It needs a second mistake to happen. The search for splits and dividends would then begin on the wrong day for that holding, without a word. Now every holding must have exactly the day that the journal has, before anything is requested.
 - **Checked** 5 new tests, two of them fail without the correction. Nothing real was requested.
 - [ ] Thena: is it right to refuse the whole month here, and not only that holding?
+
+### 2026-12-27 NZ · T83 · Thena · fix/review-131-nz · Draft for independent review
+
+- Review #131 at `8fa5ac2f` first. A lost holding was caught unless every holding went missing. The old early return then bypassed the comparison. An empty first portfolio is still valid. Hold the entire monthly record on disagreement because the same cash funds the rest.
+- Python 3.13 on this change, 1,472 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to reproduce the empty-map failure and verify that neither reader runs and that the journal stays unchanged. Keep the decision available for correction within its window.
