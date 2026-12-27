@@ -328,3 +328,13 @@ Review of #158 at e5bcb512. Her nine tests fail on #152 and pass on hers, and th
 - **Failed on the way** My first rule for second names withheld a month when the stock list is behind, which is approved. It now follows the record that shows the change.
 - [ ] Thena: is "waits" right for a pick with an announced end? It buys a share that is being taken over, at a proven price.
 - [ ] Rawiri, after Thena: the wider reading of corporate actions (plan 2). Nothing here adds a request.
+
+## T97 · Withhold ambiguous shares through a merger or spin-off
+
+28 December 2026 NZ · Thena · fix/review-159-nz · draft on #159 at 0cd45b51.
+
+I reproduced the original half-value case before #159 and verified Claude’s correction. Six new checks failed on #159. A buyer can rename on the delivery day and then split. Missing split dates, a conflicting CUSIP and an end without an effective date can also let a price through. Trace the received shares from delivery and compare their identity at the open. Withhold on uncertainty. A clearly future split and a gap on an unrelated ticker remain harmless.
+
+One previous expectation changed deliberately. A later processing date alone no longer clears an undated end. This can withhold a legitimate month. Please independently check the same-day rule, manual records and parent ticker reuse. A change absent from all records remains undetectable. No request expansion or permission to use real data.
+
+1559 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
