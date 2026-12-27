@@ -70,14 +70,14 @@ class ClearWays(Notices):
         self.assertEqual((got["withheld"], got["renamed"]), ({}, {"CIK-1": "ZZZ"}))
         self.assertEqual(self.judge({}, {"CIK-2": "ZZZ"}, ids)["renamed"], {"CIK-2": None})      # But CIK-2 itself is not bought under YYY.
 
-    def test_an_announced_end_without_a_day_waits(self):
-        """Holdings wait for such a record. A merger partner, or a pick, now does the same if it is processed after the open."""
+    def test_an_announced_end_without_a_day_blocks_the_new_price(self):
+        """A processing day alone cannot establish that a buyer or pick still exists at the open."""
         ids = {"AAA": "CIK-1", "BUY": "CIK-4"}
         self.add("stock_merger", "AAA", "2027-01-20", acquirer_symbol="BUY", acquirer_rate=1, acquiree_rate=1)
         deal = self.add("cash_merger", "BUY", "2027-03-15", rate=5, currency="USD")
         deal["effective_date"] = None
-        self.assertEqual(self.judge({"CIK-1": place()}, {}, ids)["withheld"], {})
-        self.assertEqual(self.names("BUY"), ("BUY", None))
+        self.assertIn("CIK-1", self.judge({"CIK-1": place()}, {}, ids)["withheld"])
+        self.assertIsNone(self.names("BUY")[0])
         self.assertEqual(self.now({"BUY": DAY, "BUYX": DAY}), None)
         for day in (LAST, None):                                             # Processed by the open, or nobody knows when.
             deal["process_date"] = day

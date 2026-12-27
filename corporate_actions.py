@@ -311,14 +311,9 @@ def current(key, ids, records, until, dates=()):
     if len(set(now.values())) != 1:
         return None
     # It can have ended itself. A bar under that symbol is then somebody else's.
-    if any(r["kind"] in ENDS and r["symbol"] == now[n] and (r["day"] is None and not _waits(r, until) or r["day"] and taken[n] < r["day"] <= until) for r in records for n in names):
+    if any(r["kind"] in ENDS and r["symbol"] == now[n] and (r["day"] is None or r["day"] and taken[n] < r["day"] <= until) for r in records for n in names):
         return None
     return now[names[0]]
-
-
-def _waits(r, until):
-    """An announced record without its day, which the source processes only after the open. Holdings wait for its day in the same way."""
-    return r["day"] is None and r["process"] is not None and r["process"] > until
 
 
 def picks(history):
@@ -352,7 +347,7 @@ def at_open(symbol, since, records, until, linked=True):
     if path.reasons:
         return None, path.reasons[0]
     for r in records:
-        if r["kind"] in ENDS and r["symbol"] in names and r["day"] is None and not _waits(r, until):
+        if r["kind"] in ENDS and r["symbol"] in names and r["day"] is None:
             return None, f"{describe(r)}: no usable end date"
     for r in renames:
         if names & {r["symbol"], r["new_symbol"]} and (r["day"] is None or since < r["day"] <= until and r["new_symbol"] is None):
@@ -736,7 +731,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
         if odd := sorted(k for k, s in after.items() if s is None and k in ids.values()):
             reasons.append(f"{odd[0]} has more than one symbol, and the dated renames do not say which one it has at the open")
         if not reasons and events:
-            reasons += _sound(key, events, using, place, until, ids, records, by_hand)
+            reasons += _sound(key, events, using, place, until, ids, records, by_hand, after)
         if reasons:
             result["withheld"][key] = reasons
             continue
@@ -765,7 +760,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
     return result
 
 
-def _sound(key, events, using, place, until, ids, records, by_hand):
+def _sound(key, events, using, place, until, ids, records, by_hand, after):
     """The last checks on one holding whose records were each readable."""
     try:
         action = inputs.compose(key, events, date.fromisoformat(place["marked"]), date.fromisoformat(until))
@@ -774,10 +769,35 @@ def _sound(key, events, using, place, until, ids, records, by_hand):
     own = {r["id"] for r in (*using, *(r for r, _ in by_hand))}  # A new company can take the symbol its parent leaves. These are the parent's.
     using = [*using, *(as_record(e, {k: s for s, k in ids.items()}) for _, e in by_hand)]
     reasons = agrees(key, action, using, ids)
-    for r in using:                                              # New shares can have a split or payout of their own before the open.
-        if (symbol := r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])) and (theirs := Path(records, dict(symbols=[symbol, symbol], since=r["day"], marked=r["day"]), until)) and (
-                later := [x for x in records if (x["symbol"] == symbol or theirs.ours(x)) and x["id"] not in own and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
-            reasons.append(f"{describe(later[0])}: the new shares had an event of their own before the open")
+    for r in using:
+        symbol = r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])
+        if not symbol:
+            continue
+        # The buyer's ticker in the terms is dated at delivery. The roster can
+        # be newer. Neither an older ticker nor a later processing date proves
+        # which shares the opening quote represents.
+        day = r["day"]
+        received = Path(records, dict(symbols=[symbol, symbol], since=day, marked=day), until)
+        expected = after.get(ids[symbol])
+        security = r.get("acquirer_cusip") or r.get("new_cusip")
+        if received.reasons or received.symbol != expected:
+            reasons.append(f"{symbol}: the delivery and stock list disagree about the opening symbol")
+        if security and received.links and received.links[0][0] != security:
+            reasons.append(f"{symbol}: the first rename does not match the security ID in the terms")
+        for x in records:
+            if x["id"] in own or not (x["symbol"] == symbol or received.ours(x)):
+                continue
+            if x["day"] is None:
+                reasons.append(f"{describe(x)}: an event on the received shares has no effective date")
+            elif x["kind"] == "name_change":
+                # A spun-off company can inherit its parent's old ticker.
+                parent = r["kind"] == "spin_off" and r.get("symbol") == symbol
+                if x["day"] == day and x["symbol"] == symbol and x["new_symbol"] != symbol and not parent:
+                    reasons.append(f"{symbol}: the buyer changed its name on the delivery day")
+                elif day < x["day"] <= until and x["missing"]:
+                    reasons.append(f"{symbol}: incomplete rename of the received shares")
+            elif day <= x["day"] <= until:
+                reasons.append(f"{describe(x)}: the new shares had an event of their own before the open")
     if action["into"] is None and not action.get("spun") and not Fraction(place["mark"], 2) <= action["cash"] <= 2*place["mark"]:
         # Real, but rare: a bankruptcy, or an offer of twice the price. A person must have read it. The notice states the takeover alone, without earlier payouts.
         amount = next(f"{e['cash']/1e6:,.2f}" for e in events if e["kind"] == "takeover")
