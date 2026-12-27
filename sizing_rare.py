@@ -104,6 +104,13 @@ def _steady(values, above, chance, sign=1):
     return all(sc.luck(sc.moments(v), above) <= chance for v in (x, shorter))
 
 
+def possible(side, value, paired):
+    """One contrast per ordinary year. A rare pair subtracts two contrasts."""
+    limit = 10_000 + (GAIN if side == "money" else 0)
+    return (type(value) in (int, float) and abs(value) <= min(REACH, limit*(2 if paired else 1))
+            and isfinite(value))
+
+
 def judge(ordinary, rare, use):
     """{method: verdict} for the hosts alone, for every permitted mix of rare years.
 
@@ -118,10 +125,10 @@ def judge(ordinary, rare, use):
         blocks = [(ordinary.get(k), YEARS), *((rare.get((k, *s)), PAIRS) for s in strata())]
         if any(b is None or set(b) != set(SIDES) or any(len(b[s]) != n for s in SIDES) for b, n in blocks):
             out[k[0]]["why"].append("missing or short: "+" / ".join(k[1:]))
-        elif any(type(x) not in (int, float) or not isfinite(x) or abs(x) > REACH for b, _ in blocks for s in SIDES for x in b[s]):
+        elif any(not possible(s, x, i > 0) for i, (b, _) in enumerate(blocks) for s in SIDES for x in b[s]):
             out[k[0]]["why"].append("a number that is missing or beyond the reach: "+" / ".join(k[1:]))
     for m, (big, small) in use.items():
-        if not (0 < big <= 1 and 0 < small <= 1) or abs(big-small) > st.SAME_USE*big:
+        if any(type(z) not in (int, float) for z in (big, small)) or not (0 < big <= 1 and 0 < small <= 1) or abs(big-small) > st.SAME_USE*big:
             out[m]["why"].append("the smaller size did not use the same money")
     whole = [m for m in st.METHODS if not out[m]["why"]]
     add = lambda k, side, family, sign=1: worst({s: at_least(rare[(k, *s)][side], doubt(family), sign) for s in strata()})
