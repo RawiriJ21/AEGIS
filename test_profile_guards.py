@@ -3,8 +3,11 @@ from contextlib import redirect_stdout
 from fractions import Fraction as F
 from io import StringIO
 import unittest
+from unittest.mock import patch
 
 import adaptive_risk as risk
+import momentum_parts as mp
+import one_account as oa
 import profile_overlay as po
 
 
@@ -27,6 +30,18 @@ class Guards(unittest.TestCase):
                         (po.Decision(self.p.most, None), True)]:
             with self.subTest(d=d, free=free), self.assertRaises(ValueError):
                 po.swing_room(self.p, d, self.held, F(100), self.policy, free)
+
+    def test_a_fixed_profile_has_no_votes_to_carry(self):
+        fixed = po.Profile("conservative")
+        for d in (po.Decision(fixed.most, 5), po.Decision(fixed.most, None, True)):
+            with self.assertRaises(ValueError):
+                po.swing_room(fixed, d, self.held, F(6000), self.policy)
+        self.assertGreater(po.swing_room(fixed, po.decide(fixed), self.held, F(6000), self.policy), 0)
+
+    def test_cash_is_exact_and_never_below_zero(self):
+        for cash in (100.0, F(-1), None):
+            with self.assertRaises(ValueError):
+                po.swing_room(self.p, po.decide(self.p, 5), self.held, cash, self.policy)
 
     def test_no_offset_means_covering_the_short_at_its_unchanged_price(self):
         held = po.Holdings(F(10000), F(0), shorts=F(1000))
@@ -59,3 +74,14 @@ class Guards(unittest.TestCase):
         for line in lines:
             self.assertNotIn("±", line)
             self.assertIn("descriptive only", line)
+
+    def test_a_rule_that_never_moves_has_no_timing_here_either(self):
+        """The control of T98 follows the candidate of this page, not the S21 plan of another file."""
+        real = po.plans
+        for brake in (None, lambda seen: [0.5]*len(seen)):
+            with patch.object(po, "plans", lambda name: {**real(name), "Dynamic": oa.Plan(po.MOST[name], swing=False, brake=brake)}):
+                got = po.one(("crash", 401, 252))[1]
+            for name in po.MOST:
+                self.assertEqual(got[name, "Dynamic"]["months"], got[name, "Lent"]["months"])
+        got = po.one(("crash", 401, 252))[1]
+        self.assertNotEqual(got["balanced", "Dynamic"]["months"], got["balanced", "Lent"]["months"])       # S21 itself does move.

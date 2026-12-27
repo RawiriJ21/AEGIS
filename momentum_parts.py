@@ -8,6 +8,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from math import ceil, isfinite, sqrt
+from random import Random
 from statistics import NormalDist, fmean, stdev
 import sys
 
@@ -16,7 +17,7 @@ import adaptive_risk as risk
 import one_account as oa
 from steady_brake import votes
 
-VERSION, STATUS = "aegis.momentum-parts.design3", "DESIGN. Practice only. The registered seeds stay closed until Thena has reviewed it"
+VERSION, STATUS = "aegis.momentum-parts.practice4", "DESIGN. Practice only. Descriptive results. Registered comparison shelved, seeds closed"
 FIXED = (40, 55, 70, 100)                                    # 100 is the first paper portfolio as it is. It is the reference, not a candidate.
 PLANS = {**{f"{n}%": oa.Plan(n, swing=False) for n in FIXED}, "76%": oa.Plan(76, swing=False), "Dynamic": oa.Plan(100, swing=False, brake=votes)}
 REFERENCE, MOVING, LENT = "100%", "Dynamic", "Lent"
@@ -105,17 +106,24 @@ def like(accounts, at):
     return None
 
 
-def lent(market, dates, first, seed):
-    """The brake of another market of the same kind, with its months moved round. As much in shares and moved about as often, at the wrong times.
+def lent(market, dates, first, seed, plan=None):
+    """The plan whose timing is asked about, or `PLANS[MOVING]`, with its months moved round.
 
-    Moving is needed. Every invented fall comes in the middle, so the schedule of another market alone would still know when. `first` is the
-    session of the first decision. The months before it are never used.
+    Rotate a different practice market's tradable decisions using a separate draw.
+
+    Include the identity rotation. Excluding it tells the control which month
+    it cannot draw. A terminal close has no following opening in this account.
+    This is a retrospective diagnostic, never an executable forecast.
     """
-    ends = [j for j in range(len(dates)) if oa.month_end(dates, j)]
-    shares = votes([market[b][4]/market[a][4]-1 for a, b in zip(ends, ends[1:])]+[0.0])
+    ends = [j for j in range(len(dates)-1) if oa.month_end(dates, j)]
+    brake = (plan or PLANS[MOVING]).brake
+    shares = ([1.0]*len(ends) if brake is None else
+              list(brake([market[b][4]/market[a][4]-1 for a, b in zip(ends, ends[1:])]+[0.0])))
+    if len(shares) != len(ends):
+        raise ValueError("A schedule requires a target for each decision")
     begin = ends.index(first)
-    mine = shares[begin:len(ends)]
-    by = 1+seed % (len(mine)-1)                              # Never zero, and every distance equally often over a long run of seeds.
+    mine = shares[begin:]
+    by = Random(f"practice4/rotation/{seed}").randrange(len(mine))
     moved = shares[:begin]+mine[by:]+mine[:by]
     return lambda seen: moved[:len(seen)]
 
@@ -219,13 +227,14 @@ def show(found, count, costs=1):
             mean, waits = lambda f: 100*fmean(x[f] for x in m), [x["up"] for x in m]
             print(f"{k:9}{mean('year'):+7.1f}%{mean('worst'):11.1f}%{mean('seen_monthly'):13.1f}%{100*min(x['day'] for x in m):10.1f}%{usual(waits):>17}{waits.count(None):>7}{mean('use'):10.0f}%{mean('costs'):7.2f}%"
                   f"{fmean(x['against']['capital']['losses_avoided'] for x in m):18.1f}{fmean(x['against']['capital']['profits_missed'] for x in m):16.1f}")
-        for name, title in (("same_size", "a retrospective exposure approximation"), ("chosen_before", f"a fixed {CHOSEN*100:.0f}%, chosen before"), ("lent", "the schedule of another market at other months, so without timing")):
+        for name, title in (("same_size", "a retrospective exposure approximation"), ("chosen_before", f"a fixed {CHOSEN*100:.0f}%, chosen before"), ("lent", "a rotated practice schedule, descriptive only")):
             paired = [r[MOVING] for r in rows if r[MOVING][name] is not None]
             same = [r[name] for r in paired]
             print(f"  {title} · {len(same)}/{len(rows)} pairs · points of initial capital")
             if len(same) > 1:
                 part, each = {s: fmean(x["capital"][s] for x in same) for s in SIDES}, [s["capital"]["difference"] for s in same]
-                print(f"  Dynamic against {title}: losses avoided {part['losses_avoided']:.1f}, extra losses {part['extra_losses']:.1f}, extra profits {part['extra_profits']:.1f}, profits missed {part['profits_missed']:.1f}, together {fmean(each):+.1f} ± {1.96*stdev(each)/sqrt(len(each)):.1f}"
+                interval = "" if name == "lent" else f" ± {1.96*stdev(each)/sqrt(len(each)):.1f}"
+                print(f"  Dynamic against {title}: losses avoided {part['losses_avoided']:.1f}, extra losses {part['extra_losses']:.1f}, extra profits {part['extra_profits']:.1f}, profits missed {part['profits_missed']:.1f}, together {fmean(each):+.1f}{interval}"
                       f" · worst fall seen monthly {100*fmean(r['seen_monthly'] for r in paired):.1f}% against {100*fmean(s['worst'] for s in same):.1f}%")
     every = [r for rows in found.values() for r in rows]
     gaps = [g for r in every for g in r[MOVING]["chosen_before"]["gaps"]]
