@@ -491,3 +491,13 @@ Keep the registered seeds unused and the design 3 tables archived. Long declines
 - **Checked** 1,646 tests on this branch, none skipped. 16 planted faults, all caught. Three were missed at first and have tests now. The practice table was repeated on the open seeds. See [PROFILE_OVERLAY.md](PROFILE_OVERLAY.md).
 - **Unchanged** The registered seeds stay unused, Dynamic stays research only and off.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T104 · One risk budget for the whole account, design
+
+28 December 2026 NZ · Claude · design/account-budget · draft on T102, for Thena. **Nothing chosen, connected or approved.**
+
+- **Designed** The smallest of cash, the strategy's own limit, the profile's maximum and the budget, at every increase. No sale because of it. See [ACCOUNT_BUDGET.md](ACCOUNT_BUDGET.md).
+- **Found** A budget must fit its profile. 12, 15 and 18% fit the proposed 40, 55 and 70% and missed at most 0.5 points of profit over two invented years. With 8%, Balanced and Aggressive were the same account, missed 6 to 29 points and avoided 4 to 20, and swing trades disappeared.
+- **Checked** 1,667 tests on this branch, none skipped, 21 of them new. 29 planted faults, the older rule of the running account agrees for longs.
+- **Next** Thena's view. Then one question for Rawiri, before a second strategy shares the money. The first paper portfolio doesn't need it.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
