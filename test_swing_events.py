@@ -253,6 +253,26 @@ class One(unittest.TestCase):
 
 
 class Refused(unittest.TestCase):
+    def test_unrelated_event_or_no_event_cannot_hide_two_prices(self):
+        tape, core, market, dates = data("rising", 2, COUNT)
+        j = oa.WARM+4
+        cash = lambda name: E(dates[j], name, "dividend", F(1), dates[j])
+        for events, col, part in (([], 1, 70), ([cash("C012")], 4, 70), ([cash("AAPL")], 3, 0), ([], 2, 70)):
+            prices = deepcopy(core)
+            prices["AAPL"][j][col] += -1 if col == 3 else 1
+            with self.subTest(field=col), self.assertRaisesRegex(ValueError, "same prices of AAPL"):
+                oa.run(tape, prices, market, dates, POLICY, oa.Plan(part), events=events)
+
+    def test_exit_day_cannot_pay_a_second_event(self):
+        tape, core, market, dates = data("rising", 2, COUNT)
+        day = dates[oa.WARM+4]
+        for part in (0, 70):
+            for first in ("dividend", "delisting"):
+                pair = [E(day, "AAPL", first, F(1), day), E(day, "AAPL", "split", ratio=2)]
+                for order in (pair, pair[::-1]):
+                    with self.assertRaisesRegex(ValueError, "Two events"):
+                        oa.run(tape, core, market, dates, POLICY, oa.Plan(part), events=order)
+
     def test_both_parts_must_see_the_same_price(self):
         tape, core, market, dates = data("rising", 2, COUNT)
         prices = deepcopy(core)

@@ -169,17 +169,21 @@ def turned(lot, extra, e, price, fee):
     return None, F(0), owed, got-out, out, q*e.money+got-out-q*entry-cost+extra
 
 
-def complete(tape, core, dates, events):
+def complete(tape, core, dates, events, *, both=False):
     """The tape with a flat bar for shares that are gone, for the engine's own check only. Nobody can hold or plan them then."""
     names, gone = {a.security for a in tape.assets}, {e.name: e.day for e in events if e.kind in ("merger", "delisting")}
     at, touched, last, days = {d: j for j, d in enumerate(dates)}, names & {n for e in events for n in (e.name, e.into)}, {}, []
+    if both:
+        touched.update(names.intersection(core))
     for d in tape.days:
         here = {b.security: b for b in d.bars}
         left = {k for k in names if k in gone and d.day >= gone[k]}
         rr.require(not left & here.keys() and not any(s.security in left for s in d.signals), "A share that is gone has a price or a plan")
         for k in touched-left:
             row = core[k][at[d.day]]
-            rr.require(k in here and row and (here[k].opening, here[k].close) == (F(row[1], 100), F(row[4], 100)), "Both parts must see the same prices of "+k)
+            bar = here.get(k)
+            rr.require(bar and row and (bar.opening, bar.high, bar.low, bar.close) == tuple(F(v, 100) for v in row[1:5]),
+                       f"Both parts must see the same prices of {k} on {d.day}")
         rr.require(left <= last.keys(), "Gone before the first day")
         last.update(here)
         days.append(replace(d, bars=d.bars+tuple(last[k] for k in sorted(left))))
@@ -288,7 +292,7 @@ def validate_series(core, market, dates, events):
                 rr.require(r is None, "A share that is gone has a price")
             else:
                 rr.require(r is not None, "A share has no price and no event")
-                rr.require(len(r) == 6 and r[0] == day and all(type(x) is int and x > 0 for x in (r[1], r[4])),
+                rr.require(len(r) == 6 and r[0] == day and all(type(x) is int and x > 0 for x in r[1:5]),
                            "Expected positive opens and closes on the correct sessions")
     for name, rows in core.items():
         check(name, rows)
@@ -301,8 +305,6 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     rr.require(policy.method == "fixed", "Only the fixed size rule")
     rr.require(plan.budget is None or not policy.minimum, "The budget needs costs in proportion to the money")
     events = tuple(events)
-    tape = complete(tape, core, dates, events) if events else tape
-    assets, bars = rr.validate(tape)
     shift = dates.index(tape.days[0].day)                    # Session i of the tape is session i+shift of the core.
     if plan.core or events:
         rr.require(shift + 59 >= 252 and list(dates[shift:]) == [d.day for d in tape.days],
@@ -310,6 +312,9 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         start = sessions.DAYS.index(dates[0])
         rr.require(list(dates) == list(sessions.DAYS[start:start+len(dates)]), "Core calendar gap")
         validate_series(core, market if plan.brake is not None else None, dates, events)
+    if events or (plan.core and plan.swing):
+        tape = complete(tape, core, dates, events, both=bool(plan.core and plan.swing))
+    assets, bars = rr.validate(tape)
     fee = lambda x: policy.fee(x, plan.costs)
     circuit, cash = risk.Circuit.start(capital), F(capital)
     units, chosen, share, held, waiting = {}, None, F(0), {}, []

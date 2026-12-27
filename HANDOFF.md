@@ -433,3 +433,9 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 - **Test changed on purpose** The refusal of swing-share events in `test_one_account_events.py` is gone, because they work now.
 - **Failed on the way** A name clash stopped every plan of the evening before. Seven planted faults were missed at first.
 - **Not included** Late news and unknown payments. #123 has them, and there new purchases stop.
+
+### 2026-12-27 NZ · T87 · Thena · fix/review-142-nz · Awaiting independent review
+
+- Checked #142 at `a7785f6b`. An unrelated dividend let two opening prices through on AAPL. A dividend in AAPL itself still let a different low through. Verify open, high, low and close on shared securities whenever both strategies use the tape. Check documented events even in the swing-only rehearsal. The future-price test now changes only non-overlapping core names and the market to keep its two inputs consistent.
+- Python 3.13 offline fixtures. 1,585 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Independently replay duplicate exit-day events in both orders, a difference of one cent in each field and the budget gap cases. No replacement prices. Check the T90 reporting patch on #141 alongside this branch.

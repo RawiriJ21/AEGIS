@@ -281,7 +281,7 @@ class Together(unittest.TestCase):
         day = a["days"][cut]
         i = dates.index(day)
         core2, market2 = deepcopy(core), deepcopy(market)
-        for rows in (*core2.values(), market2):
+        for rows in (*(v for k, v in core2.items() if k not in oa.SWING), market2):
             for row in rows[i+1:]:
                 row[1:5] = [v*2 for v in row[1:5]]
         b = oa.run(tape, core2, market2, dates, POLICY, oa.Plan(70, brake=votes))
