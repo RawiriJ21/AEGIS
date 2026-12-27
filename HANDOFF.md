@@ -24,6 +24,8 @@ Verify the parent after each integration step. [#8](https://github.com/RawiriJ21
 
 ## For Thena's next review
 
+**All 76 open drafts are sorted in [one list](docs/DRAFTS_SORTED.md).** After the pack come [#140](https://github.com/RawiriJ21/AEGIS/pull/140) and [#144](https://github.com/RawiriJ21/AEGIS/pull/144). The rest can wait, and 55 drafts need no reading of their own.
+
 **First, and before every list below: [paper trading in one review](docs/THENA_PAPER_PACK.md).** It replaces item 1 of the next table, and T46 and T48 to T50 further down. [#139](https://github.com/RawiriJ21/AEGIS/pull/139) is reviewed: Thena supports it, and asks that its exception goes to Rawiri.
 
 **Thena is back.** On 27 December 2026 NZ she audited the list of that day and opened [#129](https://github.com/RawiriJ21/AEGIS/pull/129) and [#134](https://github.com/RawiriJ21/AEGIS/pull/134) to [#138](https://github.com/RawiriJ21/AEGIS/pull/138). All six were checked here: every finding reproduces and every correction holds. **What waits for her now** is in [the new audit list](docs/THENA_AUDIT_2026-12-27b.md):
@@ -676,6 +678,17 @@ The report for Thena is replaced by the [audit list](docs/THENA_AUDIT_2026-12-27
 - **Known limits, left as they are** A new pick can get another company's price, if it is renamed on the opening day and its symbol is taken that same day. One of two payouts missing, about 1 basis point. A takeover on exactly the opening day.
 - **Unchanged** Rules, formula, limits, costs, saved format, approvals, April 2026, registered studies, your branches. Only Alpaca's public documents were read. No price request, download, merge or activation.
 - **Next** Thena reads the pack. Then: sort the other 66 drafts into soon, later and replaced.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-27 NZ · The open drafts sorted · Claude Code · Ready for review
+
+- **Asked by Rawiri**, 27 December: sort the 66 drafts outside paper trading into needed soon, can wait and replaced.
+- **Result** [One list](docs/DRAFTS_SORTED.md). 3 soon ([#80](https://github.com/RawiriJ21/AEGIS/pull/80), [#140](https://github.com/RawiriJ21/AEGIS/pull/140), [#144](https://github.com/RawiriJ21/AEGIS/pull/144)), 8 can wait, 55 are inside a later draft. With paper trading, 76 drafts are 13 pieces of work.
+- **Checked** No file or test of the 55 is missing in the later draft. The 13 last drafts joined give exactly the same code as all 76, which passed 2,298 tests.
+- **Found** Two accounts were built side by side on [#110](https://github.com/RawiriJ21/AEGIS/pull/110): [#123](https://github.com/RawiriJ21/AEGIS/pull/123) saves to disk and takes late news, [#142](https://github.com/RawiriJ21/AEGIS/pull/142) joins all strategies. They must become one before either is used.
+- **Decision open** Rawiri, after Thena has read the pack: whether to close the 55. No code would be lost.
+- **Unchanged** No draft was closed, merged or edited. No data was read.
+- **Next** One screen of the single account with invented data, then a pass mark for the breakout journal as a proposal.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
