@@ -2,6 +2,12 @@
 
 28 December 2026 NZ · Claude · T100 · **mathematics and a design. Connected to nothing. No profile is chosen, no limit changes, nothing is approved** · invented prices only
 
+**Independent review · 28 December NZ.** Keep the overlay off. A profile caps the momentum target at rebalance. An independently chosen whole-account stress budget would constrain all risk increases, including swing entries. Use the lower permitted amount after existing holdings and costs. A breach from price drift blocks additions pending review. No automatic selling. A stress budget cannot guarantee a maximum loss.
+
+Keep the amount cut from momentum in cash. The swing room helper checks that reservation and swing stress only. It does not size an order or check the whole account. It now rejects a target inconsistent with its profile and votes. Where shorts give no offset we pay to cover them at unchanged prices. The separate adverse short scenario permits prices to more than double.
+
+The historical practice table below is preserved. Treat the borrowed-schedule figures as descriptive. Practice markets are reused as donors and the old control excluded zero rotation. Do not infer independent timing skill from those intervals. The swing-enabled rows use the existing account logic and do not validate point 9.
+
 **In short:** a profile sets the most that momentum may hold. Dynamic is an extra switch, off by default. It can only lower that maximum, once a month, and never below a third of it. On invented prices **Balanced with Dynamic did about the same as plain Conservative**. It was better in the long fall and worse in every sharp one. So it stays an option to test, not a recommendation.
 
 ```sh

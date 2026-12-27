@@ -314,3 +314,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] Limits for the whole account, a decision for Rawiri after Thena's review.
 - [x] T87 · Splits, dividends, mergers and delistings in the core.
 - [ ] The same for swing shares, by joining the practice account.
+
+- 28 December 2026 NZ · Thena · T100 · Reject mismatched risk decisions and price flat shorts correctly. Draft on #162. Review fix/review-162-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.

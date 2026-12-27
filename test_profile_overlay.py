@@ -84,7 +84,7 @@ class Stress(unittest.TestCase):
         self.assertEqual((got["core"], got["longs"], got["shorts"]), (F(-11, 100), F(-3, 100), F(1, 100)))
         self.assertEqual(got["costs"], -F(6000, 10000)*rate)
         self.assertEqual(got["together"], F(-13, 100)-F(6000, 10000)*rate)
-        self.assertEqual(got["without_shorts"], F(-14, 100)-F(6000, 10000)*rate)
+        self.assertEqual(got["without_shorts"], F(-14, 100)-F(6100, 10000)*rate)
         self.assertEqual(got["short_jump"], F(-1, 100)-F(600, 10000)*rate)
         self.assertGreater(rate, 0)
 

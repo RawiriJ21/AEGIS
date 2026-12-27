@@ -458,3 +458,15 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 On #156 at 0563a9bc, an incomplete cell could win and a 25% terminal loss could tie cash. The new proposal uses a direct 76% target and differences in starting money. The old simple sums remain diagnostic. The proposed veto now uses the same three-point tolerance as the usefulness rule. Updated the example centred on −2.5, the sixth plan and its doubled fees. The original practice and power estimates remain archived.
 
 Python 3.13 offline discovery by class, 1598 passed with no skips. Seven new tests. Checked 5,000 fictional decompositions and reconstructed 1,764 daily values. Next, Claude should challenge the tolerance, the power assumptions and the paired control on open examples. No registration or study run. No activation, protected data, orders or merge.
+
+## T100 · Reject mismatched risk decisions and price flat shorts correctly
+
+28 December 2026 NZ · Thena · fix/review-162-nz · draft on #162 at 7938a52a.
+
+Design arithmetic only. Conservative plus an Aggressive target could turn $100 cash into $3,100 of swing room in a $10k example. Validate carry and target against the profile and votes. Reject ambiguous reservation flags. Cost a flat short at its unchanged cover price when it gives no offset. Allow a separate rise of 100% or more. One existing expected fee base changes from $6,000 to $6,100 for the flat-short case. Four of five new test methods failed or errored before the fix.
+
+Keep released momentum cash reserved. Swing room is one constraint before entry costs and the overall stress check. No selected profile, new limit, registered run, integration or activation.
+
+Added a sixth check to omit independent intervals when practice markets lend schedules to one another. The separate T98 changes to how schedules are drawn also need review before consolidation.
+
+1640 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.

@@ -53,14 +53,29 @@ class Decision:
     carried: bool = False                                       # The votes of an earlier month, because this one had no valid decision.
 
 
+def _check(profile, decision):
+    """A decision must be possible under the profile which will use it."""
+    if not isinstance(decision, Decision) or type(decision.carried) is not bool or type(decision.target) is not F:
+        raise ValueError("Expected an exact profile decision")
+    if profile.dynamic:
+        expected = profile.most*factor(decision.votes)
+    else:
+        if decision.votes is not None or decision.carried:
+            raise ValueError("A fixed profile cannot carry a vote")
+        expected = profile.most
+    if decision.target != expected:
+        raise ValueError("The saved target does not match the profile and votes")
+
+
 def decide(profile, votes=None, last=None):
     """The part of the account for momentum at one monthly rebalance. `last` is the decision before. A missing one is carried and marked, never filled in later."""
     if not profile.dynamic:
         return Decision(profile.most, None)
     if votes is None:
-        if last is None or last.votes is None:
+        if last is None:
             raise ValueError("No valid decision yet. The layer cannot begin with a guess")
-        return Decision(profile.most*factor(last.votes), last.votes, True)
+        _check(profile, last)
+        return Decision(last.target, last.votes, True)
     return Decision(profile.most*factor(votes), votes)
 
 
@@ -101,14 +116,15 @@ def stress(held, policy, fall=FALL, jump=FALL):
 
     A short earns in the first case only if it falls as well. That is why the second stands beside it and is never set against the first.
     """
-    for x in (fall, jump):
-        if type(x) is not F or not 0 <= x < 1:
-            raise ValueError("A part between 0 and 1")
+    if type(fall) is not F or not 0 <= fall < 1 or type(jump) is not F or jump < 0:
+        raise ValueError("Use exact fractions, a fall below 100% and any nonnegative jump")
     each = dict(core=-held.core*fall, longs=-held.longs*fall, shorts=held.shorts*fall)
     each["costs"] = -policy.fee((held.core+held.longs+held.shorts)*(1-fall), 2)
     legs = {k: v/held.worth for k, v in each.items()}
     alone = (-held.shorts*jump-policy.fee(held.shorts*(1+jump), 2))/held.worth
-    return dict(legs, together=sum(legs.values()), without_shorts=sum(legs.values())-legs["shorts"], short_jump=alone)
+    # If the shorts do not help, their prices stay flat. Cover at that price.
+    costs = policy.fee((held.core+held.longs)*(1-fall)+held.shorts, 2)
+    return dict(legs, together=sum(legs.values()), without_shorts=legs["core"]+legs["longs"]-costs/held.worth, short_jump=alone)
 
 
 def swing_room(profile, decision, held, cash, policy, free=True):
@@ -117,6 +133,10 @@ def swing_room(profile, decision, held, cash, policy, free=True):
     `free=True`: what the layer took out of momentum stays in cash. Otherwise swing trades could buy with it, and the whole account would be as
     full as before, just when the layer says less. The stress limit of the swing trades (the eighth cap) stays what it is.
     """
+    _check(profile, decision)
+    risk.exact(cash)
+    if type(free) is not bool:
+        raise ValueError("An explicit cash reservation flag is required")
     kept = (profile.most-decision.target)*held.worth if free else F(0)
     used = policy_stress(policy, held.longs+held.shorts)
     room = max(F(0), policy.caps[7]*risk.BP*held.worth-used)/policy_stress(policy, F(1))
@@ -177,7 +197,8 @@ def show(found):
             for other in ("fixed", "76% of it", "Lent"):
                 each = [mp.split(r[name, "Dynamic"]["months"], r[name, other]["months"])["capital"] for r in rows]
                 gaps = [e["difference"] for e in each]
-                print(f"  Dynamic against {other}: "+", ".join(f"{s.replace('_', ' ')} {fmean(e[s] for e in each):.1f}" for s in mp.SIDES)+f", together {fmean(gaps):+.1f} ± {1.96*stdev(gaps)/len(gaps)**.5:.1f}")
+                interval = " (descriptive only)" if other == "Lent" else f" ± {1.96*stdev(gaps)/len(gaps)**.5:.1f}"
+                print(f"  Dynamic against {other}: "+", ".join(f"{s.replace('_', ' ')} {fmean(e[s] for e in each):.1f}" for s in mp.SIDES)+f", together {fmean(gaps):+.1f}{interval}")
 
 
 def table():
