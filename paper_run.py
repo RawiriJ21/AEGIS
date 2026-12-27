@@ -170,7 +170,7 @@ def counted(journal):
 
 
 def actions(journal, feed, settled=(), extra=None):
-    """Read and judge the corporate actions for every holding. Returns (result, trail). Nothing is saved.
+    """Read and judge the corporate actions for every holding, and the renames of every share about to be bought. Returns (result, trail). Nothing is saved.
 
     `extra` gives the company ID of a new share that the stock list did not have yet, {symbol: {id, source, effective, available}}. It can never
     replace one from that list. See `paper_identity`.
@@ -184,9 +184,7 @@ def actions(journal, feed, settled=(), extra=None):
         raise ValueError(f"Opening prices for {day} are recorded from {nz(first)} to {nz(final)}. Nothing was requested")
     records = journal.records()
     history, opening, booked = journal._history(records), v1.schedule(day)["opening"].date(), counted(journal)
-    held = ca.positions(history)
-    if not held and not inputs.mark_days(history):
-        return dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[]), None
+    held, (fresh, named) = ca.positions(history), ca.picks(history)
     listed = journal.audit(next(r["digest"] for r in reversed(records) if r["event"]["kind"] == "decision"))["roster"]["rows"]
     extra = extra or {}
     paper_identity.check_ids(extra, listed, now, until=opening)   # Before anything is requested.
@@ -195,13 +193,13 @@ def actions(journal, feed, settled=(), extra=None):
     inputs.held_plan(day, history, marked)
     if {k: p["marked"] for k, p in held.items()} != {k: str(d) for k, d in inputs.mark_days(history).items()}:
         raise ValueError("The last price days of the holdings do not agree with the journal. No request was made")
-    since, until = ca.span(marked, now.astimezone(NY).date())
-    symbols = {s for p in held.values() for s in p["symbols"]} | {b["record"]["symbol"] for b in booked.values() if (b["record"]["process"] or "") >= str(since)}
+    since, until = ca.span([*marked, day], now.astimezone(NY).date())
+    symbols = {s for p in held.values() for s in p["symbols"]} | set(fresh.values()) | {b["record"]["symbol"] for b in booked.values() if (b["record"]["process"] or "") >= str(since)}
     capture = ca.read(feed, symbols, since, until, journal.clock)
     paper_identity.check_ids(extra, listed, datetime.fromisoformat(capture["started"]), capture, opening)
-    result = ca.collect(capture, held, opening, ids, booked=booked, used=rules.counted(history), settled=settled)
-    named = {s for r in capture["records"] for s in (r["symbol"], r.get("new_symbol"), r.get("acquirer_symbol"))} | symbols
-    return result, dict(capture=capture, ids={s: k for s, k in ids.items() if s in named}, given={s: item for s, item in extra.items() if s in named}, settled=list(settled), booked=booked, using=result["booked"])
+    result = ca.collect(capture, held, opening, ids, booked=booked, used=rules.counted(history), settled=settled, fresh=fresh, dates=ca.dates(ids, extra, named))
+    seen = {s for r in capture["records"] for s in (r["symbol"], r.get("new_symbol"), r.get("acquirer_symbol"))} | symbols
+    return result, dict(plan=ca.PLAN, capture=capture, ids={s: k for s, k in ids.items() if s in seen}, given={s: item for s, item in extra.items() if s in seen}, settled=list(settled), booked=booked, using=result["booked"])
 
 
 def record(journal, send, feed, settled=(), extra=None):
@@ -210,6 +208,12 @@ def record(journal, send, feed, settled=(), extra=None):
     events, renamed = ca.require(result)
     digest, revised = take_opening(journal, due(journal)[0], send, source="Alpaca daily bars, consolidated feed", events=events, renamed=renamed, trail=trail)
     return digest, revised, result
+
+
+def say_unsure(result, history):
+    """The shares that were not bought because the records cannot say which company has their symbol at the open."""
+    for key, why in sorted(result["unsure"].items()):
+        print(f"NOT BOUGHT, its place stays in cash · {rules._labels(history, 'symbols')[key]} · {key} · {why}")
 
 
 def earlier(journal):
@@ -277,6 +281,7 @@ def demo():
                 feed.follow(world)
             digest, _, result = record(journal, world, feed)
             print(f"Recorded {day} · {len(result['events'])} holdings with corporate actions · receipt {digest}\n")
+            say_unsure(result, journal.history())
         checked = journal.verify(digest)
         missed = sum(e["kind"] == "missed" for e in journal.history())
         print(f"{checked['records']} records recalculated and correct · {missed} missed months · {checked['unaudited']} without an audit trail")
@@ -372,6 +377,7 @@ def main(argv=None, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc
             paper = market.paper_credentials()
             digest, revised, result = record(journal, inputs.Alpaca(paper), ca.Alpaca(paper), given.get("settled", ()), given.get("ids"))
             print(f"Recorded · {len(result['events'])} holdings with corporate actions · {len(revised)} earlier prices were changed by the provider\nReceipt {digest}")
+            say_unsure(result, journal.history())
             for change, number, symbol, words in earlier(journal):
                 if change not in ("new", "details"):
                     print(f"  {change.upper()} since last month · {symbol} · {words} · {number}")

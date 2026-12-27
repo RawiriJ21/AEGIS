@@ -44,7 +44,7 @@ class Tool(Offline):
         """One ten-thousandth more on every payout. The bookkeeper would be useless if it could not see that."""
         real = pi.compose
         with patch.object(pi, "compose", lambda *a: (lambda x: dict(x, cash=x["cash"]+x["cash"]//10_000))(real(*a))), self.assertRaises((AssertionError, ValueError)):
-            paper_year.play(1, 4)
+            paper_year.play(1, 6)
 
     def test_the_command(self):
         with redirect_stdout(StringIO()) as out, patch.object(paper_year, "play", side_effect=[{"recorded": 9}, AssertionError("books differ")]):

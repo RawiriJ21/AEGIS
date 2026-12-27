@@ -238,9 +238,43 @@ ranked, and there is no honest way out.
 **Known limits, not changed.**
 
 - **One of two payouts missing.** If a share had two payouts since its last price and one record is late, the adjusted prices do not show it. It needs a missed month, a monthly payer or a special dividend. One payout of about 1% on a share that is 1% of the book is about 1 basis point. When the record arrives, the holding is withheld until a person settles it. A tighter check would also stop honest months in which a price moved a lot.
-- **Renamed on the opening day itself.** A new pick waits in cash for a month. **If another company takes its old symbol on that same day, the pick is bought at that company's price**, 1% of the momentum book for a month. The years showed it once, and leave that case out now. Asking for new picks under the names of the decision day may solve it, but that changes the approved plan of requests and nobody has tried it at Alpaca. If two holdings swap a symbol on exactly that day, the month is withheld.
+- **A rename that is never recorded.** If a new pick gives up its symbol, another company takes it and the source has neither record, the pick is still bought at that company's price. See the next section for one more request that could show it.
 - **A payout that does not fit the adjusted prices** has no way out if the price more than doubled and fell back between two rebalances. The years did not show it.
 - **A takeover on the opening day itself** counts as one of the five missing prices, although its cash is known.
+
+## Which company is it at the open? 27 December 2026
+
+Thena showed that a share chosen under one symbol could be bought at the price of another company that took the symbol before the open: $50
+in place of $10. An existing holding was protected by its dated renames. **A new pick was not, and in the first month no records were read at all.**
+
+Now the dated records of every share about to be bought are read too, before any price is asked for.
+
+| The records say | What happens |
+| --- | --- |
+| Nothing changed | Bought, as before |
+| It has a new symbol, whether or not another company took the old one | Bought under its new symbol. Before, it waited in cash for a month, or got the wrong price |
+| Another company took its symbol, but nothing says that it left | Not bought. No price is asked for. Its place stays in cash and counts as a missing price |
+| It was bought up or removed before the open | The same |
+| Two companies take one symbol, a rename has no date or no new symbol, or the stock list is behind | The same |
+| No price for that day | A missing price, as before |
+
+A merger partner that nobody holds is checked in the same way. A holding may now take a symbol that its owner gives up on the opening day itself.
+That lost the whole month before. More than five unsettled names still withhold the month, and that never counts as the provider's failure.
+
+**Changed, for review.** The price requests keep their number, days, adjustments and `asof` day. A renamed share is asked for under its new symbol. The corporate
+action requests cover the new picks as well: 10 more in the first month, and at most about one more after that. The saved trail says `plan: 2`, and any other plan is refused.
+Nothing real was ever saved under plan 1, and that source is still not approved.
+
+**Losses avoided and gains missed.** A wrong price is worth up to 1% of the momentum book times the size of the mistake, in either direction. It is an error, not
+a trade, so nothing profitable is given up by refusing it. In 40 invented years with about 10 renamed picks each, every one was bought at its own price and none was left out,
+because those records were complete. With half of a record the pick stays out for a month: 1% of that book, whatever it would have earned.
+
+**Proposal, not in use: one more price request.** The ranking froze each pick's close on the decision day. Asking for that close again under the name of
+the opening day shows another company at once if Alpaca follows the company, as it documents. It shows nothing if Alpaca falls back to the text of the symbol. It adds one request for every
+50 new picks, 10 in the first month. It changes the approved plan, and nobody has tried it at Alpaca, so it waits for Thena's view and then Rawiri's.
+
+Three more faults were found on the way. If we bought a share under a symbol that another holding once had, both claimed that holding's old payouts and every later month was lost. A payout that got a new ID could be taken for the copy a person had left out. And a new company that takes the symbol its parent gives up
+was withheld for good. Each has a test.
 
 ## Known limits
 

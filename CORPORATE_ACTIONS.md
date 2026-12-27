@@ -9,7 +9,7 @@ python corporate_actions.py --demo
 
 ## What it does
 
-1. **Reads** all records for every holding, and for the names they lead to: a new symbol, a buyer or a spun-off company.
+1. **Reads** all records for every holding and every share about to be bought, and for the names they lead to: a new symbol, a buyer or a spun-off company.
 2. **Decides** which records belong to each holding, by dated renames and CUSIP. A symbol alone is not enough, because symbols get reused. On a day when one share leaves a symbol and another takes it, the CUSIP decides.
 3. **Turns** clear records into events, and **withholds** a holding with the reason when they are not clear.
 4. **Calculates twice.** Shares and cash are each worked out a second way from the source's own numbers. Either difference withholds the holding.
