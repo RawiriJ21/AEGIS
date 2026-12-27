@@ -7,6 +7,7 @@ from collections import Counter
 from datetime import date, timedelta
 from fractions import Fraction
 from hashlib import sha256
+from itertools import groupby
 import re
 import sys
 from urllib.parse import urlencode
@@ -288,29 +289,37 @@ def current(key, ids, records, until):
 
 
 class Path:
-    """The symbols and CUSIPs one holding had, from dated renames only."""
+    """The symbols and CUSIPs one holding had, from dated renames only.
+
+    On one day a share can leave a symbol and another take it. The IDs say nothing about which record comes first, so a day is read as a
+    whole: a share moves once a day at most, and never on from a symbol that it took that same day.
+    """
     def __init__(self, records, place, until):
         self.reasons, self.links, (then, latest) = [], [], place["symbols"]
         moves = sorted((r for r in records if r.get("new_symbol") and r["kind"] in ("name_change", "reverse_split") and r["day"]), key=lambda r: (r["day"], r["id"]))
         self.spans, name, start = [], then, place["marked"]
         for r in reversed(moves):                                # Back to when it was first held.
-            if place["since"] < r["day"] <= place["marked"] and r["new_symbol"] == name and r["symbol"] != name:
+            if place["since"] < r["day"] <= place["marked"] and r["new_symbol"] == name and r["symbol"] != name and (not self.links or r["day"] < start):
                 self.spans.append((name, r["day"], start))
                 self.links.append((r["cusip"], r["new_cusip"]))
                 name, start = r["symbol"], r["day"]
         self.spans.append((name, "", start))
         name, start = then, place["marked"]
-        for r in moves:
-            if not place["marked"] < r["day"] <= str(until) or r["new_symbol"] == r["symbol"]:
-                continue
-            if r["symbol"] == name:
-                self.spans.append((name, start, r["day"]))
+        for day, group in groupby((r for r in moves if place["marked"] < r["day"] <= str(until) and r["new_symbol"] != r["symbol"]), key=lambda r: r["day"]):
+            group = list(group)
+            if r := next((r for r in group if r["symbol"] == name), None):
+                self.spans.append((name, start, day))
                 self.links.append((r["cusip"], r["new_cusip"]))
-                name, start = r["new_symbol"], r["day"]
-            elif r["new_symbol"] == name and r["day"] != start:
+                name, start = r["new_symbol"], day
+            for r in group if day != start else ():
+                if r["new_symbol"] != name:
+                    continue
                 again = any(s == r["symbol"] for s, *_ in self.spans)
                 self.reasons.append(f"its rename to {name} is recorded on two days" if again else f"{r['symbol']} takes the symbol {name} on {r['day']}, which this holding still uses")
         self.spans.append((name, start, "9999"))
+        # CUSIPs in the renames of a day when this holding took or left the same symbol. Those that are not its own belong to the other company.
+        self.others = {(s, r["day"], c) for r in moves for s, first, last in self.spans if r["day"] in (first, last) and s in (r["symbol"], r["new_symbol"])
+                       for c in (r["cusip"], r["new_cusip"]) if c}
         self.symbol, self.undated = name, None
         if latest not in (then, name) and name != then:
             self.reasons.append(f"the stock list calls it {latest}, but the dated renames lead to {name}")
@@ -333,6 +342,8 @@ class Path:
         """Whether a record is about this holding. A symbol can belong to another company before or after."""
         known = {c for pair in self.links for c in pair if c}
         names = [s for s, first, last in self.spans if s == r["symbol"]]
+        if r["cusip"] not in known and (r["symbol"], r["day"], r["cusip"]) in self.others:
+            return False
         inside = any(s == r["symbol"] and (r["day"] is None or first <= r["day"] <= last) for s, first, last in self.spans)
         return bool(names) and (inside or r["cusip"] in known)
 
@@ -514,6 +525,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
             if taken.setdefault(r["id"], key) != key:
                 reasons.append(f"the record {r['id']} also belongs to {taken[r['id']]}")
         factors = {f for r in mine if r["kind"] in SPLITS and r["day"] and not r["missing"] and (f := ratio(r))}
+        early = [r for r in mine if r["day"] and r["day"] <= place["since"] and r["id"] not in booked]   # Not ours to be paid, but a copy of it could be dated later.
         now = [r for r in mine if r["day"] and place["marked"] < r["day"] <= until and notes.get(r["id"], {}).get("finding") != LEAVE]
         if len(path.cusips([r for r in mine if r["day"] and place["since"] < r["day"] <= until and r["kind"] != "name_change"])) > 1:
             reasons.append("its records name more than one security (CUSIP)")
@@ -565,7 +577,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=()):
                 why = "its day is not a US session"
             elif any(b["holding"] == key and _twins(b["record"], r, factors) for b in booked.values()) and not (note and note["finding"] == SEPARATE):
                 why = "may be a payout or change that was already counted under another ID"
-            elif any(_twins(x, r, factors) and SEPARATE not in (notes.get(y["id"], {}).get("finding") for y in (x, r)) for x in now):
+            elif any(_twins(x, r, factors) and SEPARATE not in (notes.get(y["id"], {}).get("finding") for y in (x, r)) for x in (*early, *now)):
                 why = "may be one event recorded twice"
             else:
                 try:

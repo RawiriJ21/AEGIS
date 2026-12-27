@@ -58,6 +58,13 @@ class Withheld(ValueError):
         self.parts, self.limit = [[size, sorted(names)] for size, names in parts], limit
 
 
+class Unsettled(ValueError):
+    """Listings that could change the 500. `listings` has every one of them, as (symbol, reason)."""
+    def __init__(self, text, listings):
+        super().__init__(text)
+        self.listings = listings
+
+
 def lacking(parts, limit, ours=()):
     """Whether prices are still too few once the names in `ours` are set aside. Those were our request's fault, not missing prices."""
     return fsum(size for size, names in parts if set(names)-set(ours)) > limit
@@ -145,7 +152,7 @@ def rank(window, rows):
         raise ValueError("Fewer than 500 eligible stocks")
     if stop := blocking(full, unresolved):
         names = ", ".join(f"{symbol} ({reason})" for _, symbol, reason, _ in stop[:8])
-        raise ValueError(f"{len(stop)} unresolved listings could change the 500. Settle them first · {names}{' and more' if len(stop) > 8 else ''}")
+        raise Unsettled(f"{len(stop)} unresolved listings could change the 500. Settle them first · {names}{' and more' if len(stop) > 8 else ''}", [(symbol, reason) for _, symbol, reason, _ in stop])
     out.update({key: f"too small to matter: {reason}" for key, _, reason, _ in unresolved})
     out.update({key: "outside liquid 500" for key, _, _ in full[POOL:]})
     ordered = sorted(full[:POOL], key=lambda c: (-c[2], c[0]))

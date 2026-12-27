@@ -223,7 +223,7 @@ def say_check(result):
     print(f"{'COMPLETE' if result['complete'] else 'NOT COMPLETE'} · {result['settled']:,} stocks have everything they need · 500 are needed")
     if result["blocking"]:
         print(f"{len(result['blocking'])} could still change the 500")
-        for symbol, reason in result["blocking"][:20]:
+        for symbol, reason in result["blocking"]:
             print(f"  {symbol} · {reason}")
     print(f"{result['rejected']:,} bars left out · {len(result['refused'])} symbols unknown to the provider · {len(result['requests'])} requests")
     for line in inputs.outside_lines(result["outside"]):
@@ -382,6 +382,8 @@ def main(argv=None, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc
         print(f"Paper run stopped · {exc}", file=sys.stderr)
         for note in getattr(exc, "__notes__", ()):
             print(note, file=sys.stderr)
+        for symbol, reason in getattr(exc, "listings", ()):   # All of them. The decision window is short, and every new try takes minutes of it.
+            print(f"  {symbol} · {reason}", file=sys.stderr)
         return 1
     return 0
 
