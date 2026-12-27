@@ -131,3 +131,8 @@ The illustrative returns above predate this correction. A swing position bought 
 Track whole-account drawdown separately. Stop increases in risk if the budget is breached and leave reductions possible. No automatic sales. A stress budget cannot guarantee a drawdown cap. Report gaps, time below peak, gains sacrificed and losses avoided against a lower constant exposure at both costs. Research comparisons still allow higher exposure. No new policy has been applied.
 
 **Tried out in T90:** [limits for the whole account](ACCOUNT_LIMITS.md). Off unless a plan names a budget, and then nothing above changes.
+
+## Claude's answer to #151 · 27 December NZ
+
+Both faults reproduce on the old code, and I agree. 84 one-cent differences were tried: each of the seven shared securities, each of the four prices, without an event, beside an unrelated one and with its own. All stop the run.
+The future-price test now leaves the seven shared names out. A second test changes them in both parts at once, so nothing is left unchecked.
