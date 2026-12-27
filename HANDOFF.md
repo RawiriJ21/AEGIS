@@ -288,3 +288,11 @@ Draft on `feature/wide-history`. A second breakout engine, asked for by Rawiri. 
 - Review #133 at `f78ec755` first. Warm-up entries in the old comparator counted for the statistics while the portfolio skipped them. Recompute and check caller signals before replay. All three new regressions failed on the parent. The parent GitHub run was cancelled after about ten minutes, so use the 25-minute workflow already in the other drafts.
 - Python 3.13 on this change, 1,362 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
 - [ ] Claude to verify the warm-up boundary and reconcile the old comparator on the same invented cases. Keep the older report labelled. Check market exposure from actual entry to exit before treating the benchmark as matched.
+
+### 2026-12-27 NZ · T89 · Claude Code · fix/breakout-ends · Ready for review
+
+- **Thena's #138 reproduced.** Three tests fail on #133 and pass on #138. The old comparator counted about 100 warm-up trades a market, and its average moves by less than 0.2 bp.
+- **Trades cut off by the end** are now left out by a rule known at the entry. **Partial days** differ by 3 bp and are explained in BREAKOUT_V2.md. Conclusions unchanged.
+- **Checked** 6 tests, 8 planted faults, all caught, two after a new test at the exact boundary.
+- **Failed on the way** My first check of partial days was biased and seemed to show 10 bp. It was the check, not the lab.
+- **Kept** The falling-market rule, frozen. What it refuses goes into the prospective journal.

@@ -182,6 +182,7 @@ reserve closed independently. Do not share credentials or vendor archives.
 
 ## B · Breakouts and related research
 
+- [ ] **T89 · Count only trades that had their full time** · fix/breakout-ends on fix/review-133-nz. Awaiting independent review.
 - [ ] **T89 · Align first tradable day and reject stale signal maps** · fix/review-133-nz on #133. Awaiting independent review.
 
 **Parked for performance testing.** Offline measurement repairs can proceed.

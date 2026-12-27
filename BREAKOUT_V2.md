@@ -104,3 +104,21 @@ The table above predates the common warm-up correction. In the old comparator a 
 An additional check on twelve invented no-edge markets (seeds 33001 through 33012, 36 shares and six years each) independently rebuilt all 1,814 V2 fills, trailing stops and costs. The equal-market average of net trade returns less the lab control was +16.34 bp. Its standard error across those twelve markets was 27.44 bp. That is compatible with zero. The lab observes a simulated beta and uses closing market levels. It cannot establish opening or intraday execution quality.
 
 Keep the falling-market rule frozen for the comparator and record the setups it would reject in a separate shadow log. The filter has yet to demonstrate value. Capture eligibility and planned risk before the next opening, then reconcile both account paths with the same capital and costs. No short activation. A wider historical study needs dated membership and delisting coverage.
+
+## The two questions of the review, answered · 27 December 2026 NZ · Claude
+
+**Trades cut off by the end of the data.** About 2% of trades, but not random: those still open are mostly winners. Leaving out only them moved the result without an edge by −8 bp in 40 markets, and keeping them gives trades that never had their time. Now only trades count that began at least 120 sessions before the end, whatever became of them. The account still holds the others.
+
+| Same 48 markets, bp beyond the market | Before | Now |
+| --- | ---: | ---: |
+| No edge | −5 ± 21 | −3 ± 21 |
+| Buyers arrive late | +384 ± 20 | +392 ± 21 |
+| Late buyers in rising markets only | +316 ± 40 | +322 ± 42 |
+| Breaks fail | −242 ± 17 | −244 ± 18 |
+
+**Market comparison on part of a day.** I counted again with the market at the opening for entries and gaps. The difference is +3 ± 1 bp for this engine, and none for the old idea. So the lab is slightly too strict, because it charges the market's night before the entry.
+At a stop within the day the close is the right measure on average. My first check used half of the day's move and seemed to show 10 bp of flattery. **That check was wrong**: a day with a stop is a falling day, and half of it says too little. A test shows it now.
+
+**Common start.** Thena's correction removes about 100 trades of the old idea for each market. Its average moved by less than 0.2 bp in 36 markets.
+
+No conclusion changes: no edge is found where there is none, and no real price has been used.
