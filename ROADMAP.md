@@ -301,6 +301,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 ### T86 · One account
 
+- [ ] **T90 · [Limits for the whole account](ACCOUNT_LIMITS.md)**, simulated. 8% behaves like always holding 40%. A halt at −10% is not worth having. Rawiri chooses the size of the fall, after Thena's audit.
+
 - [ ] **T87 · Check joint positions and events before formation** · fix/review-130-nz on #130. Awaiting independent review.
 
 - [x] Momentum, swing trades and cash in [one simulated account](ONE_ACCOUNT.md).

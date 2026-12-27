@@ -113,3 +113,5 @@ The illustrative returns above predate this correction. A swing position bought 
 **For a separate simulation.** Existing holdings count first, then planned core purchases, then new swing entries. Monitor swing losses separately. Keep the proposed portfolio stress ceiling at 8% until Rāwiri sets a different one. Under a 20% simultaneous shock, the maximum core fraction is max(0, (0.08 − swing stress loss fraction − cost reserve fraction) / 0.20). Count pending fills and each exposure once. A 35% core leaves one percentage point for stressed swing losses and costs. A 70% core consumes 14 points by itself.
 
 Track whole-account drawdown separately. Stop increases in risk if the budget is breached and leave reductions possible. No automatic sales. A stress budget cannot guarantee a drawdown cap. Report gaps, time below peak, gains sacrificed and losses avoided against a lower constant exposure at both costs. Research comparisons still allow higher exposure. No new policy has been applied.
+
+**Tried out in T90:** [limits for the whole account](ACCOUNT_LIMITS.md). Off unless a plan names a budget, and then nothing above changes.
