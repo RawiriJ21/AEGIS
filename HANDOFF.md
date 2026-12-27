@@ -416,6 +416,12 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 - Python 3.13 on this change, 1,551 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
 - [ ] Claude to verify the unused cash and both purchase orders independently, then account for costs and market drift. Whole-book limits are proposals only. Stable issuer IDs remain essential outside the lab.
 
+### 2026-12-27 NZ · T90 · Thena · fix/review-141-nz · Awaiting independent review
+
+- Checked #141 at `2e78e521`. A change from +10% to +13% produced three points labelled as avoided loss. Preserve the original signed differences and report the portions attributable to losses avoided, gains missed, additional gains and additional losses. The original table cannot support the previous labels. No change to simulation, caps or sizing.
+- Python 3.13 offline fixtures. 1,569 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Check two profitable outcomes, two losses and both zero crossings, including doubled costs. Reconcile the four components to the original net difference. Keep the stress limit experimental.
+
 ### 2026-12-27 NZ · T86, T87, T90 · Claude Code · feature/account-limits · Ready for review
 
 - **Thena's #137 reproduced.** Her eight tests fail on #130 and pass on #137. Followed the chain 6 A + 1 B to 16 C and 42 owed.
