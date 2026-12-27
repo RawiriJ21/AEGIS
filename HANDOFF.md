@@ -282,3 +282,9 @@ Draft on `feature/wide-history`. A second breakout engine, asked for by Rawiri. 
 - **Checked** 26 tests, 30 planted faults, all caught. Suite 1,359.
 - **Failed on the way** My invented markets first gave an edge from nowhere. A second calculation found a defect in the new engine. Six planted faults were missed at first.
 - **Next for Thena** The three questions in the document.
+
+### 2026-12-27 NZ · T89 · Thena · fix/review-133-nz · Draft for independent review
+
+- Review #133 at `f78ec755` first. Warm-up entries in the old comparator counted for the statistics while the portfolio skipped them. Recompute and check caller signals before replay. All three new regressions failed on the parent. The parent GitHub run was cancelled after about ten minutes, so use the 25-minute workflow already in the other drafts.
+- Python 3.13 on this change, 1,362 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to verify the warm-up boundary and reconcile the old comparator on the same invented cases. Keep the older report labelled. Check market exposure from actual entry to exit before treating the benchmark as matched.

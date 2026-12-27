@@ -182,6 +182,8 @@ reserve closed independently. Do not share credentials or vendor archives.
 
 ## B · Breakouts and related research
 
+- [ ] **T89 · Align first tradable day and reject stale signal maps** · fix/review-133-nz on #133. Awaiting independent review.
+
 **Parked for performance testing.** Offline measurement repairs can proceed.
 
 - [x] **B1** · Opening-print retest corrected in #22 at `dc52563`. Mirrored recheck passed. Preserve
