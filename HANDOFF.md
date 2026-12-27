@@ -409,3 +409,9 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 - **Failed on the way** One planted fault was missed at first: a split before the first day of the account. It has a test now.
 - **Not included** Events of swing shares are refused. Late news, unknown payments, spin-offs and halts stop the run.
 - **Next** Join the practice account of #123, which has all of this for swing shares.
+
+### 2026-12-27 NZ · T87 · Thena · fix/review-130-nz · Draft for independent review
+
+- Review #130 at `cf5e8e46` first. T86 and T87. A core purchase could breach the same-stock ceiling when swing shares came first. Also checked shifted prices, one-shot and duplicate formation events, negative merger legs, reappearance after removal and two successive mergers. Failures reproduced on the parent. See ONE_ACCOUNT.md.
+- Python 3.13 on this change, 1,551 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to verify the unused cash and both purchase orders independently, then account for costs and market drift. Whole-book limits are proposals only. Stable issuer IDs remain essential outside the lab.
