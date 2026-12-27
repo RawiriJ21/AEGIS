@@ -221,6 +221,36 @@ class Evening(unittest.TestCase):
             with self.subTest(more), self.assertRaises(ValueError):
                 self.tonight(0, **more)
 
+    def test_priority_survives_serialisation(self):
+        self.begin(bars=dict(reversed(list(self.warm().items()))))
+        self.assertEqual(bj.Seen(self.j.log.events()).names, list("DCBA"))
+        self.assertEqual([s["share"] for s in self.tonight(0)["signals"]], list("DCBA"))
+        events = self.j.log.events()
+        events[0]["order"] = list("DAAA")
+        with self.assertRaisesRegex(ValueError, "priority"):
+            bj.Seen(events)
+
+    def test_losing_a_position_cannot_free_cash_retroactively(self):
+        self.begin()
+        self.tonight(0)
+        self.tonight(1)
+        self.tonight(2, bars={"A": None})
+        doc = self.j.report()
+        self.assertIsNone(doc["rule"]["account_difference"])
+        for account in doc["accounts"].values():
+            self.assertFalse(account["complete"])
+            self.assertEqual(account["lost_sight"], [("A", bj.WARM+1)])
+            for field in ("value", "worst_fall", "in_use"):
+                self.assertIsNone(account[field])
+
+    def test_deadline_crossed_while_working(self):
+        self.begin()
+        end = bj.opening(DAYS[AT+1])
+        self.j.log.clock = iter((end-timedelta(seconds=1), end)).__next__
+        with self.assertRaisesRegex(ValueError, "deadline"):
+            self.tonight(0)
+        self.assertEqual(len(self.j.log.events()), 1)
+
     def test_the_list_is_fixed(self):
         self.begin()
         full = {k: self.bar(bj.WARM) for k in "ABCDE"}
@@ -239,9 +269,17 @@ class Evening(unittest.TestCase):
             self.tonight(1, market=1.5)
 
     def test_the_year_before_may_not_need_april_2026(self):
+        # An older warm-up wholly before April must not allow rolling into it later.
+        old = date(2026, 3, 31)
+        self.now = close(old)-timedelta(hours=1)
+        with self.assertRaisesRegex(ValueError, "April 2026"):
+            self.begin(first=old)
         self.now = close(DAYS[AT-1])-timedelta(hours=1)
         with self.assertRaisesRegex(ValueError, "April 2026"):
             self.begin(first=DAYS[AT-1])
+        with self.assertRaisesRegex(ValueError, "warm-up"):
+            self.begin()
+        self.now = close(DAYS[AT-1])+BUFFER
         self.assertEqual(DAYS[AT-bj.WARM], date(2026, 5, 1))
         self.begin()
 

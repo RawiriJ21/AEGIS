@@ -73,8 +73,13 @@ class Seen:
         self.start, self.evenings = events[0], events[1:]
         if self.start["protocol"] != PROTOCOL:
             raise ValueError("The rules changed since the start. That is another journal and needs another log")
-        self.names = list(self.start["bars"])
+        # Old rehearsals only preserved the order in which keys were decoded.
+        self.names = self.start.get("order", list(self.start["bars"]))
+        if len(self.names) != len(set(self.names)) or set(self.names) != set(self.start["bars"]):
+            raise ValueError("The priority list must contain each share exactly once")
         self.first = DAYS.index(date.fromisoformat(self.start["first"]))
+        if self.first < WARM or DAYS[self.first-WARM] < date(2026, 5, 1):
+            raise ValueError("A prospective journal must start after the April 2026 reserve and its warm-up")
 
     @property
     def due(self):
@@ -138,7 +143,7 @@ class Journal:
         confirmed = {k: _said(v) for k, v in (confirmed or {}).items()}
         i = DAYS.index(first)
         before = DAYS[max(0, i-WARM):i]
-        if any((d.year, d.month) == (2026, 4) for d in before) or (first.year, first.month) == (2026, 4):
+        if not before or before[0] < date(2026, 5, 1):
             raise ValueError("The year before would need protected April 2026")
         if len(before) != WARM or len(market) != WARM or not bars or any(len(rows) != WARM for rows in bars.values()) or not all(isinstance(k, str) and k.strip() for k in bars):
             raise ValueError(f"Every share and the market need exactly {WARM} sessions before the first evening")
@@ -151,10 +156,12 @@ class Journal:
         def make(events, now):
             if events:
                 raise ValueError("The journal has already begun")
+            if now < close(before[-1])+BUFFER:
+                raise ValueError("The warm-up must have closed before the journal starts")
             if now >= close(first):
                 raise ValueError("The first evening must still lie ahead")
-            return dict(kind="start", protocol=PROTOCOL, fingerprint=digest_of(PROTOCOL), first=str(first), bars={k: [b and list(b) for b in rows] for k, rows in bars.items()}, market=[_level(m) for m in market], source=_said(source), confirmed=confirmed)
-        return self.log.append(make)
+            return dict(kind="start", protocol=PROTOCOL, fingerprint=digest_of(PROTOCOL), first=str(first), order=list(bars), bars={k: [b and list(b) for b in rows] for k, rows in bars.items()}, market=[_level(m) for m in market], source=_said(source), confirmed=confirmed)
+        return self.log.append(make, deadline=close(first))
 
     def _save(self, day, bars, market, source, read, breaks, confirmed, reason):
         def make(events, now):
@@ -184,7 +191,7 @@ class Journal:
                 event["reason"] = _said(reason)
             after = Seen([*events, event])
             return dict(event, state=after.states[-1], signals=next(iter(after.signals(last=True).values())), blind=after.blind())
-        return self.log.append(make)
+        return self.log.append(make, deadline=None if reason is not None else opening(DAYS[DAYS.index(day)+1]))
 
     def evening(self, day, bars, market, source, read, breaks=None, confirmed=None):
         return self._save(day, bars, market, source, read, breaks or {}, confirmed or {}, None)
@@ -208,8 +215,12 @@ def report(events):
     for name, rule in RULES.items():
         rows = seen.trades(rule)
         done = [(n, t) for n, t in rows if t["status"] == "trade"]
-        path, used = lab.account(series, done, days)
-        doc["accounts"][name] = dict(value=path[-1], worst_fall=lab.fall(path), in_use=used, trades=len(done), open=sum(t["reason"] == "end of data" for _, t in done),
+        # Removing a trade after a gap can free a slot retroactively.
+        # Keep the observed trade counts but refuse the resulting account path.
+        complete = not any(t["status"] == "unknown" for _, t in rows)
+        path, used = lab.account(series, done, days) if complete and seen.evenings else ([1.0], 0.0)
+        doc["accounts"][name] = dict(complete=complete, value=path[-1] if complete else None,
+                                     worst_fall=lab.fall(path) if complete else None, in_use=used if complete else None, trades=len(done), open=sum(t["reason"] == "end of data" for _, t in done),
                                      lost_sight=[(seen.names[n], t["entry"]) for n, t in rows if t["status"] == "unknown" and "entry" in t], no_entry=dict(Counter(t["reason"] for _, t in rows if t["status"] != "trade" and "entry" not in t and t["reason"] != "end of data")))      # The last evening still waits for its opening.
         whole = [(n, t) for n, t in done if t["entry"] <= days-rule.hold]          # Its whole time has passed. To count the others by how they ended would leave out the winners.
         doc["accounts"][name]["results"] = {s: sides(t["net_bp"] for _, t in whole if t["state"] == s) for s in b2.STATES}
@@ -218,7 +229,8 @@ def report(events):
     v2, every = ended["v2"], ended["all"]
     # The rule for falling markets, both sides. A long that it turns away also leaves room for a later one in the same share.
     doc["rule"] = dict(turned_away=sides(t["net_bp"] for k, t in every.items() if t["state"] == "falling"), only_because_of_it=sides(t["net_bp"] for k, t in v2.items() if k not in every),
-                       account_difference=doc["accounts"]["v2"]["value"]-doc["accounts"]["all"]["value"])
+                       account_difference=(doc["accounts"]["v2"]["value"]-doc["accounts"]["all"]["value"]
+                                           if all(a["complete"] for a in doc["accounts"].values()) else None))
     return doc
 
 
@@ -250,7 +262,7 @@ def demo(sessions=420, shares=40, seed=5):
                 events = journal.log.events()
             else:
                 memory = Journal(Path(folder)/"AEGIS", None)
-                memory.log.append = lambda make, now=clock["now"]: make(events, now)
+                memory.log.append = lambda make, now=clock["now"], **kwargs: make(events, now)
                 events.append(memory.evening(*args, confirmed=moved([i])))
         doc = report(events)
     show(doc)
@@ -262,10 +274,16 @@ def show(doc):
     print(f"{doc['evenings']} evenings, {doc['late']} saved late. Signals: "+", ".join(f"{k} {v}" for k, v in sorted(doc["signals"].items())))
     for name, title in (("v2", "The frozen engine"), ("all", "The same with longs in falling markets")):
         a = doc["accounts"][name]
+        if not a["complete"]:
+            print(f"\n{title} · incomplete · account withheld because a trade has missing prices")
+            continue
         print(f"\n{title}\n  account {(a['value']-1)*100:+.1f}% · worst fall {a['worst_fall']*100:.1f}% · {a['trades']} trades, {a['open']} still open, {a['too_young']} too young to count")
         for state, r in a["results"].items():
             print(f"  started in {state:8} {r['trades']:4} trades · losses {r['losses_bp']/100:7.0f}% · profits {r['profits_bp']/100:7.0f}% of one position")
     r = doc["rule"]
+    if r["account_difference"] is None:
+        print("Comparison withheld. At least one account has missing prices.")
+        return
     print(f"\nThe rule for falling markets turned away {r['turned_away']['trades']} trades: losses avoided {r['turned_away']['losses_bp']/100:.0f}%, profits missed {r['turned_away']['profits_bp']/100:.0f}%."
           f"\nIt made room for {r['only_because_of_it']['trades']} others: losses {r['only_because_of_it']['losses_bp']/100:.0f}%, profits {r['only_because_of_it']['profits_bp']/100:.0f}%. Account {r['account_difference']*100:+.1f} points.")
 
