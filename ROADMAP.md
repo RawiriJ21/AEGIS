@@ -274,6 +274,8 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 ### T85 · A steadier brake
 
+- [ ] **T88 · Keep confirmations for each flagged month** · fix/review-132-nz on #132. Awaiting independent review.
+
 - [x] Design, choice and practice for [S21](STEADY_BRAKE.md). Invented markets only.
 - [x] Run once at `4291613` on three unseen regions. **Passed**, all five marks.
 - [ ] Thena's review. Then a second paper portfolio with the brake, beside the unchanged one, if Rawiri approves.

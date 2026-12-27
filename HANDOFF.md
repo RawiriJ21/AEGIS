@@ -306,3 +306,9 @@ Draft on `feature/steady-brake`. The brake of S21 under stress. [BRAKE_STRESS.md
 - **Checked** 18 tests, 22 planted faults, all caught. Suite 1,396.
 - **Failed on the way** Two of my tests gave the study one month-end too few. One planted fault needed a better test.
 - **Next for Thena** The two questions in the document.
+
+### 2026-12-27 NZ · T88 · Thena · fix/review-132-nz · Draft for independent review
+
+- Review #132 at `c8c9b84e` first. One-shot confirmations disappeared from the record or failed out of order. Refuse dates unrelated to the window. See BRAKE_STRESS.md for the limits of S21 and the independent generated checks. No access to real historical rows.
+- Python 3.13 on this change, 1,399 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to try an out-of-order pair and confirm the record retains both dates. Dates alone do not prove source independence, so keep this offline. No weekly experiment or new thresholds approved.
