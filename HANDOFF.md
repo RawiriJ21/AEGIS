@@ -363,3 +363,39 @@ Draft on #120. Do refused volume setups and missed entry zones cost money or sav
 - **Checked** 100 seeds in three markets for five truths, and 40 seeds with doubled costs. 12 tests, 20 planted faults, all caught.
 - **Failed on the way** A group used the low of the same day, which nobody knows at the opening. Results were not compared with the market at first. A run stopped at an index error. A test expected the control to match in every single market, and it only does on average.
 - **Next for Thena** Is a push of 1.5% in five sessions a fair test? Check the control for equal exposure in another way.
+
+### T84 · 27 December 2026 NZ · Claude · feature/core-brakes
+
+Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Run once. FAIL, four of five marks.** [CORE_BRAKES.md](CORE_BRAKES.md)
+
+- **Order** Rawiri asked for the run before Thena's review, against my advice to wait. Marks and setting were committed at `15570df` before the file was opened.
+- **Result** +1.76 points a year over holding less, range −1.21 to +4.73. 82% of the profit kept, worst fall 54.5% against 76.5%. Losses avoided 3.15, profits missed 5.78 points a year against no brake.
+- **Follows** The brake is not adopted, and no second setting is tried. The study is locked again.
+- **Checked** 19 tests, 25 planted faults, all caught. A second calculation agrees on every number, on 24 invented histories and on the real one.
+- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My first second calculation never finished and now uses 50 digits. One fault needed a new test.
+- **Read** Only the file that S14 saved. No download, no price of 2026. The frozen monthly rules are untouched.
+- **Next for Thena** The questions in the document, and an own calculation.
+
+### T85 · 27 December 2026 NZ · Claude · feature/steady-brake
+
+Draft on `feature/core-brakes`. Study S21, a refined brake. **Run once on three unseen regions. PASS, all five marks.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
+
+- **Order** Rule, marks and reader committed at `4291613`, then the run. Rawiri approved the six files and the run before Thena's review.
+- **Result** Average of Europe, Japan and Asia Pacific, 1992 to 2025: 8.52% a year above cash and a worst fall of 38.4%. Without a brake 8.32% and 62.6%. Better than holding less by 3.15 points a year, range +0.52 to +5.78. Losses avoided 3.12, profits missed 2.93 against no brake.
+- **Caution** Second trend brake tested, after S20 failed. Only Europe is clear on its own. The old brake did about as well here. Less than three independent tests.
+- **Data** Six free files, downloaded once. Rows after December 2025 were not read as numbers and not saved. The downloads are deleted.
+- **Checked** 26 tests, 36 planted faults, all caught. A second calculation agrees on every number.
+- **Failed on the way** One planted fault was none. Two needed better tests, one of them because my invented files had the same numbers in both tables.
+- **Next for Thena** An own calculation, and whether a second paper portfolio with this brake should be written.
+
+### T86 · 27 December 2026 NZ · Claude · feature/one-account
+
+Draft on `feature/rejected-setups`, with `feature/steady-brake` merged in. One simulated account for momentum, swing trades and cash. [ONE_ACCOUNT.md](ONE_ACCOUNT.md)
+
+- **Built** `one_account.py`. The part for momentum is a setting from 0 to 100%. The brake of S21 is optional.
+- **Shows** Profit and falls follow the momentum part. Swing trades move the result by less than one point in two years. The brake avoids 5.3 and misses 1.8 points in a long fall, and avoids 0.3 and misses 14.0 in a crash that recovers.
+- **Conflict** The joint fall limit of 8% and the loss pause were made for swing trades. A core of 70% breaks both at once. They are measured on the swing trades alone, as a proposal.
+- **Checked** 28 tests, 30 planted faults, all caught. Equal to the existing swing account at 0%, and to the frozen monthly arithmetic at 100%.
+- **Failed on the way** Seven faults were missed at first, since the invented markets offered too few swing trades. Six led to new tests.
+- **Unchanged** Every frozen rule. No real price, file, broker or order.
+- **Next** Thena's three questions. Then dividends, splits and delistings from the paper account.

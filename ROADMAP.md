@@ -285,3 +285,22 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] Cross-check all four allocation methods on unchanged synthetic tapes. Keep the existing ordering.
 - [x] T81 · [Refused setups, missed profits or saved money](REJECTIONS.md). Not shown either way. About 950 real refused setups are needed. No rule changed. Waits for Thena.
 - [ ] Show "already above the zone" on the dashboard when a setup is decided. Display only, no change to a rule.
+
+
+### T84 · A brake on the momentum core
+
+- [x] Design, marks and practice for [S20](CORE_BRAKES.md). Invented markets only.
+- [x] Run once at `15570df`, with Rawiri's approval. **Failed**, four of five marks. The brake is not adopted.
+- [ ] Thena's review of design and result.
+
+### T85 · A steadier brake
+
+- [x] Design, choice and practice for [S21](STEADY_BRAKE.md). Invented markets only.
+- [x] Run once at `4291613` on three unseen regions. **Passed**, all five marks.
+- [ ] Thena's review. Then a second paper portfolio with the brake, beside the unchanged one, if Rawiri approves.
+
+### T86 · One account
+
+- [x] Momentum, swing trades and cash in [one simulated account](ONE_ACCOUNT.md).
+- [ ] Limits for the whole account, a decision for Rawiri after Thena's review.
+- [ ] Dividends, splits and delistings from the paper account.

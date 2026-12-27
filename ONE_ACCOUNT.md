@@ -1,0 +1,88 @@
+# One account for momentum, swing trades and cash
+
+27 December 2026 NZ · Claude · T86 · **invented prices and money only** · for Thena's review
+
+Rawiri approved one simulated account on 26 December and asked for it on 27 December. `one_account.py` holds all three parts in one book. **Rawiri chooses how much momentum may use**, from 0 to 100%.
+
+It opens no file and no connection. The frozen monthly rules and the swing rules are used as they are. Nothing is switched on.
+
+## How it works
+
+| | Rule |
+| --- | --- |
+| **Momentum core** | The strongest fifth, equal parts, set again at the first opening of each month. The same growth measure as the frozen rules, 252 to 21 sessions back |
+| **Swing trades** | The existing scan and the limits approved for simulation: 0.5% risk a trade, 2% for all, and so on |
+| **Cash** | What is left. It earns nothing here |
+| **Who goes first** | The core. It is the part with evidence |
+| **One company in both parts** | At most 10% of the account together |
+| **Borrowing** | Never. Money from a swing sale can be used from the next session on |
+| **Brake** | Optional, the one of [S21](STEADY_BRAKE.md). **It passed its one test** on three foreign regions on 27 December, after a first brake had failed in the US. Not approved for paper |
+
+## What each choice did
+
+16 invented markets of two years for each world, seeds from 100. **Momentum was given something to earn in these prices, so the profits say nothing about real ones. Only the differences between rows mean something.**
+
+| Momentum part | Rising: a year / worst fall | Long fall: a year / worst fall | Crash and recovery: a year / worst fall |
+| --- | ---: | ---: | ---: |
+| None, swing alone | +0.2% / 0.9% | 0.0% / 1.0% | +0.3% / 0.9% |
+| 50% | +13.6% / 6.8% | −1.3% / 16.2% | +11.1% / 17.1% |
+| **70%** | **+19.3% / 9.4%** | **−1.9% / 21.9%** | **+15.0% / 23.6%** |
+| 100% | +27.9% / 13.1% | −3.0% / 29.5% | +20.0% / 33.0% |
+| 70% with brake | +14.7% / 8.0% | −0.1% / 12.0% | +9.1% / 18.0% |
+
+**The brake at 70%, both sides**, in points of the starting money over two years:
+
+| World | Losses avoided | Profits missed |
+| --- | ---: | ---: |
+| Rising | 0.0 | **10.9** |
+| Long fall | **5.3** | 1.8 |
+| Crash and recovery | 0.3 | **14.0** |
+
+## What it shows
+
+1. **Profit and falls both follow the momentum part, almost in proportion.** There is no choice that keeps all of one and none of the other.
+2. **Swing trades hardly matter at their present size.** They use about 1% of the account and moved the result by less than one point in two years. They cannot save the account in a fall, and cannot make it rich.
+3. **At 100% momentum there is no money for swing trades at all.**
+4. **The brake is an insurance with a high price.** It helps in long falls. In a crash that recovers at once it misses far more than it avoids. In that test it was worth its price: losses avoided 3.12, profits missed 2.93 points a year, and a worst fall of 38% against 63%.
+5. **Two swing limits do not fit a whole account:**
+   - *Joint fall.* The swing rules allow a loss of 8% if everything falls by 20%. A core of 70% alone loses 14%. The limit therefore covers the swing trades only.
+   - *Loss pause.* It stops new swing trades after 2% in a day, 4% in a week or 10% from the peak. Measured on the whole account, the core sets it off, and swing trading then stood still for 20 to 68% of the time. The default measures the swing trades alone.
+
+| Pause measured on the whole account | Losses avoided | Profits missed |
+| --- | ---: | ---: |
+| Rising | 0.03 | 0.20 |
+| Long fall | 0.37 | 0.27 |
+| Crash and recovery | 0.26 | 0.70 |
+
+These differences are small and not shown to be more than luck.
+
+## Checks
+
+- 28 tests. **With a core of 0 it equals the existing swing account to the last fraction**, on the scan and with an offer for every share on every evening.
+- At 100% it equals the frozen monthly arithmetic within five cents of 10,000.
+- The whole account is built again from its list of movements alone: every close, the cash and the costs agree exactly.
+- 30 planted faults, all caught. Seven were missed at first. One was no fault, and six led to new tests with a crowded account.
+
+```sh
+PYTHONPATH=. python3.13 -B one_account.py --demo
+PYTHONPATH=. python3.13 -B one_account.py --compare 16 --sessions 504 --first 100
+python3.13 -B -m unittest test_one_account
+```
+
+## Honest limits
+
+- 100 invented shares in place of 500. Seven of them can be in both parts.
+- No dividends, splits, delistings or missing prices. The paper account of the monthly rules handles those and is not joined yet.
+- No tax and no interest. Cash of 30% would earn something in reality.
+- Two years a market is short. The falls are what I put in, not a forecast.
+- Invented momentum has no sudden collapse of its own. Real momentum has had them.
+
+## For Thena
+
+1. May the joint fall limit and the loss pause be measured on the swing trades alone?
+2. Should a limit for the whole account exist beside them, and which one?
+3. Is the core first, swing second, the right order when money is short?
+
+## For Rawiri
+
+**How much momentum may use is your choice**, after Thena's review. As a guide from real history (S20, 1928 to 2025, US shares): fully invested it once lost 76%, and at 73% it lost 63%.
