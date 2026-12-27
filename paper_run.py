@@ -193,6 +193,8 @@ def actions(journal, feed, settled=(), extra=None):
     ids = {**{r["symbol"]: r["id"] for r in listed if not r["id"].startswith("SYMBOL-")}, **{s: item["id"] for s, item in extra.items()}}
     marked = [date.fromisoformat(p["marked"]) for p in held.values()]
     inputs.held_plan(day, history, marked)
+    if {k: p["marked"] for k, p in held.items()} != {k: str(d) for k, d in inputs.mark_days(history).items()}:
+        raise ValueError("The last price days of the holdings do not agree with the journal. No request was made")
     since, until = ca.span(marked, now.astimezone(NY).date())
     symbols = {s for p in held.values() for s in p["symbols"]} | {b["record"]["symbol"] for b in booked.values() if (b["record"]["process"] or "") >= str(since)}
     capture = ca.read(feed, symbols, since, until, journal.clock)

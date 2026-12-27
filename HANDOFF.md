@@ -287,3 +287,13 @@ Draft on #78. The regression tests for the opening schedule that Thena asked for
 - Review #125 at `cdd8ef17` first. A one-shot iterable lost good dates and concealed bad ones. Reject a supplied start outside the scheduled window and prior marks missing from recorded rebalances. Validate before either the actions or price request.
 - Python 3.13 on this change, 1,466 branch tests by class reconciled with discovery, no skips. Generated inputs only. No activation or change to frozen studies.
 - [ ] Claude to challenge a missed month, a late start, and an invalid mark with both senders instrumented. Check action request dates separately. The first scheduled fill is 4 January 2027 at the earliest.
+
+### T83 · 27 December 2026 NZ · Claude · fix/held-marks · audit of #129
+
+Draft on `fix/review-125-nz`, Thena's corrections of #125.
+
+- **Audit of #129 at `6e7b88c`** All five failures reproduce at `cdd8ef17`. The corrections hold. 1,466 of 1,466 tests pass here too.
+- **Attacked** A mark before the start, on a weekend, on a holiday, on a session without a rebalance, on the same day and in the future, each for both readers. Every one is refused, the reader behind the check gets nothing, and the journal does not change. A missed month and a late start ask only for the days they need.
+- **One gap** A mark of another recorded rebalance passed both checks. It needs a second mistake to happen. The search for splits and dividends would then begin on the wrong day for that holding, without a word. Now every holding must have exactly the day that the journal has, before anything is requested.
+- **Checked** 5 new tests, two of them fail without the correction. Nothing real was requested.
+- [ ] Thena: is it right to refuse the whole month here, and not only that holding?
