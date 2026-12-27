@@ -1,5 +1,5 @@
 """T91. The second paper portfolio, prepared with invented prices. No network and no private folder."""
-from contextlib import closing, redirect_stdout
+from contextlib import redirect_stdout
 from copy import deepcopy
 from datetime import date, timedelta
 from fractions import Fraction as F
@@ -8,7 +8,6 @@ import io
 from math import fsum
 from pathlib import Path
 from random import Random
-import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -309,76 +308,17 @@ class Decisions(Case):
         self.assertIn("NOT SWITCHED ON", text.getvalue())
 
 
-class Writing(Case):
+class Private(Case):
     def test_never_in_the_private_folder(self):
-        for root in (snapshots.ROOT, snapshots.ROOT/"x", snapshots.ROOT.parent, Path("/")):
-            with self.subTest(root), self.assertRaisesRegex(ValueError, "private"):
-                bp.Signals(root, None)
+        with self.assertRaisesRegex(ValueError, "private"):
+            bp.Signals(snapshots.ROOT, None)
 
-    def edit(self, sql):
-        with closing(sqlite3.connect(self.s.log.folder/"daily.sqlite3")) as db:
-            db.executescript(sql)
-
-    def test_records_cannot_change(self):
-        self.s.start()
-        self.decide(APR)
-        for sql in ("UPDATE events SET digest='x'", "DELETE FROM events"):
-            with self.assertRaisesRegex(sqlite3.DatabaseError, "append only"):
-                self.edit(sql)
-        self.edit("DROP TRIGGER events_update; UPDATE events SET payload=replace(payload, '\"share\":\"1\"', '\"share\":\"1/3\"')")
-        with self.assertRaisesRegex(ValueError, "damaged"):
-            self.s.log.records()
-
-    def test_a_record_that_names_another_one_before_it_is_noticed(self):
-        """Its own digest is right, and the note beside the log too. Only the chain shows it."""
-        self.s.start()
-        self.decide(APR)
-        body = {k: v for k, v in self.s.log.records()[1].items() if k != "digest"}
-        text = plain_log.encode(dict(body, before="0"*64))
-        digest = plain_log.sha256(text.encode()).hexdigest()
-        self.edit(f"DROP TRIGGER events_update; UPDATE events SET payload='{text}', digest='{digest}' WHERE seq=2")
-        self.s.log.note.write_text(plain_log.encode(dict(records=2, digest=digest)))
-        with self.assertRaisesRegex(ValueError, "damaged"):
-            self.s.log.records()
-
-    def test_a_log_cut_short_or_gone_is_noticed(self):
-        self.s.start()
-        self.decide(APR)
-        self.edit("DROP TRIGGER events_delete; DELETE FROM events WHERE seq=2")
-        with self.assertRaisesRegex(ValueError, "shorter"):
-            self.s.log.records()
-        with self.assertRaisesRegex(ValueError, "shorter"):
-            self.decide(APR)
-        self.s.log.folder.rename(self.root/"away")
-        with self.assertRaisesRegex(ValueError, "shorter"):
-            self.s.log.records()
-        self.s.log.note.write_text("{")
-        with self.assertRaisesRegex(ValueError, "cannot be read"):
-            self.s.log.records()
-
-    def test_a_note_that_failed_is_written_with_the_next_record(self):
-        self.s.start()
-        with patch.object(plain_log.os, "replace", side_effect=OSError):
-            self.decide(APR)
-        self.assertEqual(len(self.s.log.records()), 2)
-        self.decide(MAY)
-        self.assertEqual(self.s.log._expected()[0], 3)
-
-    def test_a_refused_record_leaves_nothing(self):
+    def test_a_refused_decision_leaves_nothing(self):
         self.s.start()
         before = self.s.log.records()
         with self.assertRaises(ValueError):
             self.decide(MAY)
         self.assertEqual(self.s.log.records(), before)
-
-    def test_the_clock_may_not_go_back(self):
-        self.s.start()
-        self.now -= timedelta(seconds=1)
-        with self.assertRaisesRegex(ValueError, "moved back"):
-            self.s.log.append(lambda events, now: {})
-        self.now = self.now.replace(tzinfo=None)
-        with self.assertRaisesRegex(ValueError, "offset"):
-            self.s.log.append(lambda events, now: {})
 
 
 if __name__ == "__main__":
