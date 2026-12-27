@@ -262,7 +262,9 @@ A merger partner that nobody holds is checked in the same way. A holding may now
 That lost the whole month before. More than five unsettled names still withhold the month, and that never counts as the provider's failure.
 
 **Changed, for review.** The price requests keep their number, days, adjustments and `asof` day. A renamed share is asked for under its new symbol. The corporate
-action requests cover the new picks as well: 10 more in the first month, and at most about one more after that. The saved trail says `plan: 2`, and any other plan is refused.
+action requests also cover new picks. For 500 new symbols at 50 per batch, the first pass takes ten batches.
+Later volumes depend on turnover. Pagination and follow-up symbols can add requests in any month.
+The saved trail says `plan: 2`, and any other plan is refused.
 Nothing real was ever saved under plan 1, and that source is still not approved.
 
 **Losses avoided and gains missed.** A wrong price is worth up to 1% of the momentum book times the size of the mistake, in either direction. It is an error, not
@@ -270,7 +272,7 @@ a trade, so nothing profitable is given up by refusing it. In 40 invented years 
 because those records were complete. With half of a record the pick stays out for a month: 1% of that book, whatever it would have earned.
 
 **Proposal, not in use: one more price request.** The ranking froze each pick's close on the decision day. Asking for that close again under the name of
-the opening day shows another company at once if Alpaca follows the company, as it documents. It shows nothing if Alpaca falls back to the text of the symbol. It adds one request for every
+the opening day could flag a discrepancy. Matching closes alone cannot prove identity. A delayed notice or a symbol-only fallback can hide a change. It adds one request for every
 50 new picks, 10 in the first month. It changes the approved plan, and nobody has tried it at Alpaca, so it waits for Thena's view and then Rawiri's.
 
 Three more faults were found on the way. If we bought a share under a symbol that another holding once had, both claimed that holding's old payouts and every later month was lost. A payout that got a new ID could be taken for the copy a person had left out. And a new company that takes the symbol its parent gives up
