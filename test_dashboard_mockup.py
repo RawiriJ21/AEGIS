@@ -120,6 +120,14 @@ const v=put({page:'calendar',month:12,day:'12-23'});
 out([v.ended,v.monthSum,v.daySum].map(x=>[x.won,x.lost,x.flat]))""")
         self.assertEqual(got, [[0, 0, 1]]*3)
 
+    def test_a_flat_day_looks_flat(self):
+        """No plus, no green and no red. The count said flat while the amount was green and its day was red."""
+        got = script("""
+c.done=[{...c.done[0],side:'Long',n:1,inn:5,out:5.01,day:'12-23'}];
+const v=put({page:'calendar',month:12,day:'12-23'}),d=v.grid.find(x=>x.d===23);
+out([v.ended.total,v.ended.ink,v.daySum.total,v.daySum.ink,v.done[0].result,v.done[0].ink,d.money,d.fill,d.ink])""")
+        self.assertEqual(got, ["$0.00", "var(--ink)"]*3+["$0", "var(--lift2)", "var(--ink)"])
+
     def test_the_ticker_the_card_and_the_share_agree(self):
         cards = {r["sym"]: r for r in self.d["pages"]["chances"]["next"]}
         tape = [x for x in self.d["pages"]["home"]["tape"] if not x["isNews"]]

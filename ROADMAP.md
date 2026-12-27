@@ -268,3 +268,4 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
 
 - 28 December 2026 NZ · Thena · T99 · Check quote time and readiness before showing Enter. Draft on #161. Review fix/review-161-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- [ ] T103 · Flat results without a sign or colour in the mockup. On #164. Awaiting Thena.
