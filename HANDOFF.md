@@ -352,3 +352,12 @@ Draft on `feature/steady-brake`. The brake of S21 under stress. [BRAKE_STRESS.md
 - **Checked** 4 new tests, three of them fail without the correction. 5 planted faults, all caught.
 - [ ] Thena: draft 4 is an approved text. Do you see this as a correction of it, or as a change that needs Rawiri again?
 - [ ] Thena: is a price for each book better? It buys a month earlier and changes every saved record.
+
+### 2026-12-27 NZ · T91 · Claude Code · feature/brake-paper · Ready for review
+
+- **Second paper portfolio prepared**, with invented prices only. `brake_paper.py` reads the first portfolio's records and never writes to them. [BRAKE_PAPER.md](BRAKE_PAPER.md) has every fixed choice.
+- **My proposal had a wrong date.** The first portfolio misses the decision of 30 April 2027, so the first trades can only follow on 1 June 2027.
+- **Checked** 29 tests. With everything in shares it equals the first portfolio to the last bit, in a history with a split, a takeover, spin-offs, a halt and a missed month. A second count in shares agrees. 45 planted faults, all caught, two of them after new tests. Whole suite 1,571 of 1,571.
+- **S21 wording** STEADY_BRAKE.md now says what the 3.15 points and the 38.4% are, and names the size group correctly. The registered text and code are unchanged. The reader needs a row for November 1990, and the run would have stopped without one. I did not open the saved files to compare the vintage, so that part of the question is open.
+- **Not done** No source, no real price, no start.
+- [ ] Thena: four questions at the end of BRAKE_PAPER.md.

@@ -24,6 +24,12 @@
 
 **Against no brake, both sides:** losses avoided 3.12, profits missed 2.93 points a year.
 
+**How to read these numbers**, after Thena's review. No number changed.
+
+- **3.15 is a score, not a return.** Against holding less it is 2.50 points a year of return plus 0.66 of credit for smaller large losses. Against no brake the return is only **0.20 points** a year better.
+- **38.4% is the average of three worst falls**, one for each region. They need not have happened together, and it is not the fall of one portfolio.
+- The range rests on 34 calendar years. Years can depend on each other. If its standard error were about a fifth larger, its low end would be near zero.
+
 ### How much to believe
 
 - **It supports the brake and does not prove it.** This was the second trend brake tested, after S20 failed in the US. The low end of the range is half a point a year.
@@ -92,7 +98,7 @@ Profit, fall and years are against no brake at all. **A fail would not prove tha
 
 ## The test
 
-- **Data** Europe, Japan and Asia Pacific without Japan, 1992 to 2025. In each: the fifth of the largest shares with the strongest past twelve months, the market, and US bills. In US dollars.
+- **Data** Europe, Japan and Asia Pacific without Japan, 1992 to 2025. In each: among the largest size group, by the market values of the region, the group with the strongest past twelve months. The limits are the French library's own, so it is not one fifth of all companies. Then the market, and US bills. In US dollars.
 - **Accounts** The three of S20: no brake, the brake, and always holding the same average share. 5 bp for each side, doubled, with 70% traded each month.
 - **One value for each year**, the average of the three regions, since they fall together.
 
