@@ -288,23 +288,37 @@ def current(key, ids, records, until, dates=()):
     names = [s for s, k in ids.items() if k == key]
     if len(names) < 2:
         return None if not names else at_open(names[0], dates[names[0]], records, until)[0] or None if names[0] in dates else names[0]
-    moves = sorted((r["day"], r["symbol"], r["new_symbol"]) for r in records
-                   if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol")
-                   and r["day"] and r["day"] <= str(until) and r["symbol"] != r["new_symbol"])
-    ends = set()
-    for name in names:
-        for _, group in groupby(moves, key=lambda item: item[0]):
-            changes = list(group)
-            destinations = {new for _, old, new in changes if old == name}
-            if not destinations:
-                continue
-            if len(destinations) != 1:
-                return None
-            name = destinations.pop()
-            if len({old for _, old, new in changes if new == name}) != 1:
-                return None
-        ends.add(name)
-    return ends.pop() if len(ends) == 1 else None
+    until = str(until)
+    known = {n: dates[n] if n in dates else until for n in names}
+    moves = {(r["day"], r["symbol"], r["new_symbol"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r.get("new_symbol")
+             and r["day"] and r["day"] <= until and r["symbol"] != r["new_symbol"]}
+    # A name that somebody took by the day it is known was another company's until then. The list can also be behind, so nothing else limits it.
+    start = {n: max((day for day, _, new in moves if new == n and day <= known[n]), default="") for n in names}
+    now, taken = {n: n for n in names}, {n: known[n] if n in dates else start[n] for n in names}      # The symbol that each name has led to, and since when.
+    for day, group in groupby(sorted(moves), key=lambda m: m[0]):
+        group = [m[1:] for m in group]
+        live = [n for n in names if start[n] <= day]
+        ours, steps = {now[n] for n in live}, {}
+        for n in live:
+            to = {new for old, new in group if old == now[n]}
+            into = {old for old, new in group if new in (to or {now[n]})}
+            if len(to) > 1 or (len(into) != 1 if to else start[n] < day and into-ours):
+                return None                                      # Two ways out, two ways in, or a stranger that takes a symbol we still have.
+            if to:
+                steps[n] = to.pop()
+        now.update(steps)
+        taken.update(dict.fromkeys(steps, day))
+    if len(set(now.values())) != 1:
+        return None
+    # It can have ended itself. A bar under that symbol is then somebody else's.
+    if any(r["kind"] in ENDS and r["symbol"] == now[n] and (r["day"] is None and not _waits(r, until) or r["day"] and taken[n] < r["day"] <= until) for r in records for n in names):
+        return None
+    return now[names[0]]
+
+
+def _waits(r, until):
+    """An announced record without its day, which the source processes only after the open. Holdings wait for its day in the same way."""
+    return r["day"] is None and r["process"] is not None and r["process"] > until
 
 
 def picks(history):
@@ -319,10 +333,11 @@ def dates(ids, given, day):
     return {s: given[s]["effective"] if s in given else str(day) for s in ids}
 
 
-def at_open(symbol, since, records, until):
+def at_open(symbol, since, records, until, linked=True):
     """The symbol at the open of the share that had `symbol` on the day `since`: (symbol, None).
 
     ("", why) means that share had ended by then, and (None, why) that the records cannot tell. A price is asked for in neither case.
+    `linked` asks for one chain of security IDs as well. Whether a share left a symbol can be known without it.
     """
     until = str(until)
     path = Path(records, dict(symbols=[symbol, symbol], since=since, marked=since), until)
@@ -337,7 +352,7 @@ def at_open(symbol, since, records, until):
     if path.reasons:
         return None, path.reasons[0]
     for r in records:
-        if r["kind"] in ENDS and r["symbol"] in names and r["day"] is None:
+        if r["kind"] in ENDS and r["symbol"] in names and r["day"] is None and not _waits(r, until):
             return None, f"{describe(r)}: no usable end date"
     for r in renames:
         if names & {r["symbol"], r["new_symbol"]} and (r["day"] is None or since < r["day"] <= until and r["new_symbol"] is None):
@@ -347,7 +362,7 @@ def at_open(symbol, since, records, until):
     # A matching ticker alone cannot connect two different securities. This
     # path starts at the decision, so all its links go forward in time.
     previous = None
-    for name, first, last in path.spans:
+    for name, first, last in path.spans if linked else ():
         if not first or last == "9999":
             continue
         links = {(r["cusip"], r["new_cusip"]) for r in renames
@@ -355,16 +370,30 @@ def at_open(symbol, since, records, until):
         if len(links) != 1:
             return None, f"{name} has conflicting security IDs on {last}"
         old, new = links.pop()
-        if not old or not new or previous is not None and previous != old:
+        if not old or not new or previous is not None and old not in _renumbered(previous, name, first, last, records):
             return None, f"{name} has no continuous security ID through {last}"
         previous = new
     return path.symbol, None
 
 
+def _renumbered(cusip, name, first, last, records):
+    """The security IDs that this share can have on the day `last`. A reverse split gives it a new one and often keeps the symbol."""
+    same = sorted({(r["day"], r["cusip"], r["new_cusip"]) for r in records if r["kind"] in ("name_change", "reverse_split") and r["symbol"] == name and r.get("new_symbol") in (None, name)
+                   and "new_symbol" not in r["missing"] and r["day"] and first <= r["day"] <= last and r["cusip"] and r["new_cusip"] and r["cusip"] != r["new_cusip"]})
+    found = {cusip}
+    for day, group in groupby(same, key=lambda m: m[0]):
+        new = {after for _, before, after in group if before == cusip}
+        if len(new) > 1:
+            return set()
+        if new:                                                  # On the last day itself the rename can name either.
+            found, cusip = {*new, *([cusip] if day == last else ())}, *new
+    return found
+
+
 def taken_from(key, symbol, ids, dates, records, until):
     """The company that the stock list gives `symbol`, unless that company is `key`, or its records show that it had left the symbol by the open."""
     owner = ids.get(symbol, key)
-    if owner == key or symbol in dates and at_open(symbol, dates[symbol], records, until)[0] not in (None, symbol):
+    if owner == key or symbol in dates and at_open(symbol, dates[symbol], records, until, linked=False)[0] not in (None, symbol):
         return None
     return owner
 
@@ -407,6 +436,11 @@ class Path:
                 again = any(s == r["symbol"] for s, *_ in self.spans)
                 self.reasons.append(f"its rename to {name} is recorded on two days" if again else f"{r['symbol']} takes the symbol {name} on {r['day']}, which this holding still uses")
         self.spans.append((name, start, "9999"))
+        # The same security cannot leave one symbol twice. Two notices for two days, with two destinations, are one change that was corrected.
+        for r in moves:
+            if named < r["day"] <= str(until) and r["new_symbol"] != r["symbol"] and (left := [(last, i) for i, (s, _, last) in enumerate(self.spans) if s == r["symbol"] and named < last < r["day"]]):
+                if r["cusip"] and r["cusip"] in {c for pair in self.links for c in pair} and not any(s == r["symbol"] and last == r["day"] for s, _, last in self.spans):
+                    self.reasons.append(f"{r['symbol']} was given up on {max(left)[0]}, and again on {r['day']}")
         # CUSIPs in the renames of a day when this holding took or left the same symbol. Those that are not its own belong to the other company.
         self.others = {(s, r["day"], c) for r in moves for s, first, last in self.spans if r["day"] in (first, last) and s in (r["symbol"], r["new_symbol"])
                        for c in (r["cusip"], r["new_cusip"]) if c}
@@ -741,8 +775,8 @@ def _sound(key, events, using, place, until, ids, records, by_hand):
     using = [*using, *(as_record(e, {k: s for s, k in ids.items()}) for _, e in by_hand)]
     reasons = agrees(key, action, using, ids)
     for r in using:                                              # New shares can have a split or payout of their own before the open.
-        if (symbol := r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])) and (
-                later := [x for x in records if x["symbol"] == symbol and x["id"] not in own and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
+        if (symbol := r.get("acquirer_symbol") or (r["kind"] == "spin_off" and r["new_symbol"])) and (theirs := Path(records, dict(symbols=[symbol, symbol], since=r["day"], marked=r["day"]), until)) and (
+                later := [x for x in records if (x["symbol"] == symbol or theirs.ours(x)) and x["id"] not in own and x["kind"] != "name_change" and x["day"] and r["day"] <= x["day"] <= until]):
             reasons.append(f"{describe(later[0])}: the new shares had an event of their own before the open")
     if action["into"] is None and not action.get("spun") and not Fraction(place["mark"], 2) <= action["cash"] <= 2*place["mark"]:
         # Real, but rare: a bankruptcy, or an offer of twice the price. A person must have read it. The notice states the takeover alone, without earlier payouts.

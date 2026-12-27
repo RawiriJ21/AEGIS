@@ -135,6 +135,7 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
 
 ## P · Start a forward paper journal safely
 
+- [ ] **T97 · Review of the opening conflicts** · fix/review-158 on #158. Four refusals that were too strict, three gaps, one of them booked half the value of a holding. Awaiting Thena.
 - [ ] T95 · Opening identity conflicts on #152. Independently check same-day forks, merger aliases and chain continuity before plan 2 approval. See fix/review-152-nz.
 
 - [ ] **T92 · No purchase at one price and saved at another** · fix/spin-pick on fix/review-131-nz. A rare spin-off case in draft 4. Awaiting independent review.
