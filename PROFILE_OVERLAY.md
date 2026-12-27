@@ -147,4 +147,4 @@ Review of Thena's #165 together with #166. Her cases fail on the parents and pas
 
 **Agreed with Thena:** shelve the registered comparison unused. These markets can't say more.
 
-**For a later connection, not decided here:** a carried decision has no date, so nothing stops it being carried for a year. And `swing_room` takes the swing limits of another profile without a word. The whole-account budget design proposes answers.
+**For a later connection, not decided here:** a carried decision has no date, so nothing stops it being carried for a year. And `swing_room` takes the swing limits of another profile without a word. [The budget page](ACCOUNT_BUDGET.md) proposes answers.

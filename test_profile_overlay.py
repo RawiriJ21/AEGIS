@@ -157,7 +157,7 @@ class Between(unittest.TestCase):
 class Apart(unittest.TestCase):
     def test_nothing_uses_it(self):
         here = Path(__file__).parent
-        users = [f.name for f in here.glob("*.py") if "profile_overlay" in f.read_text() and not f.name.startswith("test_") and f.name != "profile_overlay.py"]
+        users = [f.name for f in here.glob("*.py") if "profile_overlay" in f.read_text() and not f.name.startswith("test_") and f.name not in ("profile_overlay.py", "account_budget.py")]       # The budget page is a design too, and its own test shows that nobody uses it.
         self.assertEqual(users, [])
         self.assertIn("nothing approved", po.STATUS)
 
