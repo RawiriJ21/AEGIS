@@ -266,10 +266,6 @@ class Refused(unittest.TestCase):
         for b in bad:
             with self.subTest(b), self.assertRaises(ValueError):
                 E(day, "C001", **b)
-        with self.assertRaisesRegex(ValueError, "practice account"):
-            E(day, "AAPL", "split", ratio=F(2))
-        with self.assertRaisesRegex(ValueError, "practice account"):
-            E(day, "C001", "merger", ratio=F(2), into="AAPL")
 
     def test_prices_and_events_must_agree(self):
         prices, dates, x = fresh()

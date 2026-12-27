@@ -70,10 +70,26 @@ They now work in the momentum core, where nearly all the money is. An event acts
 - **Owed money counts and buys nothing** before its day.
 - The choice of shares is not misled: a split or dividend within the year is no loss and no gain in the score.
 - A chosen share that is gone at the opening leaves its part in cash.
-- **Events of swing shares are refused**, not guessed. The practice account of [#123](https://github.com/RawiriJ21/AEGIS/pull/123) has them, and joining it is a later step.
+- **Swing shares have them too, since the second half of T87.** See below.
 - **Every event is known in time here.** Late news, unknown payments, spin-offs and halts are not simulated. Such a run stops with a reason.
 
 17 tests, most of them with one event worked out by hand. One runs 18 accounts with up to 70 events each against **separate books that know only the movements and the events: no difference, to the last fraction**. 27 planted faults, all caught, one after a new test.
+
+### The same for swing shares
+
+The conventions are those of #123, which Thena settled for the simulation.
+
+| Event | Swing position | A plan of the evening before |
+| --- | --- | --- |
+| Split | Whole new shares, stop and target in new shares. A part of a share is sold at that opening | Follows |
+| Dividend | Zone and stop fall by it, **the target stays** | Follows, and earns no dividend |
+| Merger | Ends. New shares are **sold at that opening, with costs**. The money can be used from the next session | Dropped |
+| Delisting | Ends with what it pays | Dropped |
+
+- Both parts must see the same prices of a share with an event, otherwise the run stops.
+- The loss pause counts what an event earns or costs. Money that is owed is no loss.
+- 60 accounts and 4,080 closes were compared with the separate ledger of #123: **no difference, to the last fraction**. A second book in the tests also agrees with both parts together.
+- 15 tests and 29 planted faults, all caught. Seven were missed at first. One showed a check that did nothing, now removed.
 
 ## Checks
 
@@ -91,7 +107,7 @@ python3.13 -B -m unittest test_one_account
 ## Honest limits
 
 - 100 invented shares in place of 500. Seven of them can be in both parts.
-- Company events work for the momentum core only, see below. Missing prices stop the run.
+- Every company event is known in time. Late news and unknown payments are only in the practice account of #123. Missing prices stop the run.
 - No tax and no interest. Cash of 30% would earn something in reality.
 - Two years a market is short. The falls are what I put in, not a forecast.
 - Invented momentum has no sudden collapse of its own. Real momentum has had them.

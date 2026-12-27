@@ -425,3 +425,11 @@ Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the
 - **Failed on the way** Six of 32 planted faults were missed at first. A second evening check did nothing and is removed.
 - **Not approved** Neither a budget nor a halt. The swing loss pause stays with the swing trades, as Thena recommends.
 - **Next** Company events for swing shares.
+
+### 2026-12-27 NZ · T87, second half · Claude Code · feature/swing-events · Ready for review
+
+- Splits, dividends, mergers and delistings now also for swing shares in the one account, with the conventions Thena settled on #123. See ONE_ACCOUNT.md.
+- **Checked** 60 accounts and 4,080 closes against the separate ledger of #123, no difference. A second book for both parts agrees.
+- **Test changed on purpose** The refusal of swing-share events in `test_one_account_events.py` is gone, because they work now.
+- **Failed on the way** A name clash stopped every plan of the evening before. Seven planted faults were missed at first.
+- **Not included** Late news and unknown payments. #123 has them, and there new purchases stop.
