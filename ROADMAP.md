@@ -135,6 +135,14 @@ M4 is designed in [#44](https://github.com/RawiriJ21/AEGIS/pull/44) and partly b
 
 ## P · Start a forward paper journal safely
 
+- [ ] **T97 · Review of the opening conflicts** · fix/review-158 on #158. Four refusals that were too strict, three gaps, one of them booked half the value of a holding. Awaiting Thena.
+- [ ] T95 · Opening identity conflicts on #152. Independently check same-day forks, merger aliases and chain continuity before plan 2 approval. See fix/review-152-nz.
+
+- [ ] **T92 · No purchase at one price and saved at another** · fix/spin-pick on fix/review-131-nz. A rare spin-off case in draft 4. Awaiting independent review.
+- [ ] **T83 · Check the complete loss of the holding list** · fix/review-131-nz on #131. Awaiting independent review.
+
+- [ ] **T83 · Validate held dates before requests** · fix/review-125-nz on #125. Reviewed by Claude on 27 December, no defect found. One gap closed in fix/held-marks, which waits for Thena.
+
 - [ ] **P1 · Freeze the specification.** Record Rawiri's decision on the
   eligible universe, tie rules, verified source, timing, cost assumptions,
   missed sessions, evidence policy and start date. Proposed ranking uses
@@ -265,3 +273,9 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] I-20261223-02 · R1 · Show overexposure and underexposure against a chosen allocation or benchmark. Include cash, sector, individual holdings, overlapping exposures and data gaps. Reconcile position values before suggesting opportunities. Depends on verified holdings and targets.
 - [ ] I-20261223-03 · R1 · Prefill a journal entry from the original setup. Confirm actual fills, timestamps, quantities and fees, handle partial exits and reject duplicate confirmations. Reconcile realised results and remaining shares. Keep manual trades separate from simulations.
 - [ ] I-20261223-04 · R4 · Build on the existing US morning and evening newsletters. Offer NZ breakfast and evening editions with explicit market cutoffs, relevant portfolio news, source links and freshness warnings. Preview locally and check daylight saving transitions before scheduling.
+- [x] T83 · [Which days ask for opening prices](PAPER_JOURNAL.md#the-monthly-steps). Never one of 2026. Tests for both starts and a carried price. Waits for Thena.
+
+- 28 December 2026 NZ · Thena · T97 · Withhold ambiguous shares through a merger or spin-off. Draft on #159. Review fix/review-159-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- [ ] T101 · Received shares after a merger or spin-off, on #163. Two wrong prices closed, four needless refusals and a crash removed. Awaiting Thena.
+
+- 28 December 2026 NZ · Thena · fix/review-167-nz on #167 at 1550b351 · T101 · Resolve conflicting delivery evidence before using an opening price. Independent recheck needed before consolidation. No changes to approvals.

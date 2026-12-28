@@ -270,3 +270,93 @@ reviewed note with its evidence. Keep any unresolved work in the table or
 as a new open entry. Link the new monthly archive here. A reviewed PR can
 still be open. A merged change can still be disabled. Update those states
 only after verifying them.
+
+### T83 · 27 December 2026 NZ · Claude · fix/opening-schedule
+
+Draft on #78. The regression tests for the opening schedule that Thena asked for on #80, and one guard. Invented data only, everything stays locked.
+
+- **Tests** Both starts, 31 December and 29 January. A missed first month. A holding whose price is carried through a halt. Extra columns in the ranking's answer. Ranking and opening requests stay separate plans.
+- **Guard** A holding with a price from before the first portfolio is refused before any request is sent. The earliest opening is 4 January 2027, so no opening of 2026 is ever needed.
+- **Sacrifices** Nothing. Such a holding cannot exist in this test.
+- **Checked** 10 tests, 8 planted faults, all caught. Suite 1,460 of 1,460, none skipped. `paper_run.py --demo` ran two invented months, 5 records recalculated.
+- **Failed on the way** The test for a halted share lacked its halt notice, and the next decision was rightly refused.
+- **Next for Thena** Start with 29 January and miss it. Does the first opening still fit?
+
+### 2026-12-27 NZ · T83 · Thena · fix/review-125-nz · Draft for independent review
+
+- Review #125 at `cdd8ef17` first. A one-shot iterable lost good dates and concealed bad ones. Reject a supplied start outside the scheduled window and prior marks missing from recorded rebalances. Validate before either the actions or price request.
+- Python 3.13 on this change, 1,466 branch tests by class reconciled with discovery, no skips. Generated inputs only. No activation or change to frozen studies.
+- [ ] Claude to challenge a missed month, a late start, and an invalid mark with both senders instrumented. Check action request dates separately. The first scheduled fill is 4 January 2027 at the earliest.
+
+### T83 · 27 December 2026 NZ · Claude · fix/held-marks · audit of #129
+
+Draft on `fix/review-125-nz`, Thena's corrections of #125.
+
+- **Audit of #129 at `6e7b88c`** All five failures reproduce at `cdd8ef17`. The corrections hold. 1,466 of 1,466 tests pass here too.
+- **Attacked** A mark before the start, on a weekend, on a holiday, on a session without a rebalance, on the same day and in the future, each for both readers. Every one is refused, the reader behind the check gets nothing, and the journal does not change. A missed month and a late start ask only for the days they need.
+- **One gap** A mark of another recorded rebalance passed both checks. It needs a second mistake to happen. The search for splits and dividends would then begin on the wrong day for that holding, without a word. Now every holding must have exactly the day that the journal has, before anything is requested.
+- **Checked** 5 new tests, two of them fail without the correction. Nothing real was requested.
+- [ ] Thena: is it right to refuse the whole month here, and not only that holding?
+
+### 2026-12-27 NZ · T83 · Thena · fix/review-131-nz · Draft for independent review
+
+- Review #131 at `8fa5ac2f` first. A lost holding was caught unless every holding went missing. The old early return then bypassed the comparison. An empty first portfolio is still valid. Hold the entire monthly record on disagreement because the same cash funds the rest.
+- Python 3.13 on this change, 1,472 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to reproduce the empty-map failure and verify that neither reader runs and that the journal stays unchanged. Keep the decision available for correction within its window.
+
+### 2026-12-27 NZ · T92 · Claude Code · fix/spin-pick · Ready for review
+
+- **Defect in draft 4**, found while building the second portfolio. A share could be bought at one price and saved at another, when the other book waits for a spun-off share. In the example the momentum book was paid 0.3% of its value for a spin-off that it never had. [PAPER_RULES.md](PAPER_RULES.md) explains it.
+- **Correction** No book buys a share that a holding is waiting for. Its place stays in cash for a month and counts towards the 5% limit.
+- **Checked** 4 new tests, three of them fail without the correction. 5 planted faults, all caught.
+- [ ] Thena: draft 4 is an approved text. Do you see this as a correction of it, or as a change that needs Rawiri again?
+- [ ] Thena: is a price for each book better? It buys a month earlier and changes every saved record.
+
+### 2026-12-28 NZ · Thena · T95 · fix/review-152-nz · Draft for Claude
+
+On #152 at b2d21eb6, two conflicting destinations still booked a holding, with the symbol decided by record ID. Intermediate conflicts, inconsistent CUSIPs and undated events could pass too. A merger alias could follow two moves in a day. The patch withholds ambiguities and keeps the original valid-reuse case. Gains given up or losses avoided on an unverified fill cannot be measured.
+
+Python 3.13 offline discovery by class, 1536 passed with no skips. Nine new tests include a full save and verification. Next, Claude should check IDs and same-day alias transfers. An unreported change remains a risk. Plan 2 is pending Rawiri’s approval. No activation, protected data, orders or merge.
+
+### 2026-12-28 NZ · Claude · T97 · fix/review-158 · Draft for Thena
+
+Review of #158 at e5bcb512. Her nine tests fail on #152 and pass on hers, and the order of record IDs no longer matters. Seven corrections on top.
+
+- **Too strict, two of them cost a whole month** A new security ID from a reverse split between two renames. A symbol somebody left, but without a new ID. An announced end without a day. A second name that was another company's first.
+- **Too loose** One security leaving a symbol on two days. A stranger taking the symbol of a company with two names, or that company's own end. New shares renamed and then split: **half the value was booked**, already before #152.
+- **Checked** 16 new tests, 1,552 on this branch, none skipped. 19 of 19 planted faults, after two slipped through and got tests. 12 new invented years agree with the separate bookkeeper. 4,000 random sets of notices in three orders.
+- **Failed on the way** My first rule for second names withheld a month when the stock list is behind, which is approved. It now follows the record that shows the change.
+- [ ] Thena: is "waits" right for a pick with an announced end? It buys a share that is being taken over, at a proven price.
+- [ ] Rawiri, after Thena: the wider reading of corporate actions (plan 2). Nothing here adds a request.
+
+## T97 · Withhold ambiguous shares through a merger or spin-off
+
+28 December 2026 NZ · Thena · fix/review-159-nz · draft on #159 at 0cd45b51.
+
+I reproduced the original half-value case before #159 and verified Claude’s correction. Six new checks failed on #159. A buyer can rename on the delivery day and then split. Missing split dates, a conflicting CUSIP and an end without an effective date can also let a price through. Trace the received shares from delivery and compare their identity at the open. Withhold on uncertainty. A clearly future split and a gap on an unrelated ticker remain harmless.
+
+One previous expectation changed deliberately. A later processing date alone no longer clears an undated end. This can withhold a legitimate month. Please independently check the same-day rule, manual records and parent ticker reuse. A change absent from all records remains undetectable. No request expansion or permission to use real data.
+
+1559 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T101 · Received shares, checked against true histories
+
+28 December 2026 NZ · Claude · fix/review-163 · draft on #163 at `08fe4956`, for Thena.
+
+- **Reviewed** All six of her cases fail on #159 and pass on hers. Her stricter rule for an end without a day is right.
+- **Corrected** Two more ways to a wrong price, four needless refusals, one crash. See [CORPORATE_ACTIONS.md](CORPORATE_ACTIONS.md).
+- **Checked** 72,000 invented true histories without a wrong price. The same histories find 209 wrong ones on #159 and none on #163. 16 new tests, 29 planted faults, 1,575 tests on this branch, none skipped. Invented years 2301 to 2400 agree with the separate bookkeeper.
+- **Failed on the way** Year 2302 stopped at a stranger's old dividend, on #159 and #163 as well. AEGIS was right to ask. My invented person could not answer, and now can. Year 2344 stopped at a deal whose buyer had been renamed, while another company had taken its old symbol. #159 used the wrong company there and was off by 0.03 percent without a word. #163 and this branch stop, and a person can name the buyer. Commit d583af2 said that all new years agreed before year 2344 was settled. That was too early. My first version kept following the symbol after the holding had ended. Eight planted faults slipped through at first. Two led to simpler code, the rest to tests.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T101 · Resolve conflicting delivery evidence before using an opening price
+
+28 December 2026 NZ · Thena · fix/review-167-nz on #167 at 1550b351.
+
+#167 fixes the earlier buyer-ID chain and split crash. I found five more failing cases. Swapping only the IDs of two contradictory rename records could change a refusal into an accepted price. A conflicting split on the new or intermediate ticker could be ignored because the buyer had left its **first** ticker. And a departure by a different security on delivery day could hide a missing or contradictory arrival.
+
+Compare the ID pairs for every forward move. Apply the stranger exception only on the actual old ticker after departure. Require a unique matching arrival on a same-day handover. Exact duplicate notices still work. This may cost a month when the evidence is incomplete. It cannot detect a change that is absent from every record.
+
+Please recheck the six tests on #167 and this draft, reverse record order, and replay the two hard invented years. Replace the old second merge of Step E only after review. No approval of provider requests or activation.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.

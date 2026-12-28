@@ -110,6 +110,8 @@ def terminal(doc, listed, info):
     print(f"\nPrices · {doc['answered']:,} of {doc['asked']:,} stocks answered · {doc['rejected']:,} bars left out")
     if doc["why"]:
         print("  Why · "+" · ".join(f"{k} {v:,}" for k, v in doc["why"].items()))
+    for line in inputs.outside_lines(doc.get("outside", ())):
+        print("  "+line)
     print(f"Symbols Alpaca does not know · {names(doc['refused'])}")
     if strict["ranked"]:
         print(f"\nSTRICT RESULT · complete, {strict['ranked']} stocks ranked")
@@ -154,7 +156,7 @@ def run(send, listed, clock=lambda: datetime.now(timezone.utc)):
     requests = plan()
     reader = inputs.Reader(requests, send, window()["ready"], clock)
     rows = inputs.ranking_rows(DAY, listed, reader, requests)
-    return dict(check(rows, {r["symbol"]: r["likely"] for r in listed}), rejected=len(reader.rejected), refused=reader.refused, why=dict(reader.why.most_common()))
+    return dict(check(rows, {r["symbol"]: r["likely"] for r in listed}), rejected=len(reader.rejected), outside=reader.outside, refused=reader.refused, why=dict(reader.why.most_common()))
 
 
 def fake():

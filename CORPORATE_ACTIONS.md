@@ -1,0 +1,120 @@
+# Corporate actions
+
+`corporate_actions.py` turns dated records into the events the paper books already understand. It was built and tested with invented records.
+The real source is locked, twice: `corporate_actions.ACTIVE` and `paper_inputs.ACTIVE` must both be true.
+
+```
+python corporate_actions.py --demo
+```
+
+## What it does
+
+1. **Reads** all records for every holding and every share about to be bought, and for the names they lead to: a new symbol, a buyer or a spun-off company.
+2. **Decides** which records belong to each holding, by dated renames and CUSIP. A symbol alone is not enough, because symbols get reused. On a day when one share leaves a symbol and another takes it, the CUSIP decides.
+3. **Turns** clear records into events, and **withholds** a holding with the reason when they are not clear.
+4. **Calculates twice.** Shares and cash are each worked out a second way from the source's own numbers. Either difference withholds the holding.
+5. The existing check against the provider's adjusted prices still follows. It catches a payout that has no record at all.
+
+One withheld holding still stops the month, before any price is requested. That is the present rule and it has not changed.
+
+| Handled by itself | Always settled by a person |
+|---|---|
+| Cash dividends, forward and reverse splits, stock dividends, spin-offs, cash, share and mixed mergers, renames | Unit splits, redemptions, worthless shares, rights, partial calls, reorganisations, capital gains distributions |
+
+## When a holding is withheld
+
+| Case | Why |
+|---|---|
+| Two records for the same change within ten sessions, whatever their IDs | They may be one event. Alpaca's forum shows a stock dividend listed twice under two IDs |
+| A record changed, moved to another share or withdrawn after its month was saved | The saved month is never rewritten, so a person decides what it means |
+| A record that arrives after its month was saved, also on a day that already has a payout | The same. It may be that payout, a correction or a second one |
+| A missing date, CUSIP, number or currency, or a payout not in US dollars | It cannot be valued |
+| Two events on one day | Their order changes who is paid |
+| An event of the new share between a merger and the open | The books cannot carry it yet (U32) |
+| A buyer or new company that is not in the stock list | It has no company ID, so no price can be tied to it. A person can add one with dated evidence, see [PAPER_JOURNAL.md](PAPER_JOURNAL.md) |
+| A takeover paying less than half or more than twice the last price | Nothing else checks a share that no longer trades |
+
+A person settles one record with a note: `leave out`, `separate` (a second real payout, with its own evidence) or `replace` (with a dated event). Two events need more, because their size looks wrong: a takeover or a worthless share far from its last price, and a new share that more than doubled. The evidence must then quote the notice, `216.79` or `1 for 3`. The program says exactly what to write.
+The note holds a fingerprint of the terms. If the source changes the record later, the note stops counting.
+A replaced record is remembered as counted. The second calculation covers a person's event together with all the others, so one note never switches it off.
+A company named in a note must be in the stock list. A record without a date can only be used with a note that gives one.
+
+## Dates
+
+Alpaca searches by the day it processes a record. In its examples that is the **payment** day for a dividend, two weeks after the shares
+trade without it. So the search runs from 75 days before the last price to 120 days after today.
+
+## Statements
+
+`reconcile` compares a statement with the records. Shares and cash are separate lines, so one cannot hide a mistake in the other. Fractions, payouts
+that are due later and payouts without a payment day each have their own line.
+
+## Not known yet
+
+- Whether Alpaca accepts an end date after today. If not, recent dividends would be missing, and the adjusted-price check would stop the month.
+- What Alpaca does with corrected or cancelled records, and whether the ID stays. Its documents do not say. Both cases are covered here.
+- The basis of merger rates. Its documents give examples only. A mixed merger is used only when the cash is for exactly one share.
+- How often the currency is empty. Alpaca says empty can mean US dollars or unknown. A dividend is then checked by the adjusted prices. A takeover is withheld.
+
+## T95 review of plan 2 · 28 December NZ
+
+Two different destinations for one symbol on one date cannot be resolved by sorting record IDs. Check both sides at each forward step, including intermediate names and reverse splits. An end without a usable date or an undated change of symbol can also make a new pick unpriceable. Keep the reason and count it under the ordinary missing-price rule. Conflicts in the path of a holding require review. Matching duplicate destinations and unrelated changes alone do not trigger this check.
+
+This can sacrifice a genuine gain or prevent a loss on the affected portion. Without a verified price both are unknown. Do not value an unfilled share at either disputed quote. No extra request is made by this correction. Plan 2 itself awaits permission before real use.
+
+Even complete-looking responses may omit a delayed event. Rechecking the old close could flag inconsistencies, but two matching prices cannot prove identity. A symbol-only fallback could also give a false match. Test this offline and seek separate approval for any new request.
+
+For new names require one unbroken chain of old and new security IDs through each dated symbol change. Matching destinations with conflicting IDs are unresolved. A genuine but incomplete link may therefore keep a share out. When several aliases identify a merger partner, collapse at most one move per date per alias. If they do not converge, withhold the holding. There is no new lookup.
+
+## T97 · second review · 28 December NZ
+
+The rules above hold, and the order of record IDs no longer decides anything (4,000 random sets of notices, three orders each: 17 differed on #152, none since #158). Seven things are added or narrowed.
+
+**A clear way keeps its price.**
+
+- A reverse split gives a share a new security ID and often keeps the symbol. Such a step now links two renames. Without it a pick stayed in cash although every record was there.
+- Whether a company **left** a symbol is known without its new ID. Only a purchase needs the full chain. Otherwise a holding that takes the free symbol cost the whole month.
+- **Replaced by Thena on #163:** an end without a day now blocks the price, whatever its processing day. An announced end without a day, which the source processes only after the open, waits, as it already did for holdings. Otherwise one announced offer for a merger partner cost the whole month. An end without a day that was processed by the open is still refused.
+- A second name counts from the day a record shows our company taking it. What its earlier owner did with it is not ours.
+
+**No price without a clear way.**
+
+- One security that leaves the same symbol on two days for two destinations is refused. One notice corrects the other, and nothing says which.
+- A company known by two names is also checked for a stranger that takes its symbol, and for its own end.
+- **A wrong amount, older than #158.** Shares received in a merger or spin-off can be renamed and then split before the open. The price was asked for under the new symbol, and the split looked for only under the old one. A two for one split booked half the value. The holding is now withheld until a person settles it.
+
+**Losses avoided and gains missed.** The first four give back purchases and months, always at a proven price. The last three withhold. The first of them costs one pick its month, or the month if it is a holding. Its unverified gain or loss is unknown. The last one refuses a wrong amount and gives up nothing real.
+
+**Still open.** A change that no record shows, also when both companies happened to close at the same price: `test_equal_closes_prove_nothing`. If a notice names an ID and a copy lacks it, the pick stays out.
+
+## T101 · received shares, third review · 28 December NZ
+
+Review of Thena's #163. Her six cases fail on #159 and are right. The security IDs in the notices can decide more, in both directions.
+
+| 12,000 invented true histories, 40% with a split that matters | #159 | #163 | Now |
+| --- | ---: | ---: | ---: |
+| **Wrong symbol or missed split** | **209** | 0 | 0 |
+| Right price | 2,968 | 2,666 | **3,973** |
+| Withheld although the truth was clear | 4,040 | 4,430 | 3,127 |
+
+Three companies rename, split and take each other's symbols. The notices follow from what truly happened, half of the sets with one field missing. A second set of 60,000 also gave no wrong price.
+
+**Two ways to a wrong price, closed.**
+
+- The buyer's second rename belonged to another security. Only the first was compared with the terms.
+- A split of the buyer was filed under a name that no rename shows, with the buyer's own ID.
+
+**Months that were lost for nothing.** All four are given back only where the IDs prove it.
+
+- **The buyer takes the symbol of the company it bought**, that day or later. Common in practice. The holding was withheld for good, and a person could not settle it.
+- The buyer is renamed on the day of the deal. It is followed now, and a split under either name is still found.
+- Somebody else's split under a symbol that the buyer had left.
+- A deal entered by a person, when the buyer was renamed since. #163 had made that a dead end.
+
+**A crash.** Two copies of a split, one without its number, stopped the command with an error. It is a reason now.
+
+**Two questions left to a person.** Invented year 2302: another company had paid a dividend under a symbol that our share took later, and the rename was already too old for the notices we ask for. AEGIS stops and asks a person, who can see on the notice whose it is. That works, and a test pins it. Asking further back would remove the question, but it changes the approved plan of requests. It came up in 1 of 100 new years. The other is year 2344: the terms name the buyer by a symbol that another company has by now. AEGIS stops, and the person names the buyer. Before #163 the wrong company was used, without a word. That also came up in 1 of 100.
+
+**Agreed with Thena:** an end without a day blocks the price. A pick leaves its place in cash for a month, about 1% of the book. For the buyer in a deal it costs the month, unless a person settles it. **Losses avoided:** a price of another company. **Given up:** one share's month, up or down.
+
+**Still open:** a change that no record shows. And a buyer whose old name the stock list no longer has: a person must enter it.

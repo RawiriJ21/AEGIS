@@ -190,6 +190,94 @@ Opening prices are then recorded any time from 5 January at 11:00 to 12 January 
 - [ ] A full rehearsal with fake inputs, reviewed by both contributors (P4).
 - [ ] The rule ID changes from draft to final, and the file is frozen.
 
+## Corrected on 27 December 2026: a spin-off that waits
+
+Take a share that only the comparison with all 500 holds. It opens at 5 after a spin-off, and the new share has no price yet, so the
+holding waits at its last real price of 10. In the same month the momentum book buys that share for the first time, at 5. Both books
+use one saved price, so the purchase at 5 was saved at 10. A month later the momentum book was paid for a spin-off that it never had,
+or lost half of the purchase, depending on what was recorded. It is 1% of the book.
+
+Now **no book buys a share that another holding is waiting for**. Its place stays in cash for one month and counts towards the 5%
+limit. The other answer is a saved price for each book. It would buy one month earlier and change the format of every record, so I
+did not choose it. The rule for the formula, the lists and the costs is the same.
+
+**What it costs.** One pick of the 100 starts a month late, only when this rare case happens. In a month with 4% of other prices
+missing it can also stop the whole month.
+
+## Tested over whole invented years, 27 December 2026
+
+`paper_year.py` plays a year with about 900 splits, dividends, mergers, spin-offs and renames, plus bankruptcies, halts, failed requests,
+crashes, late and corrected records and missed months. A separate bookkeeper reads the invented market and must get the same ranking,
+holdings and values. It shares no calculation with this code. **40 of 40 years that were never used while correcting agree. Before the
+corrections, none of the first 10 of those did.** These years are far rougher than a real one, so that is no estimate of how often it would happen.
+
+| Found | What could happen | Now |
+| --- | --- | --- |
+| **A bankruptcy, or an offer of more than twice the last price** | A person had to check it, but nothing they wrote was accepted. A total loss could not reach the books, and every later month was lost | Accepted when the person enters the event and quotes its amount from the notice. Otherwise still withheld |
+| A spun-off share more than doubles before the open | The same dead end | The same answer, with the terms quoted |
+| A share without a price is renamed | Its new symbol was used with its old date. Stuck for good | The symbol keeps the day that it belongs to |
+| A share is renamed on the opening day, and its old symbol is used again later | Stuck for good | The same |
+| We buy a share whose symbol belonged to another holding before | Both claimed the old rename. Month lost | A record from before the purchase is nobody's |
+| A symbol means the company that has it on the day we ask | If another company took the symbol after the open, its price was used | Every request names the day the symbol belongs to, with Alpaca's `asof` |
+| Two holdings swap a symbol on one day | Both claimed the same record. Nobody could settle it, so the month was lost | Decided by CUSIP and by the whole day. If neither fits, it is still withheld |
+| A payout from just before we bought is recorded again a few days later | We were paid for it | Withheld until a person settles it |
+| Only 8 blocked shares were named | A new try, with all its requests, for every 8 | All are named at once |
+
+No rule, formula, cost, limit or saved format changed.
+
+**Open, for Rawiri after Thena's view: a full-day halt on a day that the score needs.** The score uses two closes, 21 and 252 sessions ago. If a
+large share was halted for the whole of one of those days, its halt notice settles the volume but not the price. The month cannot be
+ranked, and there is no honest way out.
+
+| Choice | Cost |
+| --- | --- |
+| Stop, as today | The whole month is lost for one share |
+| **Leave that share out with its notice, recommended** | One of 500 is missing for a month from both books. It could have been a pick, worth 1% of the momentum book |
+| Use its last close before the halt | Closest to the truth, but needs one more price request than the approved plan |
+
+**Known limits, not changed.**
+
+- **One of two payouts missing.** If a share had two payouts since its last price and one record is late, the adjusted prices do not show it. It needs a missed month, a monthly payer or a special dividend. One payout of about 1% on a share that is 1% of the book is about 1 basis point. When the record arrives, the holding is withheld until a person settles it. A tighter check would also stop honest months in which a price moved a lot.
+- **A rename that is never recorded.** If a new pick gives up its symbol, another company takes it and the source has neither record, the pick is still bought at that company's price. See the next section for one more request that could show it.
+- **A payout that does not fit the adjusted prices** has no way out if the price more than doubled and fell back between two rebalances. The years did not show it.
+- **A takeover on the opening day itself** counts as one of the five missing prices, although its cash is known.
+
+## Which company is it at the open? 27 December 2026
+
+Thena showed that a share chosen under one symbol could be bought at the price of another company that took the symbol before the open: $50
+in place of $10. An existing holding was protected by its dated renames. **A new pick was not, and in the first month no records were read at all.**
+
+Now the dated records of every share about to be bought are read too, before any price is asked for.
+
+| The records say | What happens |
+| --- | --- |
+| Nothing changed | Bought, as before |
+| It has a new symbol, whether or not another company took the old one | Bought under its new symbol. Before, it waited in cash for a month, or got the wrong price |
+| Another company took its symbol, but nothing says that it left | Not bought. No price is asked for. Its place stays in cash and counts as a missing price |
+| It was bought up or removed before the open | The same |
+| Two companies take one symbol, a rename has no date or no new symbol, or the stock list is behind | The same |
+| No price for that day | A missing price, as before |
+
+A merger partner that nobody holds is checked in the same way. A holding may now take a symbol that its owner gives up on the opening day itself.
+That lost the whole month before. More than five unsettled names still withhold the month, and that never counts as the provider's failure.
+
+**Changed, for review.** The price requests keep their number, days, adjustments and `asof` day. A renamed share is asked for under its new symbol. The corporate
+action requests also cover new picks. For 500 new symbols at 50 per batch, the first pass takes ten batches.
+Later volumes depend on turnover. Pagination and follow-up symbols can add requests in any month.
+The saved trail says `plan: 2`, and any other plan is refused.
+Nothing real was ever saved under plan 1, and that source is still not approved.
+
+**Losses avoided and gains missed.** A wrong price is worth up to 1% of the momentum book times the size of the mistake, in either direction. It is an error, not
+a trade, so nothing profitable is given up by refusing it. In 40 invented years with about 10 renamed picks each, every one was bought at its own price and none was left out,
+because those records were complete. With half of a record the pick stays out for a month: 1% of that book, whatever it would have earned.
+
+**Proposal, not in use: one more price request.** The ranking froze each pick's close on the decision day. Asking for that close again under the name of
+the opening day could flag a discrepancy. Matching closes alone cannot prove identity. A delayed notice or a symbol-only fallback can hide a change. It adds one request for every
+50 new picks, 10 in the first month. It changes the approved plan, and nobody has tried it at Alpaca, so it waits for Thena's view and then Rawiri's.
+
+Three more faults were found on the way. If we bought a share under a symbol that another holding once had, both claimed that holding's old payouts and every later month was lost. A payout that got a new ID could be taken for the copy a person had left out. And a new company that takes the symbol its parent gives up
+was withheld for good. Each has a test.
+
 ## Known limits
 
 - Opening prices are assumed fills. Real orders would differ.

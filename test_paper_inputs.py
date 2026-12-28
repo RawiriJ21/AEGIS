@@ -77,7 +77,7 @@ class Dates(Case):
         host, path = sent.call_args.args
         self.assertEqual(host, "data.alpaca.markets")
         self.assertEqual(path, "/v2/stocks/bars?symbols=AAA%2CBRK.B&timeframe=1Day&feed=sip&adjustment=raw&start=2026-10-07T00%3A00%3A00Z"
-                               "&end=2026-12-31T21%3A00%3A00Z&sort=asc&limit=3000&page_token=next")
+                               "&end=2026-12-31T21%3A00%3A00Z&sort=asc&limit=3000&asof=2026-12-31&page_token=next")
 
 
 class Prices(Case):

@@ -16,8 +16,9 @@ from urllib.parse import urlencode
 from aegis import NY, NZ
 import feeds
 import forward_paper as v1
+import paper_identity
 import paper_rules as rules
-from sessions import DAYS, DAY_SET, close
+from sessions import DAYS, DAY_SET, close, no_session
 import stock_list
 from study_output import aligned
 
@@ -45,6 +46,7 @@ OWN_FAULT = re.compile(r"(?:^|· )(?:\w+: HTTP 4(?!08|29)\d\d|\w+: \[Errno (?:" 
 # this Mac, its network or a firewall can cause it too. "network error" is in neither. `feeds` says it for whatever it does not recognise.
 SERVICE_FAULT = re.compile(r"(?:FeedError|ProviderUnavailable|RateLimit): (?:HTTP (?!4)\d\d\d\b|HTTP 4(?:08|29)\b|rate limited"
                            r"|unexpected compression|empty or oversized|Invalid price response|Invalid page token|Page limit reached)")
+FINER = re.compile(r"[.,]\d*[1-9]")  # A fraction of a second that is not zero.
 MORE, DONE, REFUSED, FAILED, UNSENT = "more", "done", "refused", "failed", "unsent"  # How one request ended.
 
 
@@ -69,6 +71,7 @@ class Request(NamedTuple):
     adjustment: str  # "raw", "split", or "all", which includes splits and dividends
     first: date
     last: date
+    names: date | None = None  # The day on which each symbol means its company. Without it Alpaca takes the day of the request.
 
 
 def _safe(request):
@@ -85,16 +88,34 @@ def ranking_plan(day):
     w = v1.schedule(day)
     if v1.protected(w):
         raise ValueError("Refused. The April 2026 reserve stays closed")
-    return tuple(map(_safe, (Request("raw", w["liquid"][0], w["liquid"][-1]), Request("all", w["start"], w["start"]),
-                             Request("all", w["end"], w["end"]))))
+    return tuple(map(_safe, (Request("raw", w["liquid"][0], w["liquid"][-1], day), Request("all", w["start"], w["start"], day),
+                             Request("all", w["end"], w["end"], day))))
 
 
-def opening_plan(day, marked):
-    """Raw, split-adjusted and fully adjusted opens on the rebalance day, and on the days existing holdings were last priced."""
+def opening_plan(day, marked, first=None):
+    """Raw, split-adjusted and fully adjusted opens on the rebalance day, and on the days existing holdings were last priced.
+
+    `first` is the first opening of this test, 4 January 2027 at the earliest. So no opening price of 2026 can be asked for.
+    """
     opening = v1.schedule(day)["opening"].date()
+    marked = tuple(marked)
+    earliest = rules.first_opening([])
+    first = earliest if first is None else first
+    if first < earliest or first > opening or any(d < first for d in marked):
+        raise ValueError("A holding cannot have a price from before the first portfolio. No request was made")
     if any(d >= opening for d in marked):
         raise ValueError("A holding cannot have been priced after this rebalance")
-    return tuple(_safe(Request(kind, d, d)) for d in sorted({opening, *marked}) for kind in BATCH)
+    return tuple(_safe(Request(kind, d, d, opening)) for d in sorted({opening, *marked}) for kind in BATCH)
+
+
+def held_plan(day, history, marked):
+    """Every prior mark must belong to a completed rebalance in this account."""
+    marked = tuple(marked)
+    plan = opening_plan(day, marked, rules.first_opening(history))
+    sessions = {date.fromisoformat(e["session"]) for e in history if e["kind"] == "rebalance"}
+    if not sessions.issuperset(marked):
+        raise ValueError("A holding needs a price from a recorded rebalance. No request was made")
+    return plan
 
 
 class Reader:
@@ -106,6 +127,7 @@ class Reader:
         self.rejected, self.refused, self.pages, self.why = [], [], 0, Counter()
         self.fault = None  # Why the last request failed, in the words of `paper_rules.CAUSES`.
         self.idle = set()  # (symbol, session) the provider reports with no trading at all.
+        self.outside, self._dated = [], set()  # Sound bars dated on a day without a regular session. Kept apart and never used.
 
     def fetch(self, request, symbols):
         """{symbol: {session: (open, close, volume)}} in USD millionths. Missing stays missing."""
@@ -168,6 +190,8 @@ class Reader:
                 if not isinstance(groups, dict) or not groups.keys() <= set(symbols):
                     raise ValueError
                 for symbol, bars in groups.items():
+                    if not isinstance(bars, list):               # An empty text or group is damage, not "no prices".
+                        raise ValueError
                     for bar in bars:
                         self._bar(request, symbol, bar, found)
                 token = data.get("next_page_token")
@@ -199,8 +223,11 @@ class Reader:
         local = stamp.astimezone(NY)
         day = local.date()
         rows = found.setdefault(symbol, {})
-        if (local.hour, local.minute, local.second) != (0, 0, 0) or not request.first <= day <= request.last or day not in DAY_SET or day in rows:
+        # A day's bar starts at midnight exactly. Fractions are read from the text, because Python drops the finest ones.
+        if (local.hour, local.minute, local.second) != (0, 0, 0) or FINER.search(bar["t"]) or not request.first <= day <= request.last or day in rows:
             raise ValueError
+        if day not in DAY_SET:
+            return self._aside(request, symbol, day, bar)
         try:
             opening, high, low, last, volume = (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
             # Adjusted volume is never used, and a split can leave it with a fraction.
@@ -223,10 +250,37 @@ class Reader:
             return
         rows[day] = (*values, int(volume))
 
+    def _aside(self, request, symbol, day, bar):
+        """Keep a sound bar dated on a weekend or holiday apart. Its prices and volume are never used, and never moved to another day.
+
+        Evening trading can explain such a bar. `expected` says whether it does. Anything damaged, repeated or outside the request still
+        makes the whole answer unusable, as before.
+        """
+        key, (opening, high, low, last, volume) = (request, symbol, day), (feeds.number(bar[k]) for k in ("o", "h", "l", "c", "v"))
+        if key in self._dated or not (0 < low <= opening <= high and low <= last <= high) or volume <= 0 or request.adjustment == "raw" and volume != int(volume):
+            raise ValueError
+        self._dated.add(key)
+        name, expected = no_session(day)
+        self.outside.append(dict(symbol=symbol, date=str(day), day=name, expected=expected, adjustment=request.adjustment, bar={k: str(bar[k])[:40] for k in ("o", "h", "l", "c", "v")}))
 
     def facts(self):
-        """What was asked for, refused or thrown away. Saved with the record it led to."""
-        return dict(asked=self.asked, refused=sorted(self.refused), rejected=self.rejected)
+        """What was asked for, refused, thrown away or set aside. Saved with the record it led to."""
+        return dict(asked=self.asked, refused=sorted(self.refused), rejected=self.rejected, outside=self.outside)
+
+
+def set_aside(outside):
+    """[(date, day, expected, bars, symbols)] for the bars kept apart, oldest first. One line for each date."""
+    found = {}
+    for b in outside:
+        found.setdefault((b["date"], b["day"], b["expected"]), []).append(b["symbol"])
+    return [(*k, len(names), len(set(names))) for k, names in sorted(found.items())]
+
+
+def outside_lines(outside):
+    """The bars kept apart, in plain words. Empty when there are none."""
+    return [f"Set aside, not used · {day} is a {name} without a regular session · {bars:,} bars for {symbols:,} stocks · "
+            + ("evening trading explains it" if expected else "NOT EXPLAINED by evening trading. Ask the provider")
+            for day, name, expected, bars, symbols in set_aside(outside)]
 
 
 class Alpaca:
@@ -245,6 +299,8 @@ class Alpaca:
     def __call__(self, request, symbols, token):
         query = dict(symbols=",".join(symbols), timeframe="1Day", feed="sip", adjustment=request.adjustment,
                      start=f"{request.first}T00:00:00Z", end=close(request.last).strftime("%Y-%m-%dT%H:%M:%SZ"), sort="asc", limit=3000)
+        if request.names:                                    # A share can be renamed, and its old symbol reused, before we ask.
+            query["asof"] = str(request.names)
         if token:
             query["page_token"] = token
         return feeds.download(feeds.ALPACA_HOST, "/v2/stocks/bars?"+urlencode(query), paper=self.paper)
@@ -263,9 +319,10 @@ def roster(doc, day, now):
     Old evidence, or a common stock known only by its symbol, is treated as an unknown type. Symbols get reused.
     `continuity` is optional: {symbol: proof that the share is unchanged since evidence that is 101 to 125 days old}. Such a
     row also needs `listing`, today's record of the same share from another source. See `stock_list.LISTING`.
+    `given` is optional too: the company IDs that a person added, each with its evidence. See `paper_identity`.
     """
     w = v1.schedule(day)
-    if not isinstance(doc, dict) or set(doc)-{"continuity"} != {"schema", "source", "captured", "rows"} or not isinstance(doc.get("continuity", {}), dict) or doc["schema"] != 1:
+    if not isinstance(doc, dict) or set(doc)-{"continuity", "given"} != {"schema", "source", "captured", "rows"} or not isinstance(doc.get("continuity", {}), dict) or doc["schema"] != 1:
         raise ValueError("Unexpected stock list format")
     if not isinstance(doc["source"], str) or not doc["source"].strip():
         raise ValueError("The stock list needs a source")
@@ -278,6 +335,7 @@ def roster(doc, day, now):
             raise ValueError(f"No evidence for the type of {row['symbol']}")
     if len({r["symbol"] for r in doc["rows"]}) != len(doc["rows"]) or len({r["id"] for r in doc["rows"]}) != len(doc["rows"]):
         raise ValueError("Duplicate listing")
+    paper_identity.check_roster(doc.get("given", {}), doc["rows"], v1.datetime.fromisoformat(doc["captured"]), day)
     captured, unchanged = v1.datetime.fromisoformat(doc["captured"]), doc.get("continuity", {})
     if odd := sorted(set(unchanged)-{r["symbol"] for r in doc["rows"]}):
         raise ValueError("Continuity records for symbols that are not listed · "+", ".join(odd[:5]))
@@ -409,7 +467,7 @@ def compose(key, events, after, until):
                 evidence=" · ".join(f"{e['ex']} {e['kind']}{' '+e['ref'] if 'ref' in e else ''}: {e['evidence']}" for e in sorted(events, key=lambda e: (e["ex"], str(e.get("ref", ""))))))
 
 
-def _explained(key, action, p, opens):
+def _explained(key, action, p, opens, events=()):
     """The dated events must agree with the provider's own adjusted prices. Any difference stops the run.
 
     Adjusted prices show that a payout happened, but not its size in dollars. Its size also depends on the
@@ -435,7 +493,12 @@ def _explained(key, action, p, opens):
         if cash/raw0 > 2*slack:
             raise ValueError(f"The dated payout for {key} is not in the provider's adjusted prices")
     elif cash and not min(raw0, raw1*ratio)/2 <= cash/paid <= 2*max(raw0, raw1*ratio):
-        raise ValueError(f"The dated {'spin-off' if action.get('spun') else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size")
+        # A new share can really double before the open. The adjusted prices keep its first value, so a person must have read the terms.
+        terms = [("{} for {}".format(*e["ratio"]), e["evidence"]) for e in events if e["kind"] == "spin"]
+        if terms and all(re.search(rf"(?<![\d.,]){t}(?![\d.,]*\d)", said) for t, said in terms):
+            return
+        raise ValueError(f"The dated {'spin-off' if terms else 'payout'} for {key} does not fit the provider's adjusted prices. Check its size"+(
+                         f". If the company's notice says the same, settle the record with that event and write {' and '.join(t for t, _ in terms)} in its evidence" if terms else ""))
 
 
 def _units(items, day):
@@ -480,7 +543,7 @@ def actions_from(prices, events, days, opening, opens=None, used=None):
     for k, p in prices.items():
         same = dict(into=k, ratio=[1, 1], cash=0)
         try:
-            _explained(k, actions.get(k, same), p, opens or {})
+            _explained(k, actions.get(k, same), p, opens or {}, events.get(k) or ())
         except ValueError as exc:
             problems.append(str(exc))
     if problems:
@@ -492,6 +555,8 @@ def one_each(ids, symbols):
     """Two securities can never use one ticker's price. A reused ticker needs a dated rename or event for the old holder."""
     used = {}
     for k in sorted(ids):
+        if symbols[k] is None:
+            raise ValueError(f"The symbol of {k} at the open is not known, so it cannot have a price")
         if used.setdefault(symbols[k], k) != k:
             raise ValueError(f"{used[symbols[k]]} and {k} both point to {symbols[k]}. Settle which security it is")
 
@@ -507,6 +572,10 @@ def wanted(day, history, events=None, renamed=None):
     replaced = {k for k, a in actions.items() if a["into"] != k}
     ids = ({k for k, _ in plan["ranking"]} | set(days) | {a["into"] for a in actions.values() if a["into"]}
            | {s for a in actions.values() for s in a.get("spun", ())}) - replaced
+    # A share about to be bought whose name the records cannot settle. See `corporate_actions.at_open`. Nothing is asked for it.
+    if held := sorted((unsure := {k for k, s in (renamed or {}).items() if s is None})-{k for k, _ in plan["ranking"]} | unsure & set(days)):
+        raise ValueError("Only a share that is about to be bought can be left without a symbol · "+", ".join(held[:5]))
+    ids -= unsure
     # A name can be ranked before the open and gone by it. It then has no price, and the rules handle that.
     if missing := sorted(ids-set(symbols)):
         raise ValueError("No symbol for "+", ".join(missing[:5]))
@@ -522,12 +591,12 @@ def opening_rows(day, history, reader, events=None, renamed=None):
     symbols, ids, replaced = wanted(day, history, events, renamed)
     days, events, opening = mark_days(history), dict(events or {}), v1.schedule(day)["opening"].date()
     names = {symbols[k] for k in ids}
-    now = {kind: reader.fetch(Request(kind, opening, opening), names) for kind in BATCH}
+    now = {kind: reader.fetch(Request(kind, opening, opening, opening), names) for kind in BATCH}
     opens = {k: now["raw"][symbols[k]][opening][0] for k in sorted(ids) if opening in now["raw"].get(symbols[k], {})}
     prices, revised, last = {}, {}, [e for e in history if e["kind"] == "rebalance"][-1:]
     for past in sorted(set(days.values())):
         group = {k for k, d in days.items() if d == past and k in opens and k not in replaced}
-        old = {kind: reader.fetch(Request(kind, past, past), {symbols[k] for k in group}) for kind in BATCH} if group else {}
+        old = {kind: reader.fetch(Request(kind, past, past, opening), {symbols[k] for k in group}) for kind in BATCH} if group else {}
         gaps = [k for k in sorted(group) if any(d not in got[kind].get(symbols[k], {}) for got, d in ((old, past), (now, opening)) for kind in BATCH)]
         if gaps:
             named = next((k for k in gaps if symbols[k] not in reader.refused), gaps[0])
@@ -610,7 +679,7 @@ def cause(day, history, error, audit):
     if v1.encode([parts, limit]) != v1.encode([audit["short"][k] for k in ("parts", "limit")]):
         raise ValueError("The saved shortage of prices does not follow from the saved prices")
     symbols = wanted(day, history, audit["events"], audit["renamed"])[0]
-    return rules.MISSING if rules.lacking(parts, limit, [k for _, names in parts for k in names if symbols[k] in refused]) else rules.OURS
+    return rules.MISSING if rules.lacking(parts, limit, [k for _, names in parts for k in names if symbols[k] is None or symbols[k] in refused]) else rules.OURS
 
 
 def main(argv=None):

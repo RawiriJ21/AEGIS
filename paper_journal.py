@@ -13,10 +13,13 @@ from tempfile import TemporaryDirectory
 import zlib
 
 from aegis import NZ
+import backup
 import forward_paper as v1
+import corporate_actions
+import paper_identity
 import paper_inputs as inputs
 import paper_rules as rules
-from sessions import DAYS
+from sessions import DAYS, no_session, volume_final
 import snapshots
 
 FOLDER = "paper-journal-v1"
@@ -31,6 +34,10 @@ def regime_note(day):
     return "unknown, not supplied"
 
 
+class Missing(ValueError):
+    """There was a paper journal here, and it is gone or shorter. An empty one is only accepted when nothing says otherwise."""
+
+
 class Interrupted(ValueError):
     """A crash left a half-saved record. The complete ones are unharmed."""
 
@@ -43,6 +50,79 @@ class Journal:
     @property
     def path(self):
         return self.folder/"daily.sqlite3"
+
+    @property
+    def live(self):
+        """Whether this is the real journal, and not a copy, a rehearsal or a test."""
+        return self.folder.resolve() == (snapshots.ROOT/FOLDER).resolve()
+
+    @property
+    def marker(self):
+        """A small note beside the journal's folder: how many records it had last, and the latest digest."""
+        return self.folder.with_name(FOLDER+".json")
+
+    def _expected(self):
+        try:
+            doc = json.loads(self.marker.read_text())
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            doc = None
+        if not isinstance(doc, dict) or set(doc) != {"records", "receipt"} or type(doc["records"]) is not int or doc["records"] < 1:
+            raise Missing(f"The note {self.marker.name} about the paper journal cannot be read. Compare the journal with your outside receipt")
+        return doc
+
+    def _backed_up(self, new):
+        """Refuse if the last backup holds a journal. Before a `new` one is made, that backup must also be readable, or nobody knows."""
+        try:
+            files = backup.receipt(self.folder.parent, backup.EVER)["files"]   # A wrong clock must not hide it.
+        except FileNotFoundError:                            # No backup was ever recorded.
+            return
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            files, why = None, str(exc)
+        else:
+            why = "Its drive is not connected, or its folder was moved"
+        if files is None:
+            if new:
+                raise Missing(f"There is no paper journal here, and the last backup could not be read to see whether there was one. {why}. Nothing was started")
+        elif any(name.startswith("paper-journal") for name in files):
+            raise Missing("The paper journal is missing, but the last backup holds one. Do not start a new one. Restore a checked backup")
+
+    def _present(self, new=False):
+        """Refuse to treat a journal that was deleted or moved as a new one. False means nothing says there ever was one here."""
+        if self.path.exists():
+            return True
+        doc = self._expected()
+        left = sorted(p.name for p in self.folder.iterdir()) if self.folder.is_dir() else []
+        if doc or left:
+            had = f"It had {doc['records']} records, latest receipt {doc['receipt']}" if doc else f"Its folder still holds {', '.join(left[:3])}"
+            raise Missing(f"The paper journal is missing. {had}. Do not start a new one. Restore a checked backup")
+        self._backed_up(new)
+        return False
+
+    def _whole(self, records, new=False):
+        """The journal must still hold what the note says it held. It may be longer, if a crash came just after a save.
+
+        One without any record is compared with the last backup too. `new` says its first record is about to be made.
+        """
+        if not records and self.path.exists():
+            self._backed_up(new)
+        doc = self._expected()
+        if doc and (len(records) < doc["records"] or records[doc["records"]-1]["digest"] != doc["receipt"]):
+            raise Missing(f"The paper journal is shorter than before, or was replaced. It had {doc['records']} records, latest receipt {doc['receipt']}. Restore a checked backup")
+        return records
+
+    def _mark(self, count, digest):
+        """Written after the record is safe. If this fails the record still counts, and the next save writes it again."""
+        part = self.marker.with_suffix(".part")
+        try:
+            with os.fdopen(os.open(part, os.O_CREAT | os.O_TRUNC | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w") as f:
+                json.dump(dict(records=count, receipt=digest), f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(part, self.marker)
+        except OSError:
+            pass
 
     @contextmanager
     def _read(self):
@@ -82,7 +162,7 @@ class Journal:
         return records, previous
 
     def records(self):
-        if not self.path.exists():
+        if not self._present():
             return []
         with self._read() as db:
             return self._load(db)[0]
@@ -109,6 +189,9 @@ class Journal:
     @contextmanager
     def _write(self):
         """The only write lock. Everything inside is saved together or not at all."""
+        if self.live and not inputs.ACTIVE:
+            raise ValueError("The real paper journal stays closed. Paper trading is not switched on")
+        self._present(new=True)
         with snapshots.database(self.folder, True) as db:
             db.isolation_level = None
             db.execute("PRAGMA synchronous=FULL")
@@ -169,6 +252,7 @@ class Journal:
         """
         with self._write() as db:
             records, previous = self._load(db)
+            self._whole(records, new=True)
             notes = self._sent(db)
             now = v1.check_time(self.clock())
             if records and now < datetime.fromisoformat(records[-1]["saved"]):
@@ -178,6 +262,8 @@ class Journal:
             check_try(records, notes, event, sent, audit, now)
             if audit is not None:  # An incomplete trail is never saved.
                 check_audit(history, event, *(json.loads(v1.encode(x)) for x in (saved_inputs, audit)))
+                if audit.get("trail") and (listed := next((r["audit"] for r in reversed(records) if r["event"]["kind"] == "decision"), None)):
+                    trail_ids(json.loads(v1.encode(audit["trail"])), json.loads(self._stored(db)[listed])["roster"]["rows"], event["day"])
             content = {"inputs": None, "audit": None}
             for name, value in (("inputs", saved_inputs), ("audit", audit)):
                 if value is not None:
@@ -194,7 +280,12 @@ class Journal:
             db.execute("INSERT INTO events VALUES (?,?,?)", (len(records)+1, payload, digest))
             if late is not None and late(v1.check_time(self.clock())):
                 raise ValueError("The deadline passed before the record was saved. Nothing was saved")
+        self._mark(len(records)+1, digest)
         return digest
+
+    def start(self, day):
+        """Choose the first month, before anything else is recorded. See `paper_rules.begin`."""
+        return self._append(lambda h, now: rules.begin(h, day, now), late=lambda t: t >= v1.schedule(day)["opening"])
 
     def decide(self, day, rows, *, source, captured, audit=None):
         opening = v1.schedule(day)["opening"]
@@ -255,13 +346,15 @@ class Journal:
         A receipt noted earlier must still be in the chain.
         """
         records = self.records()
+        if not records:
+            self._whole(records)
         if receipt is not None and receipt not in {r["digest"] for r in records}:
             raise ValueError("That receipt is not in this journal. Records were removed or replaced")
         if not records:
             return dict(records=0, receipt=None)
         with self._read() as db:
             stored, notes = self._stored(db), self._sent(db)
-        past, unaudited, known = [], 0, {}
+        past, unaudited, known, counted, listed = [], 0, {}, {}, None
         for n, r in enumerate(records):
             for digest in r.get("sent", ()):
                 if digest not in notes or notes[digest]["number"] != len(known)+1:
@@ -280,6 +373,8 @@ class Journal:
                 again = rules.execute(past, day, data["opens"], data["actions"], observed=now, source=e["source"])
             elif e["kind"] == "attempt":
                 again = rules.attempt(past, day, e["error"], e["requests"], datetime.fromisoformat(e["started"]), now, e["cause"])
+            elif e["kind"] == "start":
+                again = rules.begin(past, day, now)
             elif e["kind"] == "review":
                 again = rules.review(past, e["about"], e["finding"], e["evidence"], now)
             else:
@@ -288,11 +383,50 @@ class Journal:
                 raise ValueError(f"The {e['kind']} for {day} cannot be reproduced from its inputs")
             check_try(records[:n], known, e, r.get("try"), json.loads(stored[r["audit"]]) if r["audit"] else None, now)
             if r["audit"]:
-                check_audit(past, e, data, json.loads(stored[r["audit"]]))
+                audit = json.loads(stored[r["audit"]])
+                check_audit(past, e, data, audit)
+                if e["kind"] == "decision":
+                    listed = audit["roster"]["rows"]
+                elif audit.get("trail") and listed is not None:
+                    trail_ids(audit["trail"], listed, e["day"])
             elif e["kind"] in ("decision", "rebalance", "attempt"):
                 unaudited += 1
+            if e["kind"] == "rebalance" and r["audit"]:
+                counted = counted_after(counted, e, json.loads(stored[r["audit"]]))
             past.append(e)
+        self._whole(records)                                 # Last, so a more exact reason is given first.
         return dict(records=len(records), receipt=records[-1]["digest"], unaudited=unaudited)
+
+
+def trail_ids(trail, listed, day):
+    """The company IDs behind a saved rebalance, checked again with the evidence that was there when its records were read."""
+    capture = trail["capture"]
+    paper_identity.check_ids(trail.get("given", {}), listed, datetime.fromisoformat(capture["started"]), capture, v1.schedule(datetime.fromisoformat(day).date())["opening"].date(), trail["ids"])
+
+
+def counted_after(counted, event, audit):
+    """The corporate action records that are in the books after one rebalance. The next month must start from exactly these.
+
+    A holding that still waits for a price has had nothing added yet, so its records are not counted.
+    """
+    if not (trail := audit.get("trail")):
+        return counted
+    if trail["booked"] != counted:
+        raise ValueError("The corporate action records do not continue from the month before")
+    return {**counted, **{k: b for k, b in trail["using"].items() if b["holding"] not in event["carried"]}}
+
+
+def check_trail(past, day, audit):
+    """The dated events must follow from the saved corporate action records, worked out again."""
+    t, opening = audit["trail"], v1.schedule(day)["opening"].date()
+    if t.get("plan") != corporate_actions.PLAN:
+        raise ValueError("The corporate action records were read under another plan")
+    held, (fresh, named), capture = corporate_actions.positions(past), corporate_actions.picks(past), t["capture"]
+    if not capture["finished"] <= audit["started"] or not {s for p in held.values() for s in p["symbols"]} | set(fresh.values()) <= set(capture["symbols"]):
+        raise ValueError("The corporate action records do not cover every holding and every share to be bought, or were read after the prices")
+    got = json.loads(v1.encode(corporate_actions.collect(capture, held, opening, t["ids"], booked=t["booked"], used=rules.counted(past), settled=t["settled"], fresh=fresh, dates=corporate_actions.dates(t["ids"], t["given"], named))))
+    if got["withheld"] or (got["events"], got["renamed"], got["booked"]) != (audit["events"], audit["renamed"], t["using"]):
+        raise ValueError("The dated events do not follow from the saved corporate action records")
 
 
 def decided(records, day):
@@ -352,6 +486,11 @@ def check_audit(past, event, data, audit):
         same = same and all((s, d) in shown for s, found in bars.items() for d, bar in found.items() if bar == [0, 0])
         same = same and not any(bars[s] for s in audit["refused"])
         same = same and all(bars[b["symbol"]].get(b["session"], [0, 0]) == [0, 0] for b in audit["rejected"] if b["adjustment"] == "raw")
+        # Bars dated on a day without a session were kept apart. None may hide a regular session, or have found its way into the inputs.
+        same = same and all((b["day"], b["expected"]) == no_session(datetime.fromisoformat(b["date"]).date()) and b["date"] not in bars.get(b["symbol"], {})
+                            for b in audit.get("outside", ()))
+        if "volume_final" in audit and (audit["volume_final"] != volume_final(day).isoformat() or datetime.fromisoformat(audit["started"]) < volume_final(day)):
+            raise ValueError("The ranking was made before the day's volume was final")
     else:
         opening = v1.schedule(day)["opening"].date()
         days, opens = inputs.mark_days(past), data["opens"]
@@ -362,36 +501,58 @@ def check_audit(past, event, data, audit):
         inputs.one_each(opens, {**rules._labels(past, "symbols"), **audit["renamed"]})
         marks = next((e["marks"] for e in reversed(past) if e["kind"] == "rebalance"), {})
         revised = {k for k, p in audit["prices"].items() if p["raw"][0] != marks[k]}
+        if audit.get("trail"):
+            check_trail(past, day, audit)
         same = (v1.encode(again) == v1.encode(data["actions"]) and set(audit["revised"]) == revised and set(audit["prices"]) == compared and audit.get("unchecked") == skipped
                 and all(p["raw"][1] == opens[k] for k, p in audit["prices"].items()))
     if not same:
         raise ValueError(f"The audit trail for the {event['kind']} of {day} does not lead to its saved inputs")
 
 
-def take_decision(journal, day, stock_list, send, halts=None):
-    """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider."""
+def _allowed(journal, send):
+    """A provider made for a check can never lead to a record, and the real journal only takes prices from the real provider."""
+    if getattr(send, "check_only", False):
+        raise ValueError("This provider is for a check only. Nothing can be recorded with it")
+    if journal.live and not isinstance(send, inputs.Alpaca):
+        raise ValueError("The real paper journal only takes prices from the real provider")
+
+
+def take_decision(journal, day, stock_list, send, halts=None, *, settled=False):
+    """Check the stock list, fetch only the planned dates and freeze the ranking. `send` is the price provider.
+
+    With `settled` nothing is asked before the day's volume is final, see `sessions.volume_final`. The real provider always waits for that.
+    """
     journal.recover()
+    _allowed(journal, send)
     w, started = v1.schedule(day), journal.clock()
-    listings = inputs.roster(stock_list, day, started)
+    listings, final = inputs.roster(stock_list, day, started), volume_final(day) if settled or isinstance(send, inputs.Alpaca) else None
+    if final and started < final:
+        raise ValueError(f"Too early. The day's volume can still grow until {final.astimezone(NZ):%d %b %Y %H:%M} NZ. No request was made")
     reader = inputs.Reader(inputs.ranking_plan(day), send, w["ready"], journal.clock, w["opening"])
     rows, finished = inputs.ranking_rows(day, listings, reader, halts=halts), journal.clock()
-    audit = dict(reader.facts(), roster=stock_list, halts=halts or {}, started=started.isoformat(), finished=finished.isoformat())
+    audit = dict(reader.facts(), roster=stock_list, halts=halts or {}, started=started.isoformat(), finished=finished.isoformat(), **({"volume_final": final.isoformat()} if final else {}))
     return journal.decide(day, rows, source=stock_list["source"], captured=finished, audit=audit), reader.rejected
 
 
-def take_opening(journal, day, send, *, source, events=None, renamed=None):
-    """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window, and only one try runs at a time."""
+def take_opening(journal, day, send, *, source, events=None, renamed=None, trail=None):
+    """Fetch the opening prices for the frozen decision and rebalance both books. Nothing is asked for outside the window, and only one try runs at a time.
+
+    `trail` holds the corporate action records that `events` and `renamed` came from. It is saved with the result and checked again.
+    """
+    _allowed(journal, send)
+    if journal.live and not trail:
+        raise ValueError("The real paper journal needs the corporate action records behind every name. No request was made")
     if not isinstance(source, str) or not source.strip():  # Our own settings come first. A mistake here is not a failed try.
         raise ValueError("Missing source. No request was made")
     try:                                                     # So the saved try can be followed again from exactly these.
-        events, renamed = json.loads(v1.encode([events or {}, renamed or {}]))
+        events, renamed, trail = json.loads(v1.encode([events or {}, renamed or {}, trail]))
     except (TypeError, ValueError):
         raise ValueError("Events and renames must be plain text and whole numbers. No request was made") from None
     with journal.alone():
-        return _take_opening(journal, day, send, source, events, renamed)
+        return _take_opening(journal, day, send, source, events, renamed, trail)
 
 
-def _take_opening(journal, day, send, source, events, renamed):
+def _take_opening(journal, day, send, source, events, renamed, trail):
     journal.recover()
     history, started = journal.history(), v1.check_time(journal.clock())
     first, final = rules.marks_window(v1.schedule(day))
@@ -405,10 +566,10 @@ def _take_opening(journal, day, send, source, events, renamed):
         nonlocal sent
         sent = journal.begin(day, started, request)
 
-    reader = inputs.Reader(inputs.opening_plan(day, inputs.mark_days(history).values()), send, first, journal.clock, final, announce)
+    reader = inputs.Reader(inputs.held_plan(day, history, inputs.mark_days(history).values()), send, first, journal.clock, final, announce)
     try:
         opens, actions, found = inputs.opening_rows(day, history, reader, events, renamed)
-        audit = dict(reader.facts(), **found, fetches=reader.fetches, started=started.isoformat(), finished=journal.clock().isoformat())
+        audit = dict(reader.facts(), **found, **({"trail": trail} if trail else {}), fetches=reader.fetches, started=started.isoformat(), finished=journal.clock().isoformat())
         return journal.execute(day, opens, actions, source=source, audit=audit, sent=sent), found["revised"]
     except (ValueError, OSError) as exc:  # Kept whether or not it is retried. The month stays open.
         if reader.asked:
@@ -565,17 +726,20 @@ def main(argv=None):
             if result["receipt"]:
                 print(f"Latest receipt · {result['receipt']}")
         elif args.status:
-            history = journal.history()
+            history = journal._history(journal._whole(journal.records()))
             due, plan, _ = rules._state(history)
             w = v1.schedule(due)
             print(f"{len(journal.records())} records · provider {'open' if inputs.ACTIVE else 'LOCKED, paper trading is not switched on'}")
             start, end = (w["ready"], w["opening"]) if plan is None else rules.marks_window(w)
             print(f"Next · {'record opening prices for' if plan else 'decision for'} {due} · {start.astimezone(NZ):%d %b %Y %H:%M} to {end.astimezone(NZ):%d %b %Y %H:%M} NZ")
         else:
-            history = journal.history()
-            if not history:
+            history = journal._history(journal._whole(journal.records()))
+            if not any(e["kind"] == "decision" for e in history):
                 raise ValueError("No paper decisions yet")
             rules.terminal(history)
+            if latest := next((r["digest"] for r in reversed(journal.records()) if r["event"]["kind"] == "decision" and r["audit"]), None):
+                for line in inputs.outside_lines(journal.audit(latest).get("outside", ())):
+                    print(line)
     except (ValueError, OSError, sqlite3.Error) as exc:
         print(f"Paper journal stopped · {exc}", file=sys.stderr)
         return 1

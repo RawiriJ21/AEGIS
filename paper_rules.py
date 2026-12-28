@@ -58,6 +58,13 @@ class Withheld(ValueError):
         self.parts, self.limit = [[size, sorted(names)] for size, names in parts], limit
 
 
+class Unsettled(ValueError):
+    """Listings that could change the 500. `listings` has every one of them, as (symbol, reason)."""
+    def __init__(self, text, listings):
+        super().__init__(text)
+        self.listings = listings
+
+
 def lacking(parts, limit, ours=()):
     """Whether prices are still too few once the names in `ours` are set aside. Those were our request's fault, not missing prices."""
     return fsum(size for size, names in parts if set(names)-set(ours)) > limit
@@ -145,7 +152,7 @@ def rank(window, rows):
         raise ValueError("Fewer than 500 eligible stocks")
     if stop := blocking(full, unresolved):
         names = ", ".join(f"{symbol} ({reason})" for _, symbol, reason, _ in stop[:8])
-        raise ValueError(f"{len(stop)} unresolved listings could change the 500. Settle them first · {names}{' and more' if len(stop) > 8 else ''}")
+        raise Unsettled(f"{len(stop)} unresolved listings could change the 500. Settle them first · {names}{' and more' if len(stop) > 8 else ''}", [(symbol, reason) for _, symbol, reason, _ in stop])
     out.update({key: f"too small to matter: {reason}" for key, _, reason, _ in unresolved})
     out.update({key: "outside liquid 500" for key, _, _ in full[POOL:]})
     ordered = sorted(full[:POOL], key=lambda c: (-c[2], c[0]))
@@ -156,7 +163,12 @@ def _state(history):
     """Check the order of events. Return the next month due, any open decision and the last rebalance."""
     months, plan, last = _months(), None, None
     due = 0
-    for event in history:
+    for n, event in enumerate(history):
+        if event["kind"] == "start":                         # Where this test begins. Only ever the first record.
+            if n or event["rule"] != RULE or date.fromisoformat(event["day"]) not in months:
+                raise ValueError("The starting month is wrong, or was not recorded first")
+            due = months.index(date.fromisoformat(event["day"]))
+            continue
         if event["kind"] in ("review", "attempt"):  # Facts about a month. They never complete one.
             continue
         if due == len(months):
@@ -179,6 +191,31 @@ def _due(history, day):
     if day != due:
         raise ValueError(f"The next month to record is {due}")
     return v1.schedule(day), plan, last
+
+
+def first_opening(history):
+    """The first opening of this test. No holding can have a price from before it."""
+    start = next((date.fromisoformat(e["day"]) for e in history if e["kind"] == "start"), FIRST)
+    return v1.schedule(start)["opening"].date()
+
+
+def begin(history, day, now):
+    """Choose the first month of the test, once, before anything else is recorded. Without it the test begins with FIRST.
+
+    Months before it were never part of the test. They are listed as not started, and never counted as missed. It is refused once that
+    month's open has passed, so nobody can choose a month after seeing how it began.
+    """
+    months = _months()
+    if history:
+        raise ValueError("The paper journal has already begun. Its first month cannot change")
+    if day not in months:
+        raise ValueError(f"Expected the last session of a month, from {FIRST} on")
+    w = v1.schedule(day)
+    if v1.protected(w):
+        raise ValueError("That month needs a protected April 2026 price. It can only be a planned miss, so the test cannot begin with it")
+    if v1.check_time(now) >= w["opening"]:
+        raise ValueError("Too late. That month's decision window has closed")
+    return dict(rule=RULE, kind="start", day=str(day), not_started=[str(m) for m in months[:months.index(day)]], logged=now.isoformat())
 
 
 def overdue(history, day):
@@ -396,6 +433,8 @@ def execute(history, day, opens, actions, *, observed, source):
     if len(unpriced) > GAPS:
         raise Withheld("Too many opening prices are missing. Withhold both books", [[1, [k]] for k in unpriced], GAPS)
     books, marks, marked = {}, dict(opens), dict.fromkeys(opens, str(w["opening"].date()))
+    waiting = {k for k, (into, _, _, spun) in changes.items() if into is not None and into not in opens or not set(spun) <= set(opens)}
+    buyable = {k: p for k, p in opens.items() if k not in waiting}      # A holding that waits keeps its old price, so no book may buy the same share at today's.
     elapsed = (w["opening"].date()-date.fromisoformat(last["session"])).days if last else 0
     for name, count in BOOKS.items():
         for case, (bp, yearly) in CASES.items():
@@ -414,12 +453,12 @@ def execute(history, day, opens, actions, *, observed, source):
                         held[into] = held.get(into, 0.0)+value*ratio*opens[into]/last["marks"][key]
                     for new, each in spun.items():  # Shares, not cash. They are sold here at a real price and cost, unless ranked.
                         held[new] = held.get(new, 0.0)+value*each*opens[new]/last["marks"][key]
-            book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, opens, bp)
-            unknown = fsum(stuck.values())/book["value"]+sum(k not in opens and k not in stuck for k in ranked[:count])/count
+            book = books[f"{name}.{case}"] = _rebalance(held, stuck, cash, ranked[:count], count, buyable, bp)
+            unknown = fsum(stuck.values())/book["value"]+sum(k not in buyable and k not in stuck for k in ranked[:count])/count
             if unknown > WEIGHT+1e-9:
-                waits = {k: {*([into] if into else []), *spun}-set(opens) for k in stuck for into, _, _, spun in [changes.get(k, (k, 1.0, 0, {}))]}
+                waits = {k: {*([into] if into else []), *spun}-set(opens) for k in {*stuck, *(waiting & set(opens))} for into, _, _, spun in [changes.get(k, (k, 1.0, 0, {}))]}
                 raise Withheld(f"Names worth {unknown:.1%} of the {name} book have no opening price. Withhold both books",
-                               [*([v/book["value"], waits[k]] for k, v in sorted(stuck.items())), *([1/count, [k]] for k in ranked[:count] if k not in opens and k not in stuck)], WEIGHT+1e-9)
+                               [*([v/book["value"], waits[k]] for k, v in sorted(stuck.items())), *([1/count, waits.get(k, [k])] for k in ranked[:count] if k not in buyable and k not in stuck)], WEIGHT+1e-9)
     return dict(rule=RULE, kind="rebalance", day=str(day), session=str(w["opening"].date()), observed=observed.isoformat(),
                 source=source, actions=actions, unpriced=unpriced, marks=marks, marked=marked,
                 carried=sorted({k for b in books.values() for k in b["stuck"]}), books=books)
@@ -507,6 +546,8 @@ def report(history):
     doc = dict(schema="aegis.paper-report.v2", rule=RULE, next=str(due), awaiting_open=plan is not None, rebalances=len(done),
                missed=[{k: e[k] for k in ("day", "reason", "planned", "discretionary", "decided", "attempts")} for e in missed], warnings=[], books={},
                attempts=[dict({k: e[k] for k in ("day", "error", "cause", "requests", "started")}, technical=technical(e["error"])) for e in history if e["kind"] == "attempt"])
+    if history and history[0]["kind"] == "start":
+        doc["started"] = history[0]["day"]
     doc["discretionary"] = sum(e["discretionary"] for e in missed)
     if doc["discretionary"]:
         doc["warnings"].append(f"{doc['discretionary']} discretionary misses. Results after them depend partly on a choice")
