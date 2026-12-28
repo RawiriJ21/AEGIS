@@ -430,6 +430,33 @@ class File(Room):
         self.assertEqual((later[-1].cash, later[-1].funding, later[-1].shares), (9995, 5, {}))                   # After the last evening is only not yet.
         self.assertEqual(aj.rebuild((), (), flat, [], POLICY, interest=[(days[0], 5)]), [])
 
+    def test_what_can_be_read_only_once_is_still_read_whole(self):
+        """One share for 100 with a fee of 0.05, then two shares at 50."""
+        a, b = date(2025, 3, 3), date(2025, 3, 4)
+        fills, events, price = [(a, "swing", "X", 1, 100)], [E(b, "X", "split", ratio=F(2))], lambda name, day: (100, 100) if day == a else (50, 50)
+        want = aj.rebuild(fills, events, price, [a, b], POLICY, interest=[(b, 1)])
+        self.assertEqual((want[-1].shares, want[-1].cash, want[-1].nav), ({"swing X": 2}, F("9898.95"), F("9998.95")))
+        self.assertEqual(aj.rebuild(iter(fills), iter(events), price, iter([a, b]), POLICY, interest=iter([(b, 1)])), want)
+        asked = aj.compare(want, [want[0], replace(want[1], questions=("X has no close",))])
+        self.assertEqual((aj.verdict(iter(asked)), aj.verdict(asked)[0], aj.verdict(iter(()))), (aj.verdict(asked), "open", ("not compared", None)))
+
+    def test_an_event_is_neither_skipped_nor_counted_twice(self):
+        a, b, c = (date(2025, 3, n) for n in (3, 4, 5))
+        run = lambda events, days=(a, b, c): aj.rebuild([(a, "core", "X", 1, 100)], events, lambda name, day: (F(100), F(100)), days, POLICY)[-1].shares
+        split, paid = E(b, "X", "split", ratio=F(2)), E(b, "X", "dividend", F(1), b)
+        for events in ((split, split), (split, paid), (paid, paid), (E(b, "X", "merger", ratio=F(1), into="Y"), E(b, "Y", "split", ratio=F(2))), (E(b, "X", "merger", F(1), b), E(b, "X", "delisting"))):
+            for order in (events, events[::-1]):
+                with self.assertRaisesRegex(ValueError, "Two events for one share"):
+                    run(order)
+        with self.assertRaisesRegex(ValueError, "X has an event on 2025-03-04"):
+            run([split], (a, c))
+        self.assertEqual(run([split, E(c, "X", "split", ratio=F(3)), E(b, "Z", "split", ratio=F(2))]), {"core X": 6})      # Another day or another share is another event.
+        self.assertEqual(run([split], (a,)), {"core X": 1})                                                      # Still to come.
+        self.assertEqual(run([E(date(2025, 2, 28), "X", "split", ratio=F(2)), E(date(2025, 3, 1), "X", "split", ratio=F(2))]), {"core X": 1})      # From before it was bought.
+        for days in ((b, a), (a, a), (a, date(2025, 3, 8))):
+            with self.assertRaisesRegex(ValueError, "in order"):
+                run((), days)
+
     def test_an_evening_that_both_sides_lack_is_not_agreed(self):
         e = lambda n: aj.Evening(date(2025, 3, n), date(2025, 3, n), {}, (), *([F(0)]*8))
         rows = aj.compare([e(3), e(5)], [e(3), e(5)])

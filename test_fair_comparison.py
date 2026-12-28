@@ -42,6 +42,20 @@ class Windows(unittest.TestCase):
         (w,) = fc.windows(rows(80), [DAYS[0]])
         self.assertEqual((w["start"], w["growth"], w["worst"]), (None, F(-1, 5), F(-1, 5)))
 
+    def test_a_path_that_can_be_read_only_once(self):
+        path = rows(90, 99, 110)
+        for marks in ([], [DAYS[1]]):
+            self.assertEqual(fc.windows(iter(path), iter(marks)), fc.windows(path, marks))
+        self.assertEqual(len(fc.windows(iter(path), [])), 1)
+        seen = []
+        for results in ([fc.compare(run(100, name="a"), run(100, name="b", benchmark="other"), DAYS[:1])], ):
+            for given in (results, iter(results)):
+                with redirect_stdout(io.StringIO()) as out:
+                    fc.show(given)
+                seen.append(out.getvalue())
+        self.assertEqual(seen[0], seen[1])
+        self.assertIn("not compared", seen[1])
+
     def test_they_multiply_to_the_whole_path_whatever_is_missing(self):
         for seed in range(300):
             r = Random(seed)

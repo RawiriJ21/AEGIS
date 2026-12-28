@@ -114,12 +114,20 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
     """
     cash, settling, owed, own, costs, paid, out = F(capital), F(0), [], {}, dict.fromkeys(PARTS, F(0)), F(0), []
 
-    interest = tuple(interest)
+    fills, events, days, interest = map(tuple, (fills, events, days, interest))      # Each is read more than once below.
+    if list(days) != sorted(set(days)) or not set(days) <= sessions.DAY_SET:
+        raise ValueError("The evenings must be US sessions in order, each once")
     if len({d for d, _ in interest}) != len(interest) or any(type(x) not in (F, int) or x < 0 for _, x in interest):
         raise ValueError("Supply one nonnegative funding total per day")
     lost = sorted({d for d in (*(d for d, _ in interest), *(f[0] for f in fills)) if days and d <= days[-1]}-set(days))
     if lost:
         raise ValueError(f"Money moved on {lost[0]}, which is none of these evenings")
+    skipped = [e for e in events if days and days[0] < e.day < days[-1] and e.day not in days]      # Before the first evening nothing was held.
+    if skipped:
+        raise ValueError(f"{skipped[0].name} has an event on {skipped[0].day}, which is none of these evenings")
+    named = {(e.day, e.name) for e in events}
+    if len(named) != len(events) or any((e.day, e.into) in named for e in events):      # The rule of one_account.py. Their order would decide the result.
+        raise ValueError("Two events for one share on one day")
 
     def opening_price(name, day):
         quote = price(name, day)
@@ -224,6 +232,7 @@ def compare(ours, theirs):
 
 def verdict(rows):
     """(state, first line that is not `agrees`). One open or differing evening is enough, and an empty comparison confirms nothing."""
+    rows = tuple(rows)
     if not rows:
         return "not compared", None
     order = ("differs", "not compared", "open")

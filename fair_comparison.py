@@ -89,6 +89,7 @@ def windows(rows, marks):
     A cut without a real value can't be used, so its two windows become one. What comes after the last usable cut is `partial`, with the date it reaches.
     Without any value the growth is None, which is not zero. The fall is measured from the value at the start of each window.
     """
+    rows, marks = tuple(rows), tuple(marks)
     if list(marks) != sorted(set(marks)) or not set(marks) <= {d for d, *_ in rows}:
         raise ValueError("The cuts must be sessions of this path, in order")
     got = br.chain(rows)
@@ -182,7 +183,7 @@ def from_account(x, name, *, capital=None, costs=None, inputs=None, benchmark=No
 
 
 def show(results):
-    pct = br._pct
+    results, pct = tuple(results), br._pct
     rows = [("Result", "Through", "Growth", "Benchmark", "Worst fall", "Its worst fall", "Ahead, behind", "Best period", "Worst period")]
     for r in (r for r in results if r["state"] == "compared"):
         rows.append((r["name"], r["through"], pct(r["growth"]), pct(r["benchmark"]), *(pct(f["worst"]) if f["worst"] is not None else f"at least {pct(f['at_least'])}" for f in (r["fall"], r["benchmark_fall"])),

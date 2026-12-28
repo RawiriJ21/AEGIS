@@ -214,7 +214,7 @@ def _latest(mine):
     """(newest version of one source, or None, and why not)."""
     by = defaultdict(set)
     for f in mine:
-        by[f.revision].add((f.value, f.missing, f.withdrawn, f.issuer, f.origin, f.listing, f.available))
+        by[f.revision].add((f.value, f.missing, f.withdrawn, f.issuer, f.origin, f.available))
     if any(len(x) > 1 for x in by.values()):
         return None, "gave two answers under one revision"
     if len({plain(f.issuer) for f in mine}) > 1:
@@ -222,8 +222,8 @@ def _latest(mine):
     order = sorted(mine, key=lambda f: f.revision)
     if any(b.available < a.available for a, b in zip(order, order[1:])):
         return None, "has a newer revision with an older time"
-    # A later receipt of the same revision cannot undo the original receipt.
-    return min((f for f in order if f.revision == order[-1].revision), key=lambda f: f.received), None
+    # A later receipt of the same revision cannot undo the original receipt. Two symbols that the register gives to one security are one statement.
+    return min((f for f in order if f.revision == order[-1].revision), key=lambda f: (f.received, f.listing)), None
 
 
 def settle(facts, moment, asked=()):

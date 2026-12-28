@@ -8,6 +8,7 @@ from datetime import datetime
 from unicodedata import normalize
 
 import corporate_actions as actions
+from risk_export import plain
 from sessions import DAY_SET
 
 NEEDED = {"source", "document", "available", "cusip", "kind", "day", "terms", "right", "wrong"}
@@ -33,7 +34,7 @@ def review(notices, record, received):
     by, reasons = {n["id"]: n for n in notices}, []
     wrong = record["wrong"]
     right = notices[0] if len(notices) == 1 and record["right"] is None else by.get(record["right"])      # What the document must describe by itself.
-    if any(type(record[k]) is not str or not record[k].strip() or not record[k].isprintable() for k in ("source", "document")):
+    if any(type(record[k]) is not str or plain(record[k]) is None or not record[k].isprintable() for k in ("source", "document")):
         reasons.append("It needs a named source and a document")
     elif _name(record["source"]) == _name(actions.SOURCE):
         reasons.append("It comes from the source of the notices, so it is no second witness")
