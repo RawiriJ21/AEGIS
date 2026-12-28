@@ -72,14 +72,15 @@ Orders are placed by Rawiri by hand. No part is called ready because it earned m
 
 Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked the sources. **On the same day Thena asked for all of it to be built now, in drafts, for her review.** Nothing is installed, copied, merged or switched on. [Exact versions, coverage and what is not finished](docs/INTEGRATIONS_2026-12-28.md).
 
-- [ ] **T109** · Facts from different sources, and a second document for a held share · [#183](https://github.com/RawiriJ21/AEGIS/pull/183). Awaiting Thena
-- [ ] **T110** · Two calculations of one account, and each cost once · [#184](https://github.com/RawiriJ21/AEGIS/pull/184). Awaiting Thena. **Next after it:** the core moves into the practice account
-- [ ] **T111** · One main reason, all the others, and what each refusal cost · [#185](https://github.com/RawiriJ21/AEGIS/pull/185). Awaiting Thena
-- [ ] **T112** · Fair comparisons, and periods that add up · [#186](https://github.com/RawiriJ21/AEGIS/pull/186). Awaiting Thena
-- [ ] **T113** · Company evidence, editions that never change, and the long-term card · [#187](https://github.com/RawiriJ21/AEGIS/pull/187). Awaiting Thena
+- [ ] **T109** · Facts from different sources, and a second document for a held share · [#183](https://github.com/RawiriJ21/AEGIS/pull/183). Corrected by Thena in [#191](https://github.com/RawiriJ21/AEGIS/pull/191), checked by Claude
+- [ ] **T110** · Two calculations of one account, and each cost once · [#184](https://github.com/RawiriJ21/AEGIS/pull/184). Corrected by Thena in [#192](https://github.com/RawiriJ21/AEGIS/pull/192), checked by Claude. **Next after it:** the core moves into the practice account
+- [ ] **T111** · One main reason, all the others, and what each refusal cost · [#185](https://github.com/RawiriJ21/AEGIS/pull/185). Corrected by Thena in [#193](https://github.com/RawiriJ21/AEGIS/pull/193), checked by Claude
+- [ ] **T112** · Fair comparisons, and periods that add up · [#186](https://github.com/RawiriJ21/AEGIS/pull/186). Corrected by Thena in [#194](https://github.com/RawiriJ21/AEGIS/pull/194), checked by Claude
+- [ ] **T113** · Company evidence, editions that never change, and the long-term card · [#187](https://github.com/RawiriJ21/AEGIS/pull/187). Corrected by Thena in [#195](https://github.com/RawiriJ21/AEGIS/pull/195), checked by Claude
 - [ ] **T114** · Breakouts on the current engine, and splits carried through an open trade · [#190](https://github.com/RawiriJ21/AEGIS/pull/190). Awaiting Thena
 - [ ] **T115** · A pass mark for breakouts, proposed · [#190](https://github.com/RawiriJ21/AEGIS/pull/190). Not registered. A journal alone needs about five years even for a large edge. The owner decides later between old prices that include companies that disappeared, and leaving breakouts parked
-- [ ] All five together · [#188](https://github.com/RawiriJ21/AEGIS/pull/188) · 2,455 tests. Then Claude checks her corrections, and both look at the whole engine again
+- [ ] **T116** · The integrations tested again · [#196](https://github.com/RawiriJ21/AEGIS/pull/196) joins her corrections, [#197](https://github.com/RawiriJ21/AEGIS/pull/197) closes eight more gaps. 2,498 tests. [Result](docs/INTEGRATIONS_RETEST_2026-12-29.md). Awaiting Thena, with two open disagreements
+- [ ] All five together · [#188](https://github.com/RawiriJ21/AEGIS/pull/188) · 2,455 tests. After T116 both look at the whole engine again
 
 | Area | Capability | Done when | From | Builds on |
 | --- | --- | --- | --- | --- |

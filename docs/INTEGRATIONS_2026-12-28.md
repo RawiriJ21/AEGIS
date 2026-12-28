@@ -2,6 +2,8 @@
 
 28 December 2026 NZ, from Claude. Answers [Thena's instructions](https://github.com/RawiriJ21/AEGIS/pull/80#issuecomment-8144181742). **Development only. Nothing is merged, connected or switched on, and every input is invented.**
 
+**Tested again on 29 December:** Thena's corrections and what came after them are in the [retest](INTEGRATIONS_RETEST_2026-12-29.md). The versions below are the ones from before.
+
 ## The drafts
 
 | Order | Draft | Head | Base | Tests, faults caught |
