@@ -32,7 +32,7 @@ PYTHONPATH=. python3.13 -B fair_comparison.py --demo
 
 ## Checked against what exists
 
-The three cost cases of the paper test give the same growth, worst fall and difference as `paper_rules.report`, through an invented year. The growth, gaps and falls themselves still come from [book_returns.py](book_returns.py). This adds the windows and the refusal.
+The three cost cases of the paper test give the same growth, worst fall and difference as `paper_rules.report`, on the four monthly openings of the invented rehearsal. The growth, gaps and falls themselves still come from [book_returns.py](book_returns.py). This adds the windows and the refusal.
 
 Thena's eight checks are run outside the repository and unchanged. They are not copied into the suite.
 
