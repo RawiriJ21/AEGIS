@@ -30,6 +30,8 @@ Set by Rawiri on 28 December 2026: bring the open work together into one indepen
 
 Kept apart: the sizing study [#147](https://github.com/RawiriJ21/AEGIS/pull/147) and the confidence research [#98](https://github.com/RawiriJ21/AEGIS/pull/98). Heads, trees and tests are in the [merge plan](docs/MERGE_PLAN.md). Merging switches nothing on.
 
+- [ ] 28 December 2026 NZ · Thena · fix/t105-last-rename-nz on #174 at 3315d787 · T105 · Withhold a ticker when its last rename notice is dismissed. Recheck before consolidation.
+
 ## The direction · put capital to work, or preserve it
 
 Set by Rawiri on 26 December 2026. AEGIS should recognise when market conditions justify deploying capital, and when
