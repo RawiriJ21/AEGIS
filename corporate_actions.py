@@ -458,11 +458,27 @@ class Path:
 
         # A discarded move cannot establish that the ticker stayed put.
         # Include the day of the first mark, when a symbol can change hands.
-        for symbol, day, number in gaps:
+        for symbol, day, r in gaps:
             if day and not place["since"] <= day <= str(until):
                 continue
-            if any(s == symbol and (not day or first <= day <= last) for s, first, last in self.spans):
-                self.reasons.append(f"{symbol}: no remaining rename evidence for {day or 'an undated move'} after leaving out {number}")
+            if any(s == symbol and (not day or first <= day <= last) for s, first, last in self.spans) and not self._anyway(r, moves, records, place["since"], str(until)):
+                self.reasons.append(f"{symbol}: no remaining rename evidence for {day or 'an undated move'} after leaving out {r['id']}")
+
+    def _anyway(self, gone, moves, records, since, until):
+        """True if this path makes the discarded move on another day before the open, and nothing else happened under its names or IDs in between.
+
+        Then both days lead to the same symbol at the open and to the same events, so it does not matter which of the two notices was wrong.
+        """
+        spans, same = sorted(self.spans, key=lambda s: s[1]), lambda r: all(gone[k] in (None, r[k]) for k in ("new_symbol", "cusip", "new_cusip"))
+        for (name, _, day), (new, *_) in zip(spans, spans[1:]):
+            found = [r for r in moves if r["day"] == day and r["symbol"] == name and r["new_symbol"] == new]
+            if name != gone["symbol"] or not found or not all(same(r) and not r["missing"] for r in found):
+                continue
+            first, last = sorted((gone["day"], day)) if gone["day"] else (since, until)
+            ours = {name, new, *(r[k] for r in found for k in ("cusip", "new_cusip"))}
+            return not any(r not in found and ours & {r[k] for k in ("symbol", "new_symbol", "cusip", "new_cusip", "acquirer_symbol", "acquirer_cusip") if r.get(k)}
+                           and (r["day"] is None or first <= r["day"] <= last) for r in records)
+        return False
 
     def cusips(self, records):
         """Groups of CUSIPs that a record links to each other. More than one group means more than one security."""
@@ -635,7 +651,7 @@ def _rename_gaps(records, named):
     moves = [r for r in named if r["kind"] in ("name_change", "reverse_split") and r["day"]
              and r.get("new_symbol") and r["new_symbol"] != r["symbol"] and not r["missing"]]
     covered = {(r["day"], field, r[field]) for r in moves for field in ("symbol", "new_symbol")}
-    return [(r[field], r["day"], r["id"]) for r in records
+    return [(r[field], r["day"], r) for r in records
             if r["id"] not in kept and r["symbol"] != r.get("new_symbol")
             for field in ("symbol", "new_symbol")
             if r.get(field) and (r["day"], field, r[field]) not in covered]
