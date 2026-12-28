@@ -23,7 +23,7 @@ Set by Rawiri on 28 December 2026: bring the open work together into one indepen
 - [x] **E · Paper trading.** Merged on 28 December 2026 NZ with Rawiri's yes: [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). `feature/wide-history` is at `f1b13b7`, 1,581 tests. Still locked and switched off
 - [ ] **P · Contradictory notices for a held share.** [#177](https://github.com/RawiriJ21/AEGIS/pull/177), with [#174](https://github.com/RawiriJ21/AEGIS/pull/174) inside. Checked by both agents. **Waits for Rawiri's yes**
 - [ ] **F · One account and its limits.** [#178](https://github.com/RawiriJ21/AEGIS/pull/178), with [#176](https://github.com/RawiriJ21/AEGIS/pull/176) inside. Checked by both agents. **Waits for Rawiri's yes**, after P
-- [ ] **T107 · One rename reported for two days.** [#179](https://github.com/RawiriJ21/AEGIS/pull/179), and **T108**, four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181). **Ready for Thena**, before anything is switched on
+- [ ] **T107 · One rename reported for two days.** [#179](https://github.com/RawiriJ21/AEGIS/pull/179), and **T108**, four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181). **Ready for Thena**, before anything is switched on. Since then also three tests for gaps that Thena's review of twelve projects brought up, in [#179](https://github.com/RawiriJ21/AEGIS/pull/179)
 - [ ] **G · Journals, trade table, mockup.** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), one pull request for eight drafts, **ready for Thena**
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
 - [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
@@ -66,6 +66,29 @@ Set by Rawiri on 27 December 2026: credible, able to earn real profits and to av
 | **Real prices** | One approved source that is checked against a second | Not connected |
 
 Orders are placed by Rawiri by hand. No part is called ready because it earned money for a few months.
+
+## After consolidation · what twelve open projects suggest
+
+Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked the sources. **Ideas only: nothing is installed or copied, and nothing here starts before Step H and the joined account.** Each item then needs its own design, tests and, where it touches data or money rules, Rawiri's yes.
+
+| Area | Capability | Done when | From | Builds on |
+| --- | --- | --- | --- | --- |
+| **Market** | One form for every price source. Reading an answer and giving it meaning stay apart | Two sources in different formats give the same facts and stay two records. A missing ID stays open | OpenBB | R3, I-20261226-04 |
+| **Market** | News facts apart from tone | Tests show the right company, event and time. Tone never moves an entry, a stop or a probability | FinGPT | R3 |
+| **Strategy** | What was seen, apart from what was earned | A setup without a fill shows its later price move, never a profit | TradingAgents | M3, I-20261226-02 |
+| **Strategy** | A refused setup keeps its first reason and all others | It counts once, with the loss avoided or the profit missed | OpenAlice | M3, I-20261223-05 |
+| **Risk** | A missing check refuses | Without a required answer nothing new is bought. Valuing and correcting go on | OpenAlice | R1 |
+| **Risk** | Every cost once on each side | Spread or slippage already in a price is never charged again. Fees and funding stay apart | AI Hedge Fund | P4, R1 |
+| **Portfolio** | A difference is shown, never repaired | Both records stay. A missing line never becomes a sale | NOFX | R6, R7 |
+| **Portfolio** | Replay from any evening | An interrupted account ends exactly like one that was not | FinRL | R1, Step H |
+| **Investment** | A company card with the case against it | Dated filing, cash, debt, dilution, value, the strongest contrary fact and what would change the view. "Not enough evidence" is an answer. Apart from swing rankings | AI Berkshire | R3, R7 |
+| **Investment** | One dated evidence record for the morning and evening brief | Every line has its source and time. A later correction leaves the old edition as it was | FinRobot | R4, I-20261223-04 |
+| **Performance** | No loss lost between two periods | Every change belongs to exactly one period. The first fall counts from the opening capital, and a missing day is never zero | Vibe-Trading | M4 |
+| **Performance** | Only like with like | Same start money, dates, evidence and costs, or no comparison. A passed test is not an investment result | AI-Trader | M3, M4 |
+
+**Order proposed by Claude:** risk and portfolio first, because the joined account needs them. Then performance and strategy, market, and investment last. The second row under Risk and both rows under Performance already have tests in today's programs.
+
+**Not taken over:** learning agents, automatic liquidation or repair, new impact formulas, a five-day comparison with SPY in place of all 500, resampling as proof of an edge, and Reverse API Engineer as a whole. AEGIS uses permitted interfaces and exported files, never private website traffic. OpenAlice and NOFX are AGPL-3.0, so no code from them. What is already covered is in the [reply to Thena](docs/THENA_AUDIT_2026-12-28d.md).
 
 ## Where to resume
 

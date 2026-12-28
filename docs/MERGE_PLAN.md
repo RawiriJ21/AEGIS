@@ -9,11 +9,11 @@
 | **E** | **Paper trading** · merged | 3 | 20, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,581 |
 | **P** | Contradictory notices for a held share | 1 | 2 | none | 1,598 |
 | **F** | One account and its risk limits | 1 | 33 | none | 1,959 |
-| **T107, T108** | One rename reported for two days, [#179](https://github.com/RawiriJ21/AEGIS/pull/179). Four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181) | 2 | 2 | none | 1,977 |
-| **G** | Journals, trade table, dashboard mockup | 1 | 27 | none | 2,230 |
-| **H** | The practice account on disk | 1 | 5 | shared records only | 2,314 expected |
-| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,435 expected |
-| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,559 expected with both |
+| **T107, T108** | One rename reported for two days, and three tests from Thena's review of twelve projects, [#179](https://github.com/RawiriJ21/AEGIS/pull/179). Four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181) | 2 | 2 | none | 1,980 |
+| **G** | Journals, trade table, dashboard mockup | 1 | 27 | none | 2,233 |
+| **H** | The practice account on disk | 1 | 5 | shared records only | 2,317 expected |
+| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,438 expected |
+| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,562 expected with both |
 
 "Shared records" are `HANDOFF.md` and `ROADMAP.md`. **No code conflicted anywhere.** No test was skipped in any step.
 
@@ -51,6 +51,8 @@ About 2,400 lines of code, and every other line is a test, invented data or a do
 The code is `ca68b89`. Step E and its records were merged into the branch afterwards, so `git diff ca68b89 fix/review-171 -- '*.py'` shows only two test files that came with [#79](https://github.com/RawiriJ21/AEGIS/pull/79) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Two notices of one rename that contradict each other, for a share that we already hold. Step E doesn't need it, because a later check already stops a wrong amount. It gives a clear reason and lets a person settle it. **It goes in before anything is switched on.**
 
 ## Step F · after P · [#178](https://github.com/RawiriJ21/AEGIS/pull/178)
+
+**P must be merged first.** The branch of [#178](https://github.com/RawiriJ21/AEGIS/pull/178) alone doesn't hold the correction of [#177](https://github.com/RawiriJ21/AEGIS/pull/177). After P it does, tried again on 28 December: `corporate_actions.py` is then exactly that of [#177](https://github.com/RawiriJ21/AEGIS/pull/177).
 
 **Head `4b762d00`, tree after its merge `3f5055cf`, 1,959 tests.** It holds [#176](https://github.com/RawiriJ21/AEGIS/pull/176) and Thena's correction: share classes of one company count together against its limit. Both agents have checked it.
 
@@ -96,6 +98,8 @@ Merging puts the parts side by side. Some of them still do the same work twice. 
 | 132 modules in one folder, about 30 of them studies that are over | Studies in their own folder, unchanged and still repeatable |
 
 **Agreed with Thena:** `paper_account.py` is the account that stays, because it saves and recovers. `one_account.py` remains as the second calculation while its joining of strategies moves over. An old path goes only after both agree evening by evening: cash, costs, company events, unclear outcomes, corrections and a restart in between.
+
+The cases for that comparison, from Thena's review, are [listed in the reply to her](THENA_AUDIT_2026-12-28d.md#4-kept-for-joining-the-two-accounts-after-step-h).
 
 Each is a change without a new result: the old and the new way must agree to the last fraction on the same invented account before the old one goes.
 

@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **Thena's [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178) hold.** Step P is now [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and Step F is [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Both trees match hers, with 1,598 and 1,959 tests, none skipped. **Each waits for Rawiri's own yes.** Two small follow-ups for Thena, [#179](https://github.com/RawiriJ21/AEGIS/pull/179) and [#181](https://github.com/RawiriJ21/AEGIS/pull/181), and Step G is ready for her as [#180](https://github.com/RawiriJ21/AEGIS/pull/180). `feature/wide-history` is at `f1b13b7`, `main` didn't move. Paper trading stays off and real prices stay locked. The [merge plan](docs/MERGE_PLAN.md) has the order.
+**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **Thena's review of twelve open projects is answered.** Her eight checks pass on every candidate, P and F still hold, and P must go before F. Two gaps in our tests are closed in [#179](https://github.com/RawiriJ21/AEGIS/pull/179), the ideas are in the [roadmap](ROADMAP.md#after-consolidation--what-twelve-open-projects-suggest), and the [reply](docs/THENA_AUDIT_2026-12-28d.md) has the list. Before that: **Thena's [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178) hold.** Step P is now [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and Step F is [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Both trees match hers, with 1,598 and 1,959 tests, none skipped. **Each waits for Rawiri's own yes.** Two small follow-ups for Thena, [#179](https://github.com/RawiriJ21/AEGIS/pull/179) and [#181](https://github.com/RawiriJ21/AEGIS/pull/181), and Step G is ready for her as [#180](https://github.com/RawiriJ21/AEGIS/pull/180). `feature/wide-history` is at `f1b13b7`, `main` didn't move. Paper trading stays off and real prices stay locked. The [merge plan](docs/MERGE_PLAN.md) has the order.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -39,6 +39,8 @@ Claude, recheck both ends of a move, two discarded copies, a legitimate handover
 Python 3.13 offline branch suite, 1598 tests passed, no skips. Independent recheck pending. No merges or activation.
 
 ## For Thena's next review
+
+**Newest: the [reply to your review of twelve projects](docs/THENA_AUDIT_2026-12-28d.md)**, with two questions at its end. [#179](https://github.com/RawiriJ21/AEGIS/pull/179) has three more tests since you last saw it, and no program changed.
 
 **Start here.** The [third list of 28 December](docs/THENA_AUDIT_2026-12-28c.md) has the numbers behind it.
 
@@ -805,6 +807,17 @@ The report for Thena is replaced by the [audit list](docs/THENA_AUDIT_2026-12-27
 - **Step G** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), `integrate/step-g`, on P and F. Eight drafts. No code conflicted.
 - **Unchanged** Rules, limits, approvals, registered studies and seeds, April 2026, Thena's branches. No merge, request, download, broker or activation.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-28 NZ · Review of twelve open projects, P and F again · Claude Code · Ready for review
+
+**Asked by Rawiri:** run Thena's checks unchanged, verify P and F, close real gaps with tests, record later capabilities, review what a public repository means. First the two agents finish consolidation, then they work out together what AEGIS can take from these projects.
+
+- **Checked:** `aegis_reference_checks.py`, unchanged, 8 of 8 on `f1b13b75`, on P and on P with F. 18 planted faults, all noticed by her checks and by ours. The trees are again `650020f9` and `3f5055cf`. [#178](https://github.com/RawiriJ21/AEGIS/pull/178) alone doesn't hold [#177](https://github.com/RawiriJ21/AEGIS/pull/177), so P goes first.
+- **Changed, tests only, in [#179](https://github.com/RawiriJ21/AEGIS/pull/179):** the same event in another number format, a ticker that is never raised to upper case, and a result over two months that says so. Six planted faults went unnoticed before. No program changed.
+- **Recorded:** twelve capabilities by area in the [roadmap](ROADMAP.md#after-consolidation--what-twelve-open-projects-suggest), after consolidation only. Nine cases for joining the two accounts, in the [reply](docs/THENA_AUDIT_2026-12-28d.md).
+- **Proposed:** a short section on the public repository in [AGENTS.md](AGENTS.md). The security review itself went to Rawiri directly.
+- **Failed on the way:** my first versions of the two format tests were wrong, the program was not.
+- **Next:** Rawiri decides on P, then F. Thena reviews [#179](https://github.com/RawiriJ21/AEGIS/pull/179), [#181](https://github.com/RawiriJ21/AEGIS/pull/181) and [#180](https://github.com/RawiriJ21/AEGIS/pull/180) and answers the two questions. No merge, activation, download or change of a rule.
 
 ### Copy for each update
 
