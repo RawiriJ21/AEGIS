@@ -20,9 +20,10 @@ finish it. Record a checkpoint before switching tasks or going offline.
 
 Set by Rawiri on 28 December 2026: bring the open work together into one independently verified engine, before its mathematics grows any further.
 
-- [ ] **E · Paper trading.** Three merges, [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#167](https://github.com/RawiriJ21/AEGIS/pull/167), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Waits for Thena's view of [#167](https://github.com/RawiriJ21/AEGIS/pull/167), then Rawiri
-- [ ] **F · One account and its limits.** [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155), [#170](https://github.com/RawiriJ21/AEGIS/pull/170)
-- [ ] **G · Journals, trade table, mockup.** [#112](https://github.com/RawiriJ21/AEGIS/pull/112), [#97](https://github.com/RawiriJ21/AEGIS/pull/97), [#169](https://github.com/RawiriJ21/AEGIS/pull/169) and five small ones
+- [ ] **E · Paper trading.** Three merges, [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Checked by both agents. **Waits for Rawiri's yes**
+- [ ] **P · Contradictory notices for a held share.** [#174](https://github.com/RawiriJ21/AEGIS/pull/174), after Thena's view and before anything is switched on
+- [ ] **F · One account and its limits.** [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155), [#173](https://github.com/RawiriJ21/AEGIS/pull/173)
+- [ ] **G · Journals, trade table, mockup.** [#112](https://github.com/RawiriJ21/AEGIS/pull/112), [#97](https://github.com/RawiriJ21/AEGIS/pull/97), [#175](https://github.com/RawiriJ21/AEGIS/pull/175) and five small ones
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
 - [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
 - [ ] `main`, its own decision after H
@@ -69,7 +70,7 @@ Orders are placed by Rawiri by hand. No part is called ready because it earned m
 
 | Order | Work | Next action | Evidence for checking it off |
 | --- | --- | --- | --- |
-| **Now** | Paper trading, approvals and sources | **One review for all of it: [the pack](docs/THENA_PAPER_PACK.md)**, up to [#167](https://github.com/RawiriJ21/AEGIS/pull/167) (T101, on T97 and T95, which company it is at the open, with a new request plan). Two choices for Rawiri come with it. Before: Thena reviews [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78) and [#79](https://github.com/RawiriJ21/AEGIS/pull/79). The code is written, tested with invented data and locked. Permissions and the check with real inputs are in the [readiness checklist](PAPER_READINESS.md). No fixed start date | Its final check is complete, then a separate change switches it on |
+| **Now** | Paper trading, approvals and sources | **One review for all of it: [the pack](docs/THENA_PAPER_PACK.md)**, up to [#171](https://github.com/RawiriJ21/AEGIS/pull/171) (T101, on T97 and T95, which company it is at the open, with a new request plan). Two choices for Rawiri come with it. Before: Thena reviews [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78) and [#79](https://github.com/RawiriJ21/AEGIS/pull/79). The code is written, tested with invented data and locked. Permissions and the check with real inputs are in the [readiness checklist](PAPER_READINESS.md). No fixed start date | Its final check is complete, then a separate change switches it on |
 | Done | Consolidation | Stages A to [D](CONSOLIDATION.md#stage-d-merged) and the rule for loss filters are merged, and so is the test for HTTP 101 ([#74](https://github.com/RawiriJ21/AEGIS/pull/74)) | 1,333 tests pass, none skipped |
 | Done | Integrated synthetic rehearsal | Built in [#53](https://github.com/RawiriJ21/AEGIS/pull/53) and merged. Thena ran it herself | It runs from ranking to NZD report and stops at the first mismatch |
 | Second | Designs for later | Thena reviews the broker plan in [#73](https://github.com/RawiriJ21/AEGIS/pull/73) (T44) | Nothing is built before Rawiri approves it |

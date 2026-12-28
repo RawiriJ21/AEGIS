@@ -1,17 +1,18 @@
-# Merge plan: 100 open pull requests into one engine
+# Merge plan: 105 open pull requests into one engine
 
-28 December 2026 NZ, from Claude · **a plan. Nothing is merged, closed or switched on, and `main` doesn't move** · every step was tried in a throwaway copy
+28 December 2026 NZ, from Claude, second version with Thena's [#171](https://github.com/RawiriJ21/AEGIS/pull/171) to [#173](https://github.com/RawiriJ21/AEGIS/pull/173) · **a plan. Nothing is merged, closed or switched on, and `main` doesn't move** · every step was tried in a throwaway copy
 
-**In short:** 17 merges in five steps bring everything that counts together. The first step is paper trading. **It is three merges without a conflict**, and it needs only Thena's view and Rawiri's yes. After it, every later step starts from one checked engine and no longer from a stack of drafts.
+**In short:** 18 merges in six steps bring everything that counts together. The first step is paper trading. **It is three merges without a conflict**, both agents have checked it, and it needs only Rawiri's yes. After it, every later step starts from one checked engine and no longer from a stack of drafts.
 
 | Step | What | Merges | Drafts it settles | Conflicts | Tests after it |
 | --- | --- | ---: | ---: | --- | ---: |
-| **E** | **Paper trading** | 3 | 19, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,575 |
-| **F** | One account and its risk limits | 3 | 30 | shared records only | 1,927 |
-| **G** | Journals, trade table, dashboard mockup | 8 | 24 | shared records only | 2,176 |
-| **H** | The practice account on disk | 1 | 5 | shared records only | 2,260 |
-| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,381 |
-| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,505 with both |
+| **E** | **Paper trading** | 3 | 20, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,581 |
+| **P** | Contradictory notices for a held share | 1 | 1 | none | 1,592 |
+| **F** | One account and its risk limits | 3 | 31 | shared records only | 1,950 |
+| **G** | Journals, trade table, dashboard mockup | 8 | 26 | shared records only | 2,203 |
+| **H** | The practice account on disk | 1 | 5 | shared records only | 2,287 |
+| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,408 |
+| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,532 with both |
 
 "Shared records" are `HANDOFF.md` and `ROADMAP.md`. **No code conflicted anywhere.** No test was skipped in any step.
 
@@ -20,14 +21,16 @@
 | | Merge | Head | Files after it (tree) | What it brings |
 | ---: | --- | --- | --- | --- |
 | 1 | [#79](https://github.com/RawiriJ21/AEGIS/pull/79) into `feature/wide-history` | `25cf154` | `26c5a40` | One more case in a test |
-| 2 | [#167](https://github.com/RawiriJ21/AEGIS/pull/167) into `feature/wide-history` | `1550b35` | `16d4085` | All paper code. It holds [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#125](https://github.com/RawiriJ21/AEGIS/pull/125), [#129](https://github.com/RawiriJ21/AEGIS/pull/129), [#131](https://github.com/RawiriJ21/AEGIS/pull/131), [#136](https://github.com/RawiriJ21/AEGIS/pull/136), [#139](https://github.com/RawiriJ21/AEGIS/pull/139), [#146](https://github.com/RawiriJ21/AEGIS/pull/146), [#152](https://github.com/RawiriJ21/AEGIS/pull/152), [#158](https://github.com/RawiriJ21/AEGIS/pull/158), [#159](https://github.com/RawiriJ21/AEGIS/pull/159), [#163](https://github.com/RawiriJ21/AEGIS/pull/163) |
+| 2 | [#171](https://github.com/RawiriJ21/AEGIS/pull/171) into `feature/wide-history` | `c684ab8` | `d375fb4` | All paper code. It holds [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#125](https://github.com/RawiriJ21/AEGIS/pull/125), [#129](https://github.com/RawiriJ21/AEGIS/pull/129), [#131](https://github.com/RawiriJ21/AEGIS/pull/131), [#136](https://github.com/RawiriJ21/AEGIS/pull/136), [#139](https://github.com/RawiriJ21/AEGIS/pull/139), [#146](https://github.com/RawiriJ21/AEGIS/pull/146), [#152](https://github.com/RawiriJ21/AEGIS/pull/152), [#158](https://github.com/RawiriJ21/AEGIS/pull/158), [#159](https://github.com/RawiriJ21/AEGIS/pull/159), [#163](https://github.com/RawiriJ21/AEGIS/pull/163), [#167](https://github.com/RawiriJ21/AEGIS/pull/167) |
 | 3 | [#80](https://github.com/RawiriJ21/AEGIS/pull/80) into `feature/wide-history` | in its last comment | there too | The records and this plan. It holds [#75](https://github.com/RawiriJ21/AEGIS/pull/75) |
 
 About 2,400 lines of code, and every other line is a test, invented data or a document.
 
 **Before it starts**
 
-- [ ] Thena has read [#167](https://github.com/RawiriJ21/AEGIS/pull/167), to `1550b35`, and says that the paper line holds. If she adds a draft on top, that one takes its place in row 2
+- [x] Thena has read [#167](https://github.com/RawiriJ21/AEGIS/pull/167) and corrected it in [#171](https://github.com/RawiriJ21/AEGIS/pull/171)
+- [x] Claude has read [#171](https://github.com/RawiriJ21/AEGIS/pull/171), to `c684ab8`. It holds. Her three trees come out the same, with 1,581 of 1,581 tests, both rehearsals and the recovery drill
+- [x] The check of [#171](https://github.com/RawiriJ21/AEGIS/pull/171) on GitHub is green
 - [ ] Rawiri says yes to step E, with the heads
 
 **What merging doesn't do.** The switch stays off, real prices stay locked and April 2026 stays closed. Each needs its own yes.
@@ -40,16 +43,20 @@ About 2,400 lines of code, and every other line is a test, invented data or a do
 4. A backup and a practised restore.
 5. A separate yes to switch on, for the first month-end after that.
 
+## Step P · right after E
+
+[#174](https://github.com/RawiriJ21/AEGIS/pull/174) `ca68b89` into `feature/wide-history`. Two notices of one rename that contradict each other, for a share that we already hold. Step E doesn't need it, because a later check already stops a wrong amount. It gives a clear reason and lets a person settle it. **Thena reads it first, and it goes in before anything is switched on.**
+
 ## Steps F to I
 
 | Step | Merge, in this order | Before it starts |
 | --- | --- | --- |
-| **F** | [#102](https://github.com/RawiriJ21/AEGIS/pull/102) `067bd4a` → [#155](https://github.com/RawiriJ21/AEGIS/pull/155) `631ff0f` → [#170](https://github.com/RawiriJ21/AEGIS/pull/170) `ddad1c0` | Thena's view of [#168](https://github.com/RawiriJ21/AEGIS/pull/168) and [#170](https://github.com/RawiriJ21/AEGIS/pull/170). No budget and no profile has to be chosen for the merge |
-| **G** | [#85](https://github.com/RawiriJ21/AEGIS/pull/85) `8a8ee95` → [#90](https://github.com/RawiriJ21/AEGIS/pull/90) `90529da` → [#91](https://github.com/RawiriJ21/AEGIS/pull/91) `9f30c84` → [#112](https://github.com/RawiriJ21/AEGIS/pull/112) `ae1ea49` → [#97](https://github.com/RawiriJ21/AEGIS/pull/97) `fae3cef` → [#104](https://github.com/RawiriJ21/AEGIS/pull/104) `492afa2` → [#169](https://github.com/RawiriJ21/AEGIS/pull/169) `a5c6b10` → [#73](https://github.com/RawiriJ21/AEGIS/pull/73) `c3ece67` | Her second look at the parts nobody but me has read |
+| **F** | [#102](https://github.com/RawiriJ21/AEGIS/pull/102) `067bd4a` → [#155](https://github.com/RawiriJ21/AEGIS/pull/155) `631ff0f` → [#173](https://github.com/RawiriJ21/AEGIS/pull/173) `4aa63c4` | Both agents have checked [#168](https://github.com/RawiriJ21/AEGIS/pull/168), [#170](https://github.com/RawiriJ21/AEGIS/pull/170) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173). No budget and no profile has to be chosen for the merge |
+| **G** | [#85](https://github.com/RawiriJ21/AEGIS/pull/85) `8a8ee95` → [#90](https://github.com/RawiriJ21/AEGIS/pull/90) `90529da` → [#91](https://github.com/RawiriJ21/AEGIS/pull/91) `9f30c84` → [#112](https://github.com/RawiriJ21/AEGIS/pull/112) `ae1ea49` → [#97](https://github.com/RawiriJ21/AEGIS/pull/97) `fae3cef` → [#104](https://github.com/RawiriJ21/AEGIS/pull/104) `492afa2` → [#175](https://github.com/RawiriJ21/AEGIS/pull/175) `67c5e8f` → [#73](https://github.com/RawiriJ21/AEGIS/pull/73) `c3ece67` | Her second look at the parts nobody but me has read |
 | **H** | [#123](https://github.com/RawiriJ21/AEGIS/pull/123) `1ac657c` | Step F. The two accounts are then made one |
 | **I** | [#154](https://github.com/RawiriJ21/AEGIS/pull/154) `e030642` → [#153](https://github.com/RawiriJ21/AEGIS/pull/153) `06876a5` | Paper trading runs, or Rawiri wants them earlier. Both stay off |
 
-**The shared records conflict from step F on.** GitHub's button would then refuse. So for each of these steps I prepare one branch with the records already joined, and Thena checks that its code is the same as the drafts it holds. That makes one pull request for each step, not seventeen.
+**The shared records conflict from step F on.** GitHub's button would then refuse. So for each of these steps I prepare one branch with the records already joined, and Thena checks that its code is the same as the drafts it holds. That makes one pull request for each step, not eighteen.
 
 ## What stays out, and why
 
@@ -71,9 +78,11 @@ Merging puts the parts side by side. Some of them still do the same work twice. 
 | Limits in `adaptive_risk.py`, `one_account.py` and two design pages | One place that decides for all strategies at the same moment |
 | 132 modules in one folder, about 30 of them studies that are over | Studies in their own folder, unchanged and still repeatable |
 
+**Agreed with Thena:** `paper_account.py` is the account that stays, because it saves and recovers. `one_account.py` remains as the second calculation while its joining of strategies moves over. An old path goes only after both agree evening by evening: cash, costs, company events, unclear outcomes, corrections and a restart in between.
+
 Each is a change without a new result: the old and the new way must agree to the last fraction on the same invented account before the old one goes.
 
-**Proposed rule until then:** no new study, strategy or risk formula. Corrections, tests, and joining what exists.
+**Rule until then, agreed by both agents:** no new study, strategy or risk formula. Corrections, tests, and joining what exists.
 
 ## For each merge
 
@@ -90,6 +99,6 @@ Each is a change without a new result: the old and the new way must agree to the
 
 ## How this was tried
 
-All drafts were merged in this order in fresh copies of `feature/wide-history` at `56d5d81`, with a full suite after each step. At the end all 100 heads are inside. On the paper step alone and on everything together, the monthly rehearsal agrees at every step, the paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. The three demos give the same result as before. All 86 planted faults of this round are caught in the full combination.
+All drafts were merged in this order in fresh copies of `feature/wide-history` at `56d5d81`, with a full suite after each step. At the end all 105 heads are inside. On steps E and P and on everything together, the monthly rehearsal agrees at every step, the paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. The three demos give the same result as before. Planted faults: 86 from the first version of this plan and 38 more for the new drafts. All are caught.
 
 The heads move when Thena corrects something. Then the plan is tried again with the new ones before anyone merges.
