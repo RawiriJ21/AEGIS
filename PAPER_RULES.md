@@ -1,10 +1,10 @@
 # Paper trading ruleset
 
-**Status: draft 4, for Rawiri to approve. Not switched on.** `monthly-252-21.draft4` builds on Thena's
+**Status: draft 4, approved by Rawiri on 26 December 2026 NZ. Not switched on, and not frozen yet.** `monthly-252-21.draft4` builds on Thena's
 [version 1](FORWARD_PAPER.md), which stays unchanged, on Thena's proposal of 22 December ([review](PAPER_REVIEW.md)) and on
 Thena's audit of 23 December. It uses invented prices only.
 
-**[Changes that need your approval](#changes-in-draft-4)** are listed together near the end.
+**[The approved changes](#changes-in-draft-4)** are listed together near the end.
 
 ```bash
 .venv/bin/python -B paper_rules.py --demo
@@ -176,8 +176,8 @@ USD 1.30 both fit the same prices, depending on the price on the day it was paid
 Opening prices are then recorded any time from 5 January at 11:00 to 12 January at 11:00, once that day's data is final. If any box is open, the first decision moves to
 30 January at 11:00. Nothing is rushed or backfilled to save the date.
 
-- [ ] Rawiri approves these rules.
-- [ ] Rawiri approves 2026 daily prices as ranking inputs only. No 2026 results are calculated, and April 2026 stays closed.
+- [x] Rawiri approves these rules. 26 December 2026 NZ.
+- [x] Rawiri approves 2026 daily prices as ranking inputs only. No 2026 results are calculated, and April 2026 stays closed. 26 December 2026 NZ, after code review.
 - [ ] A dated list of US common stocks, with a source and evidence for exclusions (P2). **Two gaps remain:** a source of
   company IDs, and an SEC file recent enough. The July to September 2026 file ends 92 days before 31 December, so it is just
   inside the 100-day limit. The 29 January decision needs the next file, and it may not be out in time.
