@@ -43,10 +43,12 @@ def flags(*reasons, kind=None):
             if kind is None and text not in KNOWN:
                 raise ValueError("No kind is known for the reason "+repr(text))
             text = Flag(kind or KNOWN[text], text)
+        if text.text in KNOWN and text.kind != KNOWN[text.text]:
+            raise ValueError("A known reason cannot change its kind")
         if text not in found:
             found.append(text)
     order = list(KNOWN)
-    return tuple(sorted(found, key=lambda f: (list(KINDS).index(f.kind), order.index(f.text) if f.text in KNOWN else -1)))
+    return tuple(sorted(found, key=lambda f: (list(KINDS).index(f.kind), order.index(f.text) if f.text in KNOWN else -1, f.text)))
 
 
 # Before a purchase
@@ -114,7 +116,7 @@ def _row(policy, costs, signal, day, session, status, reasons, opening, path, sh
         return dict(row, state="open" if net is None else "realised")
     inside = opening is not None and signal.low <= opening <= signal.high
     if opening is None and not any(f.kind == "market" for f in flags(*reasons)):
-        found = flags(*reasons)
+        found = flags(*reasons) or flags("withheld at the opening")
         return dict(row, state="skipped", flags=found, primary=found[0], note="no price at that opening")
     if opening is not None and not inside:
         reasons = [*reasons, "opening outside the zone"]
@@ -208,6 +210,11 @@ def _weigh(rows):
 
 def report(rows):
     """Each kind of answer apart. Only refused plans that could have been bought are weighed, and only trades that were made have a result in money."""
+    rows = tuple(rows)
+    if len({r["key"] for r in rows}) != len(rows):
+        raise ValueError("Two plans with one key")
+    if any(r["state"] not in STATES for r in rows):
+        raise ValueError("Unknown plan state")
     of = {k: [r for r in rows if r["state"] == k] for k in STATES}
     skipped, done, free = of["skipped"], of["realised"], of["unfilled"]
     seen = [r["seen"] for r in free if r["seen"] is not None]
