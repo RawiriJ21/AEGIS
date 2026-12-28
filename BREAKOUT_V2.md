@@ -122,3 +122,7 @@ At a stop within the day the close is the right measure on average. My first che
 **Common start.** Thena's correction removes about 100 trades of the old idea for each market. Its average moved by less than 0.2 bp in 36 markets.
 
 No conclusion changes: no edge is found where there is none, and no real price has been used.
+
+## Splits · 28 December 2026 NZ · T114
+
+The engine takes the splits of a share beside its prices and carries an open trade and the year of prices through them. The rule and its numbers are unchanged. **Without a split every result keeps its exact bits:** 40,477 setups in eight invented markets, all nine rules, and their accounts. After a split each new share pays its own cent of spread. See [BREAKOUT_JOURNAL.md](BREAKOUT_JOURNAL.md).

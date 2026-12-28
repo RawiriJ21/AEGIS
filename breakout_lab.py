@@ -24,10 +24,13 @@ WORLDS = {                                                   # Planted bp after 
 }
 
 
-def invented(world, seed, stocks=STOCKS, years=YEARS):
-    """([bars of each stock], [close of the market], [how much each stock moves with it]). True times are never told to the engine."""
+def invented(world, seed, stocks=STOCKS, years=YEARS, together=(0, 0)):
+    """([bars of each stock], [close of the market], [how much each stock moves with it]). True times are never told to the engine.
+
+    `world` is a name, or its three planted numbers. `together` = daily size of what the shares of one of 11 branches do together, and of what all shares with a strong year do together."""
     r, days = Random(f"breakout/{world}/{seed}"), years*b2.YEAR
-    rising, falling, lows = WORLDS[world]
+    rising, falling, lows = WORLDS[world] if isinstance(world, str) else world
+    q = Random(f"breakout/together/{seed}")                   # Its own draws, so that a market without it stays the same.
     down, market, times, moves = False, [1000.0], [], []
     for _ in range(days):
         down = r.random() < (1-1/200 if down else 1/800)
@@ -37,13 +40,17 @@ def invented(world, seed, stocks=STOCKS, years=YEARS):
         moves.append((0.3*mean+0.55*size*r.gauss(0, 1), 0.7*mean+0.835*size*r.gauss(0, 1)))
         market.append(market[-1]*(1+moves[-1][0])*(1+moves[-1][1]))
     out, betas = [], []
-    for _ in range(stocks):
+    branches, strong = [[together[0]*q.gauss(0, 1) for _ in range(days)] for _ in range(11)] if together[0] else [], [together[1]*q.gauss(0, 1) for _ in range(days)]
+    for number in range(stocks):
         beta, own, price, bars, left, extra = r.uniform(0.7, 1.4), r.uniform(0.012, 0.024), r.uniform(15, 150)*10000, [], 0, 0.0
         top, bottom = [], []
         for i in range(days):
             wild = 1/sqrt(r.gammavariate(2.5, 0.4))*0.775
             more = extra if left else 0
             left = max(0, left-1)
+            if any(together) and i:
+                year = bars[i-1][3]/bars[max(0, i-1-b2.YEAR)][3]-1
+                more += (branches[number % 11][i] if branches else 0)+strong[i]*max(-2, min(2, year/0.3))
             first = max(price*(1+beta*moves[i][0]+0.3*more+own*wild*0.55*r.gauss(0, 1)), 5000)
             last = max(first*(1+beta*moves[i][1]+0.7*more+own*wild*0.835*r.gauss(0, 1)), 5000)
             # The highest and lowest price of a day without jumps between two known ends. With a few big steps instead, a stop would sell above prices that never traded.
