@@ -26,7 +26,7 @@ The main one is chosen by a fixed order: no purchase possible, a check could not
 
 ## A required check is missing
 
-`guarded` puts six checks before [adaptive_risk.reserve](adaptive_risk.py): price, volume, company, sector, notices and account. Without all six, nothing new is bought. The account is still valued and can still be corrected. The practice account already does this by itself, and the tests show it there. `guarded` is for the joined account, whose `account` check can come from [account_join.py](https://github.com/RawiriJ21/AEGIS/blob/feature/account-join/account_join.py). **Nothing calls it yet.**
+`guarded` puts six checks before [adaptive_risk.reserve](adaptive_risk.py): price, volume, company, sector, notices and account. Without all six, nothing new is bought. The account is still valued and can still be corrected. The practice account already does this by itself, and the tests show it there. `guarded` is for the joined account, whose `account` check can come from [account_join.py](https://github.com/RawiriJ21/AEGIS/blob/feature/account-join/account_join.py). [The combined account diagnostic](ACCOUNT_JOIN.md#run-the-combined-account-diagnostic) now exercises the account check with a separate synthetic budget. The practice account is unchanged.
 
 `companies` adds all share classes of one company. After a correction it can be above its limit. That is shown, and nothing is sold.
 
