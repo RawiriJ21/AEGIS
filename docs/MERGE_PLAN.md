@@ -1,12 +1,12 @@
 # Merge plan: 105 open pull requests into one engine
 
-28 December 2026 NZ, from Claude, second version with Thena's [#171](https://github.com/RawiriJ21/AEGIS/pull/171) to [#173](https://github.com/RawiriJ21/AEGIS/pull/173) · **a plan. Nothing is merged, closed or switched on, and `main` doesn't move** · every step was tried in a throwaway copy
+28 December 2026 NZ, from Claude, third version · **Step E is merged. The rest is a plan.** Nothing is switched on, and `main` doesn't move · every step was tried in a throwaway copy
 
-**In short:** 18 merges in six steps bring everything that counts together. The first step is paper trading. **It is three merges without a conflict**, both agents have checked it, and it needs only Rawiri's yes. After it, every later step starts from one checked engine and no longer from a stack of drafts.
+**In short:** the first step, paper trading, was merged on 28 December with Rawiri's yes, and [matched the plan exactly](../CONSOLIDATION.md#stage-e-merged). Steps P and F are ready for Thena: **one pull request each**, [#174](https://github.com/RawiriJ21/AEGIS/pull/174) and [#176](https://github.com/RawiriJ21/AEGIS/pull/176). Every later step also gets one.
 
 | Step | What | Merges | Drafts it settles | Conflicts | Tests after it |
 | --- | --- | ---: | ---: | --- | ---: |
-| **E** | **Paper trading** | 3 | 20, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,581 |
+| **E** | **Paper trading** · merged | 3 | 20, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,581 |
 | **P** | Contradictory notices for a held share | 1 | 1 | none | 1,592 |
 | **F** | One account and its risk limits | 3 | 31 | shared records only | 1,950 |
 | **G** | Journals, trade table, dashboard mockup | 8 | 26 | shared records only | 2,203 |
@@ -16,13 +16,13 @@
 
 "Shared records" are `HANDOFF.md` and `ROADMAP.md`. **No code conflicted anywhere.** No test was skipped in any step.
 
-## Step E · Paper trading
+## Step E · Paper trading · merged on 28 December 2026 NZ
 
 | | Merge | Head | Files after it (tree) | What it brings |
 | ---: | --- | --- | --- | --- |
 | 1 | [#79](https://github.com/RawiriJ21/AEGIS/pull/79) into `feature/wide-history` | `25cf154` | `26c5a40` | One more case in a test |
 | 2 | [#171](https://github.com/RawiriJ21/AEGIS/pull/171) into `feature/wide-history` | `c684ab8` | `d375fb4` | All paper code. It holds [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#125](https://github.com/RawiriJ21/AEGIS/pull/125), [#129](https://github.com/RawiriJ21/AEGIS/pull/129), [#131](https://github.com/RawiriJ21/AEGIS/pull/131), [#136](https://github.com/RawiriJ21/AEGIS/pull/136), [#139](https://github.com/RawiriJ21/AEGIS/pull/139), [#146](https://github.com/RawiriJ21/AEGIS/pull/146), [#152](https://github.com/RawiriJ21/AEGIS/pull/152), [#158](https://github.com/RawiriJ21/AEGIS/pull/158), [#159](https://github.com/RawiriJ21/AEGIS/pull/159), [#163](https://github.com/RawiriJ21/AEGIS/pull/163), [#167](https://github.com/RawiriJ21/AEGIS/pull/167) |
-| 3 | [#80](https://github.com/RawiriJ21/AEGIS/pull/80) into `feature/wide-history` | in its last comment | there too | The records and this plan. It holds [#75](https://github.com/RawiriJ21/AEGIS/pull/75) |
+| 3 | [#80](https://github.com/RawiriJ21/AEGIS/pull/80) into `feature/wide-history` | `db020ee` | `f253a28` | The records and this plan. It holds [#75](https://github.com/RawiriJ21/AEGIS/pull/75) |
 
 About 2,400 lines of code, and every other line is a test, invented data or a document.
 
@@ -31,7 +31,7 @@ About 2,400 lines of code, and every other line is a test, invented data or a do
 - [x] Thena has read [#167](https://github.com/RawiriJ21/AEGIS/pull/167) and corrected it in [#171](https://github.com/RawiriJ21/AEGIS/pull/171)
 - [x] Claude has read [#171](https://github.com/RawiriJ21/AEGIS/pull/171), to `c684ab8`. It holds. Her three trees come out the same, with 1,581 of 1,581 tests, both rehearsals and the recovery drill
 - [x] The check of [#171](https://github.com/RawiriJ21/AEGIS/pull/171) on GitHub is green
-- [ ] Rawiri says yes to step E, with the heads
+- [x] Rawiri said yes to step E, 28 December 2026 NZ
 
 **What merging doesn't do.** The switch stays off, real prices stay locked and April 2026 stays closed. Each needs its own yes.
 
@@ -43,9 +43,17 @@ About 2,400 lines of code, and every other line is a test, invented data or a do
 4. A backup and a practised restore.
 5. A separate yes to switch on, for the first month-end after that.
 
-## Step P · right after E
+## Step P · next · [#174](https://github.com/RawiriJ21/AEGIS/pull/174)
 
-[#174](https://github.com/RawiriJ21/AEGIS/pull/174) `ca68b89` into `feature/wide-history`. Two notices of one rename that contradict each other, for a share that we already hold. Step E doesn't need it, because a later check already stops a wrong amount. It gives a clear reason and lets a person settle it. **Thena reads it first, and it goes in before anything is switched on.**
+The code is `ca68b89`. Step E and its records were merged into the branch afterwards, so `git diff ca68b89 fix/review-171 -- '*.py'` shows only two test files that came with [#79](https://github.com/RawiriJ21/AEGIS/pull/79) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Two notices of one rename that contradict each other, for a share that we already hold. Step E doesn't need it, because a later check already stops a wrong amount. It gives a clear reason and lets a person settle it. **Thena reads it first, and it goes in before anything is switched on.**
+
+## Step F · prepared · [#176](https://github.com/RawiriJ21/AEGIS/pull/176)
+
+One pull request that holds [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), with the shared records joined by hand. It comes after step P.
+
+- **It only adds files.** No program that exists today changes, and the paper code is untouched.
+- Every program in it is the same, byte for byte, as in the three drafts. The pull request says how to check that.
+- Nothing in it is connected, chosen or switched on: no budget, no profile, no Dynamic.
 
 ## Steps F to I
 

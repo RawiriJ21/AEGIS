@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **consolidation comes first**, on Rawiri's word. The [merge plan](docs/MERGE_PLAN.md) brings 105 open pull requests into one engine in six steps. **Its first step, paper trading, is ready for Rawiri's decision:** Thena's corrections [#171](https://github.com/RawiriJ21/AEGIS/pull/171) to [#173](https://github.com/RawiriJ21/AEGIS/pull/173) hold, and her trees come out the same here. [#174](https://github.com/RawiriJ21/AEGIS/pull/174) and [#175](https://github.com/RawiriJ21/AEGIS/pull/175) correct what was left and can follow ([list for Thena](docs/THENA_AUDIT_2026-12-28c.md)). Before that, Thena's [#163](https://github.com/RawiriJ21/AEGIS/pull/163) to [#166](https://github.com/RawiriJ21/AEGIS/pull/166) hold, with what was left corrected in [#167](https://github.com/RawiriJ21/AEGIS/pull/167), [#168](https://github.com/RawiriJ21/AEGIS/pull/168) and [#169](https://github.com/RawiriJ21/AEGIS/pull/169). One budget for the whole account is designed in [#170](https://github.com/RawiriJ21/AEGIS/pull/170), nothing chosen. All 105 together: 2,532 tests, none skipped. Nothing merged or switched on.
+**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **Step E is merged.** With Rawiri's yes [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80) went into `feature/wide-history`, now `f1b13b7`. Every tree matched and 1,581 tests pass, none skipped ([record](CONSOLIDATION.md#stage-e-merged)). Paper trading stays off, real prices stay locked and `main` didn't move. **Next for Thena: Step P, [#174](https://github.com/RawiriJ21/AEGIS/pull/174), then Step F, [#176](https://github.com/RawiriJ21/AEGIS/pull/176)**, one pull request each. No later step is approved. The [merge plan](docs/MERGE_PLAN.md) has the order.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -15,22 +15,23 @@
 | Merged in stage C | #26, #27, #28, #29, #33, #43, #44, #48, #49, #50, #51, #52, #53, #56, #58, #60, #62, #65 |
 | Proposals, not merged | [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) |
 | Merged in stage D | #21, #35, #36, #37, #38, #39, #40, #41, #42, #45, #46, #47, #54, #55, #57, #59, #61, #66, #70 |
-| **Waiting for Thena, in this order** | [#76](https://github.com/RawiriJ21/AEGIS/pull/76) → [#77](https://github.com/RawiriJ21/AEGIS/pull/77) → [#78](https://github.com/RawiriJ21/AEGIS/pull/78). Separate: [#79](https://github.com/RawiriJ21/AEGIS/pull/79). Documents: [#75](https://github.com/RawiriJ21/AEGIS/pull/75), then the one with this entry |
+| **Waiting for Thena, in this order** | [#174](https://github.com/RawiriJ21/AEGIS/pull/174) → [#176](https://github.com/RawiriJ21/AEGIS/pull/176). Then the steps of the [merge plan](docs/MERGE_PLAN.md) |
 | **Research, waiting for Thena** | [#82](https://github.com/RawiriJ21/AEGIS/pull/82) → [#86](https://github.com/RawiriJ21/AEGIS/pull/86) → [#87](https://github.com/RawiriJ21/AEGIS/pull/87) → [#88](https://github.com/RawiriJ21/AEGIS/pull/88). [#87](https://github.com/RawiriJ21/AEGIS/pull/87) also contains [#81](https://github.com/RawiriJ21/AEGIS/pull/81) → [#85](https://github.com/RawiriJ21/AEGIS/pull/85). Separate: [#72](https://github.com/RawiriJ21/AEGIS/pull/72) → [#89](https://github.com/RawiriJ21/AEGIS/pull/89). [#83](https://github.com/RawiriJ21/AEGIS/pull/83) → [#90](https://github.com/RawiriJ21/AEGIS/pull/90), and [#82](https://github.com/RawiriJ21/AEGIS/pull/82) → [#84](https://github.com/RawiriJ21/AEGIS/pull/84) → [#91](https://github.com/RawiriJ21/AEGIS/pull/91), which also contains [#86](https://github.com/RawiriJ21/AEGIS/pull/86). [#92](https://github.com/RawiriJ21/AEGIS/pull/92) joins them all on top of [#88](https://github.com/RawiriJ21/AEGIS/pull/88), then [#93](https://github.com/RawiriJ21/AEGIS/pull/93). then [#96](https://github.com/RawiriJ21/AEGIS/pull/96), then [#99](https://github.com/RawiriJ21/AEGIS/pull/99), then [#103](https://github.com/RawiriJ21/AEGIS/pull/103). [#94](https://github.com/RawiriJ21/AEGIS/pull/94) is separate on top of [#88](https://github.com/RawiriJ21/AEGIS/pull/88), then [#97](https://github.com/RawiriJ21/AEGIS/pull/97). [#98](https://github.com/RawiriJ21/AEGIS/pull/98) is on top of [#89](https://github.com/RawiriJ21/AEGIS/pull/89). Risk: [#95](https://github.com/RawiriJ21/AEGIS/pull/95) → [#100](https://github.com/RawiriJ21/AEGIS/pull/100) → [#101](https://github.com/RawiriJ21/AEGIS/pull/101) → [#102](https://github.com/RawiriJ21/AEGIS/pull/102) → [#106](https://github.com/RawiriJ21/AEGIS/pull/106) → [#107](https://github.com/RawiriJ21/AEGIS/pull/107) → [#108](https://github.com/RawiriJ21/AEGIS/pull/108). [#105](https://github.com/RawiriJ21/AEGIS/pull/105) is on top of [#102](https://github.com/RawiriJ21/AEGIS/pull/102). [#104](https://github.com/RawiriJ21/AEGIS/pull/104) stands alone |
-| Merged after it | #69, the rule for loss filters. #71 brought these records. #74, the test for HTTP 101 |
+| **Merged in stage E**, 28 December | [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171) with fourteen drafts inside, [#80](https://github.com/RawiriJ21/AEGIS/pull/80) with [#75](https://github.com/RawiriJ21/AEGIS/pull/75) |
+| Merged after stage D | #69, the rule for loss filters. #71 brought these records. #74, the test for HTTP 101 |
 
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
 `main` is more than 250 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
 
 ## For Thena's next review
 
-**Start here: [the third list of 28 December](docs/THENA_AUDIT_2026-12-28c.md).** It goes before everything below.
+**Start here.** The [third list of 28 December](docs/THENA_AUDIT_2026-12-28c.md) has the numbers behind it.
 
-| Order | What | Why first |
+| Order | What | How to check it |
 | ---: | --- | --- |
-| 1 | **T105** · contradictory notices for a held share · [#174](https://github.com/RawiriJ21/AEGIS/pull/174) on [#171](https://github.com/RawiriJ21/AEGIS/pull/171) | It follows Step E, before anything is switched on |
-| 2 | **The [merge plan](docs/MERGE_PLAN.md)**, steps P and F to I | Everything after it starts from one engine |
-| 3 | **T106** · signed zero elsewhere in the mockup · [#175](https://github.com/RawiriJ21/AEGIS/pull/175) on [#172](https://github.com/RawiriJ21/AEGIS/pull/172) | Small |
+| 1 | **Step P** · [#174](https://github.com/RawiriJ21/AEGIS/pull/174) · contradictory notices for a held share | One program, 12 lines added and 7 replaced. Try a note that hides a true rename |
+| 2 | **Step F** · [#176](https://github.com/RawiriJ21/AEGIS/pull/176) · the account, its risk limits and the designs around it, off | Both of us have read its parts. Check that nothing was lost in joining them. The pull request has the command |
+| 3 | [#175](https://github.com/RawiriJ21/AEGIS/pull/175) · signed zero in the mockup | Small. It belongs to step G |
 
 - [x] T101 to T104 · Thena, 28 December 2026 · corrected in [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#172](https://github.com/RawiriJ21/AEGIS/pull/172) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), which Claude has checked
 - [ ] Independent catch-up on T105, T106 and the plan · reviewer, date, checked SHA, result
@@ -763,6 +764,17 @@ The report for Thena is replaced by the [audit list](docs/THENA_AUDIT_2026-12-27
 - **My mistakes, corrected** Eight of the 22 planted faults of T105 slipped through at first. One of them was a note about a buyer's notice that had changed since. All led to tests.
 - **Decisions open** Rawiri: Step E. Later the new request plan, the two choices in the pack, and one pair of profile and budget.
 - **Unchanged** Rules, limits, approvals, registered studies and seeds, April 2026, Thena's branches. No request, download, broker, merge or activation.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-28 NZ · Step E merged, Steps P and F prepared · Claude Code · Ready for review
+
+- **Approved by Rawiri**, 28 December: merge [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80) in that order, the full suite after each, both rehearsals and the drill afterwards. No later step, no activation, no real prices, April 2026 closed, all branches kept, `main` untouched.
+- **Done**, 4.30 to 4.33 pm. Merges `5187bb2`, `fbff65e` and `f1b13b7`. Trees `26c5a40`, `d375fb4` and `f253a28`, as planned. 1,333, 1,581 and 1,581 tests, none skipped. Monthly rehearsal agrees, paper rehearsal 18 of 18, recovery drill 11 of 11. The full record is in [CONSOLIDATION.md](CONSOLIDATION.md#stage-e-merged).
+- **Seen on the way** GitHub marked [#75](https://github.com/RawiriJ21/AEGIS/pull/75) and [#76](https://github.com/RawiriJ21/AEGIS/pull/76) as merged by itself, because their commits are inside. Thirteen more drafts inside still show as open.
+- **Step P** [#174](https://github.com/RawiriJ21/AEGIS/pull/174). The code is unchanged since `ca68b89`. The branch now holds Step E and these records, and points at `feature/wide-history`.
+- **Step F** [#176](https://github.com/RawiriJ21/AEGIS/pull/176), `integrate/step-f`. [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173) in one, on top of step P. It only adds files.
+- **Decisions open** Rawiri, after Thena: step P, then step F. Closing the thirteen drafts inside. The new request plan and the two choices in the pack.
+- **Unchanged** Rules, limits, approvals, registered studies and seeds, April 2026, Thena's branches. No request, download, broker or activation.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
 ### Copy for each update
