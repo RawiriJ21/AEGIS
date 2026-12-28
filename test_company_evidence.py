@@ -1,0 +1,275 @@
+"""Editions that never change, a card that says what it does not know, and proof that no trading rule reads any of it. Invented data only."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from fractions import Fraction as F
+import io
+import json
+from pathlib import Path
+import re
+from random import Random
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import brief
+import brief_output
+import company_evidence as ce
+import research
+from test_research import gap_run
+from test_swing import NOW as SAVED
+
+DAY, NEXT = date(2026, 2, 18), date(2026, 2, 19)
+AT = lambda text: datetime.fromisoformat(text+"-05:00")
+NOW = AT("2026-02-20T09:00:00")
+MORNING, EVENING = AT("2026-02-18T09:00:00"), AT("2026-02-18T16:00:00")
+ITEMS = ce.example()
+by = {x.key: x for x in ITEMS[:-1]}
+LATE = ITEMS[-1]
+YEAR = dict(start=date(2025, 1, 1), end=date(2025, 12, 31))
+
+
+def told(x, when, *, received=None, **more):
+    return replace(x, available=AT(when), received=AT(received or when), **more)
+
+
+def without(*keys):
+    return [x for x in ITEMS[:-1] if x.key not in keys]
+
+
+class Record(unittest.TestCase):
+    def test_unusable_evidence_is_refused(self):
+        x, tone, stop = by["zztl-ocf-2025"], by["zztl-tone"], by["zztl-breaks"]
+        for bad in (dict(url="http://example.com/a"), dict(url="https://user@example.com/a"), dict(url="https://example.com/a b"), dict(url="javascript:alert(1)"), dict(text=" "), dict(text="x"*241), dict(text="a\nb"), dict(symbol="zz"), dict(origin="Wire A"),
+                    dict(available=datetime(2026, 2, 17)), dict(received=x.available-timedelta(seconds=1)), dict(value=4.2), dict(value=None), dict(metric="profit"), dict(start=None), dict(nature="rumour"), dict(kind="blog"), dict(stance="unsure"),
+                    dict(end=date(2026, 12, 31)), dict(contrary=1), dict(rule="below"), dict(nature="tone"), dict(nature="event")):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                replace(x, **bad)
+        for y, bad in ((tone, dict(metric="cash", value=F(1))), (stop, dict(rule=None)), (stop, dict(metric="price")), (by["zztl-shares-25"], dict(value=F(0))), (by["zztl-debt"], dict(start=date(2025, 1, 1))), (by["zztl-price"], dict(value=F(-1)))):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                replace(y, **bad)
+
+    def test_what_makes_a_fact(self):
+        story = replace(by["zztl-order"], contrary=False)
+        state = lambda *xs: ce.claims(xs, NOW)[0]["state"]
+        self.assertEqual(state(story), "one report")
+        self.assertEqual(state(story, told(story, "2026-02-18T07:30")), "one report")                # The same wire twice is one origin.
+        self.assertEqual(state(story, replace(story, origin="wire-b")), "verified")
+        self.assertEqual(state(replace(story, kind="primary")), "verified")
+        self.assertEqual(state(replace(story, kind="primary"), replace(story, origin="wire-b", stance="disputes")), "disputed")
+        self.assertEqual(state(by["zztl-tone"], *(replace(by["zztl-tone"], origin=f"wire-{n}", kind="primary") for n in range(9))), "tone")      # However many repeat it.
+        x = by["zztl-debt"]
+        self.assertEqual(state(x, replace(x, origin="wire-b", kind="report", value=x.value+1)), "disputed")
+        self.assertEqual(state(x, replace(x, origin="wire-b", kind="report", end=date(2025, 12, 30))), "disputed")
+        self.assertEqual(state(x, told(x, "2026-02-18T07:00", withdrawn=True)), "withdrawn")
+
+    def test_both_times_must_be_before_the_cutoff(self):
+        x = told(by["zztl-debt"], "2026-02-18T08:59", received="2026-02-18T09:01")
+        self.assertEqual((len(ce.claims([x], MORNING)), len(ce.claims([x], EVENING))), (0, 1))
+        self.assertEqual(len(ce.claims([told(x, "2026-02-18T09:00")], MORNING)), 1)
+
+    def test_an_old_version_that_arrives_late_does_not_win(self):
+        x = by["zztl-debt"]
+        new, old = told(x, "2026-02-18T08:00", value=F(5)), replace(x, received=AT("2026-02-18T12:00"))
+        for items in ([new, old], [old, new]):
+            self.assertEqual(ce.claims(items, EVENING)[0]["first"].value, 5)
+
+    def test_one_key_is_one_question(self):
+        x = by["zztl-debt"]
+        with self.assertRaisesRegex(ValueError, "two different questions"):
+            ce.claims([x, replace(x, origin="wire-b", metric="cash")], NOW)
+        with self.assertRaisesRegex(ValueError, "Two answers"):
+            ce.claims([x, replace(x, value=F(1))], NOW)
+
+
+class Card(unittest.TestCase):
+    def card(self, items, cutoff=NOW):
+        return ce.card("Invented Tools", items, cutoff)
+
+    def test_by_hand(self):
+        c = self.card(ITEMS[:-1])
+        got = {k: r["value"] for k, r in c["results"].items()}
+        self.assertEqual(got, dict(free_cash_flow=270_000_000, net_debt=700_000_000, dilution=F(6, 100), fcf_yield=F(270, 40*106), value_a_share_if=F(18*270-700, 106)))
+        self.assertEqual((c["state"], c["missing"], c["breaks"][0]["state"]), ("enough to read", {}, "not met"))
+        self.assertEqual(self.card(ITEMS)["breaks"][0]["state"], "met")                             # 380 - 150 = 230, below 250.
+        self.assertEqual({x["key"] for x in c["contrary"]}, {"zztl-shares-25", "zztl-order"})
+        self.assertFalse({"score", "action", "signal", "size", "confidence"} & set(c))
+
+    def test_each_missing_part_is_named_and_never_zero(self):
+        for gone, name, result in ((["zztl-ocf-2025"], "free_cash_flow", "free_cash_flow"), (["zztl-capex-2025"], "free_cash_flow", "fcf_yield"), (["zztl-debt"], "net_debt", "value_a_share_if"), (["zztl-cash"], "net_debt", "net_debt"), (["zztl-shares-24"], "dilution", "dilution"),
+                                   (["zztl-price"], "price", "fcf_yield"), (["zztl-shares-25", "zztl-order"], "contrary evidence", "dilution"), (["zztl-breaks"], "what would prove it wrong", None)):
+            c = self.card(without(*gone))
+            self.assertEqual(c["state"], "not enough evidence")
+            self.assertIn(name, c["missing"])
+            self.assertNotIn(result, c["results"])
+        self.assertEqual(self.card(without("zztl-capex-2025"))["breaks"][0]["state"], "unknown")
+        self.assertEqual(set(self.card([])["missing"]), set(ce.NEEDED))
+
+    def test_numbers_of_different_times_are_not_joined(self):
+        other = replace(by["zztl-capex-2025"], start=date(2024, 1, 1), end=date(2024, 12, 31))
+        self.assertIn("free_cash_flow", self.card([*without("zztl-capex-2025"), other])["missing"])
+        half = [replace(by[k], start=date(2025, 7, 1)) for k in ("zztl-ocf-2025", "zztl-capex-2025")]
+        self.assertIn("free_cash_flow", self.card([*without("zztl-ocf-2025", "zztl-capex-2025"), *half])["missing"])       # Half a year is not a year.
+        self.assertIn("net_debt", self.card([*without("zztl-cash"), replace(by["zztl-cash"], end=date(2025, 9, 30))])["missing"])
+        self.assertIn("dilution", self.card([*without("zztl-shares-24"), replace(by["zztl-shares-24"], end=date(2024, 6, 30))])["missing"])
+
+    def test_one_report_or_a_dispute_is_not_used_for_a_number(self):
+        x = by["zztl-ocf-2025"]
+        self.assertIn("free_cash_flow", self.card([*without(x.key), replace(x, kind="report")])["missing"])
+        c = self.card([*ITEMS[:-1], replace(x, origin="wire-b", kind="report", value=F(1))])
+        self.assertIn("free_cash_flow", c["missing"])
+        self.assertEqual([d["key"] for d in c["disputed"]], [x.key])
+
+    def test_a_split_is_not_called_dilution(self):
+        for n, known in ((212, False), (150, True), (151, False), (60, False)):
+            c = self.card([*without("zztl-shares-25"), replace(by["zztl-shares-25"], value=F(n*1_000_000))])
+            self.assertEqual("dilution" in c["results"], known, n)
+        self.assertIn("split", c["missing"]["dilution"])
+
+    def test_old_numbers_are_unknown_again(self):
+        c = self.card(ITEMS[:-1], AT("2027-09-01T09:00"))
+        self.assertEqual((c["state"], c["results"]), ("not enough evidence", {}))
+        self.assertIn("2025-12-31", c["missing"]["net_debt"])
+
+    def test_two_answers_for_one_number(self):
+        with self.assertRaisesRegex(ValueError, "Two verified answers"):
+            self.card([*ITEMS, replace(by["zztl-debt"], key="zztl-debt-again")])
+        with self.assertRaisesRegex(ValueError, "Two assumptions"):
+            self.card([*ITEMS, replace(by["zztl-price"], key="zztl-price-again", value=F(50))])
+
+
+class Editions(unittest.TestCase):
+    def setUp(self):
+        room = TemporaryDirectory()
+        self.addCleanup(room.cleanup)
+        self.shelf = ce.Shelf(Path(room.name)/"editions")
+        for target in ("socket.socket", "feeds.download"):
+            self.enterContext(patch(target, side_effect=AssertionError("offline only")))
+
+    def test_the_same_edition_at_any_later_time_and_in_any_order(self):
+        for day, which in ((DAY, "morning"), (DAY, "evening"), (NEXT, "morning")):
+            want = ce.edition(day, which, ITEMS, NOW)
+            for seed in range(5):
+                mixed = [*ITEMS]
+                Random(seed).shuffle(mixed)
+                self.assertEqual(ce.edition(day, which, mixed, NOW+timedelta(days=300*seed)), want)
+
+    def test_a_late_correction_goes_into_the_next_edition_only(self):
+        for which in ("morning", "evening"):
+            self.shelf.publish(ce.edition(DAY, which, ITEMS[:-1], NOW))
+        raw = {f.name: f.read_bytes() for f in self.shelf.folder.iterdir()}
+        for which in ("morning", "evening"):
+            again = ce.edition(DAY, which, ITEMS, NOW)
+            self.assertFalse(self.shelf.publish(again))                       # Made again with the correction in the file, it is the same.
+        after = ce.edition(NEXT, "morning", ITEMS, NOW)
+        (line,) = after["companies"]["Invented Tools"]["corrections"]
+        self.assertEqual((line["before"]["value"], line["value"], after["companies"]["Invented Tools"]["facts"]), ("420000000", "380000000", []))
+        self.assertTrue(self.shelf.publish(after))
+        self.assertEqual({k: (self.shelf.folder/k).read_bytes() for k in raw}, raw)
+        ((old, new),) = self.shelf.since(DAY, "evening", ITEMS, NOW)
+        self.assertEqual((old["value"], new["value"]), ("420000000", "380000000"))
+        self.assertEqual({k: (self.shelf.folder/k).read_bytes() for k in raw}, raw)
+
+    def test_a_published_edition_cannot_be_replaced_even_by_backdated_evidence(self):
+        self.shelf.publish(ce.edition(DAY, "morning", ITEMS, NOW))
+        x = by["zztl-debt"]
+        backdated = [*ITEMS, replace(x, key="zztl-new", metric="cash", end=date(2025, 6, 30))]
+        with self.assertRaisesRegex(ValueError, "stays as it is"):
+            self.shelf.publish(ce.edition(DAY, "morning", backdated, NOW))
+        honest = [*ITEMS, replace(x, key="zztl-new", metric="cash", end=date(2025, 6, 30), received=AT("2026-02-19T20:00"))]
+        self.assertFalse(self.shelf.publish(ce.edition(DAY, "morning", honest, NOW)))
+        self.assertEqual([f.name for f in self.shelf.folder.iterdir()], [f"{DAY}-morning.json"])     # And no draft is left behind.
+
+    def test_a_withdrawal_is_a_correction(self):
+        gone = told(by["zztl-order"], "2026-02-18T20:00", withdrawn=True)
+        page = ce.edition(NEXT, "morning", [*ITEMS, gone], NOW)["companies"]["Invented Tools"]
+        self.assertIn(("zztl-order", "withdrawn", "one report"), [(x["key"], x["state"], x["before"]["state"]) for x in page["corrections"]])
+        self.assertEqual({x["key"] for x in page["card"]["contrary"]}, {"zztl-shares-25"})
+        self.assertNotIn("zztl-order", [x["key"] for p in ("facts", "contrary", "unsettled") for x in page[p]])
+
+    def test_facts_tone_and_the_other_side_are_apart(self):
+        page = ce.edition(DAY, "morning", ITEMS, NOW)["companies"]["Invented Tools"]
+        keys = {p: {x["key"] for x in page[p]} for p in ("facts", "tone", "contrary", "unsettled", "corrections")}
+        self.assertEqual(keys, dict(facts={"zztl-ocf-2025", "zztl-capex-2025", "zztl-debt", "zztl-cash"}, tone={"zztl-tone"}, contrary={"zztl-shares-25", "zztl-order"}, unsettled=set(), corrections=set()))
+        page = ce.edition(DAY, "morning", [replace(x, contrary=False) for x in ITEMS], NOW)["companies"]["Invented Tools"]
+        self.assertEqual([x["key"] for x in page["unsettled"]], ["zztl-order"])
+        self.assertTrue(all(s["url"].startswith("https://") and s["known"] for p in keys for x in page[p] for s in x["sources"]))
+
+    def test_damage_and_a_future_edition(self):
+        doc = ce.edition(DAY, "morning", ITEMS, NOW)
+        with self.assertRaisesRegex(ValueError, "changed after"):
+            self.shelf.publish(dict(doc, edition="evening"))
+        self.shelf.publish(doc)
+        file = self.shelf.folder/f"{DAY}-morning.json"
+        file.write_text(file.read_text().replace("420M", "920M"))
+        with self.assertRaisesRegex(ValueError, "was changed"):
+            self.shelf.read(DAY, "morning")
+        for day, which, now in ((DAY, "morning", MORNING-timedelta(seconds=1)), (DAY, "evening", EVENING-timedelta(seconds=1)), (date(2026, 2, 16), "morning", NOW)):
+            with self.assertRaises(ValueError):
+                ce.edition(day, which, ITEMS, now)
+
+    def test_words_from_outside_cannot_become_code(self):
+        bad = replace(by["zztl-order"], text='<script>alert("x")</script> & more', url="https://example.com/?a=1&b='2'")
+        html = ce.render(ce.edition(DAY, "morning", [*without("zztl-order"), bad], NOW), html=True)
+        self.assertNotIn("<script", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn('href="https://example.com/?a=1&amp;b=&#x27;2&#x27;"', html)
+        for words in ("Tone, not a fact", "Against it", "Would prove it wrong", "Everything known by 2026-02-18T09:00:00-05:00", "no orders"):
+            self.assertIn(words, html)
+
+    def test_the_demo(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(ce.main(["--demo"]), 0)
+        self.assertIn("Since the first edition", out.getvalue())
+
+
+class Brief(unittest.TestCase):
+    """The offline brief that exists already, with this evidence in it."""
+    DAY = date(2026, 11, 23)
+
+    def feed(self):
+        cutoff = datetime.fromisoformat("2026-11-23T09:00:00-05:00")
+        items = [replace(x, symbol="NVDA", company="Invented Chips", available=AT("2026-11-22T10:00"), received=AT("2026-11-22T10:00")) for x in ITEMS[:-1]]
+        return items, cutoff, ce.to_research(items, cutoff)
+
+    def test_the_strict_reader_accepts_it_and_only_facts_and_events_go_in(self):
+        items, cutoff, events = self.feed()
+        with TemporaryDirectory() as folder:
+            file = Path(folder)/"research.json"
+            file.write_text(json.dumps(events))
+            self.assertEqual(research.load_research(file), events)
+        self.assertEqual({e["id"] for e in events}, {x.key for x in items if x.nature in ("fact", "event")})
+        x = items[0]
+        event = ce.to_research([x, replace(x, origin="wire-b", kind="report", value=F(1))], cutoff)
+        self.assertEqual(research.evidence_at(event, "NVDA", cutoff)[0]["status"], "disputed")       # Two numbers never look like two witnesses.
+        self.assertEqual(ce.to_research([x, replace(x, available=AT("2026-11-22T11:00"), received=AT("2026-11-22T11:00"), withdrawn=True)], cutoff), [])
+
+    def test_the_brief_shows_it_and_nothing_else_changes(self):
+        items, cutoff, events = self.feed()
+        raw = gap_run()
+        plain, full = (brief.build(1, deepcopy(raw), SAVED, self.DAY, "morning", speculate=True, events=e) for e in ([], events))
+        doc = ce.edition(self.DAY, "morning", items, SAVED, brief_doc=full)
+        self.assertEqual(doc["brief"], full)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            brief_output.render(full, details=True)
+        self.assertIn("Operating cash of 420M USD in 2025", out.getvalue())
+        self.assertIn("https://example.com/company-filing/zztl-ocf-2025", out.getvalue())
+        self.assertNotIn("very confident", out.getvalue())
+        for a, b in zip(plain["rows"], full["rows"], strict=True):             # Prices, state, reasons and scenario prices: all as without any evidence.
+            self.assertEqual({k: v for k, v in a.items() if k not in ("research", "scenario")}, {k: v for k, v in b.items() if k not in ("research", "scenario")})
+            for k in ("case", "counter"):
+                self.assertEqual((a["scenario"] or {}).get(k), (b["scenario"] or {}).get(k))
+        self.assertEqual({k: v for k, v in plain["summary"].items() if k != "focus"}, {k: v for k, v in full["summary"].items() if k != "focus"})
+        for other in (dict(full, edition="evening"), dict(full, session="2026-11-24")):
+            with self.assertRaisesRegex(ValueError, "same session"):
+                ce.edition(self.DAY, "morning", items, SAVED, brief_doc=other)
+
+    def test_no_trading_code_reads_it(self):
+        users = {f.name for f in Path(ce.__file__).parent.rglob("*.py") if ".venv" not in f.parts and re.search(r"\b(?:import|from) company_evidence\b", f.read_text())}
+        self.assertEqual(users, {"test_company_evidence.py"})
+
+
+if __name__ == "__main__":
+    unittest.main()
