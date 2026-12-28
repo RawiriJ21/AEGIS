@@ -214,13 +214,14 @@ def _latest(mine):
     """(newest version of one source, or None, and why not)."""
     by = defaultdict(set)
     for f in mine:
-        by[f.revision].add((f.value, f.missing, f.withdrawn))
+        by[f.revision].add((f.value, f.missing, f.withdrawn, f.issuer, f.origin, f.listing, f.available))
     if any(len(x) > 1 for x in by.values()):
         return None, "gave two answers under one revision"
     order = sorted(mine, key=lambda f: f.revision)
     if any(b.available < a.available for a, b in zip(order, order[1:])):
         return None, "has a newer revision with an older time"
-    return order[-1], None
+    # A later receipt of the same revision cannot undo the original receipt.
+    return min((f for f in order if f.revision == order[-1].revision), key=lambda f: f.received), None
 
 
 def settle(facts, moment, asked=()):
@@ -261,13 +262,14 @@ def settle(facts, moment, asked=()):
     return out
 
 
-def value(results, security, question, as_of, *, currency="USD", basis="as traded", agreed=False):
+def value(results, security, question, as_of, *, currency="USD", basis="as traded", agreed=False, retrospective=False):
     """The one value for exactly this use, or an error. A price in another currency, or corrected in another way, is never taken instead."""
     x = results.get((security, question, as_of, currency, basis))
     if x is None:
         other = sorted({f"{k[3]}, {k[4]}" for k in results if k[:3] == (security, question, as_of)})
         raise ValueError(f"No {question} of {security} on {as_of} in {currency}, {basis}"+(f". There is one in {'; '.join(other)}, which is something else" if other else ""))
     require(x["value"] is not None and (x["state"] == "agreed" or not agreed), f"{security} on {as_of}: {x['state']}. {x['says']}")
+    require(x["timing"] == "live" or retrospective is True, "A retrospective answer requires explicit opt-in")
     return x["value"]
 
 
@@ -308,6 +310,8 @@ def compare(books, name, doc, received, register):
     """(state, differences) of one strategy's book and an outside statement, by the existing check. A list that is not complete proves no sale."""
     reported, _ = statement(doc, received, register)
     absent = sorted(set(books[name]["holdings"])-set(reported["shares"])) if name in books else []
+    if not doc["complete"] and not absent:
+        return "not compared", [f"{name} · incomplete statement even though no known holding is absent"]
     if not doc["complete"] and absent:
         return "not compared", [f"{name} · {', '.join(absent)} · the statement does not say that it lists every holding. This is no sale"]
     return book_statement.reconcile({k: v for k, v in books.items() if k == name}, {name: reported})
