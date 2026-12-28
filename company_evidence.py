@@ -125,7 +125,7 @@ def _weigh(key, said):
         return [v for o, v in said.items() if o != x.origin and team[o] == whose(x) and document(x.url) in map(document, (y.url for y in v))]
 
     def void(x):
-        return any(w.withdrawn and document(x.url) in {document(y.url) for y in v[:n+1]} and (x.available <= w.available or v[-1].withdrawn) for v in others(x) for n, w in enumerate(v))
+        return any(w.withdrawn and (x.available <= w.available or v[-1].withdrawn) for v in others(x) for w in v)
 
     def old(x):
         """A copy that says something else than its publisher says now, after the publisher changed its words."""

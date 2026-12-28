@@ -188,6 +188,13 @@ class Record(unittest.TestCase):
             self.assertEqual(state(a, shared, told(copy, "2026-02-18T09:00", url="https://b.example/debt"), new)[0][0], "disputed")
         self.assertEqual(state(a, replace(copy, url="https://b.example/debt"), new)[0][0], "disputed")              # An independent number still contradicts.
 
+    def test_an_old_copy_with_another_symbol_still_raises_the_question(self):
+        a = replace(by["zztl-order"], contrary=False)
+        copy, new = told(a, "2026-02-18T08:00", origin="wire-b", url=a.url+"#c", symbol="NEW"), told(a, "2026-02-18T10:00", text="In force")
+        (c,) = ce.claims([a, copy, new], NOW)
+        self.assertEqual((c["state"], c["symbols"], c["first"].text), ("disputed", ["NEW", a.symbol], "In force"))
+        self.assertEqual(ce.to_research([a, copy, new], NOW), [])
+
     def test_only_its_publisher_withdraws_a_document(self):
         a = replace(by["zztl-order"], kind="primary", contrary=False)
         copy = told(a, "2026-02-18T08:00", origin="wire-b", url=a.url+"#c")
