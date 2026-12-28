@@ -66,3 +66,29 @@ The comparison filters no trade. `open` costs nothing today. If it later has to 
 - With a minimum commission the saved fee cannot be split without the value of each leg. That is refused and not guessed.
 - Both sides share the fee rate, the exit rule and the calendar. An error in one of those would be in both.
 - No real statement has been read. The interest of a real account will need its own evidence.
+
+## Run the combined account diagnostic
+
+With Python 3.13 in the repository root, run either command.
+
+```bash
+python3.13 -B account_diagnostics.py --demo
+python3.13 -B account_diagnostics.py --demo --json
+```
+
+The command takes no account path. It uses the existing rising fixture (seed 2, 63 decisions and five settlement sessions) and writes the combined core and swing record in a temporary directory. It reopens the record halfway through, finishes the save and reads it back. It compares every session with a second calculation from fills and prices. The two calculations share market inputs and fee rules.
+
+A clean run needs both strategies, identical records after restart, complete agreement, all receipts and a successful reservation on a separate invented budget. The command exits with status 1 if a check fails. The JSON result includes each affected session, differing fields, questions and the most severe discrepancy. The amount in the probe is never an order or a proposed size for the account.
+
+| Injected fault | Required response from the purchase check |
+| --- | --- |
+| Move one dollar from cash to receivables, preserving total value | Failed, with both fields identified |
+| Remove the last session from both records | Unavailable |
+| Carry an earlier price date into the final close | Unavailable |
+| Flag a partial holdings list | Unavailable |
+| Leave a price unresolved | Unavailable |
+| Leave the final receipt outstanding | Unavailable even when the figures agree |
+
+Every fault must leave the separate budget unchanged and reserve zero shares. The command checks the connection to the risk guard offline. It cannot activate paper trading. The practice account still records only swing trades. No returns or opportunity costs are estimated.
+
+Pass both `start` and `through` to `account_join.compare` from the expected calendar. Without them only the observed span is checked. Joint saves validate the whole extension before the first append. A crash during a valid append still uses the existing recovery protocol.
