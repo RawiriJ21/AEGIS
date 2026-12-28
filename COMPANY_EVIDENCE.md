@@ -12,11 +12,13 @@ Each item has a source link, the time when anyone could read it and the time whe
 
 | Kind | Rule |
 | --- | --- |
-| verified | A primary document, or two different first publishers that agree. The same story repeated is one |
+| verified | A primary document, or two different first publishers that agree. The same story repeated is one, and so is one link written in another way |
 | one report | One publisher, not a primary document |
 | disputed | Someone disputes it, or two sources give different numbers |
 | tone | How someone sounds. **Never a fact, however many repeat it** |
 | assumed | A guess for a valuation, or what would prove the case wrong |
+
+Two pages at one address that differ only after the `?` count as one witness too. That is the careful side: it can leave a true claim at *one report*, and never makes two of one. If a document is withdrawn, its copies under other names go with it. A document published later stands by itself.
 
 ## Editions that don't change
 
@@ -35,8 +37,8 @@ Cutoffs are those of the existing brief: 09:00 New York for the morning, the clo
 | --- | --- |
 | Free cash flow | Operating cash and capital spending, for the same full year |
 | Net debt | Debt and cash, on the same date |
-| Dilution | The number of shares, and that of a year earlier. A change of more than half is not called dilution, because a split is likelier |
-| Free cash flow yield, value of a share | The above, and an assumed price or multiple. **Shown as an assumption** |
+| Dilution | The number of shares, and that of a year earlier. A change of more than half is not called dilution, because a split is likelier. Counts under two symbols are not compared, because they can be two share classes |
+| Free cash flow yield, value of a share | The above, and an assumed price or multiple. **Shown as an assumption.** Not for a company with two symbols, since the shares of one class are not the whole company |
 | Against holding it | At least one recorded fact or event. None means that nobody looked |
 | What would prove it wrong | A result and a limit, written down before |
 
@@ -44,7 +46,7 @@ If one is missing, the card says **not enough evidence** and why. Numbers older 
 
 ## Losses avoided and gains missed
 
-It blocks no trade, so there are none to report today. A future rule that blocks purchases after bad news or an incomplete card would need its own test, with the gains it gives up.
+It blocks no trade, so there are none to report today. What it gives up is information: a company with two share classes, or one that changed its symbol, shows no yield, and no dilution if its share counts stand under both symbols. A future rule that blocks purchases after bad news or an incomplete card would need its own test, with the gains it gives up.
 
 ## Where the idea is from
 

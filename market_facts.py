@@ -217,6 +217,8 @@ def _latest(mine):
         by[f.revision].add((f.value, f.missing, f.withdrawn, f.issuer, f.origin, f.listing, f.available))
     if any(len(x) > 1 for x in by.values()):
         return None, "gave two answers under one revision"
+    if len({plain(f.issuer) for f in mine}) > 1:
+        return None, "named another company in a later revision"
     order = sorted(mine, key=lambda f: f.revision)
     if any(b.available < a.available for a, b in zip(order, order[1:])):
         return None, "has a newer revision with an older time"
@@ -310,11 +312,16 @@ def compare(books, name, doc, received, register):
     """(state, differences) of one strategy's book and an outside statement, by the existing check. A list that is not complete proves no sale."""
     reported, _ = statement(doc, received, register)
     absent = sorted(set(books[name]["holdings"])-set(reported["shares"])) if name in books else []
-    if not doc["complete"] and not absent:
-        return "not compared", [f"{name} · incomplete statement even though no known holding is absent"]
-    if not doc["complete"] and absent:
-        return "not compared", [f"{name} · {', '.join(absent)} · the statement does not say that it lists every holding. This is no sale"]
-    return book_statement.reconcile({k: v for k, v in books.items() if k == name}, {name: reported})
+    ours = {k: v for k, v in books.items() if k == name}
+    if doc["complete"]:
+        return book_statement.reconcile(ours, {name: reported})
+    # What it does state can still contradict the book. An absent holding is taken as unchanged here, so only stated figures can differ.
+    shares = {k: [q.numerator, q.denominator] for k in absent for q in (F(books[name]["holdings"][k]["shares"]),)}
+    state, found = book_statement.reconcile(ours, {name: dict(reported, shares={**reported["shares"], **shares})})
+    found = found if state == "blocked" else []
+    if absent:
+        return "not compared", [f"{name} · {', '.join(absent)} · the statement does not say that it lists every holding. This is no sale", *found]
+    return ("blocked", found) if found else ("not compared", [f"{name} · incomplete statement even though no known holding is absent"])
 
 
 # Reports

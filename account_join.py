@@ -117,6 +117,9 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
     interest = tuple(interest)
     if len({d for d, _ in interest}) != len(interest) or any(type(x) not in (F, int) or x < 0 for _, x in interest):
         raise ValueError("Supply one nonnegative funding total per day")
+    lost = sorted({d for d in (*(d for d, _ in interest), *(f[0] for f in fills)) if days and d <= days[-1]}-set(days))
+    if lost:
+        raise ValueError(f"Money moved on {lost[0]}, which is none of these evenings")
 
     def opening_price(name, day):
         quote = price(name, day)
@@ -204,10 +207,11 @@ def compare(ours, theirs):
     left, right, out = {e.session: e for e in ours}, {e.session: e for e in theirs}, []
     if len(left) != len(ours) or len(right) != len(theirs):
         raise ValueError("Two records of one evening")
-    for day in sorted({*left, *right}):
+    known = {*left, *right}
+    for day in sorted(known | {d for d in sessions.DAYS if known and min(known) < d < max(known)}):      # An evening that both sides lack is a gap too.
         a, b = left.get(day), right.get(day)
         if a is None or b is None or a.through != day or b.through != day:
-            why = "only one side has this evening" if a is None or b is None else f"prices through {a.through} and {b.through}, expected {day}"
+            why = "neither side has this evening" if a is b is None else "only one side has this evening" if a is None or b is None else f"prices through {a.through} and {b.through}, expected {day}"
             out.append(dict(session=day, state="not compared", first=("through", a and a.through, b and b.through), all=[], totals_agree=False, questions=(why,)))
             continue
         found, asked = differences(a, b), (*a.questions, *b.questions)
