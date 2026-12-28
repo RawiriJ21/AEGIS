@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction as F
 from hashlib import sha256
 import json
-from math import prod
+from math import isfinite, prod
 import sys
 
 import book_returns as br
@@ -68,9 +68,17 @@ def unequal(a, b):
         x, y = getattr(a, what), getattr(b, what)
         if x is None or y is None:
             out.append((what, "not stated for "+" or ".join(r.name for r, v in ((a, x), (b, y)) if v is None)))
+        elif what == "costs" and any(type(v) is not tuple or len(v) != 2 or
+                                     any(type(n) not in (F, int, float) or n < 0 or type(n) is float and not isfinite(n) for n in v)
+                                     for v in (x, y)):
+            out.append((what, "both rates must be stated and nonnegative"))
+        elif what == "benchmark" and any(type(v) is not str or not v.strip() for v in (x, y)):
+            out.append((what, "missing benchmark name"))
+        elif what == "inputs" and any(type(v) is not dict for v in (x, y)):
+            out.append((what, "missing input record"))
         elif x != y:
-            out.append((what, f"{x} and {y}" if what != "inputs" else "different or missing, first on "+min(d for d in {*x, *y} if x.get(d) != y.get(d))))
-        elif what == "inputs" and (lost := {d for d, *_ in a.rows}-set(x)):
+            out.append((what, f"{x} and {y}" if what != "inputs" else "different or missing, first on "+min(d for d in {*x, *y} if d not in x or d not in y or x[d] != y[d])))
+        elif what == "inputs" and (lost := {d for d, *_ in (*a.rows, *b.rows) if type(x.get(d)) is not str or not x[d].strip()}):
             out.append((what, "not stated on "+min(lost)))
     return out
 
@@ -142,7 +150,8 @@ def compare(run, benchmark, marks):
     if pairs is None:
         return dict(name=run.name, against=benchmark.name, state="not compared", why=[("values", "no two dates with a real value for both")])
     ends = [e for _, e, *_ in pairs["periods"]]
-    mine, other = br.fall(a["points"]), br.fall(b["points"])
+    # A later unmatched loss cannot belong to the paired reporting period.
+    mine, other = (br.fall([(d, v) for d, v in side["points"] if d <= ends[-1]]) for side in (a, b))
     ahead = [(e, p-q) for _, e, p, q in pairs["periods"]]
     return dict(name=run.name, against=benchmark.name, state="compared", why=[], through=ends[-1], known=through, growth=pairs["first"], benchmark=pairs["second"], ratio=pairs["ratio"], gap=pairs["gap"], joined=pairs["joined"], left_after=len(run.rows)-1-[d for d, *_ in run.rows].index(ends[-1]),
                 ahead=sum(x > 0 for _, x in ahead), behind=sum(x < 0 for _, x in ahead), best=max(ahead, key=lambda x: x[1]), worst=min(ahead, key=lambda x: x[1]), fall=mine, benchmark_fall=other)
@@ -164,8 +173,11 @@ def from_book(calc, name, *, costs=None, inputs=None, benchmark=None):
     return Run(name, tuple(br.series(calc, name)), costs, inputs, benchmark)
 
 
-def from_account(x, name, *, capital=10000, costs=None, inputs=None, benchmark=None):
+def from_account(x, name, *, capital=None, costs=None, inputs=None, benchmark=None):
     """The simulated account of one_account.py, from its starting capital."""
+    if not x["navs"] or (capital is not None and capital != x["navs"][0]):
+        raise ValueError("Starting capital does not match the recorded account")
+    capital = x["navs"][0]
     return Run(name, tuple((str(d), v, F(0) if n else F(capital)) for n, (d, v) in enumerate(zip(x["days"], x["navs"][1:], strict=True))), costs, inputs, benchmark)
 
 
