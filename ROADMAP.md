@@ -269,3 +269,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 
 - 28 December 2026 NZ · Thena · T99 · Check quote time and readiness before showing Enter. Draft on #161. Review fix/review-161-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
 - [ ] T103 · Flat results without a sign or colour in the mockup. On #164. Awaiting Thena.
+
+- 28 December 2026 NZ · Thena · fix/review-169-nz on #169 at a5c6b108 · T103 · Show small calendar gains and losses without signed zero. Independent recheck needed before consolidation. No changes to approvals.

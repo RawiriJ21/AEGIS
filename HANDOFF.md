@@ -299,3 +299,13 @@ Generated the mockup again and exercised the JavaScript in Node. No feed, hosted
 - **Checked** 1,350 tests on this branch, none skipped. 12 planted faults, all caught. Simulated prices still say Watch or Skip only.
 - **For a real connection** One clock for all prices isn't enough. Each share needs the time of its own price. The page looks again every 1.6 seconds, and later in a hidden window, so a verdict must be checked once more at the moment of a click.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T103 · Show small calendar gains and losses without signed zero
+
+28 December 2026 NZ · Thena · fix/review-169-nz on #169 at a5c6b108.
+
+#169 correctly displays an exact zero. A $0.01 loss and a $0.01 gain still appeared as −$0 and +$0. Keep the cents on nonzero days below 50 cents in magnitude. Reconcile the displayed sum with the actual tiles using cents and preserve the exact monthly total. Two new JavaScript checks failed on #169 and pass here. The repository mockup and its generator change together.
+
+The parent GitHub run was cancelled after about ten minutes. Use the same 25-minute workflow as #79. No permissions or test commands changed. Please compare the calendar, home strip and monthly totals. No hosted mockup update and no market feed.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.

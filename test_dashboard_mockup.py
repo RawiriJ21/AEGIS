@@ -128,6 +128,22 @@ const v=put({page:'calendar',month:12,day:'12-23'}),d=v.grid.find(x=>x.d===23);
 out([v.ended.total,v.ended.ink,v.daySum.total,v.daySum.ink,v.done[0].result,v.done[0].ink,d.money,d.fill,d.ink])""")
         self.assertEqual(got, ["$0.00", "var(--ink)"]*3+["$0", "var(--lift2)", "var(--ink)"])
 
+    def test_a_small_nonzero_day_never_shows_signed_zero(self):
+        got = script("""
+out([5,5.01,5.02,5.50].map(out=>{
+ c.done=[{...c.done[0],side:'Long',n:1,inn:5,out,day:'12-23'}];
+ const v=put({page:'calendar',month:12,day:'12-23'});
+ return [v.grid.find(x=>x.d===23).money,v.strip.find(x=>x.d===23).money,v.rounded]
+}))""")
+        self.assertEqual(got, [[s]*3 for s in ("−$0.01", "$0", "+$0.01", "+$0.49")])
+
+    def test_mixed_rounding_matches_the_tiles_to_the_cent(self):
+        got = script("""
+c.done=[["12-23",5.02],["12-22",6.23]].map(([day,out])=>({...c.done[0],side:'Long',n:1,inn:5,out,day}));
+const v=put({page:'calendar',month:12,day:'12-23'});
+out([v.rounded,v.monthSum.total])""")
+        self.assertEqual(got, ["+$1.01", "+$1.23"])
+
     def test_the_ticker_the_card_and_the_share_agree(self):
         cards = {r["sym"]: r for r in self.d["pages"]["chances"]["next"]}
         tape = [x for x in self.d["pages"]["home"]["tape"] if not x["isNews"]]
