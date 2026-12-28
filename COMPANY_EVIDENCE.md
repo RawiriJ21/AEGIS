@@ -12,15 +12,15 @@ Each item has a source link, the time when anyone could read it and the time whe
 
 | Kind | Rule |
 | --- | --- |
-| verified | A primary document, or two different first publishers that agree. The same story repeated is one, and so is one link written in another way. A document belongs to whoever published it first, so an old copy never confirms its publisher's new version |
+| verified | A primary document, or two different first publishers that agree. The same story repeated is one, and so is one link written in another way. A document belongs to whoever published it first, so an old copy never confirms its publisher's new version. **A report from before a publisher changed its words, or one that repeats the old words, confirms nothing** |
 | one report | One publisher, not a primary document |
-| disputed | Someone disputes it, two sources give different numbers, or its symbol was changed. **Only that claim waits**, and the brief leaves out one with two symbols |
+| disputed | Someone disputes it, two sources give different numbers, its symbol was changed, a report gave up the very words of a filing, or each source changed its words after the other. **Only that claim waits**, and the brief leaves it out if it cannot show the dispute |
 | tone | How someone sounds. **Never a fact, however many repeat it** |
 | assumed | A guess for a valuation, or what would prove the case wrong |
 
-Two pages at one address that differ only after the `?` count as one witness too. That is the careful side: it can leave a true claim at *one report*, and never makes two of one. If a document is withdrawn, its copies under other names go with it. A document published later stands by itself. What was withdrawn stays withdrawn when its publisher writes something new. If two sources had one link at the same minute, nobody knows who was first, and they count as one publisher for that claim.
+Two pages at one address that differ only after the `?` count as one witness too. That is the careful side: it can leave a true claim at *one report*, and never makes two of one. If its publisher withdraws a document, its copies under other names go with it, and a later copy cannot bring it back. The withdrawal of a copy takes only that copy. The page shows what was not counted and why. What was withdrawn stays withdrawn when its publisher writes something new. If two sources had one link at the same minute, nobody knows who was first, and they count as one publisher for that claim.
 
-A claim whose symbol was changed is settled by withdrawing it and using a new key. Another company, kind or number under one key is still an error.
+A claim whose symbol was changed is settled by withdrawing it and using a new key. Another company, kind or number under one key is still an error in `claims`. Reports use `usable`: that key is held back whole, the other claims and companies go on, and `warnings` in the edition names the key and the reason. Nothing says whose claim it was. **A withheld key stays so.** Withdraw what was said under it and use new keys. If the verified numbers of one company contradict each other, only its card is left out.
 
 ## Editions that don't change
 
@@ -48,7 +48,7 @@ If one is missing, the card says **not enough evidence** and why. Numbers older 
 
 ## Losses avoided and gains missed
 
-It blocks no trade, so there are none to report today. What it gives up is information: a company with two share classes, or one that changed its symbol, shows no yield, and no dilution if its share counts stand under both symbols. A future rule that blocks purchases after bad news or an incomplete card would need its own test, with the gains it gives up.
+It blocks no trade, so there are none to report today. What it gives up is information. A true claim stays at *one report* until someone confirms it after the change, even if the change was only a better wording. A report that repeats a filing and is then reworded makes the filing *disputed*. A company with two share classes, or one that changed its symbol, shows no yield, and no dilution if its share counts stand under both symbols. A future rule that blocks purchases after bad news or an incomplete card would need its own test, with the gains it gives up.
 
 ## Where the idea is from
 
@@ -63,6 +63,7 @@ No upstream code or text was copied. Already here before: the cutoffs, the brief
 ## Limits
 
 - Someone has to enter the evidence. [sec.py](sec.py) reads revenue and income only, so cash flow, debt and shares are not filled in by themselves yet.
+- Words are compared letter by letter. A filing that says in other words what a report later gave up stays *verified*. A person has to notice that.
 - A report that two publishers copied from a third one looks like two. Whoever enters it must name the first publisher.
 - The card compares no companies and knows no sector. For a bank, free cash flow and net debt mean little.
 - An assumed price is not a market price. No price source is connected.

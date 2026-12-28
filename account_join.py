@@ -143,7 +143,6 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
     for n, day in enumerate(days):
         cash, settling = cash+settling+sum((x for d, x in owed if d <= day), F(0)), F(0)
         owed, reached, before = [(d, x) for d, x in owed if d > day], set(), dict(own)
-        tomorrow = sessions.DAYS[sessions.DAYS.index(day)+1]
         for e in (e for e in events if e.day == day):
             for part in ("core", "swing"):
                 q = before.get((part, e.name), F(0))
@@ -167,7 +166,7 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
                     whole = F(int(count*grain), grain)
                     own[part, into] = own.get((part, into), F(0))+whole
                     if count != whole:
-                        owed.append((tomorrow, (count-whole)*opening_price(into, day)))
+                        owed.append((day, (count-whole)*opening_price(into, day)))      # What came due today was paid above, so this arrives at the next session.
         for _, part, name, count, at, *_ in (f for f in fills if f[0] == day):
             value = -count*at-cost(abs(count)*at)
             if part == "swing" and count < 0:
