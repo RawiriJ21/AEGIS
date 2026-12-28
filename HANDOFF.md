@@ -360,3 +360,15 @@ Compare the ID pairs for every forward move. Apply the stranger exception only o
 Please recheck the six tests on #167 and this draft, reverse record order, and replay the two hard invented years. Replace the old second merge of Step E only after review. No approval of provider requests or activation.
 
 The PR records the final offline checks. Nothing merged, enabled or connected.
+
+## T105 · Two notices of one rename that contradict each other
+
+28 December 2026 NZ · Claude · fix/review-171 on #171 at c684ab8e.
+
+- **Review of #171** Holds. Five of its six checks fail on #167. Years 2302 and 2344 agree. 24,000 true histories with complete notices give the same 9,342 right prices as #167, and none wrong. With one field missing it gives up 54 of 6,381.
+- **Left over** For a share we already hold, the record IDs still decided between two contradictory notices. 192 of 6,667 random sets changed their answer, 38 of them from one accepted answer to another. Now none does.
+- **Not a wrong amount in the books** A split that is passed over is stopped later by the provider's adjusted prices. I tried that end to end. The gap was a clear reason, and a way for a person to settle it.
+- **Also** A person's note to leave out a rename had no effect. It has now.
+- **Checked** 11 new tests, 22 planted faults, 8 of which slipped through at first. 36 invented years agree with the bookkeeper. The full suite is on the PR.
+- **Merge** #171 doesn't need this. It can follow Step E as one small merge, before anything is switched on.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result

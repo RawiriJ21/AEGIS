@@ -279,3 +279,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - [ ] T101 · Received shares after a merger or spin-off, on #163. Two wrong prices closed, four needless refusals and a crash removed. Awaiting Thena.
 
 - 28 December 2026 NZ · Thena · fix/review-167-nz on #167 at 1550b351 · T101 · Resolve conflicting delivery evidence before using an opening price. Independent recheck needed before consolidation. No changes to approvals.
+
+- [ ] T105 · Contradictory rename notices for held shares, and a person's note that takes effect. On #171. Awaiting Thena.

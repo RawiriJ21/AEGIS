@@ -443,6 +443,9 @@ class Path:
             if named < r["day"] <= str(until) and r["new_symbol"] != r["symbol"] and (left := [(last, i) for i, (s, _, last) in enumerate(self.spans) if s == r["symbol"] and named < last < r["day"]]):
                 if r["cusip"] and r["cusip"] in {c for pair in self.links for c in pair} and not any(s == r["symbol"] and last == r["day"] for s, _, last in self.spans):
                     self.reasons.append(f"{r['symbol']} was given up on {max(left)[0]}, and again on {r['day']}")
+        # Two notices of one step that do not say the same. Their record IDs would choose which events are ours, so nobody may use the path as it is.
+        self.unclear = [f"the notices for its rename to {s} on {first} do not say the same" for s, first, _ in self.spans if place["since"] < first
+                        and len({(r["symbol"], r["cusip"], r["new_cusip"]) for r in moves if r["day"] == first and r["new_symbol"] == s != r["symbol"]}) > 1]
         # CUSIPs in the renames of a day when this holding took or left the same symbol. Those that are not its own belong to the other company.
         self.others = {(s, r["day"], c) for r in moves for s, first, last in self.spans if r["day"] in (first, last) and s in (r["symbol"], r["new_symbol"])
                        for c in (r["cusip"], r["new_cusip"]) if c}
@@ -649,10 +652,12 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
         if r is None:
             return "withdrawn after it was counted" if seen(b["record"], capture) and number not in again.values() else None
         return "changed after it was counted" if stamp(r) != stamp(b["record"]) else None
+    # A rename that a person left out leads nowhere. Its line below still says so.
+    named = [r for r in records if not (r["kind"] == "name_change" and (n := notes.get(r["id"])) and n["finding"] == LEAVE and n["of"] == stamp(r))]
     result, dates = dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[], unsure={}), dates or {}
     for key, place in sorted(held.items()):
-        path = Path(records, place, until)
-        reasons, events, using, by_hand = list(path.reasons), [], [], []
+        path = Path(named, place, until)
+        reasons, events, using, by_hand = [*path.reasons, *path.unclear], [], [], []
         # A payout of another holding, counted before we bought this one under the symbol that the other had then, is never this one's.
         theirs = lambda r: r["day"] and r["day"] <= place["since"] and booked.get(r["id"], dict(holding=key))["holding"] != key
         mine = sorted((r for r in records if path.ours(r) and not theirs(r)), key=lambda r: (r["day"] or "9999", r["id"]))
@@ -734,13 +739,13 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
                 say(b["record"], "WITHHELD")
         if odd := sorted({e["into"] for e in events if e["into"]}-set(ids.values())):
             reasons.append(f"{odd[0]} is not a company in the stock list")
-        if not any(e["kind"] in ("merger", "takeover") for e in events) and (owner := taken_from(key, path.symbol, ids, dates, records, until)):
+        if not any(e["kind"] in ("merger", "takeover") for e in events) and (owner := taken_from(key, path.symbol, ids, dates, named, until)):
             reasons.append(f"its symbol {path.symbol} belongs to {owner} in the stock list")
-        after = {e["into"]: current(e["into"], ids, records, until, dates) for e in events if e["into"]}
+        after = {e["into"]: current(e["into"], ids, named, until, dates) for e in events if e["into"]}
         if odd := sorted(k for k, s in after.items() if s is None and k in ids.values()):
             reasons.append(f"{odd[0]} has more than one symbol, and the dated renames do not say which one it has at the open")
         if not reasons and events:
-            reasons += _sound(key, events, using, place, until, ids, records, by_hand, after)
+            reasons += _sound(key, events, using, place, until, ids, named, by_hand, after)
         if reasons:
             result["withheld"][key] = reasons
             continue
@@ -752,8 +757,8 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
         result["booked"].update({r["id"]: dict(holding=key, record=r) for r in (*using, *(r for r, _ in by_hand))})
         result["by_hand"] += [key] if by_hand else []
     for key, symbol in sorted((fresh or {}).items()):
-        name, why = at_open(symbol, dates[symbol], records, until)
-        if name and (owner := taken_from(key, name, ids, dates, records, until)):
+        name, why = at_open(symbol, dates[symbol], named, until)
+        if name and (owner := taken_from(key, name, ids, dates, named, until)):
             name, why = None, f"{name} belongs to {owner} in the stock list"
         if why:
             result["unsure"][key], result["renamed"][key] = why, None
