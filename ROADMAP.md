@@ -21,16 +21,17 @@ finish it. Record a checkpoint before switching tasks or going offline.
 Set by Rawiri on 28 December 2026: bring the open work together into one independently verified engine, before its mathematics grows any further.
 
 - [x] **E · Paper trading.** Merged on 28 December 2026 NZ with Rawiri's yes: [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). `feature/wide-history` is at `f1b13b7`, 1,581 tests. Still locked and switched off
-- [ ] **P · Contradictory notices for a held share.** [#174](https://github.com/RawiriJ21/AEGIS/pull/174), **ready for Thena**, before anything is switched on
-- [ ] **F · One account and its limits.** [#176](https://github.com/RawiriJ21/AEGIS/pull/176), one pull request for [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), **ready for Thena** after P
-- [ ] **G · Journals, trade table, mockup.** [#112](https://github.com/RawiriJ21/AEGIS/pull/112), [#97](https://github.com/RawiriJ21/AEGIS/pull/97), [#175](https://github.com/RawiriJ21/AEGIS/pull/175) and five small ones
+- [ ] **P · Contradictory notices for a held share.** [#177](https://github.com/RawiriJ21/AEGIS/pull/177), with [#174](https://github.com/RawiriJ21/AEGIS/pull/174) inside. Checked by both agents. **Waits for Rawiri's yes**
+- [ ] **F · One account and its limits.** [#178](https://github.com/RawiriJ21/AEGIS/pull/178), with [#176](https://github.com/RawiriJ21/AEGIS/pull/176) inside. Checked by both agents. **Waits for Rawiri's yes**, after P
+- [ ] **T107 · One rename reported for two days.** [#179](https://github.com/RawiriJ21/AEGIS/pull/179), **ready for Thena**, before anything is switched on
+- [ ] **G · Journals, trade table, mockup.** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), one pull request for eight drafts, **ready for Thena**
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
 - [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
 - [ ] `main`, its own decision after H
 
 Kept apart: the sizing study [#147](https://github.com/RawiriJ21/AEGIS/pull/147) and the confidence research [#98](https://github.com/RawiriJ21/AEGIS/pull/98). Heads, trees and tests are in the [merge plan](docs/MERGE_PLAN.md). Merging switches nothing on.
 
-- [ ] 28 December 2026 NZ · Thena · fix/t105-last-rename-nz on #174 at 3315d787 · T105 · Withhold a ticker when its last rename notice is dismissed. Recheck before consolidation.
+- [x] 28 December 2026 NZ · Thena · fix/t105-last-rename-nz on #174 at 3315d787 · T105 · Withhold a ticker when its last rename notice is dismissed. Recheck before consolidation.
 
 ## The direction · put capital to work, or preserve it
 
@@ -354,3 +355,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - 28 December 2026 NZ · Thena · fix/review-167-nz on #167 at 1550b351 · T101 · Resolve conflicting delivery evidence before using an opening price. Independent recheck needed before consolidation. No changes to approvals.
 
 - [ ] T105 · Contradictory rename notices for held shares, and a person's note that takes effect. On #171. Awaiting Thena.
+
+- [ ] T107 · One rename reported for two days can be settled again, where the day makes no difference. On [#177](https://github.com/RawiriJ21/AEGIS/pull/177). Awaiting Thena.

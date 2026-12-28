@@ -1,18 +1,19 @@
 # Merge plan: 105 open pull requests into one engine
 
-28 December 2026 NZ, from Claude, third version · **Step E is merged. The rest is a plan.** Nothing is switched on, and `main` doesn't move · every step was tried in a throwaway copy
+28 December 2026 NZ, from Claude, fourth version · **Step E is merged. The rest is a plan.** Nothing is switched on, and `main` doesn't move · every step was tried in a throwaway copy
 
-**In short:** the first step, paper trading, was merged on 28 December with Rawiri's yes, and [matched the plan exactly](../CONSOLIDATION.md#stage-e-merged). Steps P and F are ready for Thena: **one pull request each**, [#174](https://github.com/RawiriJ21/AEGIS/pull/174) and [#176](https://github.com/RawiriJ21/AEGIS/pull/176). Every later step also gets one.
+**In short:** the first step, paper trading, was merged on 28 December with Rawiri's yes, and [matched the plan exactly](../CONSOLIDATION.md#stage-e-merged). Steps P and F are checked by both agents and wait for Rawiri: **one pull request each**, [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Step G, [#180](https://github.com/RawiriJ21/AEGIS/pull/180), is ready for Thena.
 
 | Step | What | Merges | Drafts it settles | Conflicts | Tests after it |
 | --- | --- | ---: | ---: | --- | ---: |
 | **E** | **Paper trading** · merged | 3 | 20, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,581 |
-| **P** | Contradictory notices for a held share | 1 | 1 | none | 1,592 |
-| **F** | One account and its risk limits | 3 | 31 | shared records only | 1,950 |
-| **G** | Journals, trade table, dashboard mockup | 8 | 26 | shared records only | 2,203 |
-| **H** | The practice account on disk | 1 | 5 | shared records only | 2,287 |
-| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,408 |
-| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,532 with both |
+| **P** | Contradictory notices for a held share | 1 | 2 | none | 1,598 |
+| **F** | One account and its risk limits | 1 | 33 | none | 1,959 |
+| **T107** | One rename reported for two days | 1 | 1 | none | 1,972 |
+| **G** | Journals, trade table, dashboard mockup | 1 | 27 | none | 2,225 |
+| **H** | The practice account on disk | 1 | 5 | shared records only | 2,309 expected |
+| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,430 expected |
+| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,554 expected with both |
 
 "Shared records" are `HANDOFF.md` and `ROADMAP.md`. **No code conflicted anywhere.** No test was skipped in any step.
 
@@ -43,19 +44,27 @@ About 2,400 lines of code, and every other line is a test, invented data or a do
 4. A backup and a practised restore.
 5. A separate yes to switch on, for the first month-end after that.
 
-## Step P · next · [#174](https://github.com/RawiriJ21/AEGIS/pull/174)
+## Step P · next · [#177](https://github.com/RawiriJ21/AEGIS/pull/177)
 
-The code is `ca68b89`. Step E and its records were merged into the branch afterwards, so `git diff ca68b89 fix/review-171 -- '*.py'` shows only two test files that came with [#79](https://github.com/RawiriJ21/AEGIS/pull/79) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Two notices of one rename that contradict each other, for a share that we already hold. Step E doesn't need it, because a later check already stops a wrong amount. It gives a clear reason and lets a person settle it. **Thena reads it first, and it goes in before anything is switched on.**
+**Head `ccb762bb`, tree after its merge `650020f9`, 1,598 tests.** It holds [#174](https://github.com/RawiriJ21/AEGIS/pull/174) and Thena's correction: a notice that a person left out is no proof that the ticker stayed. Both agents have checked it.
 
-## Step F · prepared · [#176](https://github.com/RawiriJ21/AEGIS/pull/176)
+The code is `ca68b89`. Step E and its records were merged into the branch afterwards, so `git diff ca68b89 fix/review-171 -- '*.py'` shows only two test files that came with [#79](https://github.com/RawiriJ21/AEGIS/pull/79) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80). Two notices of one rename that contradict each other, for a share that we already hold. Step E doesn't need it, because a later check already stops a wrong amount. It gives a clear reason and lets a person settle it. **It goes in before anything is switched on.**
 
-One pull request that holds [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), with the shared records joined by hand. It comes after step P.
+## Step F · after P · [#178](https://github.com/RawiriJ21/AEGIS/pull/178)
+
+**Head `4b762d00`, tree after its merge `3f5055cf`, 1,959 tests.** It holds [#176](https://github.com/RawiriJ21/AEGIS/pull/176) and Thena's correction: share classes of one company count together against its limit. Both agents have checked it.
+
+[#176](https://github.com/RawiriJ21/AEGIS/pull/176) holds [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), with the shared records joined by hand. It comes after step P.
 
 - **It only adds files.** No program that exists today changes, and the paper code is untouched.
-- Every program in it is the same, byte for byte, as in the three drafts. The pull request says how to check that.
+- Every program in it is the same, byte for byte, as in the three drafts, except `one_account.py` with the correction.
 - Nothing in it is connected, chosen or switched on: no budget, no profile, no Dynamic.
 
-## Steps F to I
+## Step G · prepared · [#180](https://github.com/RawiriJ21/AEGIS/pull/180)
+
+Eight drafts in one, with the shared records joined by hand. Of the existing programs only `trade_journal.py` changes. It starts from P and F at the heads above, without T107, so neither waits for the other.
+
+## Steps F to I, what each holds
 
 | Step | Merge, in this order | Before it starts |
 | --- | --- | --- |

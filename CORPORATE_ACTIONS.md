@@ -136,3 +136,25 @@ Review of Thena's #171. Her five cases fail on #167 and are right. For received 
 **A person's note about a rename now works.** "Leave it out" was written down, and the notice still led the way. It leads nowhere now, for our share, for a buyer and for a pick. A note counts only for the notice as it was read. Without this, one bad notice would have stopped every month.
 
 **The cost of #171 itself:** none with complete notices, 54 of 6,381 right prices when one field is missing.
+
+## T107 · one rename reported for two days · 28 December NZ
+
+Review of Thena's [#177](https://github.com/RawiriJ21/AEGIS/pull/177). On [#174](https://github.com/RawiriJ21/AEGIS/pull/174) a person could leave out the only true notice, and AEGIS went on with the old ticker. Five of her six cases fail there. [#177](https://github.com/RawiriJ21/AEGIS/pull/177) waits instead, and it holds.
+
+**It also kept a share waiting that a person had settled correctly.** A rename is often reported twice, first with a wrong day or without one. After the wrong copy was left out, the right one still stood, but [#177](https://github.com/RawiriJ21/AEGIS/pull/177) compared the day as well and saw a gap.
+
+**Now the wrong copy can go** if the share makes the same move on the other day, before the open, and nothing else happened under its names or security IDs in between. Then both days lead to the same ticker and the same events. So a wrong choice costs nothing either.
+
+| About 11,000 invented histories, each with one false notice | [#174](https://github.com/RawiriJ21/AEGIS/pull/174) | [#177](https://github.com/RawiriJ21/AEGIS/pull/177) | Now |
+| --- | ---: | ---: | ---: |
+| Held share, the false notice left out: right | 10,120 | 4,662 | **6,360** |
+| Held share, a true notice left out: **wrong** | 767 | 410 | 410 |
+| Held share, all notices left out: **wrong** | 2,512 | 0 | 0 |
+| New pick, the false notice left out: right | 11,072 | 8,402 | **8,726** |
+| New pick, a true notice left out: **wrong** | 1,413 | 578 | 578 |
+
+What isn't right or wrong waits. The 410 and 578 are cases where a person believed the false one of two whole notices. No program can see that. The shares of each kind of mistake are invented, so read the columns against each other and not as a forecast.
+
+**Losses avoided and gains missed.** [#177](https://github.com/RawiriJ21/AEGIS/pull/177) avoids prices of another company. It gives up months: the whole rebalance waits for a held share. T107 gives back those where the day makes no difference.
+
+**Open, for Thena: one false notice about a held share stops every month from then on.** It says AAA became QQQ, the company says no, and a person leaves it out. [#177](https://github.com/RawiriJ21/AEGIS/pull/177) waits, also in the months after, until the provider corrects its record. The same share as a new pick is bought, because the stock list of the decision day still says AAA. Should that list count for a held share too, once it is newer than the false notice and no event stands under either name? It would end the wait after one month at most. Her test says wait, so nothing is changed here.
