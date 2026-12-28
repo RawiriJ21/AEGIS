@@ -137,6 +137,26 @@ out([5,5.01,5.02,5.50].map(out=>{
 }))""")
         self.assertEqual(got, [[s]*3 for s in ("−$0.01", "$0", "+$0.01", "+$0.49")])
 
+    def test_a_percentage_that_shows_as_zero_has_no_sign(self):
+        """A move of the price has only its percentage, so it has no colour either. A trade shows its money beside it, to the cent."""
+        got = script("""
+const t=c.open[0],q=c.stocks[t.sym];c.noise={};q[1]=1000;
+const moves=[1000.4,1000.6,999.6,999.4,1000].map(p=>{q[2]=p;const s=put({page:'stock',sym:t.sym}).stock;return [s.move,s.moveInk]});
+Object.assign(t,{side:'Long',n:1,inn:998.00});
+const trades=[1000.01,999.99,1003].map(p=>{q[2]=p;const o=put({page:'trades'}).open[0];return [o.result,o.pct,o.ink]});
+out([moves,trades])""")
+        plain, up, down = "var(--ink)", "var(--up)", "var(--down)"
+        self.assertEqual(got[0], [["0.0% today", plain], ["+0.1% today", up], ["0.0% today", plain], ["−0.1% today", down], ["0.0% today", plain]])
+        self.assertEqual(got[1], [["+$0.01", "0.0%", up], ["−$0.01", "0.0%", down], ["+$3.00", "+0.3%", up]])
+
+    def test_a_small_year_keeps_its_cents(self):
+        """The year used to say +$0 while the account was a cent above its start."""
+        got = script("""
+const now=()=>{const v=put({page:'money'});return Math.round(c.cents(Number(v.ledger[v.ledger.length-1].value.replace(/[$,]/g,''))))};
+const gap=now()-1000000,first=c.cents(c.book.earlier);
+out([1,-1,0,49,-49,50,12345].map(x=>{c.book.earlier=(first-gap+x)/100;return put({page:'money'}).yearGain}))""")
+        self.assertEqual(got, ["+$0.01", "−$0.01", "$0", "+$0.49", "−$0.49", "+$1", "+$123"])
+
     def test_mixed_rounding_matches_the_tiles_to_the_cent(self):
         got = script("""
 c.done=[["12-23",5.02],["12-22",6.23]].map(([day,out])=>({...c.done[0],side:'Long',n:1,inn:5,out,day}));

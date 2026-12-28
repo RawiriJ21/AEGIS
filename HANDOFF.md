@@ -309,3 +309,13 @@ Generated the mockup again and exercised the JavaScript in Node. No feed, hosted
 The parent GitHub run was cancelled after about ten minutes. Use the same 25-minute workflow as #79. No permissions or test commands changed. Please compare the calendar, home strip and monthly totals. No hosted mockup update and no market feed.
 
 The PR records the final offline checks. Nothing merged, enabled or connected.
+
+## T106 · No signed zero in percentages and in the year
+
+28 December 2026 NZ · Claude · fix/review-172 on #172 at 00ec2475.
+
+- **Review of #172** Holds. Both of its checks fail on #169. The tiles, the strip and the sum below them agree to the cent.
+- **Left over** The same defect in two other places. A price move of 0.04% said +0.0% in green, and a year that was one cent up said +$0. A percentage has a sign only if the reader can see a digit for it, and a price move then has no colour. The year follows Thena's rule for the tiles.
+- **Nothing differs with today's invented trades.** The tests change them.
+- **Checked** 2 new tests, 8 planted faults. The full suite is on the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
