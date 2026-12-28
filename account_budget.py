@@ -46,6 +46,8 @@ class Budget:
     def __post_init__(self):
         if type(self.stress) is not F or not 0 < self.stress <= 1 or type(self.shock) is not Shock:
             raise ValueError("A budget is an exact part of the account, and a shock")
+        if self.shock != SHOCK:
+            raise ValueError("Only the joint 20% shock can authorise risk. Other scenarios are for reporting")
 
 
 def _rate(policy, moved):
@@ -82,10 +84,17 @@ def spendable(held, cash):
     return max(F(0), min(F(cash), held.worth-held.core-held.longs-held.shorts))
 
 
+def _equity(held, close):
+    if close is None:
+        return held.worth
+    risk.exact(close)
+    return min(close, held.worth)
+
+
 def swing(budget, profile, decision, held, cash, policy, side="long", equity=None):
     """(USD that new swing trades may still use, which limits stand there). Four limits, and the tightest decides."""
     po._check(profile, decision)
-    equity = held.worth if equity is None else min(equity, held.worth)
+    equity = _equity(held, equity)
     own = min(policy.caps[7], risk.CAPS[profile.name][7])    # The limits of a bolder profile never apply to a more careful one.
     left = max(F(0), own*risk.BP*equity-loss(policy, held.longs, held.shorts, budget.shock))
     kept = (profile.most-decision.target)*held.worth
@@ -104,8 +113,15 @@ def momentum(budget, profile, decision, held, cash, policy, age=0, equity=None):
     po._check(profile, decision)
     if type(age) is not int or age < 0 or bool(age) != decision.carried:
         raise ValueError("A carried decision needs its age in months, and only that one has an age")
-    equity = held.worth if equity is None else min(equity, held.worth)
+    equity = _equity(held, equity)
     up = {"cash": held.core+spendable(held, cash)/(1+policy.fee(F(1), 2)), "account budget": held.core+room(budget, policy, equity, held.core+held.longs, held.shorts)}
+    # Only named profiles have a momentum allocation. A tighter policy
+    # can restrict additions without imposing an extra sale.
+    if policy.profile in po.MOST:
+        other = po.Profile(policy.profile, profile.dynamic)
+        if other.most < profile.most:
+            ceiling = po.decide(other, decision.votes).target*held.worth
+            up["policy profile"] = max(held.core, ceiling)
     if age > STALE:
         up["old votes"] = held.core
     return _smallest(dict(up, profile=decision.target*held.worth))
@@ -115,7 +131,10 @@ def fits(stress, swings=F(0), policy=None, shock=SHOCK):
     """The largest momentum part whose shock, together with `swings` points kept for swing trades, stays inside `stress`."""
     if type(stress) is not F or type(swings) is not F or not 0 <= swings <= stress:
         raise ValueError("Exact parts of the account, and no more for swings than there is")
-    return min(F(1), (stress-swings)/loss(policy or risk.preset("balanced"), F(1), F(0), shock))
+    rate = loss(policy or risk.preset("balanced"), F(1), F(0), shock)
+    if not rate:
+        raise ValueError("A scenario with zero long loss cannot size momentum")
+    return min(F(1), (stress-swings)/rate)
 
 
 # Practice
