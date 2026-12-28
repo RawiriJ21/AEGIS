@@ -9,11 +9,11 @@
 | **E** | **Paper trading** · merged | 3 | 20, with [#7](https://github.com/RawiriJ21/AEGIS/pull/7) and [#8](https://github.com/RawiriJ21/AEGIS/pull/8) | **none** | 1,581 |
 | **P** | Contradictory notices for a held share | 1 | 2 | none | 1,598 |
 | **F** | One account and its risk limits | 1 | 33 | none | 1,959 |
-| **T107** | One rename reported for two days | 1 | 1 | none | 1,972 |
-| **G** | Journals, trade table, dashboard mockup | 1 | 27 | none | 2,225 |
-| **H** | The practice account on disk | 1 | 5 | shared records only | 2,309 expected |
-| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,430 expected |
-| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,554 expected with both |
+| **T107, T108** | One rename reported for two days, [#179](https://github.com/RawiriJ21/AEGIS/pull/179). Four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181) | 2 | 2 | none | 1,977 |
+| **G** | Journals, trade table, dashboard mockup | 1 | 27 | none | 2,230 |
+| **H** | The practice account on disk | 1 | 5 | shared records only | 2,314 expected |
+| **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,435 expected |
+| | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,559 expected with both |
 
 "Shared records" are `HANDOFF.md` and `ROADMAP.md`. **No code conflicted anywhere.** No test was skipped in any step.
 
@@ -62,7 +62,7 @@ The code is `ca68b89`. Step E and its records were merged into the branch afterw
 
 ## Step G · prepared · [#180](https://github.com/RawiriJ21/AEGIS/pull/180)
 
-Eight drafts in one, with the shared records joined by hand. Of the existing programs only `trade_journal.py` changes. It starts from P and F at the heads above, without T107, so neither waits for the other.
+Eight drafts in one, with the shared records joined by hand. Of the existing programs only `trade_journal.py` changes. It starts from P and F at the heads above, without T107 and T108, so neither waits for the other.
 
 ## Steps F to I, what each holds
 

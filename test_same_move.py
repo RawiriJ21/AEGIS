@@ -112,6 +112,14 @@ class SameMove(unittest.TestCase):
         odd = self.x.rename(A, B, "2027-01-26", "OLD", "NEW", n=2)
         self.assertIn("no remaining rename evidence", self.held(odd)[0])
 
+    def test_somebody_elses_rename_of_that_day_is_no_evidence(self):
+        """For #177. A whole notice about two other tickers does not show where ours went."""
+        lone = self.x.rename(A, B, "2027-01-22", n=1)
+        self.x.rename(D, D, "2027-01-22", "STR", "XYZ", n=2)
+        read = ca.read
+        with patch.object(ca, "read", lambda feed, symbols, *more: read(feed, [*symbols, "STR"], *more)):
+            self.assertIn("no remaining rename evidence", self.held(lone, now="AAA")[0])
+
     def test_a_pick_and_a_buyer(self):
         one, two = self.both(DAY, T)
         got = self.x.ask(one, held={}, ids={"AAA": "CIK-1"}, fresh={"CIK-1": "AAA"})[2]
