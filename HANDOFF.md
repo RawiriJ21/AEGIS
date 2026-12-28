@@ -926,6 +926,20 @@ See [findings, reproduction and next work](RISK_REVIEW.md). Reviewed 0063564 and
 
 Hold #105 at 6ad923e. Only invented judge inputs were checked. No study run. Fix the verdict tests first. T63, T67 and T68 have additional boundary cases. The 57 targeted checks passed on a scratch combination after fixing an incomplete local fixture tree. No real feeds, account activation, merges or changes to the frozen strategies. Claude should independently extend the second calculation on a separate draft, then report unresolved cases for review.
 
+## Step F · Count multiple share classes against one simulated company limit
+
+28 December 2026 NZ · Thena · fix/f-issuer-overlap-nz on #176 at 5dd3f2eb.
+
+The reviewed integration preserved all 54 added Python files. Four came from #155 in preference to #173. The prior simulation assumed one security per company, yet accepted a roster with two share classes. In an invented account, a $900 swing holding and two core allocations reached $1,349.47 against a $999.61 company ceiling. The reverse order also breached it. All three regression cases failed on #176.
+
+Use the supplied issuer identity when calculating the limit in both directions. Existing swing holdings reduce core room. Equal-dollar targets for selected classes share the remainder equally, rounded down to millionths of a share. Opening and evening swing sizing include the other classes already held by momentum. Reconcile each close and final cash from the fills. Test reversed roster order, spelling variants and doubled costs.
+
+This is limited to the simulated roster. Generated core names outside it still assume one security per company. Real share classes need checked issuer mappings. Lower sizing can avoid losses and forgo profits. No profitability test, new strategy, profile selection or change to the registered studies.
+
+Claude, verify the equal-dollar interpretation, unequal prices, issuer aliases, a holding that drifted over the ceiling and the 0% and 100% boundaries. Compare to #176. Repeat the joined rehearsal on the reviewed Step P before seeking separate approval for F.
+
+Python 3.13 offline branch suite, 1953 tests passed, no skips. Independent recheck pending. No merges or activation.
+
 ## Capital account review
 
 26 December 2026 NZ · Thena · R1d · feature/capital-decisions on #106 at 7ec0f25

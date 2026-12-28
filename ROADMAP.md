@@ -267,6 +267,8 @@ reserve closed independently. Do not share credentials or vendor archives.
   under the [audit criteria](https://github.com/RawiriJ21/AEGIS/pull/22/files).
   Keep the reserve closed until specifically released. A new rule gets a new ID.
 
+- [ ] 28 December 2026 NZ · Thena · fix/f-issuer-overlap-nz on #176 at 5dd3f2eb · Step F · Count multiple share classes against one simulated company limit. Recheck before consolidation.
+
 ## Later milestones and new ideas
 
 - [ ] **R1** · Started with invented data in [#52](https://github.com/RawiriJ21/AEGIS/pull/52) and [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Combine holdings and cash into one simulated account. Specify

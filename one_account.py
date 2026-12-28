@@ -315,6 +315,14 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     if events or (plan.core and plan.swing):
         tape = complete(tape, core, dates, events, both=bool(plan.core and plan.swing))
     assets, bars = rr.validate(tape)
+    # The simulated swing roster is the only source of issuer evidence.
+    # The generated core outside that roster has one security per issuer.
+    assets = {k: replace(a, issuer=risk.canonical(a.issuer), sector=risk.canonical(a.sector))
+              for k, a in assets.items()}
+    sectors = {}
+    for a in assets.values():
+        rr.require(sectors.setdefault(a.issuer, a.sector) == a.sector, "Conflicting sectors for one issuer")
+    issuers = {k: a.issuer for k, a in assets.items()}
     fee = lambda x: policy.fee(x, plan.costs)
     circuit, cash = risk.Circuit.start(capital), F(capital)
     units, chosen, share, held, waiting = {}, None, F(0), {}, []
@@ -368,12 +376,21 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
                 fits = allowed(policy, plan, share, min(last, worth), worth, stock(1), opening, below)
                 cut, share = cut+[(day, share, fits)], fits
             # Existing swing lots are still held at this opening, even if a stop is hit later today.
-            limits = {}
-            for s, q, *_ in held.values():
-                k = s.security
-                if k in chosen:
-                    available = min(last, worth)*policy.caps[2]*risk.BP - q*today[k].opening
-                    limits[k] = max(0, int(available*100*UNIT//now[k][1]))
+            limits, groups, occupied = {}, {}, {}
+            for lot in opening:
+                occupied[lot.issuer] = occupied.get(lot.issuer, 0)+lot.quantity*lot.mark
+            for k in chosen:
+                if now[k] and k in issuers:
+                    groups.setdefault(issuers[k], []).append(k)
+            for issuer, names in groups.items():
+                if issuer not in occupied and len(names) == 1:
+                    continue
+                available = min(last, worth)*policy.caps[2]*risk.BP - occupied.get(issuer, 0)
+                # Equal-dollar targets share the remaining room. No class
+                # gets priority by ticker, price, or position in the roster.
+                per_name = max(F(0), available)/len(names)
+                for k in names:
+                    limits[k] = int(per_name*100*UNIT//now[k][1])
             units, moved, fees, cash = settle(units, cash, worth, share, [k for k in chosen if now[k]],
                                              {k: v[1] for k, v in now.items() if v}, fee, ceilings=limits)
             units = {k: q for k, q in units.items() if q}
@@ -385,7 +402,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
             price, who = today[s.security].opening, assets[s.security]
             q = 0
             if limit and s.low <= price <= s.high and not stopped and not below:
-                most = min(limit, room(policy, equity, units, now, 1, s.security, price))
+                most = min(limit, room(policy, equity, units, now, 1, s.security, price, issuers=issuers))
                 if plan.budget:
                     most = min(most, int(spare(policy, plan, equity, stock(1), book)//price))
                 q = cu.largest(policy, equity, budget, book, s, who.issuer, who.sector, volume, price, price, frozenset(), most)[0]
@@ -429,7 +446,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         for s in sorted(tape.days[i].signals if plan.swing else (), key=lambda s: (s.decided, s.security, s.key)):
             who, q, volume = assets[s.security], 0, rr.trailing(bars, i, assets[s.security], s, ()).volume
             if not paused and not any(x.mark <= x.stop for x in book) and not any(x.issuer == who.issuer for x in book):
-                most = room(policy, nav, units, now, 4, s.security, s.high)
+                most = room(policy, nav, units, now, 4, s.security, s.high, issuers=issuers)
                 if plan.budget:
                     most = min(most, int(spare(policy, plan, nav, stock(4), book)//s.high))
                 q = cu.largest(policy, nav, cash, book, s, who.issuer, who.sector, volume, s.high, s.low, frozenset(), most)[0]
@@ -442,9 +459,10 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked, blocked=blocked, cut=cut, strain=strain)
 
 
-def room(policy, equity, units, now, field, name, price):
+def room(policy, equity, units, now, field, name, price, *, issuers=None):
     """Whole shares that a swing trade may buy, since both parts together hold at most the company limit."""
-    already = F(units[name]*now[name][field], 100*UNIT) if name in units else F(0)
+    already = sum((F(q*now[k][field], 100*UNIT) for k, q in units.items()
+                   if k == name or (issuers and name in issuers and issuers.get(k) == issuers[name])), F(0))
     return max(0, int((policy.caps[2]*risk.BP*equity-already)//price)) if already else 10**9
 
 
