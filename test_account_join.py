@@ -2,7 +2,7 @@
 from contextlib import redirect_stdout
 from copy import deepcopy
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from fractions import Fraction as F
 from functools import lru_cache
 import io
@@ -419,6 +419,24 @@ class File(Room):
         x, *_ = together()
         for e in aj.independent(x, POLICY)[:5]:
             self.assertEqual(aj.unpack(json.loads(json.dumps(aj.pack(e)))), e)
+
+    def test_money_between_the_evenings_is_not_lost(self):
+        """8 March 2025 is a Saturday. Interest or a trade dated then would have been left out in silence."""
+        days, flat = [date(2025, 3, 7), date(2025, 3, 10)], lambda name, day: (F(100), F(100))
+        for more in (dict(interest=[(date(2025, 3, 8), 5)]), dict(interest=[(date(2025, 3, 6), 5)]), dict(fills=[(date(2025, 3, 8), "core", "X", 1, 100)])):
+            with self.subTest(more), self.assertRaisesRegex(ValueError, "none of these evenings"):
+                aj.rebuild(more.get("fills", ()), (), flat, days, POLICY, interest=more.get("interest", ()))
+        later = aj.rebuild([(date(2025, 3, 11), "core", "X", 1, 100)], (), flat, days, POLICY, interest=[(days[1], 5), (date(2025, 3, 11), 7)])
+        self.assertEqual((later[-1].cash, later[-1].funding, later[-1].shares), (9995, 5, {}))                   # After the last evening is only not yet.
+        self.assertEqual(aj.rebuild((), (), flat, [], POLICY, interest=[(days[0], 5)]), [])
+
+    def test_an_evening_that_both_sides_lack_is_not_agreed(self):
+        e = lambda n: aj.Evening(date(2025, 3, n), date(2025, 3, n), {}, (), *([F(0)]*8))
+        rows = aj.compare([e(3), e(5)], [e(3), e(5)])
+        self.assertEqual([(str(r["session"]), r["state"]) for r in rows], [("2025-03-03", "agrees"), ("2025-03-04", "not compared"), ("2025-03-05", "agrees")])
+        self.assertEqual((aj.verdict(rows)[0], rows[1]["questions"]), ("not compared", ("neither side has this evening",)))
+        self.assertEqual(aj.verdict(aj.compare([e(7), e(10)], [e(7), e(10)]))[0], "agrees")                        # A weekend is no gap.
+        self.assertEqual(aj.compare([], []), [])
 
     def test_the_demo(self):
         with redirect_stdout(io.StringIO()) as out:

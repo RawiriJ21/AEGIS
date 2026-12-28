@@ -119,6 +119,12 @@ class Gaps(Offline):
                 self.assertEqual([(x["state"], x["value"]) for x in mf.settle(facts, READ).values()], [("unclear", None)])
 
 
+    def test_a_later_revision_cannot_move_a_price_to_another_company(self):
+        f = read((mf.NORTH, north()))[0]
+        for name, state in (("Alder  INVENTED", "one source"), ("Birch invented", "unclear")):          # Other capitals and spaces are the same company.
+            self.assertEqual(mf.settle([f, replace(f, revision=1, issuer=name)], READ)[KEY]["state"], state)
+
+
 class Names(Offline):
     def test_a_symbol_that_was_used_again_belongs_to_its_day(self):
         register = mf.Register([listing(mf.NORTH, "AAA", last=date(2025, 2, 28)), listing(mf.NORTH, "AAA", "S-Z", "Zelkova invented", first=date(2025, 3, 3))])
@@ -253,6 +259,18 @@ class Statement(Offline):
         state, why = self.compare(positions=[], complete=False)
         self.assertEqual(state, "not compared")
         self.assertIn("This is no sale", why[0])
+
+    def test_an_incomplete_list_still_shows_what_it_contradicts(self):
+        """60 shares and 7,108.00 are right. What is stated and wrong stays visible, and what is not stated is no difference."""
+        good = dict(cash="7,108.00", total="10,198.00", complete=False)
+        self.assertEqual(self.compare(**good, positions=[dict(symbol="X", quantity="59")]), ("blocked", ["demo · X · ledger 60 shares, statement 59"]))
+        self.assertEqual(self.compare(**dict(good, cash="6,108.00")), ("blocked", ["demo · cash · ledger 7,108.00, statement 6,108.00, difference +1,000.00"]))
+        state, why = self.compare(**dict(good, cash="6,108.00"), positions=[])
+        self.assertEqual((state, len(why), why[1]), ("not compared", 2, "demo · cash · ledger 7,108.00, statement 6,108.00, difference +1,000.00"))
+        self.assertEqual([len(self.compare(**good, **more)[1]) for more in (dict(), dict(positions=[]))], [1, 1])
+        self.books["demo"]["holdings"]["X"].update(provisional=True)                                              # An old price is a doubt and no difference.
+        self.assertEqual(self.compare(**dict(good, complete=True))[0], "provisional")
+        self.assertEqual([(state, len(why)) for state, why in (self.compare(**good), self.compare(**good, positions=[]))], [("not compared", 1)]*2)
 
     def test_a_gap_is_never_a_zero(self):
         for change, words in ((dict(cash=None), "wrong: cash"), (dict(cash=""), "wrong: cash"), (dict(cash="1,23.00"), "wrong: cash"), (dict(cash="1.001"), "part of a cent"), (dict(currency="CAD"), "in USD"),

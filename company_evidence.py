@@ -11,10 +11,11 @@ from html import escape
 import json
 import os
 from pathlib import Path
+from posixpath import normpath
 import re
 import sys
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import brief
 from brief_output import STYLE
@@ -83,9 +84,15 @@ class Item:
         return max(self.available, self.received)
 
 
+def document(url):
+    """(host, path) of a link, the same for every usual way to write it. The query is left out, so two pages that differ only there count as one witness."""
+    parts = urlsplit(url)
+    return parts.hostname.rstrip(".").removeprefix("www."), normpath("/"+unquote(parts.path).lstrip("/"))
+
+
 def claims(items, cutoff):
     """Everything known at the cutoff, one entry for each key. Only the newest item of each origin speaks for it."""
-    newest, seen, questions = {}, set(), {}
+    newest, seen, questions, cited = {}, set(), {}, {}
     for x in sorted(items, key=lambda x: (x.available, x.received)):          # An old version that arrives late does not replace a newer one.
         if x.known > cutoff:
             continue
@@ -96,20 +103,23 @@ def claims(items, cutoff):
             raise ValueError("Two answers from one source at one moment · "+x.key)
         seen.add(mark)
         newest[x.key, x.origin] = x
+        cited.setdefault((x.key, x.origin), set()).add(document(x.url))
     groups, out = {}, []
     for (key, _), x in newest.items():
         groups.setdefault(key, []).append(x)
     for key, every in sorted(groups.items()):
-        alive = sorted((x for x in every if not x.withdrawn), key=lambda x: (x.kind != "primary", x.known, x.origin))
+        # A withdrawn document takes its copies along, whatever label they have. One that was published later stands by itself.
+        gone = [(d, x.available) for x in every if x.withdrawn for d in cited[key, x.origin]]
+        alive = sorted((x for x in every if not x.withdrawn and not any(document(x.url) == d and x.available <= at for d, at in gone)), key=lambda x: (x.kind != "primary", x.known, x.origin))
         if not alive:
+            every = sorted(every, key=lambda x: (not x.withdrawn, x.available, x.received, x.origin))
             out.append(dict(key=key, first=every[0], state="withdrawn", sources=every))
             continue
         # Retain conflicting statements. An identical document passed on under
         # another label is only one witness, including in the downstream brief.
         distinct = {}
         for x in alive:
-            url = urlsplit(x.url)
-            identity = (url.hostname.rstrip("."), url.path or "/", x.stance, x.value, x.start, x.end)
+            identity = (document(x.url), x.stance, x.value, x.start, x.end)
             distinct.setdefault(identity, x)
         alive = list(distinct.values())
         same = {(x.value, x.start, x.end) for x in alive}
@@ -140,7 +150,7 @@ def card(company, items, cutoff):
     good = [c["first"] for c in mine if c["state"] == "verified" and c["first"].value is not None]
     of = lambda metric: sorted((x for x in good if x.metric == metric), key=lambda x: x.end)
     for metric in (*FLOWS, *BALANCES):
-        spans = [(x.start, x.end) for x in of(metric)]
+        spans = [(x.start, x.end, metric == "shares" and x.symbol) for x in of(metric)]      # Two share classes are two questions.
         if len(spans) != len(set(spans)):
             raise ValueError(f"Two verified answers for {metric} of {company}. Use one key for one question")
     results, why = {}, {}
@@ -161,14 +171,6 @@ def card(company, items, cutoff):
         put("net_debt", owed[0].value-owed[1].value, *owed)
     else:
         why["net_debt"] = "no verified debt and cash for the same date"
-    shares = of("shares")
-    pair = next(((a, shares[-1]) for a in shares[:-1] if (shares[-1].end-a.end).days in YEAR), None) if shares else None
-    if pair and not 1/JUMP <= pair[1].value/pair[0].value <= JUMP:
-        why["dilution"] = "the number of shares changed by more than half. Check for a split first"
-    elif pair:
-        put("dilution", pair[1].value/pair[0].value-1, *pair)
-    else:
-        why["dilution"] = "no verified number of shares today and one year earlier"
     guess = {}
     for metric in GUESSES:
         found = [c["first"] for c in mine if c["state"] == "assumed" and c["first"].nature == "assumption" and c["first"].metric == metric]
@@ -176,9 +178,23 @@ def card(company, items, cutoff):
             raise ValueError(f"Two assumptions for {metric} of {company}")
         if found:
             guess[metric] = found[0]
+    shares = of("shares")
+    standing = [c["first"] for c in mine if c["state"] != "withdrawn"]
+    counted, mixed = {x.symbol for x in standing if x.metric == "shares"}, {x.symbol for x in standing}
+    pair = next(((a, shares[-1]) for a in shares[:-1] if (shares[-1].end-a.end).days in YEAR), None) if shares else None
+    if len(counted) > 1:
+        why["dilution"] = f"shares under {' and '.join(sorted(counted))}. They may be two classes, so they are not compared"
+    elif pair and not 1/JUMP <= pair[1].value/pair[0].value <= JUMP:
+        why["dilution"] = "the number of shares changed by more than half. Check for a split first"
+    elif pair:
+        put("dilution", pair[1].value/pair[0].value-1, *pair)
+    else:
+        why["dilution"] = "no verified number of shares today and one year earlier"
     if "price" not in guess:
         why["price"] = "nobody wrote down which price is assumed"
-    if "free_cash_flow" in results and shares and "price" in guess:
+    if "free_cash_flow" in results and shares and "price" in guess and len(mixed) > 1:
+        why["fcf_yield"] = f"the company has {' and '.join(sorted(mixed))}. The shares of one class are not the whole company"
+    elif "free_cash_flow" in results and shares and "price" in guess:
         put("fcf_yield", results["free_cash_flow"]["value"]/(guess["price"].value*shares[-1].value), *flow, shares[-1], guess["price"])
         if "net_debt" in results and "multiple" in guess:
             put("value_a_share_if", (guess["multiple"].value*results["free_cash_flow"]["value"]-results["net_debt"]["value"])/shares[-1].value, *flow, *owed, shares[-1], guess["multiple"])

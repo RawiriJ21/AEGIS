@@ -26,11 +26,11 @@ In this order: events, shares of each class in each strategy, spread, slippage, 
 | agrees | Every field is the same, to the last fraction |
 | differs | At least one is not |
 | open | One side has a question, or does not list every holding. Nothing is confirmed |
-| not compared | Only one side has that evening, or its prices end on another day |
+| not compared | Only one side has that evening, both lack one in between, or its prices end on another day |
 
 ## Each cost once
 
-A research account assumes a price and adds spread and slippage. A broker reports a price that contains both, and a commission beside it. Each leg says which parts are **inside** its price. A part that is inside, or already booked, can't be charged again. Without a reference price the inside cost is `unmeasured`, never zero. Interest is booked by its nights, and a night only once.
+A research account assumes a price and adds spread and slippage. A broker reports a price that contains both, and a commission beside it. Each leg says which parts are **inside** its price. A part that is inside, or already booked, can't be charged again. Without a reference price the inside cost is `unmeasured`, never zero. Interest is booked by its nights, and a night only once. When the evenings are rebuilt, interest or a trade dated on none of them is an error, never left out.
 
 ## The nine cases
 

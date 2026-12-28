@@ -75,6 +75,27 @@ class Record(unittest.TestCase):
         for items in ([new, old], [old, new]):
             self.assertEqual(ce.claims(items, EVENING)[0]["first"].value, 5)
 
+    def test_other_ways_to_write_one_link_are_one_witness(self):
+        x = replace(by["zztl-order"], url="https://example.com/news/order")
+        state = lambda url: ce.claims([x, replace(x, origin="wire-b", url=url)], NOW)[0]["state"]
+        for url in ("https://example.com/news/order/", "https://www.example.com/news/order", "https://example.com//news/./order", "https://example.com/a/../news/order", "https://example.com/news/%6Frder", "https://EXAMPLE.com./news/order?from=b#top"):
+            self.assertEqual(state(url), "one report", url)
+        for url in ("https://example.com/news/order-2", "https://news.example.com/news/order", "https://example.com/News/order"):
+            self.assertEqual(state(url), "verified", url)
+
+    def test_a_withdrawn_document_takes_its_copies_along(self):
+        x = replace(by["zztl-order"], kind="primary", contrary=False)
+        copy, other = replace(x, origin="wire-b", url=x.url+"#copy"), replace(x, origin="wire-c", url="https://c.example/order")
+        gone = told(x, "2026-02-18T12:00", withdrawn=True, url="https://example.com/notice-of-withdrawal")     # The notice has its own link.
+        state = lambda *xs: [(c["state"], sorted(s.origin for s in c["sources"])) for c in ce.claims(xs, NOW)]
+        self.assertEqual(state(x, copy), [("verified", ["wire-a"])])
+        self.assertEqual(state(x, copy, gone), [("withdrawn", ["wire-a", "wire-b"])])
+        self.assertTrue(ce.claims([x, copy, gone], NOW)[0]["first"].withdrawn)                                    # The reader sees the withdrawal, not the copy.
+        self.assertEqual(state(x, copy, gone, other), [("verified", ["wire-c"])])                                 # An independent document still stands.
+        self.assertEqual(state(x, gone, replace(copy, kind="report", available=AT("2026-02-18T13:00"), received=AT("2026-02-18T13:00"))), [("one report", ["wire-b"])])
+        both = [gone, replace(gone, origin="wire-b")]
+        self.assertEqual(ce.claims(both, NOW), ce.claims(both[::-1], NOW))
+
     def test_one_key_is_one_question(self):
         x = by["zztl-debt"]
         with self.assertRaisesRegex(ValueError, "two different questions"):
@@ -126,6 +147,26 @@ class Card(unittest.TestCase):
             c = self.card([*without("zztl-shares-25"), replace(by["zztl-shares-25"], value=F(n*1_000_000))])
             self.assertEqual("dilution" in c["results"], known, n)
         self.assertIn("split", c["missing"]["dilution"])
+
+    def test_two_share_classes_are_not_one_number(self):
+        """100M shares of class A a year ago and 106M of class B now are no 6% of dilution, and 40 USD times one class is not the company."""
+        a, b = by["zztl-shares-24"], by["zztl-shares-25"]
+        rest = without(a.key, b.key)
+        two = lambda *more: ce.card("Invented Tools", [*rest, *more], NOW)
+        got = two(a, replace(b, symbol="ZZTLB"))
+        self.assertEqual((sorted(got["results"]), got["state"]), (["free_cash_flow", "net_debt"], "not enough evidence"))
+        self.assertIn("ZZTL and ZZTLB", got["missing"]["dilution"])
+        self.assertIn("not the whole company", got["missing"]["fcf_yield"])
+        got = two(a, b, replace(b, key="class-b", symbol="ZZTLB", value=F(5_000_000)))                          # Both on one date is no contradiction.
+        self.assertNotIn("dilution", got["results"])
+        got = two(a, b, replace(b, key="class-b", symbol="ZZTLB", kind="report", value=F(5_000_000)))           # Seen by one report is enough to doubt it.
+        self.assertNotIn("dilution", got["results"])
+        got = two(a, b, replace(by["zztl-order"], key="news-b", symbol="ZZTLB"))                               # The count of one class over time is still its own.
+        self.assertEqual((got["results"]["dilution"]["value"], "fcf_yield" in got["results"], "value_a_share_if" in got["results"]), (F(6, 100), False, False))
+        gone = replace(b, key="class-b", symbol="ZZTLB", withdrawn=True)
+        self.assertIn("fcf_yield", two(a, b, gone)["results"])
+        with self.assertRaisesRegex(ValueError, "Two verified answers"):
+            two(a, b, replace(b, key="again"))
 
     def test_old_numbers_are_unknown_again(self):
         c = self.card(ITEMS[:-1], AT("2027-09-01T09:00"))

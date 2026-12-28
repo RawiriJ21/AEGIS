@@ -5,11 +5,17 @@ Two notices against one, or a document that is silent about the conflict, prove 
 """
 from copy import deepcopy
 from datetime import datetime
+from unicodedata import normalize
 
 import corporate_actions as actions
 from sessions import DAY_SET
 
 NEEDED = {"source", "document", "available", "cusip", "kind", "day", "terms", "right", "wrong"}
+
+
+def _name(text):
+    """Letters and digits only, so other spacing, capitals, letter widths or a full stop make no new witness."""
+    return "".join(c for c in normalize("NFKC", text).casefold() if c.isalnum())
 
 
 def review(notices, record, received):
@@ -29,7 +35,7 @@ def review(notices, record, received):
     right = notices[0] if len(notices) == 1 and record["right"] is None else by.get(record["right"])      # What the document must describe by itself.
     if any(type(record[k]) is not str or not record[k].strip() or not record[k].isprintable() for k in ("source", "document")):
         reasons.append("It needs a named source and a document")
-    elif " ".join(record["source"].split()).casefold() == actions.SOURCE.casefold():
+    elif _name(record["source"]) == _name(actions.SOURCE):
         reasons.append("It comes from the source of the notices, so it is no second witness")
     if not isinstance(record["cusip"], str) or not actions.CUSIP.fullmatch(record["cusip"]):
         reasons.append("It names no security ID of its own. A ticker can belong to another company")
