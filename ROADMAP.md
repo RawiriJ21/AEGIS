@@ -269,6 +269,8 @@ reserve closed independently. Do not share credentials or vendor archives.
   under the [audit criteria](https://github.com/RawiriJ21/AEGIS/pull/22/files).
   Keep the reserve closed until specifically released. A new rule gets a new ID.
 
+- [ ] 28 December 2026 NZ · Thena · fix/f-issuer-overlap-nz on #176 at 5dd3f2eb · Step F · Count multiple share classes against one simulated company limit. Recheck before consolidation.
+
 ## Later milestones and new ideas
 
 - [ ] **R1** · Started with invented data in [#52](https://github.com/RawiriJ21/AEGIS/pull/52) and [#53](https://github.com/RawiriJ21/AEGIS/pull/53). Combine holdings and cash into one simulated account. Specify
@@ -354,3 +356,59 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - 28 December 2026 NZ · Thena · fix/review-167-nz on #167 at 1550b351 · T101 · Resolve conflicting delivery evidence before using an opening price. Independent recheck needed before consolidation. No changes to approvals.
 
 - [ ] T105 · Contradictory rename notices for held shares, and a person's note that takes effect. On #171. Awaiting Thena.
+
+### Ideas and tasks that came with Step F
+
+As written on their branches. The current state is in the [merge plan](docs/MERGE_PLAN.md).
+
+- [ ] I-20261226-RISK · R1 · [Design account limits for paper trading](PAPER_RISK_LIMITS.md). Requested 26 December 2026 NZ. Proposed limits, restart conditions and acceptance cases are ready for independent review. Preserve the monthly control, account for gains sacrificed, and leave every parameter unapproved until Rāwiri decides.
+- [x] I-20261226-ADAPT · R1a · Rāwiri requested selectable and responsive risk on 26 December NZ. [Generated sizing and pause rules](ADAPTIVE_RISK.md) built for review only.
+- [x] R1b · [Compare generated accounts and opportunity costs](RISK_REHEARSAL.md). Ready for independent review only.
+- [ ] R1c · Cross-check #99 journal facts, issuer evidence, corrections, unavailable and first-scan outcomes before designing an approved bridge. Establish independent replay receipts before any use beyond generated fixtures.
+- [x] T65 · [R2 synthetic risk corrections and paired cases](RISK_REVIEW.md) ready for independent review. The prior rule and receipts remain available.
+- [ ] T69 · Resolve the decision-rule counterexamples and independently reconcile R2 before registering or running a study. Keep current risk ceilings and trading switches unchanged.
+- [x] I-20261226-CAPITAL · R1d · [One generated swing cash account](CAPITAL_ENGINE.md) connects the first screen, entry and exit decisions, R2 sizing, portfolio headroom and abstention comparisons. Balanced by default, closing breach carried through the next open.
+- [ ] R1e · Independent reconciliation of account and alternative decisions, then an immutable shadow-journal bridge with correction and evidence checks. Keep monthly momentum and personal holdings separate. Defer dashboard work until the engine reconciles.
+- [x] T70–T72 · [Independent review and regression checks](CAPITAL_REVIEW.md) on #108. Reprice both tickets by hand, challenge an unattainable size and confirm no change to the frozen signals. Keep the study and trading off.
+- [x] T75 · [What keeps the money in cash](CAPITAL_USE.md). Practice on generated prices. Losses avoided and profits missed for twelve restrictions.
+- [ ] I-20261226-10 · An order that waits during the day inside the entry zone · 343 of 1,764 plans came into the zone only after the opening · A strategy of its own, registered first, with prices within the day · Losses avoided and profits missed beside the frozen rule · R2 · Proposed by Claude, not approved
+- [x] T76 · [Sharing the money of one evening](ALLOCATION.md). Practice on invented prices. No way beats the existing order.
+
+#### T76 · Independent draft on #116
+
+- [x] Restrict allocation input to completed sessions and validate returned setups, volumes and quantity limits.
+- [ ] Cross-check all four allocation methods on unchanged synthetic tapes. Keep the existing ordering.
+- [x] T81 · [Refused setups, missed profits or saved money](REJECTIONS.md). Not shown either way. About 950 real refused setups are needed. No rule changed. Waits for Thena.
+- [ ] Show "already above the zone" on the dashboard when a setup is decided. Display only, no change to a rule.
+
+#### T84 · A brake on the momentum core
+
+- [x] Design, marks and practice for [S20](CORE_BRAKES.md). Invented markets only.
+- [x] Run once at `15570df`, with Rawiri's approval. **Failed**, four of five marks. The brake is not adopted.
+- [ ] Thena's review of design and result.
+
+#### T85 · A steadier brake
+
+- [x] Design, choice and practice for [S21](STEADY_BRAKE.md). Invented markets only.
+- [x] Run once at `4291613` on three unseen regions. **Passed**, all five marks.
+- [ ] Thena's review. Then a second paper portfolio with the brake, beside the unchanged one, if Rawiri approves.
+
+#### T86 · One account
+
+- [x] T96 · Independently challenge design 2 on #156. Test terminal capital against a directly traded 76% control. Recheck power and tolerance before any registration. See fix/review-156-nz. Done in T98.
+- [ ] T100 · [Dynamic inside a risk profile](PROFILE_OVERLAY.md), design only. Awaiting Thena on the mathematics, then Rawiri on the maximums. Depends on T98.
+- [ ] T98 · [Design 3](MOMENTUM_PARTS.md) adds a control without timing. Awaiting Thena, including whether to close the comparison with the seeds unused.
+- [ ] **T90 review · Break whole-account return differences into four components** · fix/review-141-nz on #141. Awaiting a second review.
+- [ ] **T90 · [Limits for the whole account](ACCOUNT_LIMITS.md)**, simulated. 8% behaves like always holding 40%. A halt at −10% is not worth having. Rawiri chooses the size of the fall, after Thena's audit.
+- [ ] **T87 · Check joint positions and events before formation** · fix/review-130-nz on #130. Awaiting independent review.
+- [x] Momentum, swing trades and cash in [one simulated account](ONE_ACCOUNT.md).
+- [ ] Limits for the whole account, a decision for Rawiri after Thena's review.
+- [x] T87 · Splits, dividends, mergers and delistings in the core.
+- [ ] The same for swing shares, by joining the practice account.
+- 28 December 2026 NZ · Thena · T100 · Reject mismatched risk decisions and price flat shorts correctly. Draft on #162. Review fix/review-162-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- 28 December 2026 NZ · Thena · T98 · Compare the same timing rule on both practice accounts. Draft on #160. Review fix/review-160-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- [ ] T102 · The timing control of the profile page follows the rule being tested. On #165 with #166 joined. Awaiting Thena.
+- [ ] T104 · [One risk budget for the whole account](ACCOUNT_BUDGET.md), design only. A budget and a profile are chosen as a pair. Awaiting Thena, then Rawiri.
+- 28 December 2026 NZ · Thena · fix/review-170-nz on #170 at ddad1c03 · T104 · Keep display shocks out of sizing and respect the tighter profile. Independent recheck needed before consolidation. No changes to approvals.
+- [ ] **T87 review · Reject conflicting daily prices across the combined account** · fix/review-142-nz on #142. Awaiting a second review.
+- [x] T87 · The same for swing shares, with the conventions of #123.

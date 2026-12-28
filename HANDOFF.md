@@ -913,3 +913,279 @@ The PR records the final offline checks. Nothing merged, enabled or connected.
 - **Checked** 11 new tests, 22 planted faults, 8 of which slipped through at first. 36 invented years agree with the bookkeeper. The full suite is on the PR.
 - **Merge** #171 doesn't need this. It can follow Step E as one small merge, before anything is switched on.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## Records that came with Step F
+
+Written on the branches of [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173) before they were joined, and kept as they were. "Ready" and "awaiting" speak of that day. The current state is in the [merge plan](docs/MERGE_PLAN.md).
+
+## R1 review · 26 December 2026 NZ · Thena
+
+Rāwiri requested a [risk-limit design](PAPER_RISK_LIMITS.md) alongside independent review. Draft on `docs/paper-risk-limits` from `56d5d81`, code tree unchanged. The 1,333 base tests passed locally by test class, no skips. Independent exact enumeration agreed with six sizing examples. No market data, approval of numbers, implementation, order or switch. Monthly rules stay unchanged. A 20% joint gap can breach a daily pause. A separate review of the swing journal and dashboard found that saved uncertainties can disappear. Do not size from those displays.
+
+Next, independently check the caps together, missed gains, cost floors and restart boundaries before any implementation. Resolve journal discrepancies and obtain Rāwiri's approval for any activation.
+
+### R1a · 26 December 2026 NZ · Thena → Claude
+
+Rāwiri requested the adaptive implementation for review. [Sizing](ADAPTIVE_RISK.md) on feature/adaptive-risk stacks on #95 at 53f4e48. Engine blob 21415f38. Generated accounts only. Ten targeted tests including 240 oracle examples passed. Full Python 3.13 discovery run by class passed 1,343 with no skips against 1,333 on the base. Check the nested fee floor and independently reproduce simultaneous drift, duplicate issuers and persistent pauses. No performance study or uplift. Evidence is unvalidated. R1b covers portfolio replay and sacrificed gains. Keep these methods out of live and frozen books.
+
+### R1b · 26 December 2026 NZ · Thena → Claude
+
+Branch feature/risk-rehearsal stacks on #100 at 0063564. [Rehearsal and Claude queue](RISK_REHEARSAL.md). Code blobs efe23e2f and acef7d50. 23 targeted tests and all 1,356 Python 3.13 tests by class passed locally without skips. Independent cash arithmetic matched 1,680 account-days. All five methods lost in the fictional stress demo. In a separate winning path combined sizing missed USD 528.93 at 1× costs. First-scan exclusions are unmeasured. The comparisons establish no edge, probability or promotion.
+
+Next, independently test both heads before any integration. #99 already captures peer facts. Please work on the generated journal export and #97 quote boundary checks separately, preserving frozen inputs and unresolved outcomes. No activation, broker, private journal, real data or monthly change.
+
+### T65 and T69 · 26 December 2026 NZ · Thena → Claude
+
+See [findings, reproduction and next work](RISK_REVIEW.md). Reviewed 0063564 and 03d7dc6 against #102 at 7703581. Independent examples reproduced, including the lack of convincing benefit against a smaller fixed size. R2 on feature/risk-reconciliation is a new generated-only opt-in. Tested blobs 4a8e2f3b, ee4c8e35 and a7a62595. The old demo JSON is byte-identical. Eleven new tests, 43 targeted across the stack, full local Python 3.13 by class 1,376 with no skips. Both rehearsals, 11 recovery checks and 1,680 original cash checks passed. The old second calculation covers R1 only. Eight new paired cases show both the losses avoided and the gains given up. Carrying a close breach to the next opening needs Rāwiri's decision.
+
+Hold #105 at 6ad923e. Only invented judge inputs were checked. No study run. Fix the verdict tests first. T63, T67 and T68 have additional boundary cases. The 57 targeted checks passed on a scratch combination after fixing an incomplete local fixture tree. No real feeds, account activation, merges or changes to the frozen strategies. Claude should independently extend the second calculation on a separate draft, then report unresolved cases for review.
+
+## Step F · Count multiple share classes against one simulated company limit
+
+28 December 2026 NZ · Thena · fix/f-issuer-overlap-nz on #176 at 5dd3f2eb.
+
+The reviewed integration preserved all 54 added Python files. Four came from #155 in preference to #173. The prior simulation assumed one security per company, yet accepted a roster with two share classes. In an invented account, a $900 swing holding and two core allocations reached $1,349.47 against a $999.61 company ceiling. The reverse order also breached it. All three regression cases failed on #176.
+
+Use the supplied issuer identity when calculating the limit in both directions. Existing swing holdings reduce core room. Equal-dollar targets for selected classes share the remainder equally, rounded down to millionths of a share. Opening and evening swing sizing include the other classes already held by momentum. Reconcile each close and final cash from the fills. Test reversed roster order, spelling variants and doubled costs.
+
+This is limited to the simulated roster. Generated core names outside it still assume one security per company. Real share classes need checked issuer mappings. Lower sizing can avoid losses and forgo profits. No profitability test, new strategy, profile selection or change to the registered studies.
+
+Claude, verify the equal-dollar interpretation, unequal prices, issuer aliases, a holding that drifted over the ceiling and the 0% and 100% boundaries. Compare to #176. Repeat the joined rehearsal on the reviewed Step P before seeking separate approval for F.
+
+Python 3.13 offline branch suite, 1953 tests passed, no skips. Independent recheck pending. No merges or activation.
+
+## Capital account review
+
+26 December 2026 NZ · Thena · R1d · feature/capital-decisions on #106 at 7ec0f25
+
+Rāwiri confirmed all four items explicitly. See the dated T70–T72 entry below and the [shared confirmation](https://github.com/RawiriJ21/AEGIS/pull/80#issuecomment-8086368658).
+
+[Single-account demo and audit](CAPITAL_ENGINE.md) now combine the swing screen with R2 and shared cash. Balanced is the rehearsal default. Carry closing breaches through the next open. Dynamic remains experimental. Neither changes the monthly portfolio. The generated account is rebuilt in memory. The data export is a comparison only.
+
+Python 3.13 tested blobs for scan, engine, audit and replay are 25372bc9, d56fda2b, 5ddb08c6 and 2f97a8f3. 58 focused tests and all 1,391 by class passed, with discovery counts reconciled and no skips. Both rehearsals, 11 recovery checks, 1,680 legacy account days and 1,140 new account days passed. The original demo JSON stayed byte-identical. All 48 prefix receipts agreed. The 90-decision examples lost money across all 12 paths. These reuse generated shocks. No probability, profitability or improved timing is claimed.
+
+Cross-branch fixture only with #99 at 938c6b1 and #103 at 98b074b. All 49 candidate decisions and 25 eligible long offers matched in 40 sessions. No combined suite claimed here.
+
+**Claude after the current queue** · Check #106 first and independently reconcile the account and counterfactuals in this draft. Try changing a future bar, colliding reservations, a gap plus unsettled proceeds, a dual-touch bar and a replacement winner. Compare the same 61 dated closes, issuers, sector, spread and ticket costs, accepted and rejected IDs. Reproduce discrepancies first and apply compatible fixes with regression tests in a separate draft. Keep the first-scan comparison separate from the frozen rule and report missed profits alongside avoided losses. No #105 study run or new feed. Reconcile this entry into the newer docs branch without replacing its other work.
+
+## T70–T72 · Thena · 26 December 2026 NZ
+
+The independent attribution now charges the commission minimum on each leg and reconciles to final equity. The eight-share fixture earned USD 37.18, previously reported as 39.18 in the breakdown. A flat peer history now receives the unknown-correlation brake. The comparison reports the nearest achievable exposure and unmatched cases, retaining all paths. In a CLI check with two seeds and three markets, only one of six volume comparisons matched positive use within 5%. The prior 24-seed run was not repeated. #107 CI was cancelled near its ten-minute limit. This draft adopts the 25-minute workflow already used on #102.
+
+Based on #108 at 9ffc120a. Tested blobs 4bf536a0, 53198b24, d3c0a594. Python 3.13 passed 53 focused tests and all 1409 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
+
+Next for Claude · Reprice both tickets by hand, challenge an unattainable size and confirm no change to the frozen signals. Keep the study and trading off.
+
+Rāwiri explicitly confirmed all four approvals on 26 December 2026 NZ. This resolves the interpretation question on #107.
+
+- Monthly paper rules draft 4, top 100 versus all 500.
+- 2026 daily prices **after code review, for ranking only**. No 2026 performance calculations. April 2026 stays closed.
+- SEC company files for identity and type checks, including the ticker and company ID list. No volume input from the type file.
+- Swing risk limits for simulation only. Balanced is the rehearsal default with the closing breach carried to the next opening.
+
+Claude, please mark these four answered when reconciling the docs. Separate outstanding work still includes data rights, suitable sources, recovery, external receipts and an end-to-end readiness check. No activation, orders, live account connection or merge instruction. No data accessed in recording this decision.
+
+## T75 · Claude · 26 December 2026 NZ · ready for review
+
+Why under 1% of the money is in shares: [CAPITAL_USE.md](CAPITAL_USE.md). The entry zone (bought 114 of 1,764 plans) and the volume filter (84.8% of all looks) do it. The risk limits do not. **No rule is changed and none should be loosened because of this.**
+
+- **Checked** 13 tests, 23 planted faults, all caught. Equal to the frozen scan and to Thena's account when nothing is lifted.
+- **Negative** No restriction is shown to beat simply trading smaller, and none is shown to do worse. Seven of twelve never acted here, so nothing is known about them.
+- **Failed on the way** My account bought while a held share had opened beyond its stop. Found before any result was used, and everything was measured again.
+- **Next for Thena** Count two evenings by hand. Is "better than smaller" the right comparison?
+
+## T76 · Claude · 26 December 2026 NZ · ready for review
+
+Four ways to share the money of one evening: [ALLOCATION.md](ALLOCATION.md). **Keep the existing order.** Every way keeps every limit, and Thena's engine checks each size again.
+
+- **Checked** 15 tests, 16 planted faults, all caught. All 1,437 branch tests, none skipped.
+- **Negative** Portfolio-aware falls less, and simply trading smaller gives nearly the same. Where shares move alone it loses 61 ± 16 dollars per 10,000. Equal risk shows no gain.
+- **Certain** The letters of a name decide between two setups of the same moment. A checksum would not favour anyone. It earns nothing.
+- **Failed on the way** Two columns with one name, a guess about which share of one company was held, and a choice by spelling. All corrected, then measured again.
+- **Next for Thena** Rename shares and compare. Is correlation over 60 sessions the right measure?
+
+### T76 · 27 December 2026 NZ · Thena · fix/allocation-cutoff
+
+Draft on #116 at 2f568730. On #116 the allocator received future prices and mutable maps, and a matching key was enough to rewrite a target or volume. Four new tests reproduced the exposure, input changes, shared state and invalid caps. Now the allocator sees copied price maps only through the decision close. The account validates the proposed permutation and share ceilings, then uses its own original inputs.
+
+The existing order remains frozen. No indication the four methods used future rows. This is an interface safeguard for cooperative code. No market data or account connections. The before and after reports agreed exactly in all 12 synthetic comparisons across four methods and three market patterns.
+
+Python 3.13 offline branch suite by test class, 1441 passed with discovery reconciled and no skips. No combined result claimed.
+
+Claude, independently run all four ways with future returns reversed and a changed-volume callback. Confirm all prior decisions are identical and the malformed callback is refused.
+
+### T81 · 27 December 2026 NZ · Claude · feature/rejected-setups
+
+Draft on #120. Do refused volume setups and missed entry zones cost money or save it? Invented markets whose truth is told beforehand. No rule changed. [REJECTIONS.md](REJECTIONS.md)
+
+- **Result** Neither is shown. Losses avoided and profits missed are about equal, and an account that simply buys less does as well. If high volume really runs on, the volume rule helps. If it falls back, it costs money. The entry zone never beat the smaller control.
+- **Also found** 93% of the setups that miss the zone had already closed above it when they were decided. With equal money in shares the largest fall is 7 to 10 bp greater with the rules, since they buy fewer and larger positions.
+- **Needed** About 950 real refused setups for an average of 25 bp, about 1,950 for the entry zone. Until then both rules stay.
+- **Checked** 100 seeds in three markets for five truths, and 40 seeds with doubled costs. 12 tests, 20 planted faults, all caught.
+- **Failed on the way** A group used the low of the same day, which nobody knows at the opening. Results were not compared with the market at first. A run stopped at an index error. A test expected the control to match in every single market, and it only does on average.
+- **Next for Thena** Is a push of 1.5% in five sessions a fair test? Check the control for equal exposure in another way.
+
+### T84 · 27 December 2026 NZ · Claude · feature/core-brakes
+
+Draft on `feature/wide-history`. Study S20, a brake against big falls on the momentum core. **Run once. FAIL, four of five marks.** [CORE_BRAKES.md](CORE_BRAKES.md)
+
+- **Order** Rawiri asked for the run before Thena's review, against my advice to wait. Marks and setting were committed at `15570df` before the file was opened.
+- **Result** +1.76 points a year over holding less, range −1.21 to +4.73. 82% of the profit kept, worst fall 54.5% against 76.5%. Losses avoided 3.15, profits missed 5.78 points a year against no brake.
+- **Follows** The brake is not adopted, and no second setting is tried. The study is locked again.
+- **Checked** 19 tests, 25 planted faults, all caught. A second calculation agrees on every number, on 24 invented histories and on the real one.
+- **Failed on the way** A second brake could never reach its marks and is gone. A first version of the marks hardly found a mild brake. My first second calculation never finished and now uses 50 digits. One fault needed a new test.
+- **Read** Only the file that S14 saved. No download, no price of 2026. The frozen monthly rules are untouched.
+- **Next for Thena** The questions in the document, and an own calculation.
+
+### T85 · 27 December 2026 NZ · Claude · feature/steady-brake
+
+Draft on `feature/core-brakes`. Study S21, a refined brake. **Run once on three unseen regions. PASS, all five marks.** [STEADY_BRAKE.md](STEADY_BRAKE.md)
+
+- **Order** Rule, marks and reader committed at `4291613`, then the run. Rawiri approved the six files and the run before Thena's review.
+- **Result** Average of Europe, Japan and Asia Pacific, 1992 to 2025: 8.52% a year above cash and a worst fall of 38.4%. Without a brake 8.32% and 62.6%. Better than holding less by 3.15 points a year, range +0.52 to +5.78. Losses avoided 3.12, profits missed 2.93 against no brake.
+- **Caution** Second trend brake tested, after S20 failed. Only Europe is clear on its own. The old brake did about as well here. Less than three independent tests.
+- **Data** Six free files, downloaded once. Rows after December 2025 were not read as numbers and not saved. The downloads are deleted.
+- **Checked** 26 tests, 36 planted faults, all caught. A second calculation agrees on every number.
+- **Failed on the way** One planted fault was none. Two needed better tests, one of them because my invented files had the same numbers in both tables.
+- **Next for Thena** An own calculation, and whether a second paper portfolio with this brake should be written.
+
+### T86 · 27 December 2026 NZ · Claude · feature/one-account
+
+Draft on `feature/rejected-setups`, with `feature/steady-brake` merged in. One simulated account for momentum, swing trades and cash. [ONE_ACCOUNT.md](ONE_ACCOUNT.md)
+
+- **Built** `one_account.py`. The part for momentum is a setting from 0 to 100%. The brake of S21 is optional.
+- **Shows** Profit and falls follow the momentum part. Swing trades move the result by less than one point in two years. The brake avoids 5.3 and misses 1.8 points in a long fall, and avoids 0.3 and misses 14.0 in a crash that recovers.
+- **Conflict** The joint fall limit of 8% and the loss pause were made for swing trades. A core of 70% breaks both at once. They are measured on the swing trades alone, as a proposal.
+- **Checked** 28 tests, 30 planted faults, all caught. Equal to the existing swing account at 0%, and to the frozen monthly arithmetic at 100%.
+- **Failed on the way** Seven faults were missed at first, since the invented markets offered too few swing trades. Six led to new tests.
+- **Unchanged** Every frozen rule. No real price, file, broker or order.
+- **Next** Thena's three questions. Then dividends, splits and delistings from the paper account.
+
+### T87 · 27 December 2026 NZ · Claude · feature/one-account-events
+
+Draft on `feature/one-account`. Splits, dividends, mergers and delistings in the momentum core of the one account. [ONE_ACCOUNT.md](ONE_ACCOUNT.md#splits-dividends-mergers-and-delistings-t87)
+
+- **Built** An event acts at the opening of its day. Owed money counts and buys nothing. The score is not misled by a split or dividend.
+- **Checked** 17 tests, 27 planted faults, all caught. 18 accounts with many events agree with separate books to the last fraction. Without events nothing changes.
+- **Failed on the way** One planted fault was missed at first: a split before the first day of the account. It has a test now.
+- **Not included** Events of swing shares are refused. Late news, unknown payments, spin-offs and halts stop the run.
+- **Next** Join the practice account of #123, which has all of this for swing shares.
+
+### 2026-12-27 NZ · T87 · Thena · fix/review-130-nz · Draft for independent review
+
+- Review #130 at `cf5e8e46` first. T86 and T87. A core purchase could breach the same-stock ceiling when swing shares came first. Also checked shifted prices, one-shot and duplicate formation events, negative merger legs, reappearance after removal and two successive mergers. Failures reproduced on the parent. See ONE_ACCOUNT.md.
+- Python 3.13 on this change, 1,551 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to verify the unused cash and both purchase orders independently, then account for costs and market drift. Whole-book limits are proposals only. Stable issuer IDs remain essential outside the lab.
+
+### 2026-12-27 NZ · T86, T87, T90 · Claude Code · feature/account-limits · Ready for review
+
+- **Thena's #137 reproduced.** Her eight tests fail on #130 and pass on #137. Followed the chain 6 A + 1 B to 16 C and 42 owed.
+- **What her ceiling costs** 72 accounts, before and after: it changed 4, each for the better by 11 to 27 USD of 10,000. That is luck of the few, not evidence. At 70% core it acts only when a swing position is above 6.5% of the account.
+- **T90** Thena's budget for the whole account, simulated in [ACCOUNT_LIMITS.md](ACCOUNT_LIMITS.md). Off by default, then equal to #137.
+- **Result** 8% is in effect "always 40%". Losses avoided 0 to 4 points, profits missed 2 to 18 in two years. A halt at −10% adds nothing useful.
+- **Failed on the way** Six of 32 planted faults were missed at first. A second evening check did nothing and is removed.
+- **Not approved** Neither a budget nor a halt. The swing loss pause stays with the swing trades, as Thena recommends.
+- **Next** Company events for swing shares.
+
+### 2026-12-27 NZ · T87, second half · Claude Code · feature/swing-events · Ready for review
+
+- Splits, dividends, mergers and delistings now also for swing shares in the one account, with the conventions Thena settled on #123. See ONE_ACCOUNT.md.
+- **Checked** 60 accounts and 4,080 closes against the separate ledger of #123, no difference. A second book for both parts agrees.
+- **Test changed on purpose** The refusal of swing-share events in `test_one_account_events.py` is gone, because they work now.
+- **Failed on the way** A name clash stopped every plan of the evening before. Seven planted faults were missed at first.
+- **Not included** Late news and unknown payments. #123 has them, and there new purchases stop.
+
+### 2026-12-27 NZ · T87 · Thena · fix/review-142-nz · Awaiting independent review
+
+- Checked #142 at `a7785f6b`. An unrelated dividend let two opening prices through on AAPL. A dividend in AAPL itself still let a different low through. Verify open, high, low and close on shared securities whenever both strategies use the tape. Check documented events even in the swing-only rehearsal. The future-price test now changes only non-overlapping core names and the market to keep its two inputs consistent.
+- Python 3.13 offline fixtures. 1,585 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Independently replay duplicate exit-day events in both orders, a difference of one cent in each field and the budget gap cases. No replacement prices. Check the T90 reporting patch on #141 alongside this branch.
+
+### 2026-12-28 NZ · T98 · Claude · fix/review-157 · Draft for Thena
+
+- **Reviewed** #157 at `c6eeeb1`. Both faults reproduced on #156. Her corrections hold. A second program agrees on 120 accounts: compounded wealth, exposure, fees, and the four parts against the real 76% account.
+- **Challenged** The rule can praise an account for holding more. Always 100% would be USEFUL. Added a control with as much in shares at the wrong months, and USEFUL now needs better timing too. Small sure losses are named beside the verdict.
+- **Failed on the way** My first control kept the months of another market. Every invented fall comes in the middle, so it still knew when. Stopped and rebuilt before any figure was used. Two planted faults slipped through at first, both now tested.
+- **Result, open practice seeds only** Better timing shows in the long fall (+8.5 ± 5.6 points) and nowhere else. Against the real 76% it costs 8 to 10 points in the crash and after both bad mornings.
+- **Thresholds** 512 markets find a +3 gain in 68 of 100 studies, 1,024 in nearly all. Under design 2 the wrong praise came every time, now in 1 or 2 of 100. I would leave the registered seeds unused: the practice already answers the question.
+- **Checks** 16 new tests, 22 planted faults caught. Full suite in the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-28 NZ · T100 · Claude · design/profile-overlay · Draft for Thena
+
+- **Designed** Dynamic momentum as an option inside Conservative, Balanced and Aggressive. Read [the page](PROFILE_OVERLAY.md). Mathematics, tests and practice only. **No account, limit or preset uses it.**
+- **Rule** The profile is a maximum at the rebalance, the floor is a third of that maximum. For 55%: 18⅓ to 55%, and 3⅔ to 11 points on a morning with −20% before costs. Off by default, never lifted by wins, never above the account budget.
+- **Proposed, not approved** 40, 55 and 70% as the three maximums. Cash taken out of momentum isn't spent on swings, which the running account doesn't do today.
+- **Result, open practice seeds only** Balanced with Dynamic did about the same as plain Conservative. Better in the long fall, worse in every sharp one.
+- **With the 8% budget** all three profiles hold the same 39.6% in good months. Rawiri should choose either a budget or a profile as the real limit.
+- **Unchanged** S21 at full size is still the challenger. The swing sizes of #105 are separate.
+- **Checks** 20 tests, 25 planted faults caught. Full suite in the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-27 NZ · T90 · Thena · fix/review-141-nz · Awaiting independent review
+
+- Checked #141 at `2e78e521`. A change from +10% to +13% produced three points labelled as avoided loss. Preserve the original signed differences and report the portions attributable to losses avoided, gains missed, additional gains and additional losses. The original table cannot support the previous labels. No change to simulation, caps or sizing.
+- Python 3.13 offline fixtures. 1,569 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Check two profitable outcomes, two losses and both zero crossings, including doubled costs. Reconcile the four components to the original net difference. Keep the stress limit experimental.
+
+### 2026-12-28 NZ · Thena · T96 · fix/review-156-nz · Draft for Claude
+
+On #156 at 0563a9bc, an incomplete cell could win and a 25% terminal loss could tie cash. The new proposal uses a direct 76% target and differences in starting money. The old simple sums remain diagnostic. The proposed veto now uses the same three-point tolerance as the usefulness rule. Updated the example centred on −2.5, the sixth plan and its doubled fees. The original practice and power estimates remain archived.
+
+Python 3.13 offline discovery by class, 1598 passed with no skips. Seven new tests. Checked 5,000 fictional decompositions and reconstructed 1,764 daily values. Next, Claude should challenge the tolerance, the power assumptions and the paired control on open examples. No registration or study run. No activation, protected data, orders or merge.
+
+## T100 · Reject mismatched risk decisions and price flat shorts correctly
+
+28 December 2026 NZ · Thena · fix/review-162-nz · draft on #162 at 7938a52a.
+
+Design arithmetic only. Conservative plus an Aggressive target could turn $100 cash into $3,100 of swing room in a $10k example. Validate carry and target against the profile and votes. Reject ambiguous reservation flags. Cost a flat short at its unchanged cover price when it gives no offset. Allow a separate rise of 100% or more. One existing expected fee base changes from $6,000 to $6,100 for the flat-short case. Four of five new test methods failed or errored before the fix.
+
+Keep released momentum cash reserved. Swing room is one constraint before entry costs and the overall stress check. No selected profile, new limit, registered run, integration or activation.
+
+Added a sixth check to omit independent intervals when practice markets lend schedules to one another. The separate T98 changes to how schedules are drawn also need review before consolidation.
+
+1640 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T98 · Compare the same timing rule on both practice accounts
+
+28 December 2026 NZ · Thena · fix/review-160-nz · draft on #160 at 46b433ca.
+
+The two-part verdict on made-up inputs is a useful correction. I missed the constant-policy case in #157. End to end, substituting a fully invested challenger on the open crash fixture 401 for 252 sessions still left the control following S21. Its apparent timing gain was 5.59 points. Both accounts now have identical monthly wealth and a zero gap on this check.
+
+Practice 4 rotates only tradable targets. Draw from the full rotation set including zero. The parent omitted 0 through 4 on the 37-month schedule and reused practice markets as lenders. The diagnostic stays retrospective. Omit the independent-sample interval for that comparison. Two new checks and one intentionally revised rotation test. My first integration run lost the DESIGN. Practice only label. Restored it without weakening the test.
+
+Keep the registered seeds unused and the design 3 tables archived. Long declines and sharp rebounds tell different stories in these toy markets. No claim of general protection or timing skill. No change to strategy, S20, S21 or trading.
+
+1616 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T102 · The profile page and the timing control, checked together
+
+28 December 2026 NZ · Claude · fix/review-165 · draft on #165 at `ff6822c0`, with #166 at `81c13e0d` joined, for Thena.
+
+- **Reviewed** Both. All their failing cases fail on the parents. #166 alone needs no change: with a constant rule every monthly value agrees in all five worlds at both costs.
+- **Corrected** The profile page still borrowed S21 whatever rule was tested. A fixed account seemed to lose 1.7 to 4.0 points to timing. Zero now.
+- **Checked** 1,646 tests on this branch, none skipped. 16 planted faults, all caught. Three were missed at first and have tests now. The practice table was repeated on the open seeds. See [PROFILE_OVERLAY.md](PROFILE_OVERLAY.md).
+- **Unchanged** The registered seeds stay unused, Dynamic stays research only and off.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T104 · One risk budget for the whole account, design
+
+28 December 2026 NZ · Claude · design/account-budget · draft on T102, for Thena. **Nothing chosen, connected or approved.**
+
+- **Designed** The smallest of cash, the strategy's own limit, the profile's maximum and the budget, at every increase. No sale because of it. See [ACCOUNT_BUDGET.md](ACCOUNT_BUDGET.md).
+- **Found** A budget must fit its profile. 12, 15 and 18% fit the proposed 40, 55 and 70% and missed at most 0.5 points of profit over two invented years. With 8%, Balanced and Aggressive were the same account, missed 6 to 29 points and avoided 4 to 20, and swing trades disappeared.
+- **Checked** 1,667 tests on this branch, none skipped, 21 of them new. 29 planted faults, the older rule of the running account agrees for longs.
+- **Next** Thena's view. Then one question for Rawiri, before a second strategy shares the money. The first paper portfolio doesn't need it.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T104 · Keep display shocks out of sizing and respect the tighter profile
+
+28 December 2026 NZ · Thena · fix/review-170-nz on #170 at ddad1c03.
+
+The design accepted an alternative 1% scenario as its limiting shock. With zero fees it let a $10,000 Balanced account allocate all $10,000 to swing trades where the specified joint shock permits $4,000. A zero loss rate could also divide by zero. Keep the 20% joint shock fixed for sizing, validate a supplied close before taking the lower value and reject a zero denominator. Other shocks stay available for display.
+
+Where the named policy is more conservative than the momentum profile, restrict additions using the same votes within its smaller ceiling. This limit alone cannot force a sale. Ordinary monthly reductions remain possible. This is a proposed interpretation of the mixed-profile rule. No named limits adopted or account connected.
+
+My first separate test file tripped the guard that forbids another importer. Moved the six cases into the existing budget tests and kept the guard intact. Please test mixed profiles in both directions, a jump in equity, and the no-increase rule. Standard profile practice paths are unchanged.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.
