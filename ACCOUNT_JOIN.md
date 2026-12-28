@@ -30,7 +30,7 @@ In this order: events, shares of each class in each strategy, spread, slippage, 
 
 ## Each cost once
 
-A research account assumes a price and adds spread and slippage. A broker reports a price that contains both, and a commission beside it. Each leg says which parts are **inside** its price. A part that is inside, or already booked, can't be charged again. Without a reference price the inside cost is `unmeasured`, never zero. Interest is booked by its nights, and a night only once. When the evenings are rebuilt, interest or a trade dated on none of them is an error, never left out.
+A research account assumes a price and adds spread and slippage. A broker reports a price that contains both, and a commission beside it. Each leg says which parts are **inside** its price. A part that is inside, or already booked, can't be charged again. Without a reference price the inside cost is `unmeasured`, never zero. Interest is booked by its nights, and a night only once. When the evenings are rebuilt, interest, a trade or an event dated between them is an error, never left out. Two events for one share on one day are an error too, as in `one_account.py`, because their order would decide the result.
 
 ## The nine cases
 

@@ -125,6 +125,17 @@ class Gaps(Offline):
             self.assertEqual(mf.settle([f, replace(f, revision=1, issuer=name)], READ)[KEY]["state"], state)
 
 
+    def test_two_symbols_of_one_security_are_one_statement(self):
+        register = mf.Register([listing(mf.NORTH, "AAA"), listing(mf.NORTH, "OLD"), listing(mf.SOUTH, "AAA.US")])
+        both = lambda **change: mf.closes(mf.NORTH, dict(rows=[north()["rows"][0], north(ticker="OLD", **change)["rows"][0]]), READ, register)[0]
+        for facts in (both(), both()[::-1]):
+            got = mf.settle(facts, READ)[KEY]
+            self.assertEqual((got["state"], got["value"], [f.listing for f in got["witnesses"]]), ("one source", F("100.12"), ["AAA"]))
+        self.assertEqual(mf.settle([*both(), *read((mf.SOUTH, south()), register=register)], READ)[KEY]["state"], "agreed")      # Still one witness on each side.
+        for change in (dict(close="100.13"), dict(close=None), dict(withdrawn=True), dict(published="2025-03-03T16:21:00-05:00")):
+            self.assertEqual(mf.settle(both(**change), READ)[KEY]["state"], "unclear")
+
+
 class Names(Offline):
     def test_a_symbol_that_was_used_again_belongs_to_its_day(self):
         register = mf.Register([listing(mf.NORTH, "AAA", last=date(2025, 2, 28)), listing(mf.NORTH, "AAA", "S-Z", "Zelkova invented", first=date(2025, 3, 3))])

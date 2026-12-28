@@ -26,12 +26,13 @@ Alpaca, Tiger and IBKR keep their reader in [price_sources.py](PRICE_SOURCES.md)
 - **A symbol without its days.** It can belong to another company later. Two possible securities, or none, refuse that row and no other.
 - **A price for another use.** Another currency or another correction is never taken instead. The error names what there is.
 - **Knowledge from later.** A revision counts from when it was available. If we received it after the moment that is asked about, the result says `retrospective`.
+- **Two symbols for one security.** If the register gives both to one security, the same row under each is one statement. Another price, gap or time under the second symbol is `unclear`.
 - **A sale that nobody stated.** If a statement does not say that it lists every holding, an absent one is `not compared`. A figure or share count that it does state and that differs is still shown, and alone it is `blocked`.
 - **Another company under a later revision.** The source then contradicts itself, and there is no value.
 
 ## A second document about contradictory notices
 
-Thena's answer to the open question in [T107](CORPORATE_ACTIONS.md#t107--one-rename-reported-for-two-days--28-december-nz). A second document **supports a review** only if it names by itself the security ID, the day, the event and its terms, and says of every notice whether it is right or wrong. Two notices against one, or silence, give no support. The name of the first source written in another way is still the first source. A new name proves no independence by itself. A named person must accept it. Then the month is replayed under today's rules with every notice kept.
+Thena's answer to the open question in [T107](CORPORATE_ACTIONS.md#t107--one-rename-reported-for-two-days--28-december-nz). A second document **supports a review** only if it names by itself the security ID, the day, the event and its terms, and says of every notice whether it is right or wrong. Two notices against one, or silence, give no support. The name of the first source written in another way is still the first source, and dots or *unknown* are no name. A new name proves no independence by itself. A named person must accept it. Then the month is replayed under today's rules with every notice kept.
 
 | Invented case | Document | Replay under today's rules |
 | --- | --- | --- |

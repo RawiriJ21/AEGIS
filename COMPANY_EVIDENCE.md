@@ -12,13 +12,15 @@ Each item has a source link, the time when anyone could read it and the time whe
 
 | Kind | Rule |
 | --- | --- |
-| verified | A primary document, or two different first publishers that agree. The same story repeated is one, and so is one link written in another way |
+| verified | A primary document, or two different first publishers that agree. The same story repeated is one, and so is one link written in another way. A document belongs to whoever published it first, so an old copy never confirms its publisher's new version |
 | one report | One publisher, not a primary document |
-| disputed | Someone disputes it, or two sources give different numbers |
+| disputed | Someone disputes it, two sources give different numbers, or its symbol was changed. **Only that claim waits**, and the brief leaves out one with two symbols |
 | tone | How someone sounds. **Never a fact, however many repeat it** |
 | assumed | A guess for a valuation, or what would prove the case wrong |
 
-Two pages at one address that differ only after the `?` count as one witness too. That is the careful side: it can leave a true claim at *one report*, and never makes two of one. If a document is withdrawn, its copies under other names go with it. A document published later stands by itself.
+Two pages at one address that differ only after the `?` count as one witness too. That is the careful side: it can leave a true claim at *one report*, and never makes two of one. If a document is withdrawn, its copies under other names go with it. A document published later stands by itself. What was withdrawn stays withdrawn when its publisher writes something new. If two sources had one link at the same minute, nobody knows who was first, and they count as one publisher for that claim.
+
+A claim whose symbol was changed is settled by withdrawing it and using a new key. Another company, kind or number under one key is still an error.
 
 ## Editions that don't change
 
