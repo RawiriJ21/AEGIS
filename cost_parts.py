@@ -38,10 +38,10 @@ class Leg:
         parts = dict(self.parts)
         require(self.side in ("buy", "sell") and type(self.session) is date and self.key and self.security, "A leg needs its key, day, security and side")
         require(all(type(x) in (int, F) and x > 0 for x in (self.shares, self.fill)) and (self.reference is None or type(self.reference) in (int, F) and self.reference > 0), "A leg needs exact shares and prices above zero")
-        require(len(parts) == len(self.parts) and set(parts) <= set(PARTS) and set(self.inside) <= set(INSIDE) and all(type(x) in (int, F) for x in parts.values()), "Unknown or repeated cost")
+        require(len(parts) == len(self.parts) and set(parts) <= set(PARTS) and len(set(self.inside)) == len(self.inside) and set(self.inside) <= set(INSIDE) and all(type(x) in (int, F) for x in parts.values()), "Unknown or repeated cost")
         require(all(x >= 0 for k, x in parts.items() if k not in self.inside), "A cost beside the price is never negative")
         if self.reference is None:
-            require(set(self.inside) == set(INSIDE) and not set(INSIDE) & set(parts), "Without a reference price nobody knows what the fill contains")
+            require(set(self.inside) == set(INSIDE) and set(parts) == {"commission"}, "Without a reference price nobody knows what the fill contains")
         else:
             require(set(parts) == set(PARTS), "Every cost needs an amount, and zero must be said")
             gap = (self.fill-self.reference)*self.shares*(1 if self.side == "buy" else -1)
@@ -94,6 +94,7 @@ class Costs:
         leg = self.legs[key]
         require(part not in leg.inside, f"The price of this leg already contains the {part}")
         require((key, part) not in self.later and not dict(leg.parts)[part], f"The {part} of this leg is already booked")
+        require(part == "commission", "Only a commission can be added later")
         self.later[key, part] = amount
 
     def fund(self, first, last, amount):
