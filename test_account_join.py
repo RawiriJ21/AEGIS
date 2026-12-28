@@ -457,6 +457,15 @@ class File(Room):
             with self.assertRaisesRegex(ValueError, "in order"):
                 run((), days)
 
+    def test_the_last_evening_of_the_calendar(self):
+        """It can be closed without a next session. A part of a share is still owed then, and counts."""
+        a, b = sessions.DAYS[-2:]
+        run = lambda ratio: aj.rebuild([(a, "swing", "X", 1, 100)], [E(b, "X", "split", ratio=ratio)], lambda name, day: (F(100), F(100)), [a, b], POLICY)[-1]
+        self.assertEqual(run(F(2)).shares, {"swing X": 2})
+        half = run(F(3, 2))
+        self.assertEqual((half.shares, half.owed, half.nav), ({"swing X": 1}, 50, run(F(2)).nav-50))             # One and a half shares at 100, against two.
+        self.assertEqual(aj.rebuild((), (), lambda *_: None, [b], POLICY)[-1].nav, 10000)
+
     def test_an_evening_that_both_sides_lack_is_not_agreed(self):
         e = lambda n: aj.Evening(date(2025, 3, n), date(2025, 3, n), {}, (), *([F(0)]*8))
         rows = aj.compare([e(3), e(5)], [e(3), e(5)])

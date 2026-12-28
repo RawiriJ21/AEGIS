@@ -92,7 +92,11 @@ class Record(unittest.TestCase):
         self.assertEqual(state(x, copy, gone), [("withdrawn", ["wire-a", "wire-b"])])
         self.assertTrue(ce.claims([x, copy, gone], NOW)[0]["first"].withdrawn)                                    # The reader sees the withdrawal, not the copy.
         self.assertEqual(state(x, copy, gone, other), [("verified", ["wire-c"])])                                 # An independent document still stands.
-        self.assertEqual(state(x, gone, replace(copy, kind="report", available=AT("2026-02-18T13:00"), received=AT("2026-02-18T13:00"))), [("one report", ["wire-b"])])
+        for kind in ("report", "primary"):                                                                        # A copy that comes later cannot bring it back. Until T118 it could.
+            late = replace(copy, kind=kind, available=AT("2026-02-18T13:00"), received=AT("2026-02-18T13:00"))
+            self.assertEqual(state(x, gone, late), [("withdrawn", ["wire-a", "wire-b"])])
+            self.assertEqual(state(x, gone, late, replace(other, kind="report")), [("one report", ["wire-c"])])
+        self.assertEqual(state(x, gone, told(x, "2026-02-18T14:00"), replace(copy, available=AT("2026-02-18T15:00"), received=AT("2026-02-18T15:00"))), [("verified", ["wire-a"])])      # Its publisher can.
         both = [gone, replace(gone, origin="wire-b")]
         self.assertEqual(ce.claims(both, NOW), ce.claims(both[::-1], NOW))
 
@@ -105,7 +109,8 @@ class Record(unittest.TestCase):
             for order in ((x, copy, gone, later), (later, gone, copy, x)):
                 self.assertEqual(state(*order), [("one report", ["wire-a"], "Revised")])
         for shared, want in (("2026-02-18T09:00", "verified"), ("2026-02-18T07:10", "one report")):              # Who had the link at the same minute may be the same publisher.
-            self.assertEqual(state(x, told(copy, shared), gone, new, told(copy, "2026-02-18T14:00", url="https://b.example/own"))[0][0], want)
+            self.assertEqual(state(x, told(copy, shared), gone, new, told(copy, "2026-02-18T14:00", text="Revised", url="https://b.example/own"))[0][0], want)
+            self.assertEqual(state(x, told(copy, shared), gone, new, told(copy, "2026-02-18T14:00", url="https://b.example/own")), [("one report", ["wire-a"], "Revised")])      # The words that A gave up. Until T118 they verified the new ones.
         same = replace(again, available=gone.available, received=AT("2026-02-18T12:30"))                          # Withdrawn and stated again in one minute. The later receipt speaks.
         self.assertEqual(state(x, copy, gone, same), [("one report", ["wire-a"], "Revised")])
 
@@ -126,6 +131,78 @@ class Record(unittest.TestCase):
         self.assertEqual([c["state"] for c in ce.claims([x, told(x, "2026-02-18T09:00", origin="aa"), told(new, "2026-02-18T13:00", value=None, stance="disputes")], NOW)], ["disputed"])
         other = [replace(y, key="other") for y in (x, replace(new, origin="wire-b"))]                             # Another key has its own publishers.
         self.assertEqual([c["state"] for c in ce.claims([x, new, *other], NOW)], ["verified", "one report"])
+
+    def test_old_words_never_verify_and_are_never_verified(self):
+        """A contract was cancelled, says A at 07:10. At 10:00 A corrects itself: it remains in force."""
+        a = replace(by["zztl-order"], text="Cancelled", contrary=False)
+        new = told(a, "2026-02-18T10:00", text="In force")
+        at = lambda when, origin, **more: told(a, when, **{**dict(origin=origin, url=f"https://{origin}.example/s"), **more})
+        copy = lambda when, **more: at(when, "wire-b", url=a.url+"#c", **more)
+        def got(*xs):
+            answers = {(c["state"], c["first"].text, tuple(s.origin for s in c["sources"]), tuple(s.origin for s in c["outdated"])) for order in (xs, xs[::-1]) for c in ce.claims(order, NOW)}
+            self.assertEqual(len(answers), 1)
+            return answers.pop()
+        alone = ("one report", "In force", ("wire-a",))
+        for revised in (new, replace(new, url="https://a.example/corrected")):
+            for x in (copy("2026-02-18T08:00"), copy("2026-02-18T08:00", kind="primary"), copy("2026-02-18T15:00"), copy("2026-02-18T15:00", kind="primary"), at("2026-02-18T08:30", "wire-c")):
+                self.assertEqual(got(a, x, revised), (*alone, (x.origin,)))
+            self.assertEqual(got(a, copy("2026-02-18T08:00"), at("2026-02-18T08:30", "wire-c"), revised), (*alone, ("wire-b", "wire-c")))
+            self.assertEqual(got(a, revised, at("2026-02-18T11:00", "wire-c", text="Still valid")), ("verified", "In force", ("wire-a", "wire-c"), ()))      # Confirmed after the change.
+            for when in ("2026-02-18T08:30", "2026-02-18T10:00"):                                                                            # Its own words, from before the change or the same minute.
+                self.assertEqual(got(a, revised, at(when, "wire-c", text="Called off")), (*alone, ("wire-c",)))
+            self.assertEqual(got(a, told(a, "2026-02-18T09:00", text="Unclear"), revised, at("2026-02-18T09:30", "wire-c", text="Called off")), (*alone, ("wire-c",)))      # Between two changes.
+            self.assertEqual(got(a, at("2026-02-18T07:10", "wire-b", url=a.url), revised, at("2026-02-18T08:00", "wire-b")), (*alone, ("wire-b",)))      # One publisher under two names, and the second kept the old words elsewhere.
+            self.assertEqual(got(a, revised, copy("2026-02-18T11:00", text="In force"))[3], ())                                                  # A copy of the new words is not old.
+            self.assertEqual(got(a, revised, at("2026-02-18T11:00", "wire-c")), (*alone, ("wire-c",)))                                           # The old words again, only later.
+            self.assertEqual(got(a, revised, at("2026-02-18T08:30", "wire-c", text="In force")), ("verified", "In force", ("wire-c", "wire-a"), ()))      # It said so before A did.
+            filing = at("2026-02-18T08:30", "filing", kind="primary")
+            self.assertEqual((got(a, revised, filing)[:2], ce.to_research([a, revised, filing], NOW)), (("disputed", "Cancelled"), []))              # A said the same as the filing, and later gave it up.
+            self.assertEqual(got(a, revised, replace(filing, text="Ended"))[:2], ("verified", "Ended"))                                          # A filing in its own words needs nobody.
+            self.assertEqual(got(a, revised, at("2026-02-18T11:00", "filing", kind="primary"))[:2], ("verified", "Cancelled"))                       # Nor does one from after the change.
+            self.assertEqual(got(replace(a, kind="primary"), replace(revised, kind="primary"), at("2026-02-18T08:30", "filing", kind="primary")), ("verified", "In force", ("wire-a",), ("filing",)))
+            self.assertEqual(got(a, revised, at("2026-02-18T08:30", "wire-c", stance="disputes"))[0], "disputed")                                # A contradiction is never dropped.
+        again = told(new, "2026-02-18T12:00")
+        self.assertEqual(got(a, new, at("2026-02-18T11:00", "wire-c", text="Still valid"), again)[0], "verified")                               # The words changed at 10:00 and not at 12:00.
+        self.assertEqual(got(a, at("2026-02-18T08:30", "wire-c"), told(a, "2026-02-18T12:00"))[0], "verified")                                  # Said again, and nothing changed.
+        for kind in ("report", "primary"):                                                                        # Each took over what the other gave up. Nobody knows which words stand.
+            turn = [replace(x, kind=kind) for x in (a, at("2026-02-18T08:30", "wire-c", text="In force"), new, at("2026-02-18T11:00", "wire-c"))]
+            self.assertEqual((got(*turn)[0], ce.to_research(turn, NOW)), ("disputed", []))
+        filed = copy("2026-02-18T09:00", kind="primary")
+        for later in (told(a, "2026-02-18T12:00"), told(a, "2026-02-18T12:00", url="https://a.example/moved")):
+            self.assertEqual(got(a, filed, later)[::3], ("verified", ()))
+
+    def test_new_words_for_the_same_number_or_tone_change_nothing(self):
+        for x, state in ((replace(by["zztl-debt"], kind="report", origin="wire-a"), "verified"), (replace(by["zztl-order"], nature="tone", contrary=False), "tone")):
+            other = told(x, "2026-02-18T08:30", origin="wire-c", url="https://c.example/s")
+            (c,) = ce.claims([x, other, told(x, "2026-02-18T10:00", text="Said in another way")], NOW)
+            self.assertEqual((c["state"], len(c["sources"]), c["outdated"]), (state, 2, []))
+
+    def test_a_number_from_an_old_copy_is_no_contradiction(self):
+        a = replace(by["zztl-debt"], kind="report", origin="wire-a")
+        new, copy = told(a, "2026-02-18T10:00", value=F(5)), told(a, "2026-02-18T08:00", origin="wire-b", kind="report")
+        state = lambda *xs: [(c["state"], c["first"].value) for c in ce.claims(xs, NOW)]
+        self.assertEqual(state(a, copy, new), [("one report", F(5))])
+        self.assertEqual(state(a, replace(copy, value=F(7)), new), [("disputed", F(5))])                            # Its publisher never said seven.
+        self.assertEqual(state(a, replace(copy, value=F(7)), told(a, "2026-02-18T09:00", withdrawn=True), new), [("one report", F(5))])      # A withdrawal takes every copy along.
+        for shared in (told(copy, "2026-02-18T07:30"), replace(copy, available=a.available, received=a.received)):  # Its own page later, even if both had one link in one minute.
+            self.assertEqual(state(a, shared, told(copy, "2026-02-18T09:00", url="https://b.example/debt"), new)[0][0], "disputed")
+        self.assertEqual(state(a, replace(copy, url="https://b.example/debt"), new)[0][0], "disputed")              # An independent number still contradicts.
+
+    def test_an_old_copy_with_another_symbol_still_raises_the_question(self):
+        a = replace(by["zztl-order"], contrary=False)
+        copy, new = told(a, "2026-02-18T08:00", origin="wire-b", url=a.url+"#c", symbol="NEW"), told(a, "2026-02-18T10:00", text="In force")
+        (c,) = ce.claims([a, copy, new], NOW)
+        self.assertEqual((c["state"], c["symbols"], c["first"].text), ("disputed", ["NEW", a.symbol], "In force"))
+        self.assertEqual(ce.to_research([a, copy, new], NOW), [])
+        against = told(a, "2026-02-18T11:00", origin="wire-c", url="https://c.example/s", stance="disputes")      # A contradiction does not let it into the brief.
+        self.assertEqual(([r["id"] for r in ce.to_research([a, new, against], NOW)], ce.to_research([a, copy, new, against], NOW)), ([a.key], []))
+
+    def test_only_its_publisher_withdraws_a_document(self):
+        a = replace(by["zztl-order"], kind="primary", contrary=False)
+        copy = told(a, "2026-02-18T08:00", origin="wire-b", url=a.url+"#c")
+        gone = told(copy, "2026-02-18T12:00", withdrawn=True, url="https://b.example/withdrawal")
+        self.assertEqual([(c["state"], c["sources"]) for c in ce.claims([a, copy, gone], NOW)], [("verified", [a])])
+        self.assertEqual(ce.claims([a, replace(copy, available=a.available, received=a.received), gone], NOW)[0]["state"], "withdrawn")      # One minute, two names: the careful answer.
 
     def test_a_changed_symbol_withholds_one_claim_and_nothing_else(self):
         x = by["zztl-order"]
@@ -269,6 +346,60 @@ class Editions(unittest.TestCase):
         honest = [*ITEMS, replace(x, key="zztl-new", metric="cash", end=date(2025, 6, 30), received=AT("2026-02-19T20:00"))]
         self.assertFalse(self.shelf.publish(ce.edition(DAY, "morning", honest, NOW)))
         self.assertEqual([f.name for f in self.shelf.folder.iterdir()], [f"{DAY}-morning.json"])     # And no draft is left behind.
+
+    def test_a_key_with_two_meanings_is_held_back_and_the_rest_goes_on(self):
+        x = by["zztl-order"]
+        other = replace(x, key="unrelated", company="Elsewhere", symbol="XYZ", url="https://a.example/elsewhere")
+        page = ce.edition(DAY, "evening", [other], NOW)["companies"]["Elsewhere"]
+        moved, twice = told(x, "2026-02-18T12:00", company="Another issuer", symbol="OTH"), replace(x, text="Something else")
+        for bad, why in ((moved, "One key for two different questions"), (told(x, "2026-02-18T12:00", nature="tone"), "One key for two different questions"), (twice, "Two answers from one source at one moment")):
+            records = [*ITEMS[:-1], bad, other]
+            with self.assertRaisesRegex(ValueError, why):                                                         # The records themselves stay strict.
+                ce.claims(records, EVENING)
+            for given in (records, records[::-1], iter(records)):
+                doc = ce.edition(DAY, "evening", given, NOW)
+                self.assertEqual(doc["warnings"], [dict(key=x.key, state="withheld", why=why)])
+                self.assertEqual((doc["companies"]["Elsewhere"], sorted(doc["companies"])), (page, ["Elsewhere", "Invented Tools"]))
+                self.assertNotIn(x.key, json.dumps(doc["companies"]))
+                for text in (ce.render(doc), ce.render(doc, html=True)):
+                    self.assertIn(f"Withheld · {x.key} · {why}", text)
+                    self.assertNotIn("Another issuer", text)
+            self.assertNotIn(x.key, [r["id"] for r in ce.to_research(records, EVENING)])
+        self.assertEqual(ce.usable([x, moved, told(moved, "2026-02-18T13:00", withdrawn=True)], EVENING), ([], {}))      # Taken back, so nobody needs to be warned.
+        self.assertEqual(list(ce.usable([x, moved, told(x, "2026-02-18T13:00", origin="wire-b")], EVENING)[1]), [x.key])
+        half = [x, replace(moved, origin="wire-b"), told(x, "2026-02-18T13:00", withdrawn=True)]                  # One of the two still says it.
+        self.assertEqual(list(ce.usable(half, EVENING)[1]), [x.key])
+        after = told(moved, "2026-02-18T18:00", withdrawn=True)                                                  # The evening cannot know this yet.
+        self.assertEqual((list(ce.usable([x, moved, after], EVENING)[1]), ce.usable([x, moved, after], NOW)), ([x.key], ([], {})))
+        before = told(x, "2026-02-13T08:00")                                                                     # Known before the edition begins.
+        early = [before, replace(before, origin="wire-b", company="Another issuer"), other]
+        self.assertEqual([w["key"] for w in ce.edition(DAY, "evening", early, NOW)["warnings"]], [x.key])
+        doc = ce.edition(DAY, "evening", [other], NOW)                                                            # One from before T118 has no warnings, and can still be read.
+        self.assertEqual(ce.render({k: v for k, v in doc.items() if k != "warnings"}), ce.render(doc))
+
+    def test_a_company_that_contradicts_itself_has_no_card_and_stops_nobody(self):
+        other = replace(by["zztl-order"], key="unrelated", company="Elsewhere", symbol="XYZ", url="https://a.example/elsewhere")
+        records = [*ITEMS[:-1], replace(by["zztl-debt"], key="debt-again"), other]
+        with self.assertRaisesRegex(ValueError, "Two verified answers"):
+            ce.card("Invented Tools", records, EVENING)
+        doc = ce.edition(DAY, "evening", records, NOW)
+        self.assertEqual(doc["companies"]["Elsewhere"], ce.edition(DAY, "evening", [other], NOW)["companies"]["Elsewhere"])
+        self.assertEqual((doc["companies"]["Invented Tools"]["card"]["results"], [(w["company"], w["state"]) for w in doc["warnings"]]), ({}, [("Invented Tools", "no card")]))
+        self.assertIn("Unknown · card: Two verified answers for debt", ce.render(doc))
+
+    def test_the_reader_sees_what_was_not_counted(self):
+        a = replace(by["zztl-order"], contrary=False)
+        records = [a, told(a, "2026-02-18T08:30", origin="wire-c", url="https://c.example/s"), told(a, "2026-02-18T10:00", text="The customer stays")]
+        doc = ce.edition(DAY, "evening", records, NOW)
+        (line,) = doc["companies"]["Invented Tools"]["unsettled"]
+        self.assertEqual((line["text"], line["state"], [s["origin"] for s in line["sources"]], [s["origin"] for s in line["outdated"]]), ("The customer stays", "one report", ["wire-a"], ["wire-c"]))
+        self.assertIn("Not counted, may repeat an earlier version · wire-c", ce.render(doc))
+        self.assertEqual([s["origin"] for r in ce.to_research(records, EVENING) for s in r["sources"]], ["wire-a"])
+        with TemporaryDirectory() as folder:
+            shelf = ce.Shelf(folder)
+            shelf.publish(doc)
+            moved = told(a, "2026-02-18T18:00", company="Another issuer")
+            self.assertEqual([(old["key"], new["state"]) for old, new in shelf.since(DAY, "evening", [*records, moved], NOW)], [(a.key, "withheld")])
 
     def test_a_withdrawal_is_a_correction(self):
         gone = told(by["zztl-order"], "2026-02-18T20:00", withdrawn=True)

@@ -91,73 +91,116 @@ def document(url):
 
 
 def claims(items, cutoff):
-    """Everything known at the cutoff, one entry for each key. Only the newest item of each origin speaks for it.
-
-    A document belongs to whoever published it first. So nobody confirms a story with another one's link, and no publisher confirms its own new version with a copy of its old one.
-    """
-    newest, seen, questions, cited, gone, owner, kin, symbols = {}, set(), {}, {}, {}, {}, {}, {}
-
-    def publisher(key, origin):
-        while (key, origin) in kin:
-            origin = kin[key, origin]
-        return origin
-    for x in sorted(items, key=lambda x: (x.available, x.received)):          # An old version that arrives late does not replace a newer one.
-        if x.known > cutoff:
-            continue
+    """Everything known at the cutoff, one entry for each key. Only the newest version of each origin speaks for it. A key with two meanings is an error."""
+    said, questions, seen = {}, {}, set()
+    for x in sorted((x for x in items if x.known <= cutoff), key=lambda x: (x.available, x.received)):          # An old version that arrives late does not replace a newer one.
         question = (x.company, x.nature, x.metric)
         if questions.setdefault(x.key, question) != question:
             raise ValueError("One key for two different questions · "+x.key)
         if (mark := (x.key, x.origin, x.available, x.received)) in seen:
             raise ValueError("Two answers from one source at one moment · "+x.key)
         seen.add(mark)
-        newest[x.key, x.origin] = x
-        symbols.setdefault((x.key, x.origin), set()).add(x.symbol)
-        cited.setdefault((x.key, x.origin), set()).add(link := document(x.url))
-        first, moment = owner.setdefault((x.key, link), (x.origin, x.available))
-        if moment == x.available and (a := publisher(x.key, first)) != (b := publisher(x.key, x.origin)):      # Nobody can tell which one was first.
-            kin[x.key, max(a, b)] = min(a, b)
-        if x.withdrawn:                                      # It stays withdrawn, also when its publisher writes something new later.
-            gone.setdefault(x.key, []).extend((link, x.available, x.origin) for link in cited[x.key, x.origin])
-    groups, out = {}, []
-    for (key, _), x in newest.items():
-        groups.setdefault(key, []).append(x)
-    for key, every in sorted(groups.items()):
-        def old(x):
-            """Is this a copy of a document whose publisher has gone on to another one? Then the publisher speaks."""
-            link = document(x.url)
-            return any(y.origin != x.origin and document(y.url) != link and link in cited[key, y.origin] and publisher(key, y.origin) == publisher(key, owner[key, link][0]) for y in every)
-        # A withdrawn document takes its copies along, whatever label they have. One that was published later stands by itself.
-        alive = [x for x in every if not x.withdrawn and not any(document(x.url) == d and x.available <= at and x.origin != who for d, at, who in gone.get(key, ()))]
-        alive.sort(key=lambda x: (old(x), x.kind != "primary", x.known, x.origin))
-        if not alive:
-            every = sorted(every, key=lambda x: (not x.withdrawn, x.available, x.received, x.origin))
-            out.append(dict(key=key, first=every[0], state="withdrawn", sources=every, symbols=[every[0].symbol]))
-            continue
-        # Retain conflicting statements. An identical document passed on under
-        # another label is only one witness, including in the downstream brief.
-        distinct = {}
-        for x in alive:
-            identity = (publisher(key, owner[key, document(x.url)][0]), x.stance, x.value, x.start, x.end)
-            distinct.setdefault(identity, x)
-        used = sorted({s for x in alive for s in symbols[key, x.origin]})      # Every symbol that these sources ever gave it.
-        alive = list(distinct.values())
-        same = {(x.value, x.start, x.end) for x in alive}
-        state = "disputed" if len(same) > 1 or len(used) > 1 or any(x.stance == "disputes" for x in alive) else "tone" if alive[0].nature == "tone" else "assumed" if alive[0].nature in ("assumption", "breaks") else \
-            "verified" if alive[0].kind == "primary" or len(alive) > 1 else "one report"
-        out.append(dict(key=key, first=alive[0], state=state, sources=alive, symbols=used))
-    return out
+        said.setdefault(x.key, {}).setdefault(x.origin, []).append(x)
+    return [_weigh(key, versions) for key, versions in sorted(said.items())]
+
+
+def _weigh(key, said):
+    """One entry. said = {origin: its versions, the newest last}
+
+    A document belongs to whoever published it first, and its publisher speaks for it. A copy confirms nothing, and falls when the publisher withdraws it.
+    What was said before a publisher changed its words does not confirm the new ones. It is in `outdated`, and in no source.
+    """
+    now, owner, team = {o: v[-1] for o, v in said.items()}, {}, {o: o for o in said}
+    for x in sorted((x for v in said.values() for x in v), key=lambda x: x.available):
+        first, moment = owner.setdefault(document(x.url), (x.origin, x.available))
+        if moment == x.available:                            # Nobody can tell which one was first, so they count as one publisher.
+            a, b = team[first], team[x.origin]
+            team = {o: min(a, b) if k in (a, b) else k for o, k in team.items()}
+    whose = lambda x: team[owner[document(x.url)][0]]
+    states = lambda x: (x.stance, x.value, x.start, x.end)
+    words = lambda x: (x.text, *states(x))
+
+    def others(x):
+        """The other versions of the publisher of this document, up to the newest."""
+        return [v for o, v in said.items() if o != x.origin and team[o] == whose(x) and document(x.url) in map(document, (y.url for y in v))]
+
+    def void(x):
+        return any(w.withdrawn and (x.available <= w.available or v[-1].withdrawn) for v in others(x) for w in v)
+
+    def old(x):
+        """A copy that says something else than its publisher says now, after the publisher changed its words."""
+        return any(words(v[-1]) != words(x) and any(words(w) != words(v[-1]) for w in v) for v in others(x))
+
+    def moved(x):
+        """(who, x is from before the change, x repeats what was given up) for every source that changed its words to something else than x says. In one minute counts as before, since nobody knows. Numbers are compared by themselves."""
+        if x.value is not None or x.nature == "tone" or x.stance == "disputes":
+            return
+        for y in alive:
+            v = said[y.origin]
+            changed = [n for n, w in enumerate(v) if w.text != y.text]
+            if y.text != x.text and changed:
+                yield y, x.available <= v[changed[-1]+1].available, x.text in {v[n].text for n in changed}
+
+    def outdated(x):
+        """Only another primary document can outdate a primary one."""
+        return any((before or same) and (y.kind == "primary" or x.kind != "primary") for y, before, same in moved(x))
+
+    def doubted(x):
+        """A primary document whose very words a report shared, and later gave up. It stays, but it is not verified."""
+        return any(before and same for _, before, same in moved(x))
+    alive = [x for x in now.values() if not x.withdrawn and not void(x)]
+    if not alive:
+        every = sorted(now.values(), key=lambda x: (not x.withdrawn, x.available, x.received, x.origin))
+        return dict(key=key, first=every[0], state="withdrawn", sources=every, symbols=[every[0].symbol], outdated=[])
+    symbols = sorted({v.symbol for x in alive for v in said[x.origin]})      # Every one that these sources ever gave it.
+    # A copy of an earlier version goes. One that states something else than its publisher ever did is kept, as a contradiction.
+    stale = [x for x in alive if outdated(x) or old(x) and any(states(w) == states(x) for v in others(x) for w in v)]
+    torn = len(stale) == len(alive)                          # Each changed its words after the other, so nobody knows which ones stand.
+    stale = [] if torn else stale
+    current = [x for x in alive if x not in stale]
+    current.sort(key=lambda x: (old(x), x.kind != "primary", x.known, x.origin))
+    distinct = {}
+    for x in current:
+        distinct.setdefault((whose(x), *states(x)), x)
+    sources = list(distinct.values())
+    first = sources[0]
+    state = "disputed" if torn or any(map(doubted, current)) or len({states(x)[1:] for x in sources}) > 1 or len(symbols) > 1 or any(x.stance == "disputes" for x in sources) else "tone" if first.nature == "tone" else "assumed" if first.nature in ("assumption", "breaks") else \
+        "verified" if first.kind == "primary" or len(sources) > 1 else "one report"
+    return dict(key=key, first=first, state=state, sources=sources, symbols=symbols, outdated=sorted(stale, key=lambda x: (x.known, x.origin)))
+
+
+def usable(items, cutoff):
+    """(claims, {key: why it is withheld}) for a report. One bad key is held back whole, and every other one goes on. Nothing says whose claim it is, since nobody knows.
+
+    A withheld key stays so. Withdraw what was said under it, and use a new key for each statement.
+    """
+    groups, out, held = {}, [], {}
+    for x in items:
+        if x.known <= cutoff:
+            groups.setdefault(x.key, []).append(x)
+    for key, mine in sorted(groups.items()):
+        try:
+            out += claims(mine, cutoff)
+        except ValueError as why:
+            newest = {x.origin: x for x in sorted(mine, key=lambda x: (x.available, x.received, x.withdrawn))}
+            if not all(x.withdrawn for x in newest.values()):
+                held[key] = str(why).split(" · ")[0]
+    return out, held
 
 
 def to_research(items, cutoff):
-    """Facts and events in the form that research.py checks and the brief already shows. Tone, guesses and withdrawn items stay out, and so does a claim whose symbol was changed."""
+    """Facts and events in the form that research.py checks and the brief already shows. Tone, guesses and withdrawn items stay out, and so does a claim whose symbol was changed or whose key has two meanings."""
     out = []
-    for c in claims(items, cutoff):
+    for c in usable(items, cutoff)[0]:
         x = c["first"]
         if x.nature not in ("fact", "event") or c["state"] == "withdrawn" or len(c["symbols"]) > 1:
             continue
+        contradicts = lambda s: s.stance == "disputes" or (s.value, s.start, s.end) != (x.value, x.start, x.end)
+        if c["state"] == "disputed" and not any(map(contradicts, c["sources"])):
+            continue                                         # The brief could not show that it is disputed.
         out.append(dict(id=x.key, claim=x.text, symbols=[x.symbol], themes=[], watch=[], reason="Dated evidence. It does not say what the price will do.",
                         sources=[dict(origin=s.origin, url=s.url, available_at=s.known.isoformat(), expires_at=(cutoff+timedelta(days=1)).isoformat(), kind=s.kind,
-                                      stance="disputes" if s.stance == "disputes" or (s.value, s.start, s.end) != (x.value, x.start, x.end) else "supports") for s in c["sources"]]))
+                                      stance="disputes" if contradicts(s) else "supports") for s in c["sources"]]))
     return out
 
 
@@ -165,7 +208,7 @@ def to_research(items, cutoff):
 
 def card(company, items, cutoff):
     """What is known about one company for the long run. A result needs verified numbers of the same time. No score and no advice."""
-    mine = [c for c in claims(items, cutoff) if c["first"].company == company]
+    mine = [c for c in usable(items, cutoff)[0] if c["first"].company == company]
     good = [c["first"] for c in mine if c["state"] == "verified" and c["first"].value is not None]
     of = lambda metric: sorted((x for x in good if x.metric == metric), key=lambda x: x.end)
     for metric in (*FLOWS, *BALANCES):
@@ -240,7 +283,8 @@ def edition(day, which, items, now, *, brief_doc=None):
     if brief_doc is not None and (brief_doc["session"], brief_doc["edition"], brief_doc["cutoff"]) != (str(day), which, cutoff.isoformat()):
         raise ValueError("Use the brief of the same session and edition")
     items = tuple(items)
-    known, before = claims(items, cutoff), {c["key"]: c for c in claims(items, after)}
+    (known, held), before = usable(items, cutoff), {c["key"]: c for c in usable(items, after)[0]}
+    warnings = [dict(key=k, state="withheld", why=why) for k, why in held.items()]
     told = lambda c: (c["state"], c["first"].text, c["first"].value, c["first"].start, c["first"].end)
     companies = {}
     for c in known:
@@ -252,13 +296,20 @@ def edition(day, which, items, now, *, brief_doc=None):
         if old and {(s.origin, s.known) for s in old["sources"]} == {(s.origin, s.known) for s in c["sources"]} or c["state"] in ("withdrawn", "assumed"):
             continue
         page["tone" if c["state"] == "tone" else "contrary" if x.contrary else "facts" if c["state"] == "verified" else "unsettled"].append(_line(c))
-    body = dict(schema="aegis.edition.v1", session=str(day), edition=which, after=after.isoformat(), cutoff=cutoff.isoformat(), companies={k: dict(v, card=_plain(card(k, items, cutoff))) for k, v in sorted(companies.items())}, brief=brief_doc)
+    cards = {}
+    for k in sorted(companies):
+        try:
+            cards[k] = _plain(card(k, items, cutoff))
+        except ValueError as why:                            # Its own numbers contradict each other. That is no reason to stop the other companies.
+            cards[k] = dict(company=k, symbols=[companies[k]["symbol"]], cutoff=cutoff.isoformat(), state="not enough evidence", results={}, missing={"card": str(why)}, assumptions=[], contrary=[], disputed=[], breaks=[])
+            warnings.append(dict(company=k, state="no card", why=str(why)))
+    body = dict(schema="aegis.edition.v1", session=str(day), edition=which, after=after.isoformat(), cutoff=cutoff.isoformat(), companies={k: dict(v, card=cards[k]) for k, v in sorted(companies.items())}, warnings=warnings, brief=brief_doc)
     return dict(body, digest=_digest(body))
 
 
 def _line(c):
     x = c["first"]
-    return dict(key=c["key"], text=x.text, state=c["state"], value=None if x.value is None else str(x.value), through=str(x.end) if x.end else None,
+    return dict({} if not c.get("outdated") else dict(outdated=[dict(origin=s.origin, url=s.url, known=s.known.isoformat()) for s in c["outdated"]]), key=c["key"], text=x.text, state=c["state"], value=None if x.value is None else str(x.value), through=str(x.end) if x.end else None,
                 sources=[dict(origin=s.origin, kind=s.kind, url=s.url, known=s.known.isoformat(), stance=s.stance) for s in c["sources"]])
 
 
@@ -316,7 +367,9 @@ class Shelf:
 
     def since(self, day, which, items, moment):
         """What is known now about the statements of a published edition. The edition itself is only read."""
-        now, out = {c["key"]: _line(c) for c in claims(items, moment)}, []
+        rows, held = usable(items, moment)
+        now, out = {c["key"]: _line(c) for c in rows}, []
+        now.update({k: dict(key=k, text="Withheld. "+why, state="withheld", value=None, through=None, sources=[]) for k, why in held.items()})
         for page in self.read(day, which)["companies"].values():
             for line in {x["key"]: x for part in ("facts", "tone", "unsettled", "contrary", "corrections") for x in page[part]}.values():
                 new = now.get(line["key"])
@@ -334,6 +387,9 @@ def lines(doc):
     """(kind, text, link or None) for text and HTML alike."""
     yield "h1", f"{doc['edition'].capitalize()} edition · {doc['session']}", None
     yield "p", f"Everything known by {doc['cutoff']}. New since {doc['after']}. Digest {doc['digest'][:12]}", None
+    for w in doc.get("warnings", ()):                        # An edition from before T118 has none.
+        if "key" in w:
+            yield "p", f"Withheld · {w['key']} · {w['why']}. It is in no part of this edition, and nobody knows whose it is. It needs a new key", None
     for name, page in doc["companies"].items():
         yield "h2", f"{page['symbol']} · {name}", None
         for part, title in (("corrections", "Corrected"), ("facts", "Fact"), ("contrary", "Against it"), ("unsettled", "Not settled"), ("tone", "Tone, not a fact")):
@@ -341,6 +397,8 @@ def lines(doc):
                 yield "p", f"{title} · {x['text']}"+(f" · before: {x['before']['text']} ({x['before']['state']}), now {x['state']}" if part == "corrections" else f" · {x['state']}" if part in ("contrary", "unsettled") else ""), None
                 for s in x["sources"]:
                     yield "a", f"{s['origin']}, {s['kind']}{', disputes it' if s['stance'] == 'disputes' else ''}, known {s['known']}", s["url"]
+                for s in x.get("outdated", ()):
+                    yield "a", f"Not counted, may repeat an earlier version · {s['origin']}, known {s['known']}", s["url"]
         if not any(page[k] for k in ("corrections", "facts", "contrary", "unsettled", "tone")):
             yield "p", "Nothing new", None
         c = page["card"]
