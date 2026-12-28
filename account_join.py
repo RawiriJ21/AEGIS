@@ -114,6 +114,16 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
     """
     cash, settling, owed, own, costs, paid, out = F(capital), F(0), [], {}, dict.fromkeys(PARTS, F(0)), F(0), []
 
+    interest = tuple(interest)
+    if len({d for d, _ in interest}) != len(interest) or any(type(x) not in (F, int) or x < 0 for _, x in interest):
+        raise ValueError("Supply one nonnegative funding total per day")
+
+    def opening_price(name, day):
+        quote = price(name, day)
+        if not quote or quote[0] is None or quote[0] <= 0:
+            raise ValueError(f"{name} on {day} needs an opening price to settle")
+        return quote[0]
+
     def cost(value):
         each = split(policy, value, times)
         for k, x in each.items():
@@ -138,15 +148,15 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
                 own[part, e.name] -= q
                 if e.ratio:
                     into, count = e.into or e.name, q*e.ratio
-                    opening = price(into, day)[0]
                     if part == "swing" and e.kind == "merger":
+                        opening = opening_price(into, day)
                         settling += count*opening-cost(count*opening)
                         continue
                     grain = 1 if part == "swing" else UNIT
                     whole = F(int(count*grain), grain)
                     own[part, into] = own.get((part, into), F(0))+whole
                     if count != whole:
-                        owed.append((tomorrow, (count-whole)*opening))
+                        owed.append((tomorrow, (count-whole)*opening_price(into, day)))
         for _, part, name, count, at, *_ in (f for f in fills if f[0] == day):
             value = -count*at-cost(abs(count)*at)
             if part == "swing" and count < 0:
@@ -158,8 +168,9 @@ def rebuild(fills, events, price, days, policy, *, times=1, capital=10000, inter
             if d == day:
                 cash, paid = cash-x, paid+x
         own = {k: q for k, q in own.items() if q}
-        lost = sorted(name for _, name in own if price(name, day) is None)
-        stock = sum((q*price(name, day)[1] for (_, name), q in own.items() if name not in lost), F(0))
+        marks = {name: price(name, day) for name in sorted({name for _, name in own})}
+        lost = [name for name, pair in marks.items() if not pair or pair[1] is None or pair[1] <= 0]
+        stock = sum((q*marks[name][1] for (_, name), q in own.items() if name not in lost), F(0))
         owes = sum((x for _, x in owed), F(0))
         out.append(Evening(day, day, {" ".join(k): q for k, q in own.items()}, tuple(sorted(reached)), **costs, funding=paid, cash=cash, settling=settling, owed=owes, nav=cash+settling+owes+stock, questions=tuple(f"{k} has no close" for k in lost)))
     return out
@@ -195,11 +206,13 @@ def compare(ours, theirs):
         raise ValueError("Two records of one evening")
     for day in sorted({*left, *right}):
         a, b = left.get(day), right.get(day)
-        if a is None or b is None or a.through != b.through:
-            why = "only one side has this evening" if a is None or b is None else f"prices through {a.through} and {b.through}"
+        if a is None or b is None or a.through != day or b.through != day:
+            why = "only one side has this evening" if a is None or b is None else f"prices through {a.through} and {b.through}, expected {day}"
             out.append(dict(session=day, state="not compared", first=("through", a and a.through, b and b.through), all=[], totals_agree=False, questions=(why,)))
             continue
         found, asked = differences(a, b), (*a.questions, *b.questions)
+        if a.complete is not True or b.complete is not True:
+            asked += ("At least one list of holdings is incomplete",)
         state = "open" if asked or any("not stated" in d for d in found) else "differs" if found else "agrees"
         out.append(dict(session=day, state=state, first=found[0] if found else None, all=found, totals_agree=a.nav == b.nav, questions=asked))
     return out
