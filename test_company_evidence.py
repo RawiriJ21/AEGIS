@@ -55,7 +55,7 @@ class Record(unittest.TestCase):
         state = lambda *xs: ce.claims(xs, NOW)[0]["state"]
         self.assertEqual(state(story), "one report")
         self.assertEqual(state(story, told(story, "2026-02-18T07:30")), "one report")                # The same wire twice is one origin.
-        self.assertEqual(state(story, replace(story, origin="wire-b")), "verified")
+        self.assertEqual(state(story, replace(story, origin="wire-b", url="https://b.example/order")), "verified")
         self.assertEqual(state(replace(story, kind="primary")), "verified")
         self.assertEqual(state(replace(story, kind="primary"), replace(story, origin="wire-b", stance="disputes")), "disputed")
         self.assertEqual(state(by["zztl-tone"], *(replace(by["zztl-tone"], origin=f"wire-{n}", kind="primary") for n in range(9))), "tone")      # However many repeat it.
@@ -268,7 +268,7 @@ class Brief(unittest.TestCase):
 
     def test_no_trading_code_reads_it(self):
         users = {f.name for f in Path(ce.__file__).parent.rglob("*.py") if ".venv" not in f.parts and re.search(r"\b(?:import|from) company_evidence\b", f.read_text())}
-        self.assertEqual(users, {"test_company_evidence.py"})
+        self.assertEqual(users, {"test_company_evidence.py", "test_integration_editions.py"})
 
 
 if __name__ == "__main__":
