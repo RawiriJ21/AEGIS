@@ -194,6 +194,8 @@ class Record(unittest.TestCase):
         (c,) = ce.claims([a, copy, new], NOW)
         self.assertEqual((c["state"], c["symbols"], c["first"].text), ("disputed", ["NEW", a.symbol], "In force"))
         self.assertEqual(ce.to_research([a, copy, new], NOW), [])
+        against = told(a, "2026-02-18T11:00", origin="wire-c", url="https://c.example/s", stance="disputes")      # A contradiction does not let it into the brief.
+        self.assertEqual(([r["id"] for r in ce.to_research([a, new, against], NOW)], ce.to_research([a, copy, new, against], NOW)), ([a.key], []))
 
     def test_only_its_publisher_withdraws_a_document(self):
         a = replace(by["zztl-order"], kind="primary", contrary=False)
