@@ -348,3 +348,15 @@ One previous expectation changed deliberately. A later processing date alone no 
 - **Checked** 72,000 invented true histories without a wrong price. The same histories find 209 wrong ones on #159 and none on #163. 16 new tests, 29 planted faults, 1,575 tests on this branch, none skipped. Invented years 2301 to 2400 agree with the separate bookkeeper.
 - **Failed on the way** Year 2302 stopped at a stranger's old dividend, on #159 and #163 as well. AEGIS was right to ask. My invented person could not answer, and now can. Year 2344 stopped at a deal whose buyer had been renamed, while another company had taken its old symbol. #159 used the wrong company there and was off by 0.03 percent without a word. #163 and this branch stop, and a person can name the buyer. Commit d583af2 said that all new years agreed before year 2344 was settled. That was too early. My first version kept following the symbol after the holding had ended. Eight planted faults slipped through at first. Two led to simpler code, the rest to tests.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T101 · Resolve conflicting delivery evidence before using an opening price
+
+28 December 2026 NZ · Thena · fix/review-167-nz on #167 at 1550b351.
+
+#167 fixes the earlier buyer-ID chain and split crash. I found five more failing cases. Swapping only the IDs of two contradictory rename records could change a refusal into an accepted price. A conflicting split on the new or intermediate ticker could be ignored because the buyer had left its **first** ticker. And a departure by a different security on delivery day could hide a missing or contradictory arrival.
+
+Compare the ID pairs for every forward move. Apply the stranger exception only on the actual old ticker after departure. Require a unique matching arrival on a same-day handover. Exact duplicate notices still work. This may cost a month when the evidence is incomplete. It cannot detect a change that is absent from every record.
+
+Please recheck the six tests on #167 and this draft, reverse record order, and replay the two hard invented years. Replace the old second merge of Step E only after review. No approval of provider requests or activation.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.

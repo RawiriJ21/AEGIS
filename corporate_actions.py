@@ -803,12 +803,31 @@ def _sound(key, events, using, place, until, ids, records, by_hand, after):
         if any(new != old for (_, new), (old, _) in zip(received.links, received.links[1:])):
             reasons.append(f"{symbol}: its renames do not lead from one security ID to the next")
         known = {security, *(c for pair in received.links for c in pair)}-{None}
+        # Even an identical ticker path can describe two different securities.
+        # A record ID may order notices, but cannot choose between their terms.
+        moves = [x for x in records if x["kind"] in ("name_change", "reverse_split")
+                 and x.get("new_symbol") and x["symbol"] != x["new_symbol"]]
+        for name, first, last in received.spans:
+            if not first or last == "9999":
+                continue
+            links = {(x["cusip"], x["new_cusip"]) for x in moves
+                     if x["symbol"] == name and x["day"] == last}
+            if len(links) > 1:
+                reasons.append(f"{name}: conflicting security IDs for the same delivery path on {last}")
+        # A different firm leaving this ticker on delivery day is consistent
+        # with the deal only if we can identify the arriving security.
+        if security and not moved and not parent:
+            arrivals = {(x["symbol"], x["new_cusip"]) for x in moves
+                        if x["day"] == day and x["new_symbol"] == symbol}
+            leaves = any(x["day"] == day and x["symbol"] == symbol for x in moves)
+            if (arrivals or leaves) and (len(arrivals) != 1 or next(iter(arrivals))[1] != security):
+                reasons.append(f"{symbol}: no unique matching security arriving on the delivery day")
         left = max(last for s, _, last in received.spans if s == symbol)
         for x in records:
             # The terms can name the ID of a record that is filed under a symbol which no rename shows.
             if x["id"] in own or not (x["symbol"] == symbol or x["cusip"] in known or received.ours(x)):
                 continue
-            if x["cusip"] and x["cusip"] not in known and x["day"] and x["day"] > left:
+            if x["symbol"] == symbol and x["cusip"] and x["cusip"] not in known and x["day"] and x["day"] > left:
                 continue                                         # Another security under a symbol that these shares had left.
             if x["day"] is None:
                 reasons.append(f"{describe(x)}: an event on the received shares has no effective date")
