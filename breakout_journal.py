@@ -7,6 +7,7 @@ import argparse
 from collections import Counter
 from dataclasses import asdict, replace
 from datetime import date, datetime, time, timedelta
+from fractions import Fraction
 from functools import cached_property
 from math import fsum
 from pathlib import Path
@@ -25,7 +26,7 @@ WARM = b2.YEAR                                               # Sessions before t
 MOVE = 35                                                    # A larger move, in percent between two closes, must be explained before it is saved.
 RULES = {"v2": b2.V2, "all": replace(b2.V2, long_in=b2.STATES)}      # The frozen engine, and the same one without its rule for falling markets.
 PROTOCOL = {                                                 # A change is another journal with another name.
-    "name": "breakout-journal.draft1",
+    "name": "breakout-journal.draft2",
     "engine": b2.VERSION,
     "rule": {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(b2.V2).items()},
     "costs": {"spread": b2.SPREAD, "slip": b2.SLIP, "borrow": b2.BORROW, "cent": b2.CENT},
@@ -35,6 +36,7 @@ PROTOCOL = {                                                 # A change is anoth
     "more_signals_than_places": "the order of the list, fixed at the start",
     "counted_as_result": "only a trade whose whole time has passed, whatever ended it",
     "shorts": "off. A break downwards is saved and followed by nobody",
+    "splits": "the ratio with its day and its source carries the year of prices and an open trade. Fractions of a share are kept",
     "recorded_late": "the prices count, the signals of that evening start nothing",
 }
 
@@ -65,6 +67,29 @@ def _level(value):
     return value
 
 
+def _split(given, now):
+    """New shares for one old, with the day of the first price after it and where that was read."""
+    if not isinstance(given, dict) or set(given) != {"new", "old", "effective", "source", "read"}:
+        raise ValueError("A split needs `new`, `old`, `effective`, `source` and `read`")
+    if any(type(given[x]) is not int or not 0 < given[x] <= 10000 for x in ("new", "old")) or given["new"] == given["old"]:
+        raise ValueError("A split needs two different whole numbers of shares")
+    _said(given["source"])
+    if _time(given["read"]) > now:
+        raise ValueError("A split cannot be read in the future")
+    return dict(given)
+
+
+def _moved(share, old, new, each, confirmed, large):
+    """Do two closes compare, with `each` new shares for one old in between? `large` is said of a move that nobody explained."""
+    if share in confirmed:
+        return
+    if 100*abs(new*each-old) > MOVE*old:
+        raise ValueError(f"{share} {large}")
+    far = lambda x: max(x/old, old/x)
+    if each != 1 and far(Fraction(new)) <= far(new*each):       # The day is wrong, or the source has already adjusted its prices.
+        raise ValueError(f"The prices of {share} do not show that split. Check its day, and whether the prices are as traded")
+
+
 class Seen:
     """All that a log knows, in the order it became known. Nothing here reads a clock."""
     def __init__(self, events):
@@ -93,6 +118,14 @@ class Seen:
         return {k: [b and tuple(b) for b in (*self.start["bars"][k], *(e["bars"][k] for e in self.evenings))] for k in self.names}
 
     @cached_property
+    def turns(self):
+        """{share: {session: new shares for one old}}"""
+        out = {k: {} for k in self.names}
+        for k, each in [(k, s) for k, all_ in self.start["splits"].items() for s in all_]+[pair for e in self.evenings for pair in e["splits"].items()]:
+            out[k][DAYS.index(date.fromisoformat(each["effective"]))-self.first+WARM] = Fraction(each["new"], each["old"])
+        return out
+
+    @cached_property
     def states(self):
         """The market at each close."""
         return b2.market_states([*self.start["market"], *(e["market"] for e in self.evenings)])
@@ -104,7 +137,7 @@ class Seen:
 
     def trades(self, rule):
         """[(place in the list, trade)] of one engine, from the prices known so far."""
-        return [(n, t) for n, k in enumerate(self.names) for t in b2.replay(self.bars[k], self.usable, rule)]
+        return [(n, t) for n, k in enumerate(self.names) for t in b2.replay(self.bars[k], self.usable, rule, splits=self.turns[k])]
 
     def signals(self, last=None):
         """{evening: [what was known at that close about each signal]}. `last` gives only the newest one, faster."""
@@ -112,10 +145,10 @@ class Seen:
         out = {i: [] for i in wanted}
         for k in self.names:
             bars, held = self.bars[k], set()
-            found = b2.signals(bars, b2.V2.lookback)
+            found = b2.signals(bars, b2.V2.lookback, self.turns[k])
             if not any(i in found for i in wanted):
                 continue
-            for t in b2.replay(bars, self.usable, b2.V2):
+            for t in b2.replay(bars, self.usable, b2.V2, splits=self.turns[k]):
                 if t["status"] != "no entry" and "entry" in t:                # Open from the entry to the evening before the end. A signal at the last close may start the next one.
                     ended = t["last"] if t.get("reason") != "end of data" else len(bars)
                     held |= set(range(t["entry"], ended))
@@ -125,8 +158,8 @@ class Seen:
                 sign, level, width, calm = found[i]
                 late = self.evenings[i-WARM]["kind"] != "evening"
                 what = "too late" if late else "short, off" if sign < 0 else "market unknown" if self.states[i] is None else "position open" if i in held else "falling market" if self.states[i] not in b2.V2.long_in else "eligible"
-                out[i].append(dict(share=k, side="long" if sign > 0 else "short", what=what, level=level, close=bars[i][3], calm=round(calm, 2),
-                                   stop_below_entry_bp=round(10000*b2.V2.width*calm/bars[i][3], 1)))
+                out[i].append(dict(share=k, side="long" if sign > 0 else "short", what=what, level=level if type(level) is int else float(round(level, 4)), close=bars[i][3], calm=float(round(calm, 2)),
+                                   stop_below_entry_bp=float(round(10000*b2.V2.width*calm/bars[i][3], 1))))
         return out
 
     def blind(self):
@@ -138,8 +171,9 @@ class Journal:
     def __init__(self, root, clock):
         self.log = Log(root, FOLDER, clock)
 
-    def begin(self, first, bars, market, source, confirmed=None):
-        """`bars` = {share: [(open, high, low, close) or None for each of the 252 sessions before `first`]}. The list and its order stay. `confirmed` = {share: who confirms its large moves}."""
+    def begin(self, first, bars, market, source, confirmed=None, splits=None):
+        """`bars` = {share: [(open, high, low, close) or None for each of the 252 sessions before `first`]}. The list and its order stay. `confirmed` = {share: who confirms its large moves}. `splits` = {share: [each split in that year]}. The prices are as traded, never adjusted."""
+        splits = splits or {}
         confirmed = {k: _said(v) for k, v in (confirmed or {}).items()}
         i = DAYS.index(first)
         before = DAYS[max(0, i-WARM):i]
@@ -147,23 +181,29 @@ class Journal:
             raise ValueError("The year before would need protected April 2026")
         if len(before) != WARM or len(market) != WARM or not bars or any(len(rows) != WARM for rows in bars.values()) or not all(isinstance(k, str) and k.strip() for k in bars):
             raise ValueError(f"Every share and the market need exactly {WARM} sessions before the first evening")
-        for k, rows in bars.items():
-            b2.check(rows)
-            for a, b in zip(rows, rows[1:]):
-                if a and b and 100*abs(b[3]-a[3]) > MOVE*a[3] and k not in confirmed:
-                    raise ValueError(f"{k} has a move of more than {MOVE}% in the year before. Say who confirms it, or leave out those sessions")
+        if not set(splits) <= set(bars):
+            raise ValueError("A split must belong to one share of the list")
 
         def make(events, now):
+            given = {k: [_split(s, now) for s in all_] for k, all_ in splits.items()}
+            for k, rows in bars.items():
+                b2.check(rows)
+                turns = {date.fromisoformat(s["effective"]): Fraction(s["new"], s["old"]) for s in given.get(k, ())}
+                if len(turns) != len(given.get(k, ())) or not set(turns) <= set(before[1:]):
+                    raise ValueError(f"Each split of {k} needs its own session in the year before")
+                for d, a, b in zip(before[1:], rows, rows[1:]):
+                    if a and b:
+                        _moved(k, a[3], b[3], turns.get(d, 1), confirmed, f"has a move of more than {MOVE}% in the year before. Give its split, say who confirms it, or leave out those sessions")
             if events:
                 raise ValueError("The journal has already begun")
             if now < close(before[-1])+BUFFER:
                 raise ValueError("The warm-up must have closed before the journal starts")
             if now >= close(first):
                 raise ValueError("The first evening must still lie ahead")
-            return dict(kind="start", protocol=PROTOCOL, fingerprint=digest_of(PROTOCOL), first=str(first), order=list(bars), bars={k: [b and list(b) for b in rows] for k, rows in bars.items()}, market=[_level(m) for m in market], source=_said(source), confirmed=confirmed)
+            return dict(kind="start", protocol=PROTOCOL, fingerprint=digest_of(PROTOCOL), first=str(first), order=list(bars), bars={k: [b and list(b) for b in rows] for k, rows in bars.items()}, market=[_level(m) for m in market], source=_said(source), confirmed=confirmed, splits=given)
         return self.log.append(make, deadline=close(first))
 
-    def _save(self, day, bars, market, source, read, breaks, confirmed, reason):
+    def _save(self, day, bars, market, source, read, breaks, confirmed, splits, reason):
         def make(events, now):
             seen = Seen(events)
             if day != seen.due:
@@ -177,28 +217,32 @@ class Journal:
                 raise ValueError("The prices must be read after the close, and not in the future")
             if set(bars) != set(seen.names):
                 raise ValueError("Give every share of the list. One without a price is None")
-            if not set(breaks) | set(confirmed) <= set(bars) or set(breaks) & set(confirmed):
+            given = {k: _split(s, now) for k, s in splits.items()}
+            if any(s["effective"] != str(day) for s in given.values()):
+                raise ValueError("A split is saved with the first prices after it, on its own day")
+            if not set(breaks) | set(confirmed) | set(given) <= set(bars) or set(breaks) & (set(confirmed) | set(given)):
                 raise ValueError("An explanation must belong to one share of the list")
             b2.check(bars.values())
             for k, b in bars.items():
-                old = next((x for x in reversed(seen.bars[k]) if x), None)
-                if b and old and 100*abs(b[3]-old[3]) > MOVE*old[3] and k not in breaks and k not in confirmed:
-                    raise ValueError(f"{k} moved by more than {MOVE}%. Say whether its prices still compare (`breaks`), or who confirms the move (`confirmed`)")
+                i = next((i for i in reversed(range(len(seen.bars[k]))) if seen.bars[k][i]), None)
+                if b and i is not None and k not in breaks:
+                    each = b2.shares(seen.turns[k], i, len(seen.bars[k]))*(Fraction(given[k]["new"], given[k]["old"]) if k in given else 1)
+                    _moved(k, seen.bars[k][i][3], b[3], each, confirmed, f"moved by more than {MOVE}%. Give its split (`splits`), say that its prices no longer compare (`breaks`), or who confirms the move (`confirmed`)")
             event = dict(kind="evening" if reason is None else "late", day=str(day), market=_level(market), source=_said(source), read=read, saved=now.isoformat(),
-                         bars={k: None if k in breaks or bars[k] is None else list(bars[k]) for k in seen.names},       # After a split the old prices do not compare. The year starts again.
-                         breaks={k: _said(v) for k, v in breaks.items()}, confirmed={k: _said(v) for k, v in confirmed.items()})
+                         bars={k: None if k in breaks or bars[k] is None else list(bars[k]) for k in seen.names},       # After a spin-off, for example, the old prices do not compare. The year starts again.
+                         breaks={k: _said(v) for k, v in breaks.items()}, confirmed={k: _said(v) for k, v in confirmed.items()}, splits=given)
             if reason is not None:
                 event["reason"] = _said(reason)
             after = Seen([*events, event])
             return dict(event, state=after.states[-1], signals=next(iter(after.signals(last=True).values())), blind=after.blind())
         return self.log.append(make, deadline=None if reason is not None else opening(DAYS[DAYS.index(day)+1]))
 
-    def evening(self, day, bars, market, source, read, breaks=None, confirmed=None):
-        return self._save(day, bars, market, source, read, breaks or {}, confirmed or {}, None)
+    def evening(self, day, bars, market, source, read, breaks=None, confirmed=None, splits=None):
+        return self._save(day, bars, market, source, read, breaks or {}, confirmed or {}, splits or {}, None)
 
-    def late(self, day, bars, market, source, read, reason, breaks=None, confirmed=None):
+    def late(self, day, bars, market, source, read, reason, breaks=None, confirmed=None, splits=None):
         """The prices of an evening that nobody saved in time. They keep the history whole, and its signals start nothing."""
-        return self._save(day, bars, market, source, read, breaks or {}, confirmed or {}, _said(reason))
+        return self._save(day, bars, market, source, read, breaks or {}, confirmed or {}, splits or {}, _said(reason))
 
     def report(self):
         return report(self.log.events())
@@ -210,8 +254,8 @@ def report(events):
     for (i, again), e in zip(seen.signals().items(), seen.evenings):
         if (again, seen.states[i]) != (e["signals"], e["state"]):
             raise ValueError(f"The signals saved on {e['day']} do not follow from the prices saved until then")
-    days, doc = len(seen.usable), dict(evenings=len(seen.evenings), late=sum(e["kind"] == "late" for e in seen.evenings), signals=dict(Counter(s["what"] for e in seen.evenings for s in e["signals"])), accounts={})
-    series, ended, gaps = [seen.bars[k] for k in seen.names], {}, []
+    days, doc = len(seen.usable), dict(evenings=len(seen.evenings), late=sum(e["kind"] == "late" for e in seen.evenings), signals=dict(Counter(s["what"] for e in seen.evenings for s in e["signals"])), splits=sum(len(e["splits"]) for e in seen.evenings), accounts={})
+    series, ended, gaps, turns = [seen.bars[k] for k in seen.names], {}, [], {n: seen.turns[k] for n, k in enumerate(seen.names)}
     for name, rule in RULES.items():
         rows = seen.trades(rule)
         done = [(n, t) for n, t in rows if t["status"] == "trade"]
@@ -219,7 +263,7 @@ def report(events):
         # Keep the observed trade counts but refuse the resulting account path.
         complete = not any(t["status"] == "unknown" for _, t in rows)
         gaps += [t["last"]+("entry" not in t) for _, t in rows if t["status"] == "unknown"]      # The first evening whose price is missing.
-        path, used = lab.account(series, done, days) if complete and seen.evenings else ([1.0], 0.0)
+        path, used = lab.account(series, done, days, turns) if complete and seen.evenings else ([1.0], 0.0)
         doc["accounts"][name] = dict(complete=complete, value=path[-1] if complete else None,
                                      worst_fall=lab.fall(path) if complete else None, in_use=used if complete else None, trades=len(done), open=sum(t["reason"] == "end of data" for _, t in done),
                                      lost_sight=[(seen.names[n], t["entry"]) for n, t in rows if t["status"] == "unknown" and "entry" in t], no_entry=dict(Counter(t["reason"] for _, t in rows if t["status"] != "trade" and "entry" not in t and t["reason"] != "end of data")))      # The last evening still waits for its opening.
@@ -278,7 +322,7 @@ def demo(sessions=420, shares=40, seed=5):
 
 def show(doc):
     print(f"AEGIS · {PROTOCOL['name']} · PREPARED, NOT SWITCHED ON\nInvented prices. The results mean nothing. No order, nothing saved.\n")
-    print(f"{doc['evenings']} evenings, {doc['late']} saved late. Signals: "+", ".join(f"{k} {v}" for k, v in sorted(doc["signals"].items())))
+    print(f"{doc['evenings']} evenings, {doc['late']} saved late, {doc['splits']} splits carried. Signals: "+", ".join(f"{k} {v}" for k, v in sorted(doc["signals"].items())))
     for name, title in (("v2", "The frozen engine"), ("all", "The same with longs in falling markets")):
         a = doc["accounts"][name]
         if not a["complete"]:

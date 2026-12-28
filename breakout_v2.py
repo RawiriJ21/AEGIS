@@ -5,6 +5,7 @@ Prices are whole numbers of 1/10,000 dollar, exactly as supplied. No source, no 
 """
 from collections import deque
 from dataclasses import dataclass, replace
+from fractions import Fraction
 
 VERSION = "aegis.breakout.v2.draft1"
 CENT = 100
@@ -37,16 +38,49 @@ def check(bars):
             raise ValueError("A bar is (open, high, low, close) in whole 1/10,000 dollars")
 
 
+def check_splits(splits, days):
+    """`splits` = {session: new shares for one old}. The prices of that session are the first ones after it."""
+    for i, each in splits.items():
+        if type(i) is not int or not 0 < i < days or type(each) is not Fraction or each <= 0 or each == 1:
+            raise ValueError("A split needs its session and an exact number of new shares for one old")
+
+
+def framed(bars, splits, base, first, last):
+    """The same list, with the sessions `first` to `last` in the dollars of session `base`. Nothing changes without a split between them."""
+    if not any(first < i <= last for i in splits):
+        return bars
+    out = list(bars)
+    for t in range(first, min(last+1, len(bars))):
+        each = shares(splits, base, t) if t >= base else 1/shares(splits, t, base)
+        if bars[t] and each != 1:
+            out[t] = tuple(x*each for x in bars[t])
+    return out
+
+
+def shares(splits, since, until):
+    """What one share at `since` has become at `until`."""
+    out = Fraction(1)
+    for i, each in splits.items():
+        if since < i <= until:
+            out *= each
+    return out
+
+
 def cost(price, times=1):
     """One side, in the units of the price."""
     return times*(max(price*SPREAD/10000, CENT)/2+price*SLIP/10000)
 
 
-def signals(bars, lookback):
-    """{session: (sign, level, width of the range, ordinary daily range)} known at that close. Nothing without a complete history."""
+def signals(bars, lookback, splits=None):
+    """{session: (sign, level, width of the range, ordinary daily range)} known at that close, in the dollars of that session. Nothing without a complete history."""
     out, high, low, ranges = {}, deque(), deque(), deque()
     total, whole, need = 0, 0, max(lookback, CALM+1)
+    splits = splits or {}
     for i, b in enumerate(bars):
+        if i in splits:                                      # Everything before it now counts in new shares. Later splits are not known here.
+            each = splits[i]
+            bars = [x and tuple(v/each for v in x) for x in bars[:i]]+list(bars[i:])
+            ranges, total = deque(x/each for x in ranges), total/each
         if b is None:
             high, low, ranges, total, whole = deque(), deque(), deque(), 0, 0
             continue
@@ -96,8 +130,14 @@ def start(bars, i, found, rule):
     return "never came back" if i+5 < len(bars) else "end of data"
 
 
-def follow(bars, i, found, states, rule):
-    """One trade from its signal to its end."""
+def follow(bars, i, found, states, rule, splits=None):
+    """One trade from its signal to its end, in the dollars of the session after the signal."""
+    splits, before = splits or {}, max(0, i-1)               # A short looks at the fall of the day before.
+    if any(before < s <= i+5+rule.hold for s in splits):
+        if rule.entry != "open":
+            raise ValueError("Splits are worked out only for an entry at the next opening")
+        found = (found[0], *(x/shares(splits, i, i+1) for x in found[1:]))
+        bars = framed(bars, splits, i+1, before, i+rule.hold)
     sign, level, width, calm = found
     row = dict(signal=i, side="long" if sign == 1 else "short", state=states[i], status="no entry")
     got = start(bars, i, found, rule)
@@ -138,17 +178,20 @@ def follow(bars, i, found, states, rule):
     else:
         end, reason = c, "time" if t == k+rule.hold-1 else "end of data"
     days = t-k+1
-    paid = cost(price)+cost(end)+(price*BORROW/10000*days/YEAR if sign == -1 else 0)
+    each = shares(splits, k, t)                              # After a split there are more shares to sell, each with its own cent.
+    paid = cost(price)+(cost(end) if each == 1 else each*cost(end/each))+(price*BORROW/10000*days/YEAR if sign == -1 else 0)
     gross = sign*(end-price)
-    bp = lambda x: 10000*x/price
+    bp = lambda x: float(10000*x/price)
     return dict(row, status="trade", reason=reason, entry=k, price=price, risk=risk, exit=t, end=end, days=days, unsure=unsure, last=t,
                 gross_bp=bp(gross), net_bp=bp(gross-paid), double_bp=bp(gross-2*paid), r=(gross-paid)/risk)
 
 
-def replay(bars, states, rule=V2, found=None):
-    """Every signal of one stock in order, with what became of it. One position at a time. `states` is the market at each close, None when unknown. `found` is signals() of the same bars, checked when supplied."""
+def replay(bars, states, rule=V2, found=None, splits=None):
+    """Every signal of one stock in order, with what became of it. One position at a time. `states` is the market at each close, None when unknown. `found` is signals() of the same bars, checked when supplied. The prices stay as they were traded, and `splits` says how they compare."""
     check(bars)
-    current = signals(bars, rule.lookback)
+    splits = splits or {}
+    check_splits(splits, len(bars))
+    current = signals(bars, rule.lookback, splits)
     if found is not None and found != current:
         raise ValueError("Cached signals disagree with these bars or this lookback")
     found = current
@@ -161,7 +204,7 @@ def replay(bars, states, rule=V2, found=None):
         side = rule.long_in if one[0] == 1 else rule.short_in
         if states[i] not in side:                            # An unknown market starts nothing.
             continue
-        out.append(follow(bars, i, one, states, rule))
+        out.append(follow(bars, i, one, states, rule, splits))
         free = out[-1]["last"]                               # A signal at the close of the last day may start the next one.
     return out
 

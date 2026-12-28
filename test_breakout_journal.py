@@ -345,7 +345,7 @@ class Evening(unittest.TestCase):
     def test_it_is_off_and_its_rules_are_pinned(self):
         """A change here is a new journal with a new name. Change both, and say so in BREAKOUT_JOURNAL.md."""
         self.assertFalse(bj.ACTIVE)
-        self.assertEqual(digest_of(bj.PROTOCOL), "aef92c67809ea130694393eaa6c9888739ec1fbe8398c998ac46761cdac2e220")
+        self.assertEqual(digest_of(bj.PROTOCOL), "878444cda627c29396ae6e22a4ca4801ee3778e14a08f675efb914d738f61eb4")
         self.assertEqual(bj.RULES["v2"], b2.Rule())
         with self.assertRaisesRegex(ValueError, "private"):
             bj.Journal(snapshots.ROOT, None)

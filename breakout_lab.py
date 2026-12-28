@@ -65,8 +65,11 @@ def invented(world, seed, stocks=STOCKS, years=YEARS):
     return out, market[1:], betas
 
 
-def account(series, trades, days):
-    """Daily value of one account that takes the trades in order while a place is free. (path, share of the money in use)"""
+def account(series, trades, days, splits=None):
+    """Daily value of one account that takes the trades in order while a place is free. (path, share of the money in use). `splits` = {stock: {session: new shares for one old}}."""
+    splits = splits or {}
+    # Close of today for one share as it was bought.
+    worth = lambda s, i, t: series[s][i][3]*(b2.shares(splits[s], t["entry"], i) if splits.get(s) else 1)
     starts, held, cash, path, used = defaultdict(list), {}, 1.0, [1.0], []
     for s, t in trades:
         starts[t["entry"]].append((s, t))
@@ -79,14 +82,14 @@ def account(series, trades, days):
         value = cash
         for s, (t, sign, count) in list(held.items()):
             over = i == t["exit"]
-            price = t["end"] if over else series[s][i][3]
+            price = t["end"] if over else worth(s, i, t)
             gain = count*(sign*(price-t["price"]))-(count*t["price"]*(t["gross_bp"]-t["net_bp"])/10000 if over else 0)
             value += gain
             if over:
                 cash += gain
                 del held[s]
         path.append(value)
-        used.append(sum(abs(c*series[s][i][3]) for s, (_, _, c) in held.items())/value)
+        used.append(sum(abs(c*worth(s, i, t)) for s, (t, _, c) in held.items())/value)
     return path, fmean(used)
 
 
