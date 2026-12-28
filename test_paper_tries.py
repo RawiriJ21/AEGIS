@@ -653,8 +653,18 @@ class Refused(Answers):
                 said = pi.told(caught.exception)
                 self.assertEqual(pi.blame(said), rules.UNCLEAR)
                 self.assertNotRegex(said, "503|429|401")
+        hint = b"HTTP/1.1 103 Early Hints\r\n\r\n"                             # Thena's T46: the 101 need not come first.
+        for hints in (1, 3):
+            with self.subTest("hints, then 101, then 503", hints=hints):
+                with self.assertRaises(feeds.FeedError) as caught:
+                    self.raw(hint*hints+switch+busy)()
+                said = pi.told(caught.exception)
+                self.assertEqual(pi.blame(said), rules.UNCLEAR)
+                self.assertNotIn("503", said)
         with self.subTest("the month"):
             self.assertEqual(self.closed(self.raw(busy)), rules.WITHHELD)
+            self.assertIn("does not show that the provider failed", self.closed(self.raw(hint+switch+busy)))
+            self.assertEqual(rules.report(self.j.history())["attempts"][-1]["cause"], rules.UNCLEAR)
             self.assertIn("does not show that the provider failed", self.closed(self.raw(switch+busy)))
             self.assertEqual(rules.report(self.j.history())["attempts"][-1]["cause"], rules.UNCLEAR)
 
