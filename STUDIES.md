@@ -26,11 +26,19 @@ unfinished. `audit` tested the software or data, not a strategy.
 | S14 | Has momentum beaten the US market? | Published portfolios, 1927-2025 | 1 | passed | +6.46% a year before costs, range +4.09% to +8.84%. Since 2000 it is +2.21%, range -2.33% to +6.75%. [#20](https://github.com/RawiriJ21/AEGIS/pull/20) |
 | S15 | Is the breakout engine correct? | Generated prices | 0 | audit | Arithmetic is right, with five discrepancies. No edge on random prices. Breakouts stay parked. Fixes are proposed in [#25](https://github.com/RawiriJ21/AEGIS/pull/25), and nothing is built. [#22](https://github.com/RawiriJ21/AEGIS/pull/22) |
 | S16 | Does monthly momentum work going forward? | Prices that do not exist yet | 1 | paused | Rehearsed with made-up prices only. Not activated and not approved. The rules are now draft 4: [#21](https://github.com/RawiriJ21/AEGIS/pull/21), then [#35](https://github.com/RawiriJ21/AEGIS/pull/35) to [#61](https://github.com/RawiriJ21/AEGIS/pull/61) |
+| S17 | Do our 95% ranges stay honest when market conditions last? | Generated numbers, 214 cases | 6 methods | failed | For money results no method passes beyond conditions of one session. False alarms reach 5.0% at 5 sessions and 37.7% at a year, against a mark of 3.5%. The same-day ranking passes up to a year. Registered at `078343f`, run once. [#89](https://github.com/RawiriJ21/AEGIS/pull/89) |
+| S18 | Can we test an exit without rewarding it for leaving early? | Generated prices, 37 cases | 1 | audit | Yes, on average. All 34 marks passed: without skill within 3.3 bp, where the old control was wrong by up to 840 bp. It says nothing about a real stop. Registered at `c24e797`, run once. [#93](https://github.com/RawiriJ21/AEGIS/pull/93) |
+| S19 | Can we test how well AEGIS chooses, in markets that last? | Generated numbers, 104 cases | 1 | audit | Not yet. In the registered cases, against peers of the same day, side and sector, no failure in 82 cases with a mark: worst false alarms 2.7%, mark 3.5%. About 90 practice cases shaped the method. **Not accepted:** later practice with shares that react differently and trades of unequal length gave up to 27% false alarms. Registered at `295e2a6`, run once. [#98](https://github.com/RawiriJ21/AEGIS/pull/98) |
+| S20 | Does a ten-month trend brake on the momentum core avoid big losses, keep the profit, and beat holding less? | Saved history of S14, 1928-2025 | 1 | failed | Four of five marks. +1.76 points a year over holding less at doubled costs, range -1.21 to +4.73. It kept 82% of the profit, and the worst fall was 54.5% against 76.5%. Practice found a mild brake in 44% of tries. Registered at `15570df`, run once. [#126](https://github.com/RawiriJ21/AEGIS/pull/126) |
+| S21 | Does a steadier trend brake, chosen on invented markets, help the momentum core in markets AEGIS had not seen? | Europe, Japan, Asia Pacific, 1992-2025 | 1 | passed | All five marks. A score of +3.15 points a year over holding less at doubled costs, range +0.52 to +5.78. Of it 2.50 is return and 0.66 credit for smaller large losses. Against no brake the return is 0.20 better. The average of three regional worst falls was 38.4% against 62.6%. Second trend brake tested, after S20 failed. The brake of S20 did about as well here. Registered at `4291613`, run once. [#127](https://github.com/RawiriJ21/AEGIS/pull/127) |
+
+**Designed and not run:** when does a smaller position help, and what does it cost? Ten invented markets, five sizing methods. [#105](https://github.com/RawiriJ21/AEGIS/pull/105) waits for Thena. It gets a row before it runs.
 
 ## What this adds up to
 
-- **One study in 16 passed a mark set in advance.** It is a published result about broad portfolios, before
-  costs. It is not evidence about any AEGIS trade list.
+- **Two studies in 21 passed a mark set in advance.** S14 is a published result about broad portfolios, before costs. S21
+  is about foreign regions, after costs, and followed a failure of the same idea in the US. Neither is evidence about any
+  AEGIS trade list.
 - Versions counts the rule variants looked at. With about 20 looked at, roughly one would clear a
   1-in-20 bar by luck alone, even if none worked.
 - **Note on S04 to S06.** These figures come from section 4 of Rawiri's 0.7.3 handoff, copied from his Terminal
