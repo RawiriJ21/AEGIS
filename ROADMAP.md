@@ -69,7 +69,14 @@ Orders are placed by Rawiri by hand. No part is called ready because it earned m
 
 ## After consolidation · what twelve open projects suggest
 
-Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked the sources. **Ideas only: nothing is installed or copied, and nothing here starts before Step H and the joined account.** Each item then needs its own design, tests and, where it touches data or money rules, Rawiri's yes.
+Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked the sources. **On the same day Thena asked for all of it to be built now, in drafts, for her review.** Nothing is installed, copied, merged or switched on. [Exact versions, coverage and what is not finished](docs/INTEGRATIONS_2026-12-28.md).
+
+- [ ] **T109** · Facts from different sources, and a second document for a held share · [#183](https://github.com/RawiriJ21/AEGIS/pull/183). Awaiting Thena
+- [ ] **T110** · Two calculations of one account, and each cost once · [#184](https://github.com/RawiriJ21/AEGIS/pull/184). Awaiting Thena. **Next after it:** the core moves into the practice account
+- [ ] **T111** · One main reason, all the others, and what each refusal cost · [#185](https://github.com/RawiriJ21/AEGIS/pull/185). Awaiting Thena
+- [ ] **T112** · Fair comparisons, and periods that add up · [#186](https://github.com/RawiriJ21/AEGIS/pull/186). Awaiting Thena
+- [ ] **T113** · Company evidence, editions that never change, and the long-term card · [#187](https://github.com/RawiriJ21/AEGIS/pull/187). Awaiting Thena
+- [ ] All five together · [#188](https://github.com/RawiriJ21/AEGIS/pull/188) · 2,455 tests. Then Claude checks her corrections, and both look at the whole engine again
 
 | Area | Capability | Done when | From | Builds on |
 | --- | --- | --- | --- | --- |
@@ -85,8 +92,6 @@ Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked
 | **Investment** | One dated evidence record for the morning and evening brief | Every line has its source and time. A later correction leaves the old edition as it was | FinRobot | R4, I-20261223-04 |
 | **Performance** | No loss lost between two periods | Every change belongs to exactly one period. The first fall counts from the opening capital, and a missing day is never zero | Vibe-Trading | M4 |
 | **Performance** | Only like with like | Same start money, dates, evidence and costs, or no comparison. A passed test is not an investment result | AI-Trader | M3, M4 |
-
-**Order proposed by Claude:** risk and portfolio first, because the joined account needs them. Then performance and strategy, market, and investment last. The second row under Risk and both rows under Performance already have tests in today's programs.
 
 **Not taken over:** learning agents, automatic liquidation or repair, new impact formulas, a five-day comparison with SPY in place of all 500, resampling as proof of an edge, and Reverse API Engineer as a whole. AEGIS uses permitted interfaces and exported files, never private website traffic. OpenAlice and NOFX are AGPL-3.0, so no code from them. What is already covered is in the [reply to Thena](docs/THENA_AUDIT_2026-12-28d.md).
 
