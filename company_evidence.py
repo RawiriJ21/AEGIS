@@ -85,23 +85,33 @@ class Item:
 
 def claims(items, cutoff):
     """Everything known at the cutoff, one entry for each key. Only the newest item of each origin speaks for it."""
-    newest, seen = {}, set()
+    newest, seen, questions = {}, set(), {}
     for x in sorted(items, key=lambda x: (x.available, x.received)):          # An old version that arrives late does not replace a newer one.
+        if x.known > cutoff:
+            continue
+        question = (x.company, x.symbol, x.nature, x.metric)
+        if questions.setdefault(x.key, question) != question:
+            raise ValueError("One key for two different questions · "+x.key)
         if (mark := (x.key, x.origin, x.available, x.received)) in seen:
             raise ValueError("Two answers from one source at one moment · "+x.key)
         seen.add(mark)
-        if x.known <= cutoff:
-            newest[x.key, x.origin] = x
+        newest[x.key, x.origin] = x
     groups, out = {}, []
     for (key, _), x in newest.items():
         groups.setdefault(key, []).append(x)
     for key, every in sorted(groups.items()):
-        if len({(x.company, x.symbol, x.nature, x.metric) for x in every}) > 1:
-            raise ValueError("One key for two different questions · "+key)
         alive = sorted((x for x in every if not x.withdrawn), key=lambda x: (x.kind != "primary", x.known, x.origin))
         if not alive:
             out.append(dict(key=key, first=every[0], state="withdrawn", sources=every))
             continue
+        # Retain conflicting statements. An identical document passed on under
+        # another label is only one witness, including in the downstream brief.
+        distinct = {}
+        for x in alive:
+            url = urlsplit(x.url)
+            identity = (url.hostname.rstrip("."), url.path or "/", x.stance, x.value, x.start, x.end)
+            distinct.setdefault(identity, x)
+        alive = list(distinct.values())
         same = {(x.value, x.start, x.end) for x in alive}
         state = "disputed" if len(same) > 1 or any(x.stance == "disputes" for x in alive) else "tone" if alive[0].nature == "tone" else "assumed" if alive[0].nature in ("assumption", "breaks") else \
             "verified" if alive[0].kind == "primary" or len(alive) > 1 else "one report"
@@ -194,6 +204,7 @@ def edition(day, which, items, now, *, brief_doc=None):
         raise ValueError("The cutoff of this edition is still to come")
     if brief_doc is not None and (brief_doc["session"], brief_doc["edition"], brief_doc["cutoff"]) != (str(day), which, cutoff.isoformat()):
         raise ValueError("Use the brief of the same session and edition")
+    items = tuple(items)
     known, before = claims(items, cutoff), {c["key"]: c for c in claims(items, after)}
     told = lambda c: (c["state"], c["first"].text, c["first"].value, c["first"].start, c["first"].end)
     companies = {}
