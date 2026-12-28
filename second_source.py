@@ -27,7 +27,9 @@ def review(notices, record, received):
     by, reasons = {n["id"]: n for n in notices}, []
     wrong = record["wrong"]
     right = notices[0] if len(notices) == 1 and record["right"] is None else by.get(record["right"])      # What the document must describe by itself.
-    if record["source"] == actions.SOURCE:
+    if any(type(record[k]) is not str or not record[k].strip() or not record[k].isprintable() for k in ("source", "document")):
+        reasons.append("It needs a named source and a document")
+    elif " ".join(record["source"].split()).casefold() == actions.SOURCE.casefold():
         reasons.append("It comes from the source of the notices, so it is no second witness")
     if not isinstance(record["cusip"], str) or not actions.CUSIP.fullmatch(record["cusip"]):
         reasons.append("It names no security ID of its own. A ticker can belong to another company")
@@ -44,7 +46,7 @@ def review(notices, record, received):
         named = [k for k in ("new_symbol", "new_cusip", "rate", "old_rate", "new_rate", "acquirer_symbol", "acquirer_rate", "acquiree_rate", "cash_rate", "currency") if right.get(k) is not None]
         if not isinstance(record["terms"], dict) or any(record["terms"].get(k) != right[k] for k in named) or set(record["terms"])-set(named):
             reasons.append("Its terms are not the ones of the notice that it names")
-    return dict(state="no support" if reasons else "supports a review", settled=False, reasons=reasons, right=record["right"], notices=deepcopy(notices),
+    return dict(state="no support" if reasons else "supports a review", settled=False, reasons=reasons, right=record["right"], notices=deepcopy(notices), document=deepcopy(record), received=received,
                 evidence=None if reasons else f"{record['source']}, {record['document']}, available {record['available']}: {record['kind']} of {record['cusip']} on {record['day']}. It confirms {record['right'] or 'nothing'} and refutes {', '.join(sorted(wrong))}")
 
 
@@ -55,6 +57,9 @@ def replay(found, person, capture, held, until, ids, **more):
     """
     if found["state"] != "supports a review" or not isinstance(person, str) or not person.strip():
         raise ValueError("A named person must first accept a document that supports the review")
+    # Only the finding supported by the original document may reach collect.
+    if "document" not in found or "received" not in found or found != review(found["notices"], found["document"], found["received"]):
+        raise ValueError("The review no longer matches its evidence")
     here = {r["id"]: r for r in capture["records"]}
     if any(here.get(n["id"]) != n for n in found["notices"]):
         raise ValueError("The notices are not the ones that the document was compared with")
