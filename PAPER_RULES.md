@@ -172,9 +172,9 @@ USD 1.30 both fit the same prices, depending on the price on the day it was paid
 
 ## Before it can start
 
-**First decision: from 1 January 2027 at 11:00 until 5 January at 03:30**, New Zealand time, if every box below is ticked.
+**First decision: from 1 January 2027 at 19:00 until 5 January at 03:30**, New Zealand time, if every box below is ticked.
 Opening prices are then recorded any time from 5 January at 11:00 to 12 January at 11:00, once that day's data is final. If any box is open, the first decision moves to
-30 January at 11:00. Nothing is rushed or backfilled to save the date.
+30 January at 19:00. A real decision waits until 1 am in New York, because a day's volume can grow until midnight there. Nothing is rushed or backfilled to save the date.
 
 - [x] Rawiri approves these rules. 26 December 2026 NZ.
 - [x] Rawiri approves 2026 daily prices as ranking inputs only. No 2026 results are calculated, and April 2026 stays closed. 26 December 2026 NZ, after code review.

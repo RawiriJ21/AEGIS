@@ -400,7 +400,7 @@ class Status(Folder):
     def test_paper_deadlines_in_new_zealand_time(self):
         p = status.paper(NOW)
         self.assertEqual((p["month_end"], p["state"]), ("2026-12-31", "ahead"))
-        self.assertEqual(status._nz(p["ready"]), "Fri 01 Jan 2027 11:00")
+        self.assertEqual(status._nz(p["ready"]), "Fri 01 Jan 2027 19:00")                # Not at 11:00. The volume of the day can still grow until midnight in New York.
         self.assertEqual(status._nz(p["deadline"]), "Tue 05 Jan 2027 03:30")
         self.assertEqual(status.paper(datetime(2027, 1, 2, tzinfo=UTC))["state"], "open now")
         deadline = datetime(2027, 1, 4, 14, 30, tzinfo=UTC)

@@ -16,6 +16,7 @@ import sys
 import forward_paper as v1
 import paper_rules as rules
 import readiness
+from sessions import decide_from
 
 SCHEMA = "aegis.dashboard.v1"
 STATES = ("blocked", "empty", "provisional", "reconciled")
@@ -228,7 +229,7 @@ def fixtures():
         return report(past, readiness.build(facts, now, saved=saved, coverage=found, rehearsal=checks, invented=True))
     after = lambda past: rules.marks_window(v1.schedule(date.fromisoformat(past[-1]["day"])))[0]+timedelta(hours=1)
     early = through_halt(history)
-    return dict(blocked=make([], as_of, coverage), empty=make([], as_of-timedelta(days=3)), provisional=make(early, after(early)), reconciled=make(history, after(history)))
+    return dict(blocked=make([], decide_from(window["decision"]), coverage), empty=make([], as_of-timedelta(days=3)), provisional=make(early, after(early)), reconciled=make(history, after(history)))
 
 
 def main(argv=None):
