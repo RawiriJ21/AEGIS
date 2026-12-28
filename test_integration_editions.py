@@ -102,3 +102,38 @@ class ResearchCutoffs(unittest.TestCase):
         self.assertEqual(len(doc["companies"]), 6)
         for name, page in doc["companies"].items():
             self.assertEqual(page["card"], ce._plain(ce.card(name, records, EVENING)))
+
+    def test_the_order_of_the_records_does_not_move_the_time_of_an_export(self):
+        import research
+        from test_company_evidence import MORNING, EVENING, told
+        x = replace(by["zztl-order"], text="Initial terms")
+        later = told(x, "2026-02-18T10:00", origin="issuer", kind="primary", url="https://issuer.example/a", text="Revised terms")
+        for order in ([x, later], [later, x]):
+            feed = ce.to_research(order, EVENING)
+            self.assertEqual({s["available_at"] for s in feed[0]["sources"]}, {later.known.isoformat()})
+            self.assertEqual(research.evidence_at(feed, x.symbol, MORNING), [])
+
+    def test_random_histories_never_show_a_conclusion_early(self):
+        """An evening export read at an earlier time shows either what was concluded then, or nothing."""
+        from datetime import datetime, timezone
+        from random import Random
+        import research
+        start, shown = datetime(2026, 3, 2, 12, tzinfo=timezone.utc), 0
+        for seed in range(400):
+            r, items, seen = Random(seed), [], set()
+            for _ in range(r.randint(2, 9)):
+                origin, at = r.choice(("pub-a", "pub-b", "pub-c")), start+timedelta(hours=r.randint(0, 14))
+                got = at+timedelta(hours=r.choice((0, 0, 1, 5)))
+                if (origin, at, got) in seen:
+                    continue
+                seen.add((origin, at, got))
+                items.append(ce.Item("one", "Invented", "ZZTL", "event", r.choice(("First words", "Second words")), origin, r.choice(("primary", "report")),
+                                     f"https://example.com/{r.choice(('a', 'b'))}", at, got, stance=r.choice(("supports",)*4+("disputes",)), withdrawn=r.random() < .25))
+            late = ce.to_research(items, start+timedelta(hours=20))
+            for hours in (3, 8, 13, 20):
+                moment = start+timedelta(hours=hours)
+                view = [(e["claim"], e["status"]) for e in research.evidence_at(late, "ZZTL", moment)]
+                shown += bool(view)
+                if view:
+                    self.assertEqual(view, [(e["claim"], e["status"]) for e in research.evidence_at(ce.to_research(items, moment), "ZZTL", moment)], (seed, hours))
+        self.assertGreater(shown, 100)

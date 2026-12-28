@@ -72,7 +72,42 @@ class Coverage(unittest.TestCase):
                 file.keep([last, last])
 
 
+    def test_a_record_from_a_closed_day_inside_the_span_is_refused(self):
+        """Without this the Saturday between two sessions would be dropped in silence, on both sides."""
+        friday, monday = date(2025, 3, 7), date(2025, 3, 10)
+        rows = [close(friday), close(SAT), close(monday)]
+        for bounds in ({}, dict(start=friday, through=monday)):
+            with self.subTest(bounds), self.assertRaisesRegex(ValueError, "regular US sessions"):
+                aj.compare(rows, rows, **bounds)
+
+    def test_an_evening_that_would_come_back_changed_is_not_saved(self):
+        with TemporaryDirectory() as root:
+            file = aj.Joint(Path(root)/"join", "synthetic")
+            with self.assertRaisesRegex(ValueError, "stored exactly"):
+                file.keep([close(A), replace(close(B), questions=["a list, not a tuple"])])
+            self.assertEqual(aj.Joint(Path(root)/"join", "synthetic").evenings, [])
+
+
 class Diagnostic(unittest.TestCase):
+    def test_a_control_that_finds_nothing_fails_the_whole_diagnostic(self):
+        """A diagnostic that cannot fail says nothing. Each guard is broken in turn."""
+        import account_diagnostics as diagnostic
+        from unittest.mock import patch
+        real, probe = diagnostic.review, diagnostic.probe
+
+        def blind(saved, rebuilt, **more):
+            """Every comparison is read as a clean one."""
+            return dict(real(saved, rebuilt, **more), verdict="agrees", account_check="passed", issues=[])
+
+        def open_door(policy, report):
+            """The guard lets every purchase through."""
+            return probe(policy, dict(report, account_check="passed"))
+        for name, broken in (("review", blind), ("probe", open_door)):
+            with self.subTest(name), patch.object(diagnostic, name, broken):
+                result = diagnostic.diagnose()
+                self.assertFalse(result["passed"])
+                self.assertEqual([k for k, x in result["controls"].items() if x["detected"]], [])
+
     def test_clean_replay_and_all_injected_faults(self):
         import account_diagnostics as diagnostic
         result = diagnostic.diagnose()
