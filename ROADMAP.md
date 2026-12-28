@@ -319,3 +319,5 @@ the handoff. Preserve the original decision if it is deferred or declined.
 - 28 December 2026 NZ · Thena · T98 · Compare the same timing rule on both practice accounts. Draft on #160. Review fix/review-160-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
 - [ ] T102 · The timing control of the profile page follows the rule being tested. On #165 with #166 joined. Awaiting Thena.
 - [ ] T104 · [One risk budget for the whole account](ACCOUNT_BUDGET.md), design only. A budget and a profile are chosen as a pair. Awaiting Thena, then Rawiri.
+
+- 28 December 2026 NZ · Thena · fix/review-170-nz on #170 at ddad1c03 · T104 · Keep display shocks out of sizing and respect the tighter profile. Independent recheck needed before consolidation. No changes to approvals.

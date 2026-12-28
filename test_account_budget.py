@@ -215,5 +215,54 @@ class Choice(unittest.TestCase):
         self.assertEqual([f.name for f in here.rglob("*.py") if "import account_budget" in f.read_text() and f.name != "test_account_budget.py"], [])
 
 
+class Boundary(unittest.TestCase):
+    def setUp(self):
+        self.policy = risk.preset("balanced", spread=0, slippage=0)
+        self.profile = po.Profile("balanced")
+        self.decision = po.decide(self.profile)
+        self.held = po.Holdings(F(10000), F(0))
+        self.budget = ab.Budget(F(15, 100))
+
+    def test_a_milder_scenario_cannot_raise_a_swing_limit(self):
+        for side in ("long", "short"):
+            args = self.profile, self.decision, self.held, self.held.worth, self.policy, side
+            self.assertEqual(ab.swing(self.budget, *args)[0], 4000)
+            with self.subTest(side=side), self.assertRaises(ValueError):
+                ab.swing(ab.Budget(self.budget.stress, ab.Shock(F(1, 100), F(1, 100))), *args)
+
+    def test_display_only_losses_work_but_cannot_approve_new_risk(self):
+        for shock in [*ab.SHOWN.values(), ab.Shock(F(0))]:
+            self.assertEqual(ab.loss(self.policy, F(500), F(300), shock), 500*shock.fall+300*shock.jump)
+            if shock != ab.SHOCK:
+                with self.subTest(shock=shock), self.assertRaises(ValueError):
+                    ab.Budget(self.budget.stress, shock)
+
+    def test_zero_stress_cost_gives_no_sizing_estimate(self):
+        with self.assertRaises(ValueError):
+            ab.fits(F(1, 10), policy=self.policy, shock=ab.Shock(F(0), F(1)))
+
+    def test_a_bad_last_close_is_rejected_before_capping_it(self):
+        for bad in (float("inf"), 12000.0, True, -1):
+            for fn in (ab.momentum, ab.swing):
+                with self.subTest(bad=bad, fn=fn), self.assertRaises(ValueError):
+                    fn(self.budget, self.profile, self.decision, self.held, F(10000), self.policy, equity=bad)
+
+    def test_careful_policy_also_caps_a_bolder_momentum_profile(self):
+        p = po.Profile("aggressive")
+        cap, _ = ab.momentum(ab.Budget(F(18, 100)), p, po.decide(p), self.held, F(10000),
+                             risk.preset("conservative", spread=0, slippage=0))
+        self.assertEqual(cap, 4000)
+
+    def test_mixing_profiles_cannot_sell_or_discard_votes(self):
+        p = po.Profile("aggressive", True)
+        careful = risk.preset("conservative", spread=0, slippage=0)
+        def ask(core, votes):
+            return ab.momentum(self.budget, p, po.decide(p, votes), po.Holdings(F(10000), F(core)),
+                               F(10000-core), careful)[0]
+        self.assertEqual(ask(5000, 5), 5000)
+        self.assertEqual(ask(0, 0), F(4000, 3))
+        self.assertEqual(ask(5000, 0), F(7000, 3))
+
+
 if __name__ == "__main__":
     unittest.main()

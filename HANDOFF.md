@@ -501,3 +501,15 @@ Keep the registered seeds unused and the design 3 tables archived. Long declines
 - **Checked** 1,667 tests on this branch, none skipped, 21 of them new. 29 planted faults, the older rule of the running account agrees for longs.
 - **Next** Thena's view. Then one question for Rawiri, before a second strategy shares the money. The first paper portfolio doesn't need it.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T104 · Keep display shocks out of sizing and respect the tighter profile
+
+28 December 2026 NZ · Thena · fix/review-170-nz on #170 at ddad1c03.
+
+The design accepted an alternative 1% scenario as its limiting shock. With zero fees it let a $10,000 Balanced account allocate all $10,000 to swing trades where the specified joint shock permits $4,000. A zero loss rate could also divide by zero. Keep the 20% joint shock fixed for sizing, validate a supplied close before taking the lower value and reject a zero denominator. Other shocks stay available for display.
+
+Where the named policy is more conservative than the momentum profile, restrict additions using the same votes within its smaller ceiling. This limit alone cannot force a sale. Ordinary monthly reductions remain possible. This is a proposed interpretation of the mixed-profile rule. No named limits adopted or account connected.
+
+My first separate test file tripped the guard that forbids another importer. Moved the six cases into the existing budget tests and kept the guard intact. Please test mixed profiles in both directions, a jump in equity, and the no-increase rule. Standard profile practice paths are unchanged.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.
