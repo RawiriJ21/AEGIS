@@ -329,7 +329,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
     last, paid, realised, spent, before, stopping = F(capital), F(0), F(0), F(0), F(0), 0
     navs, levels, fills, trades, use, joint, shares = [F(capital)], [F(capital)], [], {}, [], [], []
     extra = {}                                               # {open swing position: what it earned beside its price}
-    peak, below, blocked, cut, strain = F(capital), False, [], [], []
+    peak, below, blocked, cut, strain, evenings = F(capital), False, [], [], [], []
     owed, notes, by_day = [], [], {}
     for e in events:
         rr.require(e.day in dates and e.name in core, "Event outside the prices")
@@ -344,15 +344,15 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         open_result = lambda field: realised+sum((q*(getattr(today[s.security], field)-entry)-cost+extra.get(s.key, 0) for s, q, entry, cost, _ in held.values()), F(0))
         cash += sum((v for d, v in owed if d <= day), F(0))
         owed = [(d, v) for d, v in owed if d > day]
-        small, more = F(0), []
+        small, more, pieces = F(0), [], F(0)
         if plan.core:
             units, more, small, told = happen(units, by_day.get(day, ()), lambda k: now[k] and now[k][1])
-            notes = notes+told
+            notes, pieces = notes+told, small
         for e in by_day.get(day, ()):
             for key in [k for k, v in held.items() if v[0].security == e.name]:
                 q = held[key][1]
                 lot, extra[key], pay, got, out, final = turned(held[key], extra.get(key, F(0)), e, F(core[e.into or e.name][shift+i][1], 100) if e.ratio else None, fee)
-                more, small, spent = more+pay, small+got, spent+out
+                more, small, spent, pieces = more+pay, small+got, spent+out, pieces+(got if e.kind == "split" else 0)
                 notes.append((day, e.name, "swing "+e.kind, F(q), q*e.money))
                 held[key] = lot
                 if lot is None:
@@ -440,6 +440,8 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         stopping += paused
         navs.append(nav)
         levels.append(level)
+        # The evening as it is, for account_join.py: a part of a share is owed until tomorrow, and a sale has not settled.
+        evenings.append(dict(session=day, cash=cash, settling=sold+small-pieces, owed=sum((v for _, v in owed), F(0))+pieces, core=dict(units), swing=[(s.security, q) for s, q, *_ in held.values()], fees=paid+spent, nav=nav))
         last, before, cash, peak = nav, result, cash+sold+small, max(peak, nav)
         shares.append(dict(units))
         waiting, book = [], closing
@@ -456,7 +458,7 @@ def run(tape, core, market, dates, policy, plan, capital=10000, events=()):
         if plan.core and i+1 < len(tape.days) and month_end(dates, shift+i):
             chosen, share = picks(core, shift+i, dates, events), part(plan, market, dates, shift+i)
     swing = realised+sum((q*(getattr(bars[-1][s.security], "close")-entry)-cost+extra.get(s.key, 0) for s, q, entry, cost, _ in held.values()), F(0))
-    return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked, blocked=blocked, cut=cut, strain=strain)
+    return dict(navs=navs, levels=levels, days=[d.day for d in tape.days[60:]], fills=fills, trades=trades, swing=swing, core=navs[-1]-capital-swing, fees=paid+spent, use=use, joint=joint, units=shares, cash=cash, owed=owed, notes=notes, paused=stopping, locked=circuit.locked, blocked=blocked, cut=cut, strain=strain, evenings=evenings)
 
 
 def room(policy, equity, units, now, field, name, price, *, issuers=None):
