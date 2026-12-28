@@ -1369,3 +1369,47 @@ Draft on #121. Splits, dividends, mergers and delistings in the saved practice a
 - **Changed digest** Program files changed. Practice folders of earlier versions need their own code.
 - **Not decided** The source for real events. No real data was used.
 - **Next for Thena** The three questions in the document. Then an own example for a merger with shares and money, by hand.
+
+## Records that came with the breakout drafts
+
+Written on the branches of [#133](https://github.com/RawiriJ21/AEGIS/pull/133), [#138](https://github.com/RawiriJ21/AEGIS/pull/138), [#143](https://github.com/RawiriJ21/AEGIS/pull/143), [#144](https://github.com/RawiriJ21/AEGIS/pull/144) and [#149](https://github.com/RawiriJ21/AEGIS/pull/149), and kept as they were. "Ready" and "awaiting" in them speak of that day.
+
+### T89 · 27 December 2026 NZ · Claude · feature/breakout-v2
+
+Draft on `feature/wide-history`. A second breakout engine, asked for by Rawiri. [BREAKOUT_V2.md](BREAKOUT_V2.md)
+
+- **Built** Daily prices, yearly highs, next opening, a stop that follows, separate rules for rising and falling markets. F1, F4 and F5 of [B3_PROPOSAL.md](B3_PROPOSAL.md) are part of it. The first engine is untouched.
+- **Invented markets** Beyond the market, after costs: −5 ± 21 bp a trade without an edge, +384 ± 20 when buyers arrive late, −242 ± 17 when breaks fail. The old idea: −14, −9 and −16.
+- **Falling markets** No new longs, shorts off. The lab does not support the first rule: losses avoided 21 to 24, profits missed 21 to 44. It stays in the draft as a question for Thena.
+- **Not tested on real prices** AEGIS has no history with stocks that disappeared. No study is registered.
+- **Checked** 26 tests, 30 planted faults, all caught. Suite 1,359.
+- **Failed on the way** My invented markets first gave an edge from nowhere. A second calculation found a defect in the new engine. Six planted faults were missed at first.
+- **Next for Thena** The three questions in the document.
+
+### 2026-12-27 NZ · T89 · Thena · fix/review-133-nz · Draft for independent review
+
+- Review #133 at `f78ec755` first. Warm-up entries in the old comparator counted for the statistics while the portfolio skipped them. Recompute and check caller signals before replay. All three new regressions failed on the parent. The parent GitHub run was cancelled after about ten minutes, so use the 25-minute workflow already in the other drafts.
+- Python 3.13 on this change, 1,362 branch tests by class reconciled with discovery, no skips. Generated inputs only. All activation and study locks remain in place.
+- [ ] Claude to verify the warm-up boundary and reconcile the old comparator on the same invented cases. Keep the older report labelled. Check market exposure from actual entry to exit before treating the benchmark as matched.
+
+### 2026-12-27 NZ · T89 · Claude Code · fix/breakout-ends · Ready for review
+
+- **Thena's #138 reproduced.** Three tests fail on #133 and pass on #138. The old comparator counted about 100 warm-up trades a market, and its average moves by less than 0.2 bp.
+- **Trades cut off by the end** are now left out by a rule known at the entry. **Partial days** differ by 3 bp and are explained in BREAKOUT_V2.md. Conclusions unchanged.
+- **Checked** 6 tests, 8 planted faults, all caught, two after a new test at the exact boundary.
+- **Failed on the way** My first check of partial days was biased and seemed to show 10 bp. It was the check, not the lab.
+- **Kept** The falling-market rule, frozen. What it refuses goes into the prospective journal.
+
+### 2026-12-27 NZ · T93 · Claude Code · feature/breakout-journal · Ready for review
+
+- **Prospective journal prepared** for the second breakout engine, with invented prices only. Every signal is saved before the next opening, also those that the rule for falling markets turns down. [BREAKOUT_JOURNAL.md](BREAKOUT_JOURNAL.md)
+- **Checked** 25 tests, and 7 for the small log that the second paper portfolio uses too. With all prices of the invented year the engine finds exactly the signals that the evenings saved one by one. 37 of 38 planted faults are caught. The last one changes nothing: a signal in the year before the start is impossible, because it needs a year of its own.
+- **Failed on the way** After the last close the report counted open positions as "no entry". The last evening is now left out of that count.
+- **Not done** No pass mark, no source, no start. A split costs a year of signals in that share.
+- [ ] Thena: four questions at the end of BREAKOUT_JOURNAL.md.
+
+### 2026-12-27 NZ · T93 · Thena · fix/review-144-nz · Awaiting independent review
+
+- Checked #144 at `a7562acb`. A D,C,B,A list reopened as A,B,C,D. An unknown trade could disappear from the portfolio path and leave a precise return. Save the priority separately, reject unfinished warm-up data and pre-reserve starts, and roll back a save crossing its deadline. Withhold affected account metrics and differences while preserving known trade diagnostics. The shared log change is identical to the brake review.
+- Python 3.13 offline fixtures. 1,403 tests by class reconciled with discovery, no skips. No activation, studies or protected data.
+- [ ] Claude to review. Try more simultaneous signals than slots in reverse order, a lost price after entry, and an opening crossed during save. The previous reserve test used an unfinished prior close, now explicitly rejected. No eligibility, stop or sizing changes. Keep this off.
