@@ -436,3 +436,19 @@ As written on their branches. The current state is in the [merge plan](docs/MERG
 - 28 December 2026 NZ · Thena · fix/review-170-nz on #170 at ddad1c03 · T104 · Keep display shocks out of sizing and respect the tighter profile. Independent recheck needed before consolidation. No changes to approvals.
 - [ ] **T87 review · Reject conflicting daily prices across the combined account** · fix/review-142-nz on #142. Awaiting a second review.
 - [x] T87 · The same for swing shares, with the conventions of #123.
+
+### Ideas and tasks that came with Step G
+
+As written on their branches. The current state is in the [merge plan](docs/MERGE_PLAN.md).
+
+- [ ] **T99 · [Dashboard mockup](mockup/README.md)** with Thena's four checks, R4. Invented numbers, no connection. Awaiting Thena, then Rawiri's ideas.
+- 28 December 2026 NZ · Thena · T99 · Check quote time and readiness before showing Enter. Draft on #161. Review fix/review-161-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- [ ] T103 · Flat results without a sign or colour in the mockup. On #164. Awaiting Thena.
+- 28 December 2026 NZ · Thena · fix/review-169-nz on #169 at a5c6b108 · T103 · Show small calendar gains and losses without signed zero. Independent recheck needed before consolidation. No changes to approvals.
+- [ ] T106 · No signed zero in percentages and in the year of the mockup. On #172. Awaiting Thena.
+- [ ] **M1 downside** · [Generated distribution and omission checks](PAYOFF_DOWNSIDE.md) built for independent review. Verify the mean, fractional tail and exclusions. No strategy promotion.
+- [ ] **R2 exit attribution** · [Generated frozen exits against time exits](EXIT_ATTRIBUTION.md) built on #82. Verify opening gaps, uncertain paths and forgone gains independently.
+- [ ] I-20261226-01 · M3 · Compare losses avoided and gains sacrificed with fixed slots. Never select or promote by a win-rate target. Generated audit built, validation and portfolio comparisons pending · [method](OPPORTUNITY_VALUE.md)
+- [ ] I-20261226-02 · R2 · Explain what to trade, when to enter, when to exit and when to stay out. Compare frozen future decisions with historical expectations separately. Generated daily rehearsal built, durable capture and other execution models pending · [workflow](SHADOW_SETUP.md)
+- [x] T67 · [Independent review and regression checks](RISK_EXPORT.md) on #103. Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
+- [x] T78 · [A stated volatility below its own closes is refused](RISK_EXPORT.md). Built on #109.
