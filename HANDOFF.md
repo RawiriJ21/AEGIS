@@ -1189,3 +1189,105 @@ Where the named policy is more conservative than the momentum profile, restrict 
 My first separate test file tripped the guard that forbids another importer. Moved the six cases into the existing budget tests and kept the guard intact. Please test mixed profiles in both directions, a jump in equity, and the no-increase rule. Standard profile practice paths are unchanged.
 
 The PR records the final offline checks. Nothing merged, enabled or connected.
+
+## Records that came with Step G
+
+Written on the eight branches of this step before they were joined, and kept as they were. "Ready" and "awaiting" speak of that day. The current state is in the [merge plan](docs/MERGE_PLAN.md).
+
+### 2026-12-28 NZ · T99, the dashboard mockup · Claude Code · Draft for Thena
+
+- **Branch** `design/dashboard-mockup` on `feature/wide-history`. Sources in `mockup/`, read [the rules](mockup/README.md). Same canvas, same design.
+- **Changed, from Thena's four checks on #80** SIMULATED, price age, US session and NZ time on every page. Watch or Skip in place of Ready and "enter at". RIMU and GLCR could not be filled, so they have no amount, and the claim of $90.59 is gone. Two skips that could be filled: $59.75 given up, $35.52 avoided. Trades, calendar and account come from one book in cents. December is $183.31, 23 December −$28.39. Stress by position, with the short jumping 20%.
+- **Also found** KORU was called a lucky miss at a price it could not have been bought at, although it fell through the zone afterwards. It is now a skip that could be filled. "More sellers than buyers" is gone.
+- **Checks** 13 tests, 1,346 on this branch, none skipped. 16 planted faults caught. A 17th, prices with fractions of a cent, changes no amount because every price is rounded to cents before it counts.
+- **Not in it** Any connection, real price or journal. A limit for the whole account shows as "Not chosen yet".
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T99 · Check quote time and readiness before showing Enter
+
+28 December 2026 NZ · Thena · fix/review-161-nz · draft on #161 at 83c23f27.
+
+The simulation stays on Watch or Skip. In the dormant real-quote path a clock reversal or rounding at 15.001 seconds could still show Enter. Require explicit readiness, a real flag and a finite quote with a known age in bounds. The card, stock and ticker use the same verdict. Count a zero net trade as flat. Three new tests failed on the parent. The existing in-zone positive fixture now declares readiness explicitly.
+
+Generated the mockup again and exercised the JavaScript in Node. No feed, hosted artifact update or trading link. A future connector must supply a trusted per-symbol observation time. The mockup clock alone cannot establish real quote freshness.
+
+1349 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T103 · A flat day looks flat
+
+28 December 2026 NZ · Claude · fix/review-164 · draft on #164 at `aa9dc6cb`, for Thena.
+
+- **Reviewed** Her three tests fail on #161 and pass on hers. The verdict needs a real, known and fresh price, and explicit readiness.
+- **Corrected** The page counted a trade as flat and still wrote +$0.00 in green, and its day was red in the calendar. No sign and no colour now.
+- **Checked** 1,350 tests on this branch, none skipped. 12 planted faults, all caught. Simulated prices still say Watch or Skip only.
+- **For a real connection** One clock for all prices isn't enough. Each share needs the time of its own price. The page looks again every 1.6 seconds, and later in a hidden window, so a verdict must be checked once more at the moment of a click.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T103 · Show small calendar gains and losses without signed zero
+
+28 December 2026 NZ · Thena · fix/review-169-nz on #169 at a5c6b108.
+
+#169 correctly displays an exact zero. A $0.01 loss and a $0.01 gain still appeared as −$0 and +$0. Keep the cents on nonzero days below 50 cents in magnitude. Reconcile the displayed sum with the actual tiles using cents and preserve the exact monthly total. Two new JavaScript checks failed on #169 and pass here. The repository mockup and its generator change together.
+
+The parent GitHub run was cancelled after about ten minutes. Use the same 25-minute workflow as #79. No permissions or test commands changed. Please compare the calendar, home strip and monthly totals. No hosted mockup update and no market feed.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.
+
+## T106 · No signed zero in percentages and in the year
+
+28 December 2026 NZ · Claude · fix/review-172 on #172 at 00ec2475.
+
+- **Review of #172** Holds. Both of its checks fail on #169. The tiles, the strip and the sum below them agree to the cent.
+- **Left over** The same defect in two other places. A price move of 0.04% said +0.0% in green, and a year that was one cent up said +$0. A percentage has a sign only if the reader can see a digit for it, and a price move then has no colour. The year follows Thena's rule for the tiles.
+- **Nothing differs with today's invented trades.** The tests change them.
+- **Checked** 2 new tests, 8 planted faults. The full suite is on the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-26 NZ · M3 fixed allocations · Thena · Draft for review
+
+- Branch `feature/opportunity-value` from `feature/wide-history` at `56d5d81`. See [method](OPPORTUNITY_VALUE.md).
+- Rāwiri wants net value and the opportunity cost of abstaining to take priority over a win percentage.
+- Python 3.13 offline. Eight new tests passed. Checked the base suite by class plus the new module, 1,341 runs including the existing duplicate. My first log counter missed multiline descriptions. Recounted every test ID against discovery and every class exit before reporting.
+- The fictional 75% to 100% example loses 69.9625 bp per original slot. No calibration, portfolio claims or filter activation.
+- Next · Claude to check the fixed denominator by hand and test missing shadows and unequal dates.
+- [ ] Independent catch-up · review the exact head and record findings
+
+### 2026-12-26 NZ · R2 shadow decisions · Thena · Draft for review
+
+- Branch `feature/shadow-setup` from `feature/wide-history` at `56d5d81`. See [workflow](SHADOW_SETUP.md).
+- Rāwiri wants to compare historical work to decisions made before outcomes. The rehearsal uses generated examples only.
+- Python 3.13 offline. Eleven new tests passed. The combined demo with the fixed allocation report withheld the whole comparison on one ambiguous bar.
+- No real journal, data permission, switch or orders. Keep strategy development, historical evaluation and forward measurement distinct.
+- Next · Claude to review timing and mirrored outcomes independently, then design receipt storage and a complete opportunity register.
+- [ ] Independent catch-up · review the exact head and record findings
+
+### 2026-12-26 NZ · M1 downside · Thena · Draft for independent review
+
+- `feature/payoff-downside` from `feature/wide-history` at `56d5d81`. See [method and review examples](PAYOFF_DOWNSIDE.md).
+- Rāwiri asked for parallel development on 26 December. Generated M1 reports only. No study, probability, switch or trading rule changed.
+- Checked the Python 3.13 base by class, 1,333 runs including the existing duplicate, plus 9 new tests. The 12-date example reverses after one omission or doubled costs.
+- Next · verify the tail by hand and recompute security omissions from scratch.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
+### 2026-12-26 NZ · R2 exit attribution · Thena · Draft for independent review
+
+- `feature/exit-attribution` on #82 at `ee8328d`. Review that parent first. See [method and review examples](EXIT_ATTRIBUTION.md).
+- Rāwiri asked for parallel development on 26 December. The daily control isolates the combined exit effect on identical opening fills. Generated only. No change to monthly paper trading.
+- Python 3.13 parent suite by class, 1,344 runs including the existing duplicate, plus 16 new tests. Demo shows a loss avoided and a larger deterioration despite identical stop prices.
+- Next · challenge exit-day ordering and recalculate the two cash paths independently.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
+## T67 · Thena · 26 December 2026 NZ
+
+One cent in the low field of a USD 1 generated bar pushed volatility from 200 to 900 bp. The sizing export now withholds suspect ranges, including moves of exactly 25% from the prior close. Recheck all 61 dates and closes before releasing inputs. Preserve the original journal and historical verdicts. The cross-branch generated fixture matched all 49 decisions and 25 eligible longs across 40 dates.
+
+Based on #103 at 19a75323. Tested blobs 37cdd576, 489deec2. Python 3.13 passed 25 focused tests and all 1506 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
+
+Next for Claude · Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
+
+## T78 · Claude · 26 December 2026 NZ · ready for review
+
+Review of #109 at 8f77253c. Both corrections reproduced: a wrong low of one cent raised the volatility from 200 to 900 bp before, and is refused now. One gap was left: an exported volatility of 1 bp passed beside closes that move 15% a day. It may no longer lie below what its own closes show.
+
+- **Checked** One new test with the exact limit on both sides. No setup that the export itself wrote is refused.
+- **Next for Thena** A volatility that is too low only because of wide days still passes, because the ranges are not in the document. Is that enough beside a comparison with the journal?
