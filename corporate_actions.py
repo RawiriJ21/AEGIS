@@ -328,14 +328,14 @@ def dates(ids, given, day):
     return {s: given[s]["effective"] if s in given else str(day) for s in ids}
 
 
-def at_open(symbol, since, records, until, linked=True):
+def at_open(symbol, since, records, until, linked=True, *, gaps=()):
     """The symbol at the open of the share that had `symbol` on the day `since`: (symbol, None).
 
     ("", why) means that share had ended by then, and (None, why) that the records cannot tell. A price is asked for in neither case.
     `linked` asks for one chain of security IDs as well. Whether a share left a symbol can be known without it.
     """
     until = str(until)
-    path = Path(records, dict(symbols=[symbol, symbol], since=since, marked=since), until)
+    path = Path(records, dict(symbols=[symbol, symbol], since=since, marked=since), until, gaps=gaps)
     names = {s for s, *_ in path.spans}
     renames = [r for r in records if r["kind"] == "name_change" or
                (r["kind"] == "reverse_split" and (r.get("new_symbol") or "new_symbol" in r["missing"]))]
@@ -385,10 +385,10 @@ def _renumbered(cusip, name, first, last, records):
     return found
 
 
-def taken_from(key, symbol, ids, dates, records, until):
+def taken_from(key, symbol, ids, dates, records, until, *, gaps=()):
     """The company that the stock list gives `symbol`, unless that company is `key`, or its records show that it had left the symbol by the open."""
     owner = ids.get(symbol, key)
-    if owner == key or symbol in dates and at_open(symbol, dates[symbol], records, until, linked=False)[0] not in (None, symbol):
+    if owner == key or symbol in dates and at_open(symbol, dates[symbol], records, until, linked=False, gaps=gaps)[0] not in (None, symbol):
         return None
     return owner
 
@@ -399,7 +399,7 @@ class Path:
     On one day a share can leave a symbol and another take it. The IDs say nothing about which record comes first, so a day is read as a
     whole: a share moves once a day at most, and never on from a symbol that it took that same day.
     """
-    def __init__(self, records, place, until):
+    def __init__(self, records, place, until, *, gaps=()):
         self.reasons, self.links, self.ended, (then, latest) = [], [], None, place["symbols"]
         moves = sorted((r for r in records if r.get("new_symbol") and r["kind"] in ("name_change", "reverse_split") and r["day"]), key=lambda r: (r["day"], r["id"]))
         named = place.get("named", place["marked"])              # A share can be renamed after the decision, on the very day of its price.
@@ -455,6 +455,14 @@ class Path:
         elif latest not in (then, name):
             self.symbol, self.undated = latest, f"{then} is now {latest} in the stock list, with no dated rename"
             self.spans.append((latest, named, "9999"))
+
+        # A discarded move cannot establish that the ticker stayed put.
+        # Include the day of the first mark, when a symbol can change hands.
+        for symbol, day, number in gaps:
+            if day and not place["since"] <= day <= str(until):
+                continue
+            if any(s == symbol and (not day or first <= day <= last) for s, first, last in self.spans):
+                self.reasons.append(f"{symbol}: no remaining rename evidence for {day or 'an undated move'} after leaving out {number}")
 
     def cusips(self, records):
         """Groups of CUSIPs that a record links to each other. More than one group means more than one security."""
@@ -619,6 +627,20 @@ def agrees(key, action, records, ids):
     return reasons
 
 
+def _rename_gaps(records, named):
+    """Keep uncertainty at each affected end of a move when all its notices were dismissed."""
+    if len(records) == len(named):
+        return ()
+    kept = {r["id"] for r in named}
+    moves = [r for r in named if r["kind"] in ("name_change", "reverse_split") and r["day"]
+             and r.get("new_symbol") and r["new_symbol"] != r["symbol"] and not r["missing"]]
+    covered = {(r["day"], field, r[field]) for r in moves for field in ("symbol", "new_symbol")}
+    return [(r[field], r["day"], r["id"]) for r in records
+            if r["id"] not in kept and r["symbol"] != r.get("new_symbol")
+            for field in ("symbol", "new_symbol")
+            if r.get(field) and (r["day"], field, r[field]) not in covered]
+
+
 def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fresh=None, dates=None):
     """Dated events for each holding, and the holdings that must be withheld.
 
@@ -654,9 +676,10 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
         return "changed after it was counted" if stamp(r) != stamp(b["record"]) else None
     # A rename that a person left out leads nowhere. Its line below still says so.
     named = [r for r in records if not (r["kind"] == "name_change" and (n := notes.get(r["id"])) and n["finding"] == LEAVE and n["of"] == stamp(r))]
+    gaps = _rename_gaps(records, named)
     result, dates = dict(events={}, renamed={}, withheld={}, booked={}, lines=[], by_hand=[], unsure={}), dates or {}
     for key, place in sorted(held.items()):
-        path = Path(named, place, until)
+        path = Path(named, place, until, gaps=gaps)
         reasons, events, using, by_hand = [*path.reasons, *path.unclear], [], [], []
         # A payout of another holding, counted before we bought this one under the symbol that the other had then, is never this one's.
         theirs = lambda r: r["day"] and r["day"] <= place["since"] and booked.get(r["id"], dict(holding=key))["holding"] != key
@@ -739,13 +762,13 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
                 say(b["record"], "WITHHELD")
         if odd := sorted({e["into"] for e in events if e["into"]}-set(ids.values())):
             reasons.append(f"{odd[0]} is not a company in the stock list")
-        if not any(e["kind"] in ("merger", "takeover") for e in events) and (owner := taken_from(key, path.symbol, ids, dates, named, until)):
+        if not any(e["kind"] in ("merger", "takeover") for e in events) and (owner := taken_from(key, path.symbol, ids, dates, named, until, gaps=gaps)):
             reasons.append(f"its symbol {path.symbol} belongs to {owner} in the stock list")
         after = {e["into"]: current(e["into"], ids, named, until, dates) for e in events if e["into"]}
         if odd := sorted(k for k, s in after.items() if s is None and k in ids.values()):
             reasons.append(f"{odd[0]} has more than one symbol, and the dated renames do not say which one it has at the open")
         if not reasons and events:
-            reasons += _sound(key, events, using, place, until, ids, named, by_hand, after)
+            reasons += _sound(key, events, using, place, until, ids, named, by_hand, after, gaps=gaps)
         if reasons:
             result["withheld"][key] = reasons
             continue
@@ -757,8 +780,8 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
         result["booked"].update({r["id"]: dict(holding=key, record=r) for r in (*using, *(r for r, _ in by_hand))})
         result["by_hand"] += [key] if by_hand else []
     for key, symbol in sorted((fresh or {}).items()):
-        name, why = at_open(symbol, dates[symbol], named, until)
-        if name and (owner := taken_from(key, name, ids, dates, named, until)):
+        name, why = at_open(symbol, dates[symbol], named, until, gaps=gaps)
+        if name and (owner := taken_from(key, name, ids, dates, named, until, gaps=gaps)):
             name, why = None, f"{name} belongs to {owner} in the stock list"
         if why:
             result["unsure"][key], result["renamed"][key] = why, None
@@ -774,7 +797,7 @@ def collect(capture, held, until, ids, *, booked=None, used=None, settled=(), fr
     return result
 
 
-def _sound(key, events, using, place, until, ids, records, by_hand, after):
+def _sound(key, events, using, place, until, ids, records, by_hand, after, *, gaps=()):
     """The last checks on one holding whose records were each readable."""
     try:
         action = inputs.compose(key, events, date.fromisoformat(place["marked"]), date.fromisoformat(until))
@@ -800,7 +823,7 @@ def _sound(key, events, using, place, until, ids, records, by_hand, after):
         # Its own rename of that day is followed, if the security ID does not say it is another company's. The terms then name it as it was before.
         moved = any(x["kind"] == "name_change" and x["day"] == day and x["symbol"] == symbol != x["new_symbol"] and x["cusip"] in (None, security or x["cusip"]) and x["id"] not in own and not parent for x in records)
         begin = str(date.fromisoformat(day)-timedelta(days=1)) if moved else day
-        received = Path(records, dict(symbols=[symbol, symbol], since=begin, marked=begin), until)
+        received = Path(records, dict(symbols=[symbol, symbol], since=begin, marked=begin), until, gaps=gaps)
         if received.reasons or received.symbol != expected:
             reasons.append(f"{symbol}: the delivery and stock list disagree about the opening symbol")
         if security and received.links and received.links[0][0] != security:

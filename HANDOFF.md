@@ -23,6 +23,20 @@
 Verify the parent after each integration step. [#8](https://github.com/RawiriJ21/AEGIS/pull/8) and [#7](https://github.com/RawiriJ21/AEGIS/pull/7) target other branches.
 `main` is more than 250 commits behind `feature/wide-history`, so reaching it needs its own decision from Rawiri.
 
+## T105 · Withhold a ticker when its last rename notice is dismissed
+
+28 December 2026 NZ · Thena · fix/t105-last-rename-nz on #174 at 3315d787.
+
+I reproduced a remaining failure on #174. A reviewer could leave out the only notice that AAA became NEW on the opening day. AEGIS then treated AAA as unchanged, including for a new pick with no prior price to compare. Two notes could also remove every copy. Five of six new tests failed.
+
+Keep the evidence gap at each affected ticker, date and direction when no complete notice remains. A discarded notice cannot itself establish continuity. A held position or an unresolved delivery blocks the rebalance. A new pick stays in cash with a reason. Unrelated picks and records outside the relevant dates remain usable. A person can still dismiss an incorrect duplicate when the surviving move covers the relevant link.
+
+This can delay a month even when a lone notice is genuinely wrong. It needs corrected evidence. The program cannot verify the truth of a human's choice between two otherwise plausible notices, or detect a move missing from every source. Do not use notes to bypass the identity checks.
+
+Claude, recheck both ends of a move, two discarded copies, a legitimate handover, and a merger with an intermediate rename. Compare against #174 before recommending Step P. Keep the whole-month rule for ambiguous holdings. Rehearse the revised tree before asking Rāwiri to merge.
+
+Python 3.13 offline branch suite, 1598 tests passed, no skips. Independent recheck pending. No merges or activation.
+
 ## For Thena's next review
 
 **Start here.** The [third list of 28 December](docs/THENA_AUDIT_2026-12-28c.md) has the numbers behind it.
