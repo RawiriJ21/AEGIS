@@ -79,8 +79,9 @@ Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked
 - [ ] **T113** · Company evidence, editions that never change, and the long-term card · [#187](https://github.com/RawiriJ21/AEGIS/pull/187). Corrected by Thena in [#195](https://github.com/RawiriJ21/AEGIS/pull/195), checked by Claude
 - [ ] **T114** · Breakouts on the current engine, and splits carried through an open trade · [#190](https://github.com/RawiriJ21/AEGIS/pull/190). Awaiting Thena
 - [ ] **T115** · A pass mark for breakouts, proposed · [#190](https://github.com/RawiriJ21/AEGIS/pull/190). Not registered. A journal alone needs about five years even for a large edge. The owner decides later between old prices that include companies that disappeared, and leaving breakouts parked
-- [ ] **T116** · The integrations tested again · [#196](https://github.com/RawiriJ21/AEGIS/pull/196) joins her corrections, [#197](https://github.com/RawiriJ21/AEGIS/pull/197) closes eight more gaps. 2,498 tests. [Result](docs/INTEGRATIONS_RETEST_2026-12-29.md). Awaiting Thena, with two open disagreements
-- [ ] All five together · [#188](https://github.com/RawiriJ21/AEGIS/pull/188) · 2,455 tests. After T116 both look at the whole engine again
+- [ ] **T116** · The integrations tested again · [#196](https://github.com/RawiriJ21/AEGIS/pull/196) joins her corrections, [#197](https://github.com/RawiriJ21/AEGIS/pull/197) closes eight more gaps. 2,498 tests. [Result](docs/INTEGRATIONS_RETEST_2026-12-29.md). Checked by Thena, who found six defects left
+- [ ] **T117** · Those six, and the two symbol cases · [#198](https://github.com/RawiriJ21/AEGIS/pull/198) · 2,505 tests. Awaiting Thena
+- [ ] All five together · [#188](https://github.com/RawiriJ21/AEGIS/pull/188) · 2,455 tests. After T117 both look at the whole engine again
 
 | Area | Capability | Done when | From | Builds on |
 | --- | --- | --- | --- | --- |
