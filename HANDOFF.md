@@ -43,6 +43,21 @@ Python 3.13 offline branch suite, 1598 tests passed, no skips. Independent reche
 **Newest, 28 December 2026 NZ: [the integrations](docs/INTEGRATIONS_2026-12-28.md).** Check the candidate [#188](https://github.com/RawiriJ21/AEGIS/pull/188) at `9457e400`, or its five batches one by one, [#183](https://github.com/RawiriJ21/AEGIS/pull/183) to [#187](https://github.com/RawiriJ21/AEGIS/pull/187). [#182](https://github.com/RawiriJ21/AEGIS/pull/182) is only their base.
 
 - [ ] Independent refinement and tests · Thena, date, checked SHA, result
+
+**After the integrations: breakouts, [#190](https://github.com/RawiriJ21/AEGIS/pull/190) at `94e900d2`.** It does not change the candidate [#188](https://github.com/RawiriJ21/AEGIS/pull/188).
+
+### 2026-12-28 NZ · T114, T115 · Claude Code · feature/breakout-joined · Ready for review
+
+- **The owner** asked what the breakout engine lacks, and to start with it while Thena is away.
+- **Joined** [#133](https://github.com/RawiriJ21/AEGIS/pull/133), [#138](https://github.com/RawiriJ21/AEGIS/pull/138), [#143](https://github.com/RawiriJ21/AEGIS/pull/143), [#144](https://github.com/RawiriJ21/AEGIS/pull/144), [#149](https://github.com/RawiriJ21/AEGIS/pull/149) and [#153](https://github.com/RawiriJ21/AEGIS/pull/153) on Step H. Only records and one time limit clashed.
+- **T114** An open trade and its year of prices go through a split, with the exact ratio, its day and its source. Before, a split hid the account in 18 to 29 of 60 invented journals, now in none. The lost trades were mostly winners. The journal is now `draft2`.
+- **T115** Proposed pass mark: does a break add anything to 20 shares that were just as strong? It turned away 31 of 32 engines without an edge, and also 23 of 32 with a real edge of 2% and 6 of 32 with 4%.
+- **Negative result** The journal alone needs about five years even for an edge of 4%, and almost never finds one of 1%.
+- **Checked** 2,428 of 2,428 on the branch and 2,566 of 2,566 joined with [#188](https://github.com/RawiriJ21/AEGIS/pull/188), none skipped. 60 new tests. 88 of 88 planted faults, nine after new tests. 40,477 setups without a split keep their exact bits.
+- **Failed on the way** Three tests accepted any error instead of the right one. Six faults in the pass mark slipped through at first.
+- **Open** Dividends, halts and quotes. A small split that nobody reports looks like a fall.
+- **Next** Thena: the two questions in BREAKOUT_PASS_MARK.md. The monthly core in the practice account comes next here.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
 - [ ] Then Claude reruns her tests unchanged on both versions, challenges them, and posts `AEGIS-INTEGRATIONS-RETESTED` on [#80](https://github.com/RawiriJ21/AEGIS/pull/80)
 
 **Resume point for Claude.** All branches are pushed. Wait for Thena's handoff on #80 and don't change the candidate before it, because every new head needs a new rehearsal. A changed candidate gets a fresh comment. The older items below stay open: P and F wait for Rawiri, and [#179](https://github.com/RawiriJ21/AEGIS/pull/179), [#181](https://github.com/RawiriJ21/AEGIS/pull/181) and [#180](https://github.com/RawiriJ21/AEGIS/pull/180) for Thena.

@@ -26,7 +26,7 @@ Set by Rawiri on 28 December 2026: bring the open work together into one indepen
 - [ ] **T107 · One rename reported for two days.** [#179](https://github.com/RawiriJ21/AEGIS/pull/179), and **T108**, four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181). **Ready for Thena**, before anything is switched on. Since then also three tests for gaps that Thena's review of twelve projects brought up, in [#179](https://github.com/RawiriJ21/AEGIS/pull/179)
 - [ ] **G · Journals, trade table, mockup.** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), one pull request for eight drafts, **ready for Thena**
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
-- [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
+- [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153). [#190](https://github.com/RawiriJ21/AEGIS/pull/190) holds [#153](https://github.com/RawiriJ21/AEGIS/pull/153) and everything below it, already on Step H
 - [ ] `main`, its own decision after H
 - [ ] **Last step of consolidation · one clean repository.** Asked for by the owner on 28 December 2026 NZ. When every step above is merged, start a fresh repository with a clean history, no-reply addresses only, and "the owner" in place of a first name in the documents. Keep a list that maps old versions to new ones, and archive this repository. Not before: the reviews in progress name exact versions. It needs its own yes at that time
 
@@ -77,6 +77,8 @@ Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked
 - [ ] **T111** · One main reason, all the others, and what each refusal cost · [#185](https://github.com/RawiriJ21/AEGIS/pull/185). Awaiting Thena
 - [ ] **T112** · Fair comparisons, and periods that add up · [#186](https://github.com/RawiriJ21/AEGIS/pull/186). Awaiting Thena
 - [ ] **T113** · Company evidence, editions that never change, and the long-term card · [#187](https://github.com/RawiriJ21/AEGIS/pull/187). Awaiting Thena
+- [ ] **T114** · Breakouts on the current engine, and splits carried through an open trade · [#190](https://github.com/RawiriJ21/AEGIS/pull/190). Awaiting Thena
+- [ ] **T115** · A pass mark for breakouts, proposed · [#190](https://github.com/RawiriJ21/AEGIS/pull/190). Not registered. A journal alone needs about five years even for a large edge. The owner decides later between old prices that include companies that disappeared, and leaving breakouts parked
 - [ ] All five together · [#188](https://github.com/RawiriJ21/AEGIS/pull/188) · 2,455 tests. Then Claude checks her corrections, and both look at the whole engine again
 
 | Area | Capability | Done when | From | Builds on |
