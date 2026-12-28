@@ -30,6 +30,11 @@ class Plan:
     stop: str
     target: str
     hold: int
+    # Only for strategies with an entry zone. Without them a plan enters at any open between its stop and target, as before.
+    entry_low: str | None = None
+    entry_high: str | None = None
+    close: str | None = None                                # The signal close. With it, a gap of 25% or more is unknown.
+    note: str | None = None
 
     def days(self):
         i = sessions.DAYS.index(date.fromisoformat(self.session)) + 1
@@ -53,6 +58,12 @@ class Plan:
         stop, target = price(self.stop, "stop"), price(self.target, "target")
         if (target - stop) * (1 if self.side == "long" else -1) <= 0:
             raise ValueError("Stop and target are out of order")
+        if (zone := (self.entry_low, self.entry_high, self.close)) != (None,)*3:
+            low, high, _ = (price(x, "the entry zone and its close") for x in zone)
+            if not min(stop, target) < low <= high < max(stop, target):
+                raise ValueError("The entry zone must lie between stop and target")
+        if self.note is not None and (not isinstance(self.note, str) or not self.note.isprintable() or not 0 < len(self.note) <= 500):
+            raise ValueError("Expected a short note")
 
 
 @dataclass(frozen=True)
@@ -73,7 +84,12 @@ class Bar:
         price(self.carry, "carry", zero=True)
 
 
-MODEL = "next-open.daily-touch.v1"  # Part of the receipt. Give it a new name whenever `_result` changes.
+MODEL = "next-open.daily-touch.v2"  # Part of the receipt. Give it a new name whenever `_result` changes.
+
+
+def row(plan):
+    """What is saved of a plan. Fields it does not use are left out."""
+    return {k: v for k, v in asdict(plan).items() if v is not None}
 
 
 def _open(day):
@@ -90,7 +106,7 @@ def freeze(plans):
     if len({p.security_id for p in plans}) != len(plans):
         raise ValueError("One plan per instrument per batch")
     data = dict(schema="aegis.shadow-setup.v1", model=MODEL, stage="generated", costs=payoffs.COSTS,
-                plans=[asdict(p) for p in sorted(plans, key=lambda p: p.security_id)])
+                plans=[row(p) for p in sorted(plans, key=lambda p: p.security_id)])
     return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
@@ -102,7 +118,7 @@ def _usd(value):
 def _result(p, bars, recorded, actions=frozenset()):
     sign = 1 if p.side == "long" else -1
     stop, target = sign*price(p.stop, "stop"), sign*price(p.target, "target")
-    carry = 0
+    carry, before = 0, p.close
     for i, day in enumerate(p.days()):
         b = bars.get((p.security_id, str(day)))
         if b is None:
@@ -113,7 +129,13 @@ def _result(p, bars, recorded, actions=frozenset()):
             return "corporate action", dict(result="unknown", recorded=recorded, reason=f"Corporate action on {day}",
                                             doubt="payoff" if i else "participation")
         opening = sign*price(b.opening, "open")
+        if p.close is not None and 4*abs(price(b.opening, "open")-price(before, "close")) >= price(before, "close"):
+            return "gap review", dict(result="unknown", recorded=recorded, reason=f"Open moved at least 25% on {day}. Check for a corporate action",
+                                      doubt="payoff" if i else "participation")
+        before = b.close
         if not i:
+            if p.entry_low is not None and not price(p.entry_low, "zone") <= price(b.opening, "open") <= price(p.entry_high, "zone"):
+                return "outside zone", dict(result="no_entry", recorded=recorded, reason="Open outside the entry zone")
             if not stop < opening < target:
                 return "gap veto", dict(result="no_entry", recorded=recorded, reason="Open outside planned interval")
             entry = b.opening

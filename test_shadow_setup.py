@@ -20,6 +20,39 @@ def run(p, *bars):
     return ledger.rows()[0]["outcome"], next(iter(reasons.values()))
 
 
+class Zone(unittest.TestCase):
+    """Optional: enter only inside a frozen zone, and treat a gap of 25% or more as unknown."""
+    def test_only_an_open_inside_the_zone_enters(self):
+        for sign in (1, -1):                                                              # The short is the exact mirror around 100.
+            m = lambda x: f"{100+sign*(x-100):.2f}"
+            low, high = sorted((m(98), m(101)), key=float)
+            p = replace(P, side="long" if sign == 1 else "short", stop=m(90), target=m(110), entry_low=low, entry_high=high, close=m(100))
+            for opening, want in ((97.99, "outside zone"), (98, "time exit"), (101, "time exit"), (101.01, "outside zone"), (89, "outside zone"), (111, "outside zone")):
+                b = Bar("SIM", "2025-03-10", m(opening), *([m(opening)]*3), "0")
+                with self.subTest(sign=sign, opening=opening):
+                    self.assertEqual(run(replace(p, hold=1), b)[1], want)
+
+    def test_large_gaps_are_unknown(self):
+        p = replace(P, stop="60", target="140", entry_low="70", entry_high="130", close="100")
+        quiet = replace(B, high="100", low="100", close="100")
+        for bar, want in ((replace(quiet, opening="75", high="75", low="75", close="75"), "participation"), (replace(quiet, opening="125", high="125", low="125", close="125"), "participation")):
+            self.assertEqual(run(p, bar, C)[0]["doubt"], want)
+        after = replace(quiet, day="2025-03-11", opening="50", high="50", low="50", close="50")
+        self.assertEqual((run(p, quiet, after)[1], run(p, quiet, after)[0]["doubt"]), ("gap review", "payoff"))
+        self.assertEqual(run(p, quiet, replace(after, opening="75.01", high="75.01", low="75.01", close="75.01"))[1], "time exit")
+        fallen = replace(quiet, low="80", close="80")                                     # Each gap is measured from the day before, not from the signal.
+        self.assertEqual(run(p, fallen, replace(after, opening="62", high="62", low="62", close="62"))[1], "time exit")
+        self.assertEqual(run(replace(p, entry_low=None, entry_high=None, close=None), quiet, after)[1], "gap stop")      # As before, without a zone.
+
+    def test_a_plan_without_a_zone_is_saved_as_before(self):
+        self.assertEqual(set(shadow_setup.row(P)), {"experiment", "rule", "security_id", "session", "as_of", "decided", "side", "action", "reason", "regime", "score", "score_version", "stop", "target", "hold"})
+        z = replace(P, entry_low="98", entry_high="101", close="100")
+        self.assertEqual(len({freeze([x]) for x in (P, z, replace(z, entry_low="97"), replace(z, entry_high="102"), replace(z, close="99"), replace(z, note="x"))}), 6)
+        for bad in (dict(entry_low="98"), dict(entry_low="101", entry_high="98", close="100"), dict(entry_low="90", entry_high="98", close="100"), dict(entry_low="98", entry_high="110", close="100"), dict(note=""), dict(note="x"*501)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                replace(P, **bad)
+
+
 class Setup(unittest.TestCase):
     def test_receipt_covers_decision_score_terms_and_whole_universe(self):
         second = replace(P, security_id="SIM-B", action="capacity")
