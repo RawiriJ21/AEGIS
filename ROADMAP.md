@@ -28,6 +28,7 @@ Set by Rawiri on 28 December 2026: bring the open work together into one indepen
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
 - [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
 - [ ] `main`, its own decision after H
+- [ ] **Last step of consolidation · one clean repository.** Asked for by the owner on 28 December 2026 NZ. When every step above is merged, start a fresh repository with a clean history, no-reply addresses only, and "the owner" in place of a first name in the documents. Keep a list that maps old versions to new ones, and archive this repository. Not before: the reviews in progress name exact versions. It needs its own yes at that time
 
 Kept apart: the sizing study [#147](https://github.com/RawiriJ21/AEGIS/pull/147) and the confidence research [#98](https://github.com/RawiriJ21/AEGIS/pull/98). Heads, trees and tests are in the [merge plan](docs/MERGE_PLAN.md). Merging switches nothing on.
 
