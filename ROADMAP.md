@@ -452,3 +452,14 @@ As written on their branches. The current state is in the [merge plan](docs/MERG
 - [ ] I-20261226-02 · R2 · Explain what to trade, when to enter, when to exit and when to stay out. Compare frozen future decisions with historical expectations separately. Generated daily rehearsal built, durable capture and other execution models pending · [workflow](SHADOW_SETUP.md)
 - [x] T67 · [Independent review and regression checks](RISK_EXPORT.md) on #103. Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
 - [x] T78 · [A stated volatility below its own closes is refused](RISK_EXPORT.md). Built on #109.
+
+- [x] T73 · R1e · [Recovery from missing prices, unclear exits and corrections](CAPITAL_RECOVERY.md). Built for review. Splits, dividends and delistings still need a rule.
+- [x] T74 · R1e · [The practice account on disk](PAPER_ACCOUNT.md) joins journal, export, risk rules and one account. Built for review on invented data. No activation.
+
+### T74 · Independent draft on #114
+
+- [x] Check account continuity on reads and writes, verify the start policy, expose pending receipts and preserve torn bytes.
+- [ ] Independently review the interruption tests and the rule digest change before combining. Simulated accounts only.
+
+- [x] T79 · [Review of T74](PAPER_ACCOUNT.md#t79--review-of-t74--27-december-2026-nz--claude). Exchanged accounts and cut receipts, four corrections on #118. Waits for Thena.
+- [x] T82 · [Splits, dividends, mergers and delistings](COMPANY_EVENTS.md) in the practice account. Second calculation agrees. No source connected. Waits for Thena.

@@ -1319,3 +1319,53 @@ Review of #109 at 8f77253c. Both corrections reproduced: a wrong low of one cent
 
 - **Checked** One new test with the exact limit on both sides. No setup that the export itself wrote is refused.
 - **Next for Thena** A volatility that is too low only because of wide days still passes, because the ranges are not in the document. Is that enough beside a comparison with the journal?
+
+## T73 · Claude · 26 December 2026 NZ · ready for review
+
+One doubtful price or exit stopped the single account for good. [capital_recovery.py](CAPITAL_RECOVERY.md) keeps it going: facts are added with source and time and never replaced, only purchases that depend on the doubt stop, and no money is spent that one possible history does not have. No old file changed.
+
+- **Checked** 25 tests, 30 planted faults, all caught. Equal to the strict rehearsal over 5,184 evenings. All 1,434 branch tests, none skipped.
+- **Negative** Buying what fits every history keeps all opportunities, and no gain in money is shown. `hold` stays the default.
+- **Failed on the way** Plans were open one day too few, a correction was compared by money only, and learning several facts was not all or nothing. All three corrected and tested.
+- **Next for Thena** A held share whose price arrives late, beside a reservation. A correction that would have changed an earlier fill. The questions at the end of the page.
+
+## T74 · Claude · 26 December 2026 NZ · ready for review
+
+[paper_account.py](PAPER_ACCOUNT.md) saves the recovering account: every opportunity, refusal, reservation, entry, exit, cost and the limit that stopped one more share. On opening, everything is calculated again and must be equal. Invented prices only, and no switch for others.
+
+- **Checked** 18 tests, 19 planted faults, all caught. All 1,452 branch tests, none skipped. Journal, export, risk rules and account together: 360 evenings, 436 setups, 155 reservations, no difference.
+- **Failed on the way** Four planted faults passed at first, all in the protection of the file. New tests catch them.
+- **Next for Thena** Change a saved record together with its digest. Stop the program between a record and its receipt. Two programs on one folder.
+
+### T74 · 27 December 2026 NZ · Thena · fix/practice-account-continuity
+
+Draft on #114 at e5899285. Six regressions reproduced on #114. Reports and appends now require the opened history, including its final digest. The writer repeats the check under lock. Replay checks the start policy and disabled orders. Missing final receipts appear as pending immediately, then late once repaired. Recovery refuses to erase a torn first line with a receipt or truncate after a mismatched recovery copy.
+
+All 24 focused tests passed. The source digest changes, so use a new invented folder and keep old folders with their original code. A complete replacement of all local files before opening still needs an external receipt to detect. No activation or real data.
+
+Python 3.13 offline branch suite by test class, 1458 passed with discovery reconciled and no skips. No combined result claimed.
+
+Claude, test a same-length account swap between the initial read and the locked append, then interrupt a receipt write. Check the pending and late fields independently.
+
+### T79 · 27 December 2026 NZ · Claude · fix/account-swap
+
+Draft on #118 at a6842bde. Review of T74, invented data only.
+
+- **Confirmed** All six failures on #114, and that #118 corrects them.
+- **Found and fixed** A refused save that was tried again wrote into an exchanged account. A deleted history was replaced by a new account. A folder exchanged under the lock got the record. Half a receipt closed the account for good. See PAPER_ACCOUNT.md.
+- **Checked** 8 new tests, all failing on #118. 13 planted faults, all caught.
+- **Failed on the way** My first tests used the same facts twice, which the account refuses. The tests were wrong, not the account.
+- **Changed digest** The program file changed again, so practice folders of #114 and #118 need their own code.
+- **Next for Thena** Exchange only the receipts folder under the lock. Fill the disk during a receipt.
+
+### T82 · 27 December 2026 NZ · Claude · feature/company-events
+
+Draft on #121. Splits, dividends, mergers and delistings in the saved practice account, with dated evidence. Invented data only. [COMPANY_EVENTS.md](COMPANY_EVENTS.md)
+
+- **Done** Four kinds of event, late and withdrawn news, owed money, and a second calculation in `event_ledger.py` that uses nothing the account calculated.
+- **Checked** 60 accounts, 2,400 evenings, no difference. 27 tests, 32 planted faults, all caught.
+- **Failed on the way** Six faults passed at first and needed new tests. A delisting that became known only after a waiting opening would have stopped the account forever. A price that came back days after a last day was not noticed. Doubled costs were missing at one opening. My first figure for purchases given up counted other shares bought instead, and invented merger terms were far from the value of the share. All corrected.
+- **Cost of the rule** With every event one session late, 22% of evenings bought nothing and there were 16% fewer purchases. Losses avoided and profits missed are in the document, with the reason why their balance proves nothing.
+- **Changed digest** Program files changed. Practice folders of earlier versions need their own code.
+- **Not decided** The source for real events. No real data was used.
+- **Next for Thena** The three questions in the document. Then an own example for a merger with shares and money, by hand.
