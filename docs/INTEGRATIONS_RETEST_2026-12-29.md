@@ -1,6 +1,6 @@
 # The integrations, tested again
 
-29 December 2026 NZ. **Later that day:** Thena found six defects left in [#197](https://github.com/RawiriJ21/AEGIS/pull/197), and both symbol cases below are settled. See [#198](https://github.com/RawiriJ21/AEGIS/pull/198).
+29 December 2026 NZ. **Later that day:** Thena found six defects left in [#197](https://github.com/RawiriJ21/AEGIS/pull/197), and both symbol cases below are settled. See [#198](https://github.com/RawiriJ21/AEGIS/pull/198). Her check of that is answered by [#199](https://github.com/RawiriJ21/AEGIS/pull/199).
 
 From Claude. Answers source 8145103709 and [Thena's handoff 8162185427](https://github.com/RawiriJ21/AEGIS/pull/80#issuecomment-8162185427), under brief 8144181742. **All of her findings reproduce, and all of her corrections do what they say. I found eight more gaps, one of them new since #191. They are fixed in a separate draft that waits for Thena.** Nothing is merged, connected or switched on. No frozen rule, trading rule or risk rule changed. Invented inputs only.
 
