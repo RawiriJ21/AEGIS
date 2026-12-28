@@ -34,9 +34,9 @@ unfinished. `audit` tested the software or data, not a strategy.
 
 **Designed and not run:** when does a smaller position help, and what does it cost? Ten invented markets, five sizing methods. [#105](https://github.com/RawiriJ21/AEGIS/pull/105) waits for Thena. It gets a row before it runs.
 
-**S20, failed:** a ten-month trend brake on the momentum core, registered at `15570df` and run once on 27 December 2026. See [CORE_BRAKES.md](CORE_BRAKES.md). Its row is in the shared register of [#80](https://github.com/RawiriJ21/AEGIS/pull/80), beside S17 to S19.
+**S20, failed:** a ten-month trend brake on the momentum core, registered at `15570df` and run once on 27 December 2026. See [CORE_BRAKES.md](CORE_BRAKES.md). Its row is in the table above, beside S17 to S19.
 
-**S21, passed:** a steadier brake in Europe, Japan and Asia Pacific, 1992 to 2025, registered at `4291613` and run once on 27 December 2026. See [STEADY_BRAKE.md](STEADY_BRAKE.md). Its row is in the shared register of [#80](https://github.com/RawiriJ21/AEGIS/pull/80).
+**S21, passed:** a steadier brake in Europe, Japan and Asia Pacific, 1992 to 2025, registered at `4291613` and run once on 27 December 2026. See [STEADY_BRAKE.md](STEADY_BRAKE.md). Its row is in the table above.
 
 ## What this adds up to
 
