@@ -169,6 +169,17 @@ def age(result, now):
     return said if result["exact"] else f"updated {'just now' if minutes < 1 else f'{minutes} min ago' if minutes < 90 else said}, time of the trade not known"
 
 
+def predates(result, entered):
+    """Why a shown price says nothing about a trade that began at `entered`, or None. A price from that very moment counts.
+
+    Without a trade time only the update is known, and the trade behind it may be up to `OLD` older.
+    """
+    if result["at"] < entered:
+        return "Quote predates entry"
+    if not result["exact"] and result["at"]-OLD < entered:
+        return "Quote may predate entry"
+
+
 def form(saved):
     """Does one saved real answer look as the documents say? `saved` = {source, got, answer}. Names and counts only, never a price."""
     if not isinstance(saved, dict) or set(saved) != {"source", "got", "answer"} or saved["source"] not in FIELDS:
