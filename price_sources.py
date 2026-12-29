@@ -172,12 +172,12 @@ def age(result, now):
 def predates(result, entered):
     """Why a shown price says nothing about a trade that began at `entered`, or None. A price from that very moment counts.
 
-    Without a trade time only the update is known, and the trade behind it may be up to `OLD` older.
+    An update time alone gives no lower bound on the time of the underlying trade.
     """
     if result["at"] < entered:
         return "Quote predates entry"
-    if not result["exact"] and result["at"]-OLD < entered:
-        return "Quote may predate entry"
+    if not result["exact"]:
+        return "Quote may predate entry, so your stop is not watched"
 
 
 def form(saved):

@@ -43,7 +43,7 @@ python3.13 -B trade_view.py --mine ~/Desktop/my-trades.html --price NVDA=185.40
 
 - **Real fills and fees** in US dollars. An open trade counts the fee of the entry twice, because leaving costs about as much.
 - **Every stop stays in the journal.** The table shows the one of today, warns when the price is past it, and says when it was moved further away. The result against the risk always uses the *first* stop.
-- **A price from before your entry says nothing about that trade.** It gives no result and no stop warning, and the table says why. A source that does not tell when the trade was made counts from 30 minutes after your entry. Until then this source cannot warn you about your stop.
+- **A price from before your entry says nothing about that trade.** It gives no result and no stop warning, and the table says why. An update without a trade time can describe an older price even hours later. It cannot set a position value or warn about a stop. If it is the only update, a real stop crossing goes unreported, and the table says that your stop is not watched.
 - **A trade with a saved entry cannot become "no entry".** If the entry was a mistake, save the result as unknown with the reason. The saved shares stay visible.
 - **Without a price there is no result**, and the total says how many trades it covers. Prices are typed by you until a source is approved, see [PRICE_SOURCES.md](PRICE_SOURCES.md).
 - **Opportunities stay empty** on this page. The engine may not suggest real trades yet.
