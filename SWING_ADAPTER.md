@@ -6,7 +6,7 @@ Run `python3.13 -B swing_adapter.py --demo`. It takes about five seconds and kee
 
 ## The four questions
 
-| Question | Answer, saved after the close and before the next open |
+| Question | Answer, saved after the volume is final, 1 am in New York, and before the next open |
 | --- | --- |
 | **What to trade?** | A long pullback or a short breakdown retest that scores at least 60 and offers 1.5R to target 1 |
 | **When to enter?** | At the next open, only inside the frozen zone. Otherwise there is no trade |
@@ -47,3 +47,11 @@ In the demo, 76 of 82 setups never opened inside their entry zone. So this rule 
 - If a share is entered while a skipped setup in it is still running, the plain strategy would have been in the earlier trade instead. Such cases are counted. An exact answer needs two complete books.
 - Whether shares can be borrowed, and at what price, is an assumption.
 - There is no calibrated probability. The score is a ranking within one side, not a chance of winning.
+
+## Review of #180 · 29 December 2026 NZ
+
+- **The volume must be final.** The screen asks for 1.5 times the usual volume, and the adapter decided one hour after the close, while the day's volume still grows until midnight in New York. On 1,600 invented verdicts, with a tenth of the volume missing, 93 changed and 65 of 201 plans were lost. It now refuses before `sessions.volume_final`. No rule of the strategy changed, and with complete volume every decision is the same.
+- **One unreadable row stops one share.** An impossible price in one share left the whole session without a decision. That share is now `unknown` with the reason, and the journal keeps the row as it came.
+- **Nobody is no source.** A large move could be released with *unknown* as the second source, or as the person who decided it.
+
+What the first two cost: a decision has 8.5 hours instead of 16.5, and a share with a bad row has no verdict. Nothing else is given up.

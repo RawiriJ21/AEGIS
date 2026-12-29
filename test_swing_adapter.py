@@ -43,7 +43,7 @@ def events(seed, kind="session"):
 
 def facts(prices, n, earlier=()):
     day = sessions.DAYS[START+n]
-    ready = sessions.close(day)+sessions.BUFFER
+    ready = sessions.volume_final(day)
     return dict(session=str(day), record=sa.snapshot(prices, day, ready), changes={}, earlier=list(earlier),
                 closes=dict(available=ready.isoformat(), rows=[[b[0], b[4]] for b in prices["SPY"] if b[0] <= str(day)][-sa.CLOSES:])), ready+timedelta(minutes=5)
 
@@ -140,7 +140,7 @@ class OneTradePerShare(unittest.TestCase):
         prices, (n, p) = bars(), next((n, p) for n, e in enumerate(events(1)) for p in e["plans"] if p["action"] == "abstain")
         f, now = facts(prices, n)
         name = p["security_id"]
-        f["record"] = sa.snapshot(prices, sessions.DAYS[START+n], sessions.close(sessions.DAYS[START+n])+sessions.BUFFER, SINCE)
+        f["record"] = sa.snapshot(prices, sessions.DAYS[START+n], sessions.volume_final(sessions.DAYS[START+n]), SINCE)
         ago = lambda action: [dict(p, action=action, session=str(sessions.DAYS[START+n-1]))]
         with patch.object(sa, "_running", lambda *a: True):
             f["earlier"] = ago("abstain")
@@ -151,7 +151,7 @@ class OneTradePerShare(unittest.TestCase):
             self.assertNotIn(name, sa.adapter(f, now)["passed"])
             n2, p2 = next((n, p) for n, e in enumerate(events(1)) for p in e["plans"] if p["action"] == "enter")
             f2, now2 = facts(prices, n2)
-            f2["record"] = sa.snapshot(prices, sessions.DAYS[START+n2], sessions.close(sessions.DAYS[START+n2])+sessions.BUFFER, SINCE)
+            f2["record"] = sa.snapshot(prices, sessions.DAYS[START+n2], sessions.volume_final(sessions.DAYS[START+n2]), SINCE)
             f2["earlier"] = [dict(p2, action="abstain", session=str(sessions.DAYS[START+n2-1]))]
             self.assertNotIn(p2["security_id"], sa.adapter(f2, now2)["passed"])           # A skipped setup never blocks a real entry.
 
@@ -178,6 +178,35 @@ class Data(unittest.TestCase):
         made = sa.adapter(f, now)
         self.assertEqual(made["plans"], [])
         self.assertIn("Need valid SPY", " ".join(v[1] for v in made["passed"].values()))
+
+    def test_one_unreadable_row_stops_one_share_and_not_the_day(self):
+        """Until the review of #180 one impossible price in one share left the whole session without a decision."""
+        clean, now = facts(bars(), 5)
+        want = sa.adapter(clean, now)
+        for at, value in ((2, 1), (5, 0), (4, "x"), (1, -3)):                             # A high below the low, no volume, text, a negative price.
+            f, now = facts(deepcopy(bars()), 5)
+            f["record"]["bars"]["AMD"][-9][at] = value
+            given = deepcopy(f)
+            made = sa.adapter(f, now)
+            with self.subTest(at=at):
+                self.assertEqual(made["passed"]["AMD"][0], journal.UNKNOWN)
+                self.assertIn("unusable prices", made["passed"]["AMD"][1])
+                self.assertEqual({k: v for k, v in made["passed"].items() if k != "AMD"}, {k: v for k, v in want["passed"].items() if k != "AMD"})
+                self.assertEqual([p for p in made["plans"] if p.security_id != "AMD"], [p for p in want["plans"] if p.security_id != "AMD"])
+                self.assertEqual(f, given)                                               # What is saved is what came.
+        f, now = facts(deepcopy(bars()), 5)
+        f["record"]["bars"]["SPY"][-9][5] = 0
+        self.assertEqual(sa.adapter(f, now)["plans"], [])                                # Without the market nothing can be scored.
+
+    def test_nothing_is_decided_on_unfinished_volume(self):
+        """The screen needs 1.5 times the usual volume, and a day's volume grows until midnight in New York."""
+        f, now = facts(bars(), 5)
+        final = sessions.volume_final(sessions.DAYS[START+5])
+        sa.adapter(f, final)
+        early = dict(f, record=dict(f["record"], started=(final-timedelta(seconds=1)).isoformat()))
+        for changed, when in ((early, final-timedelta(seconds=1)), (early, now)):         # Decided too early, or in time with prices from too early.
+            with self.assertRaisesRegex(ValueError, "volume of .* is final from"):
+                sa.adapter(changed, when)
 
     def test_the_future_and_gaps_in_the_label_are_refused(self):
         for change, words in ((lambda f: f["record"]["bars"]["AAPL"].append([str(sessions.DAYS[START+6]), 1, 1, 1, 1, 1]), "later session"), (lambda f: f["closes"]["rows"].pop(3), "without a gap"),
