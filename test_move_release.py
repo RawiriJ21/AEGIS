@@ -55,6 +55,12 @@ class Release(Case):
             self.j.release(short)
         self.assertEqual((len(self.j.records()), shadow_audit.audit(self.j)["exits"]["taken"]["status"]), (3, "incomplete"))
 
+    def test_nobody_is_no_second_source(self):
+        self.begin_with_a_move()
+        for change in (dict(second=dict(source="unknown")), dict(second=dict(source="not available")), dict(actions=dict(source="N/A")), dict(by="TBD")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Name both sources"):
+                self.j.release(self.facts(**change))
+
     def test_a_known_corporate_action_wins(self):
         self.begin_with_a_move(54, actions=[("SIM-A", D[2])])
         with self.assertRaisesRegex(ValueError, "corporate action"):

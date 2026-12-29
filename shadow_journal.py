@@ -260,6 +260,9 @@ def _release(history, inputs, facts, now):
     if any(abs(price(second[k], k)-have)*100 > have for k, have in (("previous_close", old), ("open", new))):
         raise ValueError("The two sources differ by more than 1%. It stays withheld")
     _text(check["source"], "source")
+    from risk_export import plain as known_name                # It imports this module, so not at the top.
+    if any(known_name(x) is None for x in (second["source"], check["source"], facts["by"])):
+        raise ValueError("Name both sources and the person. Unknown is no name")
     if any(not sessions.close(date.fromisoformat(day)) <= _time(x["seen"], "seen") <= now for x in (second, check)):
         raise ValueError("Both checks must be made after that session has closed, and not in the future")
     return dict(kind="release", **facts, saved=dict(previous_close=bars[days[days.index(day)-1]]["close"], open=bars[day]["opening"]))

@@ -21,6 +21,7 @@ from backtest.execution import simulate
 import pair_study
 import payoffs
 import peer_facts
+from screening import saved_bars
 import sessions
 import shadow_journal as journal
 import shadow_setup as setup
@@ -93,15 +94,30 @@ def _label(closes, spy, day):
     return pair_study.regime([c for _, c in rows])
 
 
+def usable(record):
+    """The same record, with a reason in `errors` for every share whose saved prices cannot be read. One bad row must not stop the others. The journal keeps the rows as they came."""
+    errors = dict(record["errors"])
+    for name in record["symbols"]:
+        if name not in errors:
+            try:
+                saved_bars(record, name, sessions.LAST)
+            except (KeyError, ValueError, TypeError, OverflowError) as why:
+                errors[name] = f"unusable prices: {why}"[:120]
+    return dict(record, errors=errors)
+
+
 def adapter(facts, now):
     """The journal calls this with facts from before the next open. It gives one verdict for every share."""
     day, record, closes = facts["session"], facts["record"], facts["closes"]
     if any(b[0] > day for bars in record["bars"].values() for b in bars):
         raise ValueError("The record holds a later session")
+    record = usable(record)
     found = {side: build_swing(1, record, now, date.fromisoformat(day), min_rr=RULES["min_rr"], direction=side) for side in ("long", "short")}
     docs = {side: {r["symbol"]: r for r in doc["rows"]} for side, doc in found.items()}
     spy, universe = found["long"]["regime"], sorted(record["symbols"])
     label = _label(closes, record["bars"].get("SPY", []), day)
+    if now < (final := sessions.volume_final(date.fromisoformat(day))) or datetime.fromisoformat(record["started"]) < final:
+        raise ValueError(f"The volume of {day} is final from {final.isoformat()}. The screen needs it, so nothing can be decided before")
     busy = {}
     for plan in facts["earlier"]:
         if plan["action"] in ("enter", "abstain") and _running(plan, record["bars"].get(plan["security_id"], []), day):
@@ -290,7 +306,7 @@ def rehearse(folder, seed=1, first="2025-02-03", count=60, bars=None, since="", 
     book.start(strategy(first))
     waiting = []
     for n, day in enumerate(sessions.DAYS[i:i+count+HOLD]):
-        ready = sessions.close(day)+sessions.BUFFER
+        ready = sessions.volume_final(day)                   # The relative volume decides, and it grows until then.
         record = snapshot(bars, day, ready, since)
         clock[0] = ready+timedelta(minutes=5)
         if n < count:
