@@ -15,8 +15,10 @@ In Terminal, enter the cloned AEGIS folder. The commands below assume you cloned
 cd ~/Development/AEGIS
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -B -m unittest
+python -B run_tests.py
 ```
+
+`run_tests.py` runs the same tests as `python -B -m unittest`, with every processor at once, and fails if any was left out.
 
 AEGIS uses the standard library. Only the optional Alpaca network commands need personal API keys. Tests run offline. To repeat the original six fictional examples, use `python -I -B aegis.py` and compare with [example-output.txt](example-output.txt).
 
