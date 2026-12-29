@@ -51,6 +51,11 @@ def session_of(when):
     return open_days[-1]
 
 
+def _fee_per_share(fees, shares):
+    """Round the combined order fees up to one millionth of a dollar per share."""
+    return Fraction(ceil(fees * 1_000_000 / shares), 1_000_000)
+
+
 class Journal:
     """Append only. Each record names the one before it, so an edit or a gap is noticed when it is read."""
     def __init__(self, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc)):
@@ -152,6 +157,14 @@ class Journal:
             if fill and full["result"] == "traded" and (price(full["entry"], "entry") != price(fill["entry"], "entry") or datetime.fromisoformat(full["entered"]) != datetime.fromisoformat(fill["entered"])
                                                         or not (details or {}).get("shares") or price(details["shares"], "shares") != price(fill["shares"], "shares")):
                 raise ValueError(f"The entry differs from the one you saved: {fill['shares']} at {fill['entry']}")
+            if full["result"] == "traded" and (details or {}).get("shares"):
+                # Check inside the append, including callers that did not use close(). Without a saved entry the two costs must agree as well:
+                # the page takes the fees and the ledger takes the cost per share.
+                fees = price(details.get("fees_usd"), "fees", zero=True)
+                if fill and fees < price(fill["fees_usd"], "fees", zero=True):
+                    raise ValueError("Total fees cannot be below the saved entry fee")
+                if price(full.get("carry"), "carry", zero=True) != _fee_per_share(fees, price(details["shares"], "shares")):
+                    raise ValueError("Cost per share disagrees with total fees")
             return self._event(records, lambda ledger: (ledger.shadow if skipped else ledger.resolve)(row["id"], **full), details)
         return self._append(make)
 
@@ -204,13 +217,11 @@ class Journal:
             shares = before["shares"]
             if price(fees_usd, "fees", zero=True) < price(before["fees_usd"], "fees", zero=True):
                 raise ValueError(f"Give the fees of both orders together. The entry alone cost {before['fees_usd']}")
-        fees, each = price(fees_usd, "fees", zero=True), Fraction(0)
+        fees, carry = price(fees_usd, "fees", zero=True), Fraction(0)
         if fees:
             if shares is None:
                 raise ValueError("Give the number of shares so the fees can be spread over them")
-            each = fees/price(shares, "shares")
-        # Rounded up to a millionth of a dollar, so a cost is never understated.
-        carry = Fraction(ceil(each*1_000_000), 1_000_000)
+            carry = _fee_per_share(fees, price(shares, "shares"))
         facts = dict(result="traded", entry=entry, exit=exit_price, carry=f"{float(carry):.6f}",
                      entered=entered.astimezone(timezone.utc).isoformat(), exited=exited.astimezone(timezone.utc).isoformat())
         return self.result(short, facts, dict(shares=shares, fees_usd=fees_usd))
