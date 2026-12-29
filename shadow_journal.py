@@ -15,7 +15,7 @@ import re
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
-from unicodedata import normalize
+from unicodedata import name as unicode_name, normalize
 import zlib
 
 from aegis import NY
@@ -230,12 +230,20 @@ def _letters(name):
 
 def unproven(history, facts):
     """Why the names in a release prove nothing, or None. `history` is what was saved before it."""
-    first, other = {_letters(e["evidence"]["source"]) for e in history if e["kind"] in ("results", "late") and e["session"] == facts["session"]}, _letters(facts["second"]["source"])
+    from risk_export import NOBODY                           # It imports this module.
+    first = {_letters(e["evidence"]["source"]) for e in history
+             if e["kind"] in ("results", "late") and e["session"] == facts["session"]}
+    other = _letters(facts["second"]["source"])
+    sources = first | {other, _letters(facts["actions"]["source"])}
+    if not first or sources & NOBODY or _letters(facts["by"]) in NOBODY:
+        return "Name both sources and the person. Unknown is no name"
+    # Hold ambiguous labels for review. Never treat a mixed spelling as independent proof.
+    for key in sources:
+        scripts = {unicode_name(c, "").split(" ", 1)[0] for c in key if c.isalpha()}
+        if len(scripts & {"LATIN", "GREEK", "CYRILLIC"}) > 1:
+            return "A source mixes alphabets. Check its name before releasing the move"
     if any(other in f or f in other for f in first):
         return "The second price must come from another source than the saved one"
-    from risk_export import plain                             # It imports this module, so not at the top.
-    if any(plain(x) is None for x in (facts["second"]["source"], facts["actions"]["source"], facts["by"])):
-        return "Name both sources and the person. Unknown is no name"
 
 
 def releases(history):

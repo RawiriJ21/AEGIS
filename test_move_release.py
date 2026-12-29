@@ -57,7 +57,7 @@ class Release(Case):
 
     def test_nobody_is_no_second_source(self):
         self.begin_with_a_move()
-        for change in (dict(second=dict(source="unknown")), dict(second=dict(source="not available")), dict(actions=dict(source="N/A")), dict(by="TBD")):
+        for change in (dict(second=dict(source="unknown")), dict(second=dict(source="not available")), dict(second=dict(source="Not known")), dict(actions=dict(source="N/A")), dict(by="TBD")):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Name both sources"):
                 self.j.release(self.facts(**change))
 
@@ -68,6 +68,17 @@ class Release(Case):
                 self.j.release(self.facts(second=dict(source=name)))
         self.assertEqual(len(self.j.records()), 3)
         self.j.release(self.facts(second=dict(source="Börse Zweitquelle")))                  # A real second source with an accent stays welcome.
+        self.assertEqual(shadow_audit.audit(self.j)["exits"]["taken"]["status"], "paired")
+
+    def test_mixed_letters_are_refused_and_a_whole_foreign_name_is_not(self):
+        self.begin_with_a_move()
+        for name in ("\u0391nother feed", "\u0410nother feed"):                                   # A Greek and a Cyrillic A.
+            with self.subTest(ascii(name)), self.assertRaisesRegex(ValueError, "mixes alphabets"):
+                self.j.release(self.facts(second=dict(source=name)))
+        with self.assertRaisesRegex(ValueError, "mixes alphabets"):
+            self.j.release(self.facts(actions=dict(source="Comp\u0430ny notices")))
+        self.assertRegex(shadow_journal.unproven([], self.facts()), "Name both sources")            # Nothing saved, so nothing to compare with.
+        self.j.release(self.facts(second=dict(source="\u041c\u043e\u0441\u043a\u043e\u0432\u0441\u043a\u0430\u044f \u0431\u0438\u0440\u0436\u0430")))      # Moscow Exchange, in its own letters.
         self.assertEqual(shadow_audit.audit(self.j)["exits"]["taken"]["status"], "paired")
 
     def test_an_old_weak_release_stays_in_the_journal_and_counts_for_nothing(self):
