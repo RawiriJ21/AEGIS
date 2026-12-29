@@ -15,6 +15,8 @@
 | **I** | Two journals that only look ahead, both off | 2 | 11 | shared records only | 2,438 expected |
 | | Kept apart: [#147](https://github.com/RawiriJ21/AEGIS/pull/147), [#98](https://github.com/RawiriJ21/AEGIS/pull/98) | 0 | 11 stay open | | 2,562 expected with both |
 
+**New on 28 December, after H:** the [integrations](INTEGRATIONS_2026-12-28.md), [#183](https://github.com/RawiriJ21/AEGIS/pull/183) to [#187](https://github.com/RawiriJ21/AEGIS/pull/187). On `f1b13b7` with P, F, T107, T108, G and H they join without a conflict, tree `3804d440`, 2,455 tests. **They are not a step yet.** They need Thena's review, Claude's retest and Rawiri's yes. [#182](https://github.com/RawiriJ21/AEGIS/pull/182) and [#188](https://github.com/RawiriJ21/AEGIS/pull/188) are rehearsals and are not meant to be merged.
+
 "Shared records" are `HANDOFF.md` and `ROADMAP.md`. **No code conflicted anywhere.** No test was skipped in any step.
 
 ## Step E · Paper trading · merged on 28 December 2026 NZ
