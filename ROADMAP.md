@@ -1,6 +1,6 @@
 # El Libro de AEGIS · Shared roadmap
 
-**Updated 28 December 2026 NZ · US equities · 0.7.3 preview · research only**
+**Updated 29 December 2026 NZ · US equities · 0.7.3 preview · research only**
 
 [Activity and resume points](HANDOFF.md) · [Working agreement](AGENTS.md) ·
 [Commands and product background](README.md) · [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
@@ -12,7 +12,7 @@ workflow working before investing in a dashboard.
 
 **Start here if this is your only file.** Read the handoff and working agreement
 above. Fetch GitHub, check what has changed and pick a ready item. The last
-verified base for this work was `feature/wide-history` at `f1b13b7`. Check the
+verified base for this work was `feature/wide-history` at `b9107ff4`. Check the
 current PR targets before branching. The person who starts a task need not
 finish it. Record a checkpoint before switching tasks or going offline.
 
@@ -21,12 +21,14 @@ finish it. Record a checkpoint before switching tasks or going offline.
 Set by Rawiri on 28 December 2026: bring the open work together into one independently verified engine, before its mathematics grows any further.
 
 - [x] **E · Paper trading.** Merged on 28 December 2026 NZ with Rawiri's yes: [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). `feature/wide-history` is at `f1b13b7`, 1,581 tests. Still locked and switched off
-- [ ] **P · Contradictory notices for a held share.** [#177](https://github.com/RawiriJ21/AEGIS/pull/177), with [#174](https://github.com/RawiriJ21/AEGIS/pull/174) inside. Checked by both agents. **Waits for Rawiri's yes**
-- [ ] **F · One account and its limits.** [#178](https://github.com/RawiriJ21/AEGIS/pull/178), with [#176](https://github.com/RawiriJ21/AEGIS/pull/176) inside. Checked by both agents. **Waits for Rawiri's yes**, after P
+- [x] **P · Contradictory notices for a held share.** [#177](https://github.com/RawiriJ21/AEGIS/pull/177), with [#174](https://github.com/RawiriJ21/AEGIS/pull/174) inside. Checked by both agents. Merged on 29 December 2026 NZ
+- [x] **F · One account and its limits.** [#178](https://github.com/RawiriJ21/AEGIS/pull/178), with [#176](https://github.com/RawiriJ21/AEGIS/pull/176) inside. Checked by both agents. Merged on 29 December 2026 NZ, `b9107ff4`
 - [ ] **T107 · One rename reported for two days.** [#179](https://github.com/RawiriJ21/AEGIS/pull/179), and **T108**, four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181). **Ready for Thena**, before anything is switched on. Since then also three tests for gaps that Thena's review of twelve projects brought up, in [#179](https://github.com/RawiriJ21/AEGIS/pull/179)
-- [ ] **G · Journals, trade table, mockup.** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), one pull request for eight drafts, **ready for Thena**
+- [ ] **G · Journals, trade table, mockup.** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), one pull request for eight drafts, **ready for Thena**. Three corrections in [#206](https://github.com/RawiriJ21/AEGIS/pull/206). Thena's own three findings are still needed
+- [ ] **The two merges that are left** · T119 · [#207](https://github.com/RawiriJ21/AEGIS/pull/207), everything up to H, then [#208](https://github.com/RawiriJ21/AEGIS/pull/208), the integrations and the records. Each waits for Thena's comparison and Rawiri's yes
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
 - [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153). [#190](https://github.com/RawiriJ21/AEGIS/pull/190) holds [#153](https://github.com/RawiriJ21/AEGIS/pull/153) and everything below it, already on Step H
+- [ ] **Forward swing test** · T120 · [#209](https://github.com/RawiriJ21/AEGIS/pull/209), then [#210](https://github.com/RawiriJ21/AEGIS/pull/210). Built on invented data and **off**. [Specification](docs/forward/SPECIFICATION.md), [readiness](docs/forward/READINESS.md), [blockers](docs/forward/BLOCKERS.md). Asked for by Rawiri on 29 December 2026. It needs Step H, Thena's review, approvals for real data and a separate yes to start
 - [ ] `main`, its own decision after H
 - [ ] **Last step of consolidation · one clean repository.** Asked for by the owner on 28 December 2026 NZ. When every step above is merged, start a fresh repository with a clean history, no-reply addresses only, and "the owner" in place of a first name in the documents. Keep a list that maps old versions to new ones, and archive this repository. Not before: the reviews in progress name exact versions. It needs its own yes at that time
 
