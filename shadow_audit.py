@@ -33,13 +33,13 @@ def exits(book):
     for e in history:
         if e["kind"] == "results":
             saved[e["session"]].update(e["entered"] | e["hypothetical"])
-    out = []
+    out, (counted, _) = [], book.releases()
     for e in history:
         if e["kind"] != "session" or e["session"] not in found or e["session"] > last:
             continue
         given, plans = found[e["session"]], [setup.Plan(**p) for p in e["plans"]]
         recorded = given["evidence"]["available"]
-        released = [(x["security_id"], x["day"]) for x in history if x["kind"] == "release" and x["session"] == e["session"]]
+        released = [(x["security_id"], x["day"]) for x in counted if x["session"] == e["session"]]
         bars, actions = [setup.Bar(**b) for b in given["bars"]], [tuple(a) for a in given["actions"]]
         doc = exit_attribution.report(plans, e["frozen"], bars, recorded=recorded, actions=actions, released=released)
         ledger, _ = setup.replay(plans, e["frozen"], bars, recorded=recorded, actions=actions)
