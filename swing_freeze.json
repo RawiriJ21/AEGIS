@@ -1,0 +1,38 @@
+{
+ "rule": "swing.daily.v1",
+ "frozen": "2026-12-26",
+ "score_version": "swing.long.v1 and swing.short.breakdown.v1",
+ "hold": 5,
+ "min_score": 60,
+ "min_rr": "1.5",
+ "entry": "Next open, only inside the entry zone, both ends included",
+ "exit": "Target 1, the invalidation, or the close of session 5. Target 2 is not used",
+ "one_trade_per_share": true,
+ "spy_filter": null,
+ "setups": {
+  "long": [
+   "pullback"
+  ],
+  "short": [
+   "breakdown_retest"
+  ]
+ },
+ "parked": [
+  "breakout_retest"
+ ],
+ "source": "The repeated example commands in README.md use a score of 60 and 1.5R. Five sessions is the default of the existing backtest. Nothing was tuned.",
+ "calendar_to_2025": "14defc706ce68f8937f03a6b3be7527d9e85e581f564b15d1ebcaeb60bad72ca",
+ "files": {
+  "aegis.py": "3aae3797d663b3ba9ff71fd6697528a55145a3bd0e65da28a0b4836a9093aebb",
+  "feeds.py": "5388dca079e01540d042c8f5143b44aa428e7b4ff89330e9b7ccda3a61e6c75b",
+  "history.py": "29ed1350324019055298662b6a7a49972ff1f9f76f08c29519d62c1285b4941d",
+  "indicators.py": "970bac4b74d56f0afdc28cd3663a5b249927a82bbd7eedae7cf6a3c578d9d729",
+  "pair_study.py": "75b9c336318e31fd5b3e89d828133b6ac3b2564ca66435060de2bb3298addd24",
+  "screening.py": "793941588bbc9a057c9abf7ad71c056805d127d245ac1ac266224142cb08f4f9",
+  "swing/__init__.py": "8fce00c18bb855553dbcf14d6f2184d6dc8bd983804f161a9c46b77f36df0876",
+  "swing/entry.py": "bc8f4bf13cb00e917d8d9d8da3454edac28c02c104d0ca2a66a7ee267536149d",
+  "swing/levels.py": "ff188395e0aae3c71d5ae7f21e0fd410258e0f4002b44cba37051c5eca861c83",
+  "swing/report.py": "db902aab645e8127d8497c801211ab55577c8e1fe1aee602848b4cccaa9a3542",
+  "swing/scoring.py": "53d75f06d07d6bcf02868f8b5ad9ab088ca6b47efe6444c969c468a08a86ad38"
+ }
+}

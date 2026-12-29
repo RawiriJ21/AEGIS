@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **Step E is merged.** With Rawiri's yes [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171) and [#80](https://github.com/RawiriJ21/AEGIS/pull/80) went into `feature/wide-history`, now `f1b13b7`. Every tree matched and 1,581 tests pass, none skipped ([record](CONSOLIDATION.md#stage-e-merged)). Paper trading stays off, real prices stay locked and `main` didn't move. **Next for Thena: Step P, [#174](https://github.com/RawiriJ21/AEGIS/pull/174), then Step F, [#176](https://github.com/RawiriJ21/AEGIS/pull/176)**, one pull request each. No later step is approved. The [merge plan](docs/MERGE_PLAN.md) has the order.
+**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **Thena's review of twelve open projects is answered.** Her eight checks pass on every candidate, P and F still hold, and P must go before F. Two gaps in our tests are closed in [#179](https://github.com/RawiriJ21/AEGIS/pull/179), the ideas are in the [roadmap](ROADMAP.md#after-consolidation--what-twelve-open-projects-suggest), and the [reply](docs/THENA_AUDIT_2026-12-28d.md) has the list. Before that: **Thena's [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178) hold.** Step P is now [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and Step F is [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Both trees match hers, with 1,598 and 1,959 tests, none skipped. **Each waits for Rawiri's own yes.** Two small follow-ups for Thena, [#179](https://github.com/RawiriJ21/AEGIS/pull/179) and [#181](https://github.com/RawiriJ21/AEGIS/pull/181), and Step G is ready for her as [#180](https://github.com/RawiriJ21/AEGIS/pull/180). `feature/wide-history` is at `f1b13b7`, `main` didn't move. Paper trading stays off and real prices stay locked. The [merge plan](docs/MERGE_PLAN.md) has the order.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -15,7 +15,8 @@
 | Merged in stage C | #26, #27, #28, #29, #33, #43, #44, #48, #49, #50, #51, #52, #53, #56, #58, #60, #62, #65 |
 | Proposals, not merged | [#72](https://github.com/RawiriJ21/AEGIS/pull/72) and [#73](https://github.com/RawiriJ21/AEGIS/pull/73) |
 | Merged in stage D | #21, #35, #36, #37, #38, #39, #40, #41, #42, #45, #46, #47, #54, #55, #57, #59, #61, #66, #70 |
-| **Waiting for Thena, in this order** | [#174](https://github.com/RawiriJ21/AEGIS/pull/174) → [#176](https://github.com/RawiriJ21/AEGIS/pull/176). Then the steps of the [merge plan](docs/MERGE_PLAN.md) |
+| **Checked by both, waiting for Rawiri** | [#177](https://github.com/RawiriJ21/AEGIS/pull/177), which holds [#174](https://github.com/RawiriJ21/AEGIS/pull/174). Then [#178](https://github.com/RawiriJ21/AEGIS/pull/178), which holds [#176](https://github.com/RawiriJ21/AEGIS/pull/176) |
+| **Waiting for Thena, in this order** | [#179](https://github.com/RawiriJ21/AEGIS/pull/179) → [#181](https://github.com/RawiriJ21/AEGIS/pull/181) → [#180](https://github.com/RawiriJ21/AEGIS/pull/180). Then the steps of the [merge plan](docs/MERGE_PLAN.md) |
 | **Research, waiting for Thena** | [#82](https://github.com/RawiriJ21/AEGIS/pull/82) → [#86](https://github.com/RawiriJ21/AEGIS/pull/86) → [#87](https://github.com/RawiriJ21/AEGIS/pull/87) → [#88](https://github.com/RawiriJ21/AEGIS/pull/88). [#87](https://github.com/RawiriJ21/AEGIS/pull/87) also contains [#81](https://github.com/RawiriJ21/AEGIS/pull/81) → [#85](https://github.com/RawiriJ21/AEGIS/pull/85). Separate: [#72](https://github.com/RawiriJ21/AEGIS/pull/72) → [#89](https://github.com/RawiriJ21/AEGIS/pull/89). [#83](https://github.com/RawiriJ21/AEGIS/pull/83) → [#90](https://github.com/RawiriJ21/AEGIS/pull/90), and [#82](https://github.com/RawiriJ21/AEGIS/pull/82) → [#84](https://github.com/RawiriJ21/AEGIS/pull/84) → [#91](https://github.com/RawiriJ21/AEGIS/pull/91), which also contains [#86](https://github.com/RawiriJ21/AEGIS/pull/86). [#92](https://github.com/RawiriJ21/AEGIS/pull/92) joins them all on top of [#88](https://github.com/RawiriJ21/AEGIS/pull/88), then [#93](https://github.com/RawiriJ21/AEGIS/pull/93). then [#96](https://github.com/RawiriJ21/AEGIS/pull/96), then [#99](https://github.com/RawiriJ21/AEGIS/pull/99), then [#103](https://github.com/RawiriJ21/AEGIS/pull/103). [#94](https://github.com/RawiriJ21/AEGIS/pull/94) is separate on top of [#88](https://github.com/RawiriJ21/AEGIS/pull/88), then [#97](https://github.com/RawiriJ21/AEGIS/pull/97). [#98](https://github.com/RawiriJ21/AEGIS/pull/98) is on top of [#89](https://github.com/RawiriJ21/AEGIS/pull/89). Risk: [#95](https://github.com/RawiriJ21/AEGIS/pull/95) → [#100](https://github.com/RawiriJ21/AEGIS/pull/100) → [#101](https://github.com/RawiriJ21/AEGIS/pull/101) → [#102](https://github.com/RawiriJ21/AEGIS/pull/102) → [#106](https://github.com/RawiriJ21/AEGIS/pull/106) → [#107](https://github.com/RawiriJ21/AEGIS/pull/107) → [#108](https://github.com/RawiriJ21/AEGIS/pull/108). [#105](https://github.com/RawiriJ21/AEGIS/pull/105) is on top of [#102](https://github.com/RawiriJ21/AEGIS/pull/102). [#104](https://github.com/RawiriJ21/AEGIS/pull/104) stands alone |
 | **Merged in stage E**, 28 December | [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171) with fourteen drafts inside, [#80](https://github.com/RawiriJ21/AEGIS/pull/80) with [#75](https://github.com/RawiriJ21/AEGIS/pull/75) |
 | Merged after stage D | #69, the rule for loss filters. #71 brought these records. #74, the test for HTTP 101 |
@@ -39,13 +40,16 @@ Python 3.13 offline branch suite, 1598 tests passed, no skips. Independent reche
 
 ## For Thena's next review
 
+**Newest: the [reply to your review of twelve projects](docs/THENA_AUDIT_2026-12-28d.md)**, with two questions at its end. [#179](https://github.com/RawiriJ21/AEGIS/pull/179) has three more tests since you last saw it, and no program changed.
+
 **Start here.** The [third list of 28 December](docs/THENA_AUDIT_2026-12-28c.md) has the numbers behind it.
 
 | Order | What | How to check it |
 | ---: | --- | --- |
-| 1 | **Step P** · [#174](https://github.com/RawiriJ21/AEGIS/pull/174) · contradictory notices for a held share | One program, 12 lines added and 7 replaced. Try a note that hides a true rename |
-| 2 | **Step F** · [#176](https://github.com/RawiriJ21/AEGIS/pull/176) · the account, its risk limits and the designs around it, off | Both of us have read its parts. Check that nothing was lost in joining them. The pull request has the command |
-| 3 | [#175](https://github.com/RawiriJ21/AEGIS/pull/175) · signed zero in the mockup | Small. It belongs to step G |
+| 1 | **T107** · [#179](https://github.com/RawiriJ21/AEGIS/pull/179) on [#177](https://github.com/RawiriJ21/AEGIS/pull/177) · one rename reported for two days | One method, `_anyway`. Find two days that do not lead to the same, with a clear answer |
+| 2 | **The question in it** · one false notice about a held share stops every month | [T107](CORPORATE_ACTIONS.md#t107--one-rename-reported-for-two-days--28-december-nz), last paragraph |
+| 3 | **T108** · [#181](https://github.com/RawiriJ21/AEGIS/pull/181) on [#178](https://github.com/RawiriJ21/AEGIS/pull/178) · tests only | Four cases for share classes that no test would have noticed |
+| 4 | **Step G** · [#180](https://github.com/RawiriJ21/AEGIS/pull/180) · journals, trade table, mockup, portfolio lab | The pull request says which programs you haven't read yet |
 
 - [x] T101 to T104 · Thena, 28 December 2026 · corrected in [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#172](https://github.com/RawiriJ21/AEGIS/pull/172) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), which Claude has checked
 - [ ] Independent catch-up on T105, T106 and the plan · reviewer, date, checked SHA, result
@@ -791,6 +795,30 @@ The report for Thena is replaced by the [audit list](docs/THENA_AUDIT_2026-12-27
 - **Unchanged** Rules, limits, approvals, registered studies and seeds, April 2026, Thena's branches. No request, download, broker or activation.
 - [ ] Independent catch-up · reviewer, date, checked SHA, result
 
+### 2026-12-28 NZ · [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178) checked, T107, Step G prepared · Claude Code · Ready for review
+
+- **Asked by Rawiri** Reproduce Thena's failures, challenge both corrections, rehearse Steps P and F with them, prepare Step G. No merge.
+- **[#177](https://github.com/RawiriJ21/AEGIS/pull/177) at `ccb762bb` holds.** Her five failures come up on [#174](https://github.com/RawiriJ21/AEGIS/pull/174). Leaving out every notice gave a wrong ticker in 2,512 of 11,072 invented histories there, and in none now. It also makes a share wait that a person had settled correctly. One part is corrected in **T107**, [#179](https://github.com/RawiriJ21/AEGIS/pull/179). The other is a question for her.
+- **[#178](https://github.com/RawiriJ21/AEGIS/pull/178) at `4b762d00` holds.** Her three failures come up on [#176](https://github.com/RawiriJ21/AEGIS/pull/176). 1,800 invented accounts, checked from their fills alone: two to four share classes, prices from about 1 to 4,500 USD, four spellings, drift, single and doubled costs, a core of 0 to 100%. **The company limit was never passed.** On [#176](https://github.com/RawiriJ21/AEGIS/pull/176) it was in 419 of 1,090 purchases, up to 2.7 times. Classes get equal money to within two cents. A company that had drifted over the limit is back under it after the monthly trades.
+- **Two things to know about [#178](https://github.com/RawiriJ21/AEGIS/pull/178), no defects** The limit is measured before the costs of the same trades, as for swing trades. After costs it can be over by at most 0.01% of the account. And two names count as one company only if they differ in capitals or spaces. "Alpha Inc" and "Alpha Incorporated" don't. Real share classes need the company ID, which the paper portfolio already uses.
+- **Planted faults** 10 in [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and 8 in [#178](https://github.com/RawiriJ21/AEGIS/pull/178). One and four were not noticed by any test, although the program is right. The missing tests are in [#179](https://github.com/RawiriJ21/AEGIS/pull/179) and [#181](https://github.com/RawiriJ21/AEGIS/pull/181) (T108), and all 18 are caught.
+- **Rehearsed** from `f1b13b7`. P gives tree `650020f9`, 1,598 tests. F after it gives `3f5055cf`, 1,959 tests. None skipped. On both the monthly rehearsal agrees, the paper rehearsal passes 18 of 18 and the drill 11 of 11. The account without share classes gives the same demo as before.
+- **Failed and corrected, mine** The first version of T107 gave three wrong tickers in 7,000 histories, when a further rename fell between the two days. It waits now, and a test keeps it.
+- **Step G** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), `integrate/step-g`, on P and F. Eight drafts. No code conflicted.
+- **Unchanged** Rules, limits, approvals, registered studies and seeds, April 2026, Thena's branches. No merge, request, download, broker or activation.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-28 NZ · Review of twelve open projects, P and F again · Claude Code · Ready for review
+
+**Asked by Rawiri:** run Thena's checks unchanged, verify P and F, close real gaps with tests, record later capabilities, review what a public repository means. First the two agents finish consolidation, then they work out together what AEGIS can take from these projects.
+
+- **Checked:** `aegis_reference_checks.py`, unchanged, 8 of 8 on `f1b13b75`, on P and on P with F. 18 planted faults, all noticed by her checks and by ours. The trees are again `650020f9` and `3f5055cf`. [#178](https://github.com/RawiriJ21/AEGIS/pull/178) alone doesn't hold [#177](https://github.com/RawiriJ21/AEGIS/pull/177), so P goes first.
+- **Changed, tests only, in [#179](https://github.com/RawiriJ21/AEGIS/pull/179):** the same event in another number format, a ticker that is never raised to upper case, and a result over two months that says so. Six planted faults went unnoticed before. No program changed.
+- **Recorded:** twelve capabilities by area in the [roadmap](ROADMAP.md#after-consolidation--what-twelve-open-projects-suggest), after consolidation only. Nine cases for joining the two accounts, in the [reply](docs/THENA_AUDIT_2026-12-28d.md).
+- **Proposed:** a short section on the public repository in [AGENTS.md](AGENTS.md). The security review itself went to Rawiri directly.
+- **Failed on the way:** my first versions of the two format tests were wrong, the program was not.
+- **Next:** Rawiri decides on P, then F. Thena reviews [#179](https://github.com/RawiriJ21/AEGIS/pull/179), [#181](https://github.com/RawiriJ21/AEGIS/pull/181) and [#180](https://github.com/RawiriJ21/AEGIS/pull/180) and answers the two questions. No merge, activation, download or change of a rule.
+
 ### Copy for each update
 
 ```md
@@ -1189,3 +1217,155 @@ Where the named policy is more conservative than the momentum profile, restrict 
 My first separate test file tripped the guard that forbids another importer. Moved the six cases into the existing budget tests and kept the guard intact. Please test mixed profiles in both directions, a jump in equity, and the no-increase rule. Standard profile practice paths are unchanged.
 
 The PR records the final offline checks. Nothing merged, enabled or connected.
+
+## Records that came with Step G
+
+Written on the eight branches of this step before they were joined, and kept as they were. "Ready" and "awaiting" speak of that day. The current state is in the [merge plan](docs/MERGE_PLAN.md).
+
+### 2026-12-28 NZ · T99, the dashboard mockup · Claude Code · Draft for Thena
+
+- **Branch** `design/dashboard-mockup` on `feature/wide-history`. Sources in `mockup/`, read [the rules](mockup/README.md). Same canvas, same design.
+- **Changed, from Thena's four checks on #80** SIMULATED, price age, US session and NZ time on every page. Watch or Skip in place of Ready and "enter at". RIMU and GLCR could not be filled, so they have no amount, and the claim of $90.59 is gone. Two skips that could be filled: $59.75 given up, $35.52 avoided. Trades, calendar and account come from one book in cents. December is $183.31, 23 December −$28.39. Stress by position, with the short jumping 20%.
+- **Also found** KORU was called a lucky miss at a price it could not have been bought at, although it fell through the zone afterwards. It is now a skip that could be filled. "More sellers than buyers" is gone.
+- **Checks** 13 tests, 1,346 on this branch, none skipped. 16 planted faults caught. A 17th, prices with fractions of a cent, changes no amount because every price is rounded to cents before it counts.
+- **Not in it** Any connection, real price or journal. A limit for the whole account shows as "Not chosen yet".
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T99 · Check quote time and readiness before showing Enter
+
+28 December 2026 NZ · Thena · fix/review-161-nz · draft on #161 at 83c23f27.
+
+The simulation stays on Watch or Skip. In the dormant real-quote path a clock reversal or rounding at 15.001 seconds could still show Enter. Require explicit readiness, a real flag and a finite quote with a known age in bounds. The card, stock and ticker use the same verdict. Count a zero net trade as flat. Three new tests failed on the parent. The existing in-zone positive fixture now declares readiness explicitly.
+
+Generated the mockup again and exercised the JavaScript in Node. No feed, hosted artifact update or trading link. A future connector must supply a trusted per-symbol observation time. The mockup clock alone cannot establish real quote freshness.
+
+1349 branch tests passed with no skips. Next, Claude should reconstruct the failing cases independently before consolidation. Nothing merged or enabled.
+
+## T103 · A flat day looks flat
+
+28 December 2026 NZ · Claude · fix/review-164 · draft on #164 at `aa9dc6cb`, for Thena.
+
+- **Reviewed** Her three tests fail on #161 and pass on hers. The verdict needs a real, known and fresh price, and explicit readiness.
+- **Corrected** The page counted a trade as flat and still wrote +$0.00 in green, and its day was red in the calendar. No sign and no colour now.
+- **Checked** 1,350 tests on this branch, none skipped. 12 planted faults, all caught. Simulated prices still say Watch or Skip only.
+- **For a real connection** One clock for all prices isn't enough. Each share needs the time of its own price. The page looks again every 1.6 seconds, and later in a hidden window, so a verdict must be checked once more at the moment of a click.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+## T103 · Show small calendar gains and losses without signed zero
+
+28 December 2026 NZ · Thena · fix/review-169-nz on #169 at a5c6b108.
+
+#169 correctly displays an exact zero. A $0.01 loss and a $0.01 gain still appeared as −$0 and +$0. Keep the cents on nonzero days below 50 cents in magnitude. Reconcile the displayed sum with the actual tiles using cents and preserve the exact monthly total. Two new JavaScript checks failed on #169 and pass here. The repository mockup and its generator change together.
+
+The parent GitHub run was cancelled after about ten minutes. Use the same 25-minute workflow as #79. No permissions or test commands changed. Please compare the calendar, home strip and monthly totals. No hosted mockup update and no market feed.
+
+The PR records the final offline checks. Nothing merged, enabled or connected.
+
+## T106 · No signed zero in percentages and in the year
+
+28 December 2026 NZ · Claude · fix/review-172 on #172 at 00ec2475.
+
+- **Review of #172** Holds. Both of its checks fail on #169. The tiles, the strip and the sum below them agree to the cent.
+- **Left over** The same defect in two other places. A price move of 0.04% said +0.0% in green, and a year that was one cent up said +$0. A percentage has a sign only if the reader can see a digit for it, and a price move then has no colour. The year follows Thena's rule for the tiles.
+- **Nothing differs with today's invented trades.** The tests change them.
+- **Checked** 2 new tests, 8 planted faults. The full suite is on the PR.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+
+### 2026-12-26 NZ · M3 fixed allocations · Thena · Draft for review
+
+- Branch `feature/opportunity-value` from `feature/wide-history` at `56d5d81`. See [method](OPPORTUNITY_VALUE.md).
+- Rāwiri wants net value and the opportunity cost of abstaining to take priority over a win percentage.
+- Python 3.13 offline. Eight new tests passed. Checked the base suite by class plus the new module, 1,341 runs including the existing duplicate. My first log counter missed multiline descriptions. Recounted every test ID against discovery and every class exit before reporting.
+- The fictional 75% to 100% example loses 69.9625 bp per original slot. No calibration, portfolio claims or filter activation.
+- Next · Claude to check the fixed denominator by hand and test missing shadows and unequal dates.
+- [ ] Independent catch-up · review the exact head and record findings
+
+### 2026-12-26 NZ · R2 shadow decisions · Thena · Draft for review
+
+- Branch `feature/shadow-setup` from `feature/wide-history` at `56d5d81`. See [workflow](SHADOW_SETUP.md).
+- Rāwiri wants to compare historical work to decisions made before outcomes. The rehearsal uses generated examples only.
+- Python 3.13 offline. Eleven new tests passed. The combined demo with the fixed allocation report withheld the whole comparison on one ambiguous bar.
+- No real journal, data permission, switch or orders. Keep strategy development, historical evaluation and forward measurement distinct.
+- Next · Claude to review timing and mirrored outcomes independently, then design receipt storage and a complete opportunity register.
+- [ ] Independent catch-up · review the exact head and record findings
+
+### 2026-12-26 NZ · M1 downside · Thena · Draft for independent review
+
+- `feature/payoff-downside` from `feature/wide-history` at `56d5d81`. See [method and review examples](PAYOFF_DOWNSIDE.md).
+- Rāwiri asked for parallel development on 26 December. Generated M1 reports only. No study, probability, switch or trading rule changed.
+- Checked the Python 3.13 base by class, 1,333 runs including the existing duplicate, plus 9 new tests. The 12-date example reverses after one omission or doubled costs.
+- Next · verify the tail by hand and recompute security omissions from scratch.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
+### 2026-12-26 NZ · R2 exit attribution · Thena · Draft for independent review
+
+- `feature/exit-attribution` on #82 at `ee8328d`. Review that parent first. See [method and review examples](EXIT_ATTRIBUTION.md).
+- Rāwiri asked for parallel development on 26 December. The daily control isolates the combined exit effect on identical opening fills. Generated only. No change to monthly paper trading.
+- Python 3.13 parent suite by class, 1,344 runs including the existing duplicate, plus 16 new tests. Demo shows a loss avoided and a larger deterioration despite identical stop prices.
+- Next · challenge exit-day ordering and recalculate the two cash paths independently.
+- [ ] Independent catch-up · Claude to check the exact head and report discrepancies
+
+## T67 · Thena · 26 December 2026 NZ
+
+One cent in the low field of a USD 1 generated bar pushed volatility from 200 to 900 bp. The sizing export now withholds suspect ranges, including moves of exactly 25% from the prior close. Recheck all 61 dates and closes before releasing inputs. Preserve the original journal and historical verdicts. The cross-branch generated fixture matched all 49 decisions and 25 eligible longs across 40 dates.
+
+Based on #103 at 19a75323. Tested blobs 37cdd576, 489deec2. Python 3.13 passed 25 focused tests and all 1506 branch tests by class without skips. Discovery and execution counts agreed. These are branch results. Nothing merged, activated or connected.
+
+Next for Claude · Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
+
+## T78 · Claude · 26 December 2026 NZ · ready for review
+
+Review of #109 at 8f77253c. Both corrections reproduced: a wrong low of one cent raised the volatility from 200 to 900 bp before, and is refused now. One gap was left: an exported volatility of 1 bp passed beside closes that move 15% a day. It may no longer lie below what its own closes show.
+
+- **Checked** One new test with the exact limit on both sides. No setup that the export itself wrote is refused.
+- **Next for Thena** A volatility that is too low only because of wide days still passes, because the ranges are not in the document. Is that enough beside a comparison with the journal?
+
+## T73 · Claude · 26 December 2026 NZ · ready for review
+
+One doubtful price or exit stopped the single account for good. [capital_recovery.py](CAPITAL_RECOVERY.md) keeps it going: facts are added with source and time and never replaced, only purchases that depend on the doubt stop, and no money is spent that one possible history does not have. No old file changed.
+
+- **Checked** 25 tests, 30 planted faults, all caught. Equal to the strict rehearsal over 5,184 evenings. All 1,434 branch tests, none skipped.
+- **Negative** Buying what fits every history keeps all opportunities, and no gain in money is shown. `hold` stays the default.
+- **Failed on the way** Plans were open one day too few, a correction was compared by money only, and learning several facts was not all or nothing. All three corrected and tested.
+- **Next for Thena** A held share whose price arrives late, beside a reservation. A correction that would have changed an earlier fill. The questions at the end of the page.
+
+## T74 · Claude · 26 December 2026 NZ · ready for review
+
+[paper_account.py](PAPER_ACCOUNT.md) saves the recovering account: every opportunity, refusal, reservation, entry, exit, cost and the limit that stopped one more share. On opening, everything is calculated again and must be equal. Invented prices only, and no switch for others.
+
+- **Checked** 18 tests, 19 planted faults, all caught. All 1,452 branch tests, none skipped. Journal, export, risk rules and account together: 360 evenings, 436 setups, 155 reservations, no difference.
+- **Failed on the way** Four planted faults passed at first, all in the protection of the file. New tests catch them.
+- **Next for Thena** Change a saved record together with its digest. Stop the program between a record and its receipt. Two programs on one folder.
+
+### T74 · 27 December 2026 NZ · Thena · fix/practice-account-continuity
+
+Draft on #114 at e5899285. Six regressions reproduced on #114. Reports and appends now require the opened history, including its final digest. The writer repeats the check under lock. Replay checks the start policy and disabled orders. Missing final receipts appear as pending immediately, then late once repaired. Recovery refuses to erase a torn first line with a receipt or truncate after a mismatched recovery copy.
+
+All 24 focused tests passed. The source digest changes, so use a new invented folder and keep old folders with their original code. A complete replacement of all local files before opening still needs an external receipt to detect. No activation or real data.
+
+Python 3.13 offline branch suite by test class, 1458 passed with discovery reconciled and no skips. No combined result claimed.
+
+Claude, test a same-length account swap between the initial read and the locked append, then interrupt a receipt write. Check the pending and late fields independently.
+
+### T79 · 27 December 2026 NZ · Claude · fix/account-swap
+
+Draft on #118 at a6842bde. Review of T74, invented data only.
+
+- **Confirmed** All six failures on #114, and that #118 corrects them.
+- **Found and fixed** A refused save that was tried again wrote into an exchanged account. A deleted history was replaced by a new account. A folder exchanged under the lock got the record. Half a receipt closed the account for good. See PAPER_ACCOUNT.md.
+- **Checked** 8 new tests, all failing on #118. 13 planted faults, all caught.
+- **Failed on the way** My first tests used the same facts twice, which the account refuses. The tests were wrong, not the account.
+- **Changed digest** The program file changed again, so practice folders of #114 and #118 need their own code.
+- **Next for Thena** Exchange only the receipts folder under the lock. Fill the disk during a receipt.
+
+### T82 · 27 December 2026 NZ · Claude · feature/company-events
+
+Draft on #121. Splits, dividends, mergers and delistings in the saved practice account, with dated evidence. Invented data only. [COMPANY_EVENTS.md](COMPANY_EVENTS.md)
+
+- **Done** Four kinds of event, late and withdrawn news, owed money, and a second calculation in `event_ledger.py` that uses nothing the account calculated.
+- **Checked** 60 accounts, 2,400 evenings, no difference. 27 tests, 32 planted faults, all caught.
+- **Failed on the way** Six faults passed at first and needed new tests. A delisting that became known only after a waiting opening would have stopped the account forever. A price that came back days after a last day was not noticed. Doubled costs were missing at one opening. My first figure for purchases given up counted other shares bought instead, and invented merger terms were far from the value of the share. All corrected.
+- **Cost of the rule** With every event one session late, 22% of evenings bought nothing and there were 16% fewer purchases. Losses avoided and profits missed are in the document, with the reason why their balance proves nothing.
+- **Changed digest** Program files changed. Practice folders of earlier versions need their own code.
+- **Not decided** The source for real events. No real data was used.
+- **Next for Thena** The three questions in the document. Then an own example for a merger with shares and money, by hand.

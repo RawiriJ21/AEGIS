@@ -347,6 +347,24 @@ class Later(Case):
         again["ex_date"] = "2027-02-10"                                           # And moved past the last rebalance.
         self.withheld("withdrawn after it was counted", **self.later())
 
+    def test_another_number_format_is_the_same_record(self):
+        """1, 1.0 and 1.000 are one amount. A new way of writing it is no correction, and under a new ID no second payout."""
+        source = self.feed
+        for again in (False, True):
+            if again:
+                source.drop(self.row)
+                self.add("cash_dividend", "AAA", "2027-01-15", rate=1, process_date="2027-01-29")
+            for text in (b"1.0", b"1.000"):
+                with self.subTest(text=text, again=again):
+                    def answer(query, token):
+                        raw = source(query, token)
+                        self.assertEqual(raw.count(b'"rate": 1}'), 1)
+                        return raw.replace(b'"rate": 1}', b'"rate": '+text+b"}")
+                    self.feed = answer
+                    got = self.then()
+                    self.assertEqual((got["withheld"], got["events"], got["lines"][0][3]), ({}, {}, "already counted"+" under another ID"*again))
+                    self.assertEqual([c[0] for c in ca.changes(self.before, self.capture())], ["reissued"]*again)
+
     def test_a_second_copy_just_after_the_rebalance(self):
         self.feed.rows.clear()
         self.add("cash_dividend", "AAA", "2027-01-26", rate=1)
@@ -446,6 +464,20 @@ class Reading(Case):
             self.feed.edit = edit
             with self.subTest(name), self.assertRaisesRegex(feeds.FeedError, "Nothing was kept"):
                 ca.read(lambda q, t: self.feed(q, None), ["AAA"], date(2026, 12, 1), date(2027, 3, 1), lambda: NOW)
+
+    def test_a_ticker_or_number_in_another_form_is_never_guessed(self):
+        """Lower case can be another security, and a number in quotes is not the agreed form."""
+        read = lambda: ca.read(self.feed, ["AAA"], date(2026, 12, 1), date(2027, 3, 1), lambda: NOW)["records"]
+        row = self.add("spin_off", "AAA", "2027-01-15", source_rate=2, new_rate=1, new_symbol="NEW")
+        self.assertEqual(read()[0]["missing"], [])
+        for field, value in (("new_symbol", "new"), ("new_symbol", "New"), ("new_symbol", " NEW"), ("new_rate", "1"), ("source_rate", "2.0")):
+            with self.subTest(field=field, value=value), patch.dict(row, {field: value}):
+                self.assertEqual((read()[0]["missing"], read()[0][field]), ([field], None))
+                self.withheld(f"no usable {field}")
+        for name in ("aaa", "Aaa", "AAA "):                                       # Whose record it is must be certain, so nothing is kept.
+            self.feed.edit = lambda d, name=name: d["corporate_actions"]["spin_offs"][0].update(source_symbol=name)
+            with self.subTest(name=name), self.assertRaisesRegex(feeds.FeedError, "Nothing was kept"):
+                read()
 
     def test_the_reserve_and_the_lock(self):
         for first, last in ((date(2026, 3, 1), date(2026, 4, 1)), (date(2026, 4, 30), date(2026, 6, 1)), (date(2026, 1, 1), date(2026, 12, 1)), (date(2027, 2, 1), date(2027, 1, 1))):

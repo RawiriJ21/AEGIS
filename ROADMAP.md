@@ -21,16 +21,17 @@ finish it. Record a checkpoint before switching tasks or going offline.
 Set by Rawiri on 28 December 2026: bring the open work together into one independently verified engine, before its mathematics grows any further.
 
 - [x] **E · Paper trading.** Merged on 28 December 2026 NZ with Rawiri's yes: [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#171](https://github.com/RawiriJ21/AEGIS/pull/171), [#80](https://github.com/RawiriJ21/AEGIS/pull/80). `feature/wide-history` is at `f1b13b7`, 1,581 tests. Still locked and switched off
-- [ ] **P · Contradictory notices for a held share.** [#174](https://github.com/RawiriJ21/AEGIS/pull/174), **ready for Thena**, before anything is switched on
-- [ ] **F · One account and its limits.** [#176](https://github.com/RawiriJ21/AEGIS/pull/176), one pull request for [#102](https://github.com/RawiriJ21/AEGIS/pull/102), [#155](https://github.com/RawiriJ21/AEGIS/pull/155) and [#173](https://github.com/RawiriJ21/AEGIS/pull/173), **ready for Thena** after P
-- [ ] **G · Journals, trade table, mockup.** [#112](https://github.com/RawiriJ21/AEGIS/pull/112), [#97](https://github.com/RawiriJ21/AEGIS/pull/97), [#175](https://github.com/RawiriJ21/AEGIS/pull/175) and five small ones
+- [ ] **P · Contradictory notices for a held share.** [#177](https://github.com/RawiriJ21/AEGIS/pull/177), with [#174](https://github.com/RawiriJ21/AEGIS/pull/174) inside. Checked by both agents. **Waits for Rawiri's yes**
+- [ ] **F · One account and its limits.** [#178](https://github.com/RawiriJ21/AEGIS/pull/178), with [#176](https://github.com/RawiriJ21/AEGIS/pull/176) inside. Checked by both agents. **Waits for Rawiri's yes**, after P
+- [ ] **T107 · One rename reported for two days.** [#179](https://github.com/RawiriJ21/AEGIS/pull/179), and **T108**, four tests for share classes, [#181](https://github.com/RawiriJ21/AEGIS/pull/181). **Ready for Thena**, before anything is switched on. Since then also three tests for gaps that Thena's review of twelve projects brought up, in [#179](https://github.com/RawiriJ21/AEGIS/pull/179)
+- [ ] **G · Journals, trade table, mockup.** [#180](https://github.com/RawiriJ21/AEGIS/pull/180), one pull request for eight drafts, **ready for Thena**
 - [ ] **H · The account on disk.** [#123](https://github.com/RawiriJ21/AEGIS/pull/123). Then the two accounts become one, and company events and limits are each decided in one place
 - [ ] **I · The two journals that only look ahead**, off. [#154](https://github.com/RawiriJ21/AEGIS/pull/154), [#153](https://github.com/RawiriJ21/AEGIS/pull/153)
 - [ ] `main`, its own decision after H
 
 Kept apart: the sizing study [#147](https://github.com/RawiriJ21/AEGIS/pull/147) and the confidence research [#98](https://github.com/RawiriJ21/AEGIS/pull/98). Heads, trees and tests are in the [merge plan](docs/MERGE_PLAN.md). Merging switches nothing on.
 
-- [ ] 28 December 2026 NZ · Thena · fix/t105-last-rename-nz on #174 at 3315d787 · T105 · Withhold a ticker when its last rename notice is dismissed. Recheck before consolidation.
+- [x] 28 December 2026 NZ · Thena · fix/t105-last-rename-nz on #174 at 3315d787 · T105 · Withhold a ticker when its last rename notice is dismissed. Recheck before consolidation.
 
 ## The direction · put capital to work, or preserve it
 
@@ -65,6 +66,29 @@ Set by Rawiri on 27 December 2026: credible, able to earn real profits and to av
 | **Real prices** | One approved source that is checked against a second | Not connected |
 
 Orders are placed by Rawiri by hand. No part is called ready because it earned money for a few months.
+
+## After consolidation · what twelve open projects suggest
+
+Thena reviewed twelve public projects on 28 December 2026 NZ, and Claude checked the sources. **Ideas only: nothing is installed or copied, and nothing here starts before Step H and the joined account.** Each item then needs its own design, tests and, where it touches data or money rules, Rawiri's yes.
+
+| Area | Capability | Done when | From | Builds on |
+| --- | --- | --- | --- | --- |
+| **Market** | One form for every price source. Reading an answer and giving it meaning stay apart | Two sources in different formats give the same facts and stay two records. A missing ID stays open | OpenBB | R3, I-20261226-04 |
+| **Market** | News facts apart from tone | Tests show the right company, event and time. Tone never moves an entry, a stop or a probability | FinGPT | R3 |
+| **Strategy** | What was seen, apart from what was earned | A setup without a fill shows its later price move, never a profit | TradingAgents | M3, I-20261226-02 |
+| **Strategy** | A refused setup keeps its first reason and all others | It counts once, with the loss avoided or the profit missed | OpenAlice | M3, I-20261223-05 |
+| **Risk** | A missing check refuses | Without a required answer nothing new is bought. Valuing and correcting go on | OpenAlice | R1 |
+| **Risk** | Every cost once on each side | Spread or slippage already in a price is never charged again. Fees and funding stay apart | AI Hedge Fund | P4, R1 |
+| **Portfolio** | A difference is shown, never repaired | Both records stay. A missing line never becomes a sale | NOFX | R6, R7 |
+| **Portfolio** | Replay from any evening | An interrupted account ends exactly like one that was not | FinRL | R1, Step H |
+| **Investment** | A company card with the case against it | Dated filing, cash, debt, dilution, value, the strongest contrary fact and what would change the view. "Not enough evidence" is an answer. Apart from swing rankings | AI Berkshire | R3, R7 |
+| **Investment** | One dated evidence record for the morning and evening brief | Every line has its source and time. A later correction leaves the old edition as it was | FinRobot | R4, I-20261223-04 |
+| **Performance** | No loss lost between two periods | Every change belongs to exactly one period. The first fall counts from the opening capital, and a missing day is never zero | Vibe-Trading | M4 |
+| **Performance** | Only like with like | Same start money, dates, evidence and costs, or no comparison. A passed test is not an investment result | AI-Trader | M3, M4 |
+
+**Order proposed by Claude:** risk and portfolio first, because the joined account needs them. Then performance and strategy, market, and investment last. The second row under Risk and both rows under Performance already have tests in today's programs.
+
+**Not taken over:** learning agents, automatic liquidation or repair, new impact formulas, a five-day comparison with SPY in place of all 500, resampling as proof of an edge, and Reverse API Engineer as a whole. AEGIS uses permitted interfaces and exported files, never private website traffic. OpenAlice and NOFX are AGPL-3.0, so no code from them. What is already covered is in the [reply to Thena](docs/THENA_AUDIT_2026-12-28d.md).
 
 ## Where to resume
 
@@ -412,3 +436,30 @@ As written on their branches. The current state is in the [merge plan](docs/MERG
 - 28 December 2026 NZ · Thena · fix/review-170-nz on #170 at ddad1c03 · T104 · Keep display shocks out of sizing and respect the tighter profile. Independent recheck needed before consolidation. No changes to approvals.
 - [ ] **T87 review · Reject conflicting daily prices across the combined account** · fix/review-142-nz on #142. Awaiting a second review.
 - [x] T87 · The same for swing shares, with the conventions of #123.
+
+### Ideas and tasks that came with Step G
+
+As written on their branches. The current state is in the [merge plan](docs/MERGE_PLAN.md).
+
+- [ ] **T99 · [Dashboard mockup](mockup/README.md)** with Thena's four checks, R4. Invented numbers, no connection. Awaiting Thena, then Rawiri's ideas.
+- 28 December 2026 NZ · Thena · T99 · Check quote time and readiness before showing Enter. Draft on #161. Review fix/review-161-nz after its parent. See [handoff](HANDOFF.md). No change to approvals.
+- [ ] T103 · Flat results without a sign or colour in the mockup. On #164. Awaiting Thena.
+- 28 December 2026 NZ · Thena · fix/review-169-nz on #169 at a5c6b108 · T103 · Show small calendar gains and losses without signed zero. Independent recheck needed before consolidation. No changes to approvals.
+- [ ] T106 · No signed zero in percentages and in the year of the mockup. On #172. Awaiting Thena.
+- [ ] **M1 downside** · [Generated distribution and omission checks](PAYOFF_DOWNSIDE.md) built for independent review. Verify the mean, fractional tail and exclusions. No strategy promotion.
+- [ ] **R2 exit attribution** · [Generated frozen exits against time exits](EXIT_ATTRIBUTION.md) built on #82. Verify opening gaps, uncertain paths and forgone gains independently.
+- [ ] I-20261226-01 · M3 · Compare losses avoided and gains sacrificed with fixed slots. Never select or promote by a win-rate target. Generated audit built, validation and portfolio comparisons pending · [method](OPPORTUNITY_VALUE.md)
+- [ ] I-20261226-02 · R2 · Explain what to trade, when to enter, when to exit and when to stay out. Compare frozen future decisions with historical expectations separately. Generated daily rehearsal built, durable capture and other execution models pending · [workflow](SHADOW_SETUP.md)
+- [x] T67 · [Independent review and regression checks](RISK_EXPORT.md) on #103. Verify the source receipt, challenge malformed interior history and keep an unresolved holding distinct from an unheld candidate. Preserve the frozen journal.
+- [x] T78 · [A stated volatility below its own closes is refused](RISK_EXPORT.md). Built on #109.
+
+- [x] T73 · R1e · [Recovery from missing prices, unclear exits and corrections](CAPITAL_RECOVERY.md). Built for review. Splits, dividends and delistings still need a rule.
+- [x] T74 · R1e · [The practice account on disk](PAPER_ACCOUNT.md) joins journal, export, risk rules and one account. Built for review on invented data. No activation.
+
+### T74 · Independent draft on #114
+
+- [x] Check account continuity on reads and writes, verify the start policy, expose pending receipts and preserve torn bytes.
+- [ ] Independently review the interruption tests and the rule digest change before combining. Simulated accounts only.
+
+- [x] T79 · [Review of T74](PAPER_ACCOUNT.md#t79--review-of-t74--27-december-2026-nz--claude). Exchanged accounts and cut receipts, four corrections on #118. Waits for Thena.
+- [x] T82 · [Splits, dividends, mergers and delistings](COMPANY_EVENTS.md) in the practice account. Second calculation agrees. No source connected. Waits for Thena.

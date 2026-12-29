@@ -193,6 +193,18 @@ class Explain(Month):
             told = [t for t in lr.explain([*history[:n], dict(history[n], cause=cause, error=error), *history[n+1:]])["process"] if "no complete answer" in t or "opening prices failed" in t]
             self.assertEqual([said in t for t in told], [True] if said else [])
 
+    def test_a_result_over_two_months_says_so(self):
+        """A missed month joins two periods. Its result must never look like that of one month."""
+        doc = lr.explain(rehearse()[1])
+        rows = {(p["start"], p["end"]): p["months"] for p in doc["periods"]}
+        self.assertEqual({k: n for k, n in rows.items() if n != 1}, {("2027-02-01", "2027-04-01"): 2, ("2027-04-01", "2027-06-01"): 2})
+        out = StringIO()
+        with redirect_stdout(out):
+            lr.terminal(doc)
+        for (start, end), months in rows.items():
+            line, = (x for x in out.getvalue().splitlines() if x.startswith(f"{start} {end}"))
+            self.assertEqual(line.endswith("  2 months"), months == 2, line)
+
 
 class Judge(Month):
     def setUp(self):
