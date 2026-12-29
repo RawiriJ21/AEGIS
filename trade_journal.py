@@ -146,6 +146,12 @@ class Journal:
             if full["result"] == "traded" and any(
                     datetime.fromisoformat(full[k]).astimezone(NY).date() not in sessions.DAY_SET for k in ("entered", "exited")):
                 raise ValueError("Entry and exit must fall on US trading days")
+            fill = positions(records).get(row["id"])
+            if fill and (full["result"] == "no_entry" or full["result"] == "unknown" and full.get("doubt") != "payoff"):
+                raise ValueError(f"You saved an entry for this trade: {fill['shares']} at {fill['entry']}. So it did fill. If that entry was a mistake, save the result as unknown and say why")
+            if fill and full["result"] == "traded" and (price(full["entry"], "entry") != price(fill["entry"], "entry") or datetime.fromisoformat(full["entered"]) != datetime.fromisoformat(fill["entered"])
+                                                        or not (details or {}).get("shares") or price(details["shares"], "shares") != price(fill["shares"], "shares")):
+                raise ValueError(f"The entry differs from the one you saved: {fill['shares']} at {fill['entry']}")
             return self._event(records, lambda ledger: (ledger.shadow if skipped else ledger.resolve)(row["id"], **full), details)
         return self._append(make)
 
