@@ -15,6 +15,7 @@ import re
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
+from unicodedata import normalize
 import zlib
 
 from aegis import NY
@@ -222,10 +223,35 @@ def _late(history, inputs, day, found, now):
     return dict(kind="late", session=day, evidence=found["evidence"], added=sorted(added), inputs=digest_of(found))
 
 
-def _release(history, inputs, facts, now):
+def _letters(name):
+    """The letters and digits of a source, so that capitals, spaces, points, accents or another width make no new source."""
+    return "".join(c for c in normalize("NFKD", normalize("NFKC", _text(name, "source")).casefold()) if c.isalnum())
+
+
+def unproven(history, facts):
+    """Why the names in a release prove nothing, or None. `history` is what was saved before it."""
+    first, other = {_letters(e["evidence"]["source"]) for e in history if e["kind"] in ("results", "late") and e["session"] == facts["session"]}, _letters(facts["second"]["source"])
+    if any(other in f or f in other for f in first):
+        return "The second price must come from another source than the saved one"
+    from risk_export import plain                             # It imports this module, so not at the top.
+    if any(plain(x) is None for x in (facts["second"]["source"], facts["actions"]["source"], facts["by"])):
+        return "Name both sources and the person. Unknown is no name"
+
+
+def releases(history):
+    """(releases that count, releases that an earlier version accepted and that prove nothing). The old records stay as they are."""
+    good, bad = [], []
+    for i, e in enumerate(history):
+        if e["kind"] == "release":
+            (bad if unproven(history[:i], e) else good).append(e)
+    return good, bad
+
+
+def _release(history, inputs, facts, now, again=False):
     """A move of 25% or more after an exit may be real, or a split in disguise. It joins the comparison only when two things agree.
 
     A second price source shows the same two prices, and a list or notice of corporate actions shows none that day. No result changes.
+    `again` works an old record out again. Its names are then judged by `releases`, so a stricter rule does not make an old journal look damaged.
     """
     if not isinstance(facts, dict) or set(facts) != {"session", "security_id", "day", "second", "actions", "by"} or not isinstance(facts["second"], dict) or set(facts["second"]) != {"source", "previous_close", "open", "seen"} \
             or not isinstance(facts["actions"], dict) or set(facts["actions"]) != {"source", "covers", "found", "seen"}:
@@ -247,22 +273,17 @@ def _release(history, inputs, facts, now):
     old, new = price(bars[days[days.index(day)-1]]["close"], "close"), price(bars[day]["opening"], "open")
     if 4*abs(new-old) < old:
         raise ValueError("That move is below 25%. Nothing is withheld")
-    if any(e["kind"] == "release" and (e["session"], e["security_id"], e["day"]) == (session, name, day) for e in history):
+    if any((e["session"], e["security_id"], e["day"]) == (session, name, day) for e in releases(history)[0]):
         raise ValueError("Already released")
     if any(a == [name, day] for a in saved["actions"]) or check["found"] != "none":
         raise ValueError("A corporate action on that day explains the move. It stays withheld")
     if check["covers"] != day:
         raise ValueError("The corporate actions check must cover that very day")
-    plain = lambda s: "".join(c for c in _text(s, "source").casefold() if c.isalnum())
-    first, other = {plain(e["evidence"]["source"]) for e in before}, plain(second["source"])
-    if any(other in f or f in other for f in first):
-        raise ValueError("The second price must come from another source than the saved one")
+    if (why := unproven(history, facts)) and not again:
+        raise ValueError(why)
     if any(abs(price(second[k], k)-have)*100 > have for k, have in (("previous_close", old), ("open", new))):
         raise ValueError("The two sources differ by more than 1%. It stays withheld")
     _text(check["source"], "source")
-    from risk_export import plain as known_name                # It imports this module, so not at the top.
-    if any(known_name(x) is None for x in (second["source"], check["source"], facts["by"])):
-        raise ValueError("Name both sources and the person. Unknown is no name")
     if any(not sessions.close(date.fromisoformat(day)) <= _time(x["seen"], "seen") <= now for x in (second, check)):
         raise ValueError("Both checks must be made after that session has closed, and not in the future")
     return dict(kind="release", **facts, saved=dict(previous_close=bars[days[days.index(day)-1]]["close"], open=bars[day]["opening"]))
@@ -427,6 +448,10 @@ class Journal:
         facts, saved = json.loads(encode(facts)), self._inputs()
         return self._append(lambda h, now: _release(h, saved, facts, now))
 
+    def releases(self):
+        """(releases that count, old ones that prove nothing). Every comparison asks here."""
+        return releases([r["event"] for r in self.records()])
+
     def _inputs(self):
         with snapshots.database(self.folder, False) as db:
             found = {}
@@ -462,13 +487,13 @@ class Journal:
             elif e["kind"] == "late":
                 again = _late(history, inputs, e["session"], inputs[e["inputs"]], now)
             elif e["kind"] == "release":
-                again = _release(history, inputs, {k: v for k, v in e.items() if k not in ("kind", "saved")}, now)
+                again = _release(history, inputs, {k: v for k, v in e.items() if k not in ("kind", "saved")}, now, again=True)
             else:
                 again = _settled(history, inputs, e["session"], inputs[e["inputs"]], now)
             if encode(again) != encode(e):
                 raise ValueError(f"The {e['kind']} record of {e.get('session', 'the strategy')} does not follow from its inputs")
             history.append(e)
-        return dict(records=len(records), repeated=repeated, receipt=records[-1]["digest"] if records else None, without_receipt=len(records)-len(self._slips()))
+        return dict(records=len(records), repeated=repeated, receipt=records[-1]["digest"] if records else None, without_receipt=len(records)-len(self._slips()), **(dict(set_aside=len(bad)) if (bad := releases(history)[1]) else {}))
 
     def ledger(self, through=None):
         """(M1 ledger, frozen candidate IDs) for every session up to `through`, or up to the last one before an unsettled session."""
