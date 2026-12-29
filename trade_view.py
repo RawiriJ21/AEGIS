@@ -121,6 +121,7 @@ def own(records, now, prices=(), *, invented=False):
 
     `prices` is what `price_sources.compare` returns. Without a good price a trade is shown without a result, and is in no total.
     An open trade counts the fees of the entry twice, because leaving will cost about as much.
+    A price counts for a trade only if it was made at or after that entry. Each entry is checked on its own.
     """
     known, prices = trade_journal.positions(records), dict(prices)
     if not records:
@@ -143,9 +144,10 @@ def own(records, now, prices=(), *, invented=False):
             target, day = price(p["target"], "target") if p["target"] else None, datetime.fromisoformat(p["entered"]).astimezone(journal.NY).date()
             worth = lambda at: float(round(sign*(at-entry)*count-2*fees, 2))
             found = prices.get(base["share"]) or dict(price=None, says="No price source yet", state="none")
-            at = found["price"]
+            before = found["price"] is not None and price_sources.predates(found, datetime.fromisoformat(p["entered"]))
+            at = None if before else found["price"]
             past = at is not None and sign*(at-stop) <= 0
-            active.append(dict(base, opened=str(day), entry=float(entry), shares=float(count), now=float(at) if at else None, price_note=f"{found['says']}, {price_sources.age(found, now)}{', after hours' if found['after_hours'] else ''}" if at else found["says"], result=worth(at) if at else None,
+            active.append(dict(base, opened=str(day), entry=float(entry), shares=float(count), now=float(at) if at else None, price_note=f"{found['says']}, {price_sources.age(found, now)}{', after hours' if found['after_hours'] else ''}" if at else f"{before}. {found['says']}, {price_sources.age(found, now)}" if before else found["says"], result=worth(at) if at else None,
                                percent=float(round(100*worth(at)/(entry*count), 2)) if at else None, stop=float(stop), stop_note="Past your stop. Check now" if past else "moved further away" if p["wider"] else "moved" if p["moved"] else "",
                                to_stop=float(round(100*abs(at-stop)/at, 2)) if at and not past else None, at_stop=worth(stop), target=float(target) if target else None, at_target=worth(target) if target else None, left=max(0, hold-held(day, today))))
         elif row["state"] == "traded":
@@ -161,7 +163,8 @@ def own(records, now, prices=(), *, invented=False):
             done.append(dict(base, opened=str(opened), closed=str(closed), entry=float(entry), exit=float(at), how=how, gross=float(round(gross, 2)), costs=float(round(fees, 2)), result=float(round(net, 2)), percent=float(round(100*net/(entry*count), 2)),
                              r=float(round(net/risk, 2)) if risk else None, sessions=held(opened, closed), **(dict(stop=float(price(p["stop"], "stop")), target=float(price(p["target"], "target")) if p["target"] else None) if p else {})))
         else:
-            other.append(dict(base, opened=d["session"], state="Not filled" if row["state"] == "no_entry" else "Unclear", why=o["reason"]))
+            # An older journal can hold "no entry" beside a saved entry. The record stays, and the page does not hide the shares.
+            other.append(dict(base, opened=d["session"], state="Not filled" if row["state"] == "no_entry" and not p else "Unclear", why=o["reason"]+(f". An entry is saved: {p['shares']} at {p['entry']}" if p else "")))
     return dict(schema=SCHEMA, invented=invented, mine=True, today=str(today), made=now.astimezone(NZ).strftime("%d %b %Y %H:%M NZ"), size=None, costs=None, rule="own", active=active, completed=done, opportunities=[], other=other,
                 unclear=sum(x["state"] != "Not filled" for x in other), missed=[], expected=UNPROVEN)
 

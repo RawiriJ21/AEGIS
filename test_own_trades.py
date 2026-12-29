@@ -60,6 +60,52 @@ class Own(unittest.TestCase):
         self.assertEqual((b["result"], b["percent"], b["at_stop"], b["at_target"], b["stop_note"]), (-23, -2.3, -43, 117, ""))
         self.assertEqual([r["stop_note"] for r in self.view(AAA="95", BBB="52.01")["active"]], ["Past your stop. Check now"]*2)
 
+    def test_a_saved_entry_and_its_result_must_agree(self):
+        """The command for a result checks this too. Here it is the last step before the save, so nothing can come in between."""
+        key = self.trade()
+        at = lambda minutes: (self.now-timedelta(minutes=minutes)).isoformat()
+        good = dict(result="traded", entry="100.00", exit="103", carry="0.2", entered=at(2), exited=at(0))
+        before = self.j.records()
+        for facts, details in ((dict(good, entry="70"), dict(shares="10", fees_usd="2")), (dict(good, entered=at(1)), dict(shares="10", fees_usd="2")), (good, dict(shares="999", fees_usd="2")), (good, dict(shares=None, fees_usd="0")), (good, None),
+                               (dict(result="no_entry", reason="x"), None), (dict(result="unknown", reason="x", doubt="participation"), None)):
+            with self.subTest(facts=facts, details=details), self.assertRaisesRegex(ValueError, "you saved|You saved"):
+                self.j.result(key, facts, details)
+        self.assertEqual((self.j.records(), len(self.view()["active"])), (before, 1))
+        self.j.result(key, good, dict(shares="10.0", fees_usd="2"))
+        self.assertEqual(self.view()["completed"][0]["result"], 28)
+
+    def test_an_entry_saved_by_mistake_can_still_be_ended_and_stays_visible(self):
+        key = self.trade()
+        self.j.result(key, dict(result="unknown", reason="Typed for the wrong share", doubt="payoff"))
+        row, = self.view()["other"]
+        self.assertEqual((row["state"], row["why"]), ("Unclear", "Typed for the wrong share. An entry is saved: 10 at 100"))
+
+    def test_an_old_no_entry_beside_an_entry_is_not_hidden(self):
+        """A journal from before this rule. Nothing is rewritten, and the shares are named."""
+        key = self.trade()
+        with patch.object(tj, "positions", lambda records: {}):
+            self.j.result(key, dict(result="no_entry", reason="Invented"))
+        before, doc = self.j.records(), self.view()
+        self.assertEqual((doc["other"][0]["state"], doc["other"][0]["why"], doc["unclear"]), ("Unclear", "Invented. An entry is saved: 10 at 100", 1))
+        self.assertEqual(self.j.records(), before)
+
+    def test_only_a_price_from_after_the_entry_counts(self):
+        self.trade()
+        entered = self.now-timedelta(minutes=2)
+        for ago, seen in ((timedelta(minutes=2, microseconds=1), False), (timedelta(minutes=2), True), (timedelta(0), True)):
+            quote = price_sources.typed("AAA", "85", self.now-ago)
+            row, = tv.own(self.j.records(), self.now, price_sources.compare([quote], self.now))["active"]
+            self.assertEqual((row["now"], row["result"], row["stop_note"]), (85, -152, "Past your stop. Check now") if seen else (None, None, ""))
+            self.assertEqual("Quote predates entry" in row["price_note"], not seen)
+            self.assertEqual((row["at_stop"], row["at_target"]), (-52, 98))                # What the plan says needs no price.
+        self.assertIn("Quote predates entry", tv.page(tv.own(self.j.records(), self.now, price_sources.compare([price_sources.typed("AAA", "85", entered-timedelta(minutes=5))], self.now))))
+        # This source tells when it was updated, and not when the trade was. For half an hour the trade may be the older one.
+        for later, seen in ((1, False), (29, False), (30, True)):
+            now = entered+timedelta(minutes=later)
+            quote = price_sources.ibkr([{"55": "AAA", "31": "85", "6509": "DPB", "_updated": int(now.timestamp()*1000)}], now)
+            row, = tv.own(self.j.records(), now, price_sources.compare(quote, now))["active"]
+            self.assertEqual((row["result"], "Quote may predate entry" in row["price_note"]), (-152 if seen else None, not seen))
+
     def test_without_a_price_there_is_no_result_and_no_total(self):
         self.trade()
         self.trade(share="BBB", target=None)

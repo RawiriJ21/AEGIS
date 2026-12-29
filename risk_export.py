@@ -94,7 +94,7 @@ def export(book, identities):
     if not records or records[0]["event"]["stage"] != "generated":
         raise ValueError("Only a journal with generated data can be exported")
     registry, inputs, start = _registry(identities), book._inputs(), records[0]["event"]
-    days, results, corrections, unsupported, settled = [], [], [], [], {}
+    days, results, corrections, unsupported, settled, weak = [], [], [], [], {}, book.releases()[1]
     late = {s["record"] for s in (json.loads(p.read_text()) for p in sorted(book.receipts.glob("*.json"))) if s["late"]}
     unsupported += [dict(kind="late receipt", record=n, why="The receipt was written after an interruption") for n in sorted(late)]
     for number, r in enumerate(records, 1):
@@ -136,7 +136,7 @@ def export(book, identities):
                     settled[key] = o
                     results.append(dict(mark, candidate=key, session=e["session"], hypothetical=not taken, evidence=e["evidence"], outcome=o))
         elif e["kind"] in ("late", "release"):
-            corrections.append(dict(mark, kind={"late": "prices added later", "release": "large move released"}[e["kind"]], **{k: v for k, v in e.items() if k not in ("kind", "saved")}))
+            corrections.append(dict(mark, kind={"late": "prices added later", "release": "large move released" if e not in weak else "large move release set aside, its sources prove nothing"}[e["kind"]], **{k: v for k, v in e.items() if k not in ("kind", "saved")}))
     seen, unique = set(), []
     for x in unsupported:                                    # The same action is saved again with every later result.
         if (key := encode(x)) not in seen:
