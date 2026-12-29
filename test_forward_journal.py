@@ -44,11 +44,17 @@ class Case(unittest.TestCase):
     def setUpClass(cls):
         if not Case.made:
             Case.keep = TemporaryDirectory()
-            unittest.addModuleCleanup(Case.keep.cleanup)
+            unittest.addModuleCleanup(Case.forget)
             with patch.object(socket, "socket", side_effect=AssertionError("a network was used")):
                 Case.made.update(whole=forward_run.rehearse(Path(Case.keep.name)/"base", 6, 100, 1, 3))
         cls.books, cls.when, cls.bars = Case.made["whole"]
         cls.whole = cls.books[journal.COUNTED]
+
+    @staticmethod
+    def forget():
+        """The folder and what is known about it go together. Another module may run between two classes of this one."""
+        Case.made.clear()
+        Case.keep.cleanup()
 
     def setUp(self):
         self.folder = TemporaryDirectory()
