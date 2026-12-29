@@ -4,7 +4,7 @@
 
 | # | Blocker | Who | Without it |
 | ---: | --- | --- | --- |
-| 1 | Thena's own three findings on Step G, [#180](https://github.com/RawiriJ21/AEGIS/pull/180). They are not on GitHub or on this Mac. I fixed three that I found by reading, and cannot say whether they are hers | Rawiri or Thena sends them | Step G cannot be called corrected |
+| 1 | Thena's check of the Step G corrections, [#212](https://github.com/RawiriJ21/AEGIS/pull/212). Her three findings arrived on 29 December and all three were right | Thena | Step G stays on hold |
 | 2 | Thena's review of the specification and of both forward drafts | Thena | No activation |
 | 3 | Merges: Step G and H, then the forward drafts | Rawiri, one yes for each | The code is on no shared branch |
 | 4 | Real daily prices and corporate actions for this experiment | Rawiri | No practice week |

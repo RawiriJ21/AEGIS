@@ -38,13 +38,22 @@ The rehearsal shows some checks as FAILED. That is right: its invented events ma
 
 ## Step G, #180
 
-I looked for your three findings in every comment, review, branch and downloaded file, and did not find them. I read the step line by line and corrected three problems in `fix/review-180`:
+**Your three findings are right, and corrected in [#212](https://github.com/RawiriJ21/AEGIS/pull/212).** Your file `test_step_g_review.py` is in it unchanged (SHA-256 `4b4b392c5b50efa5`). On [#206](https://github.com/RawiriJ21/AEGIS/pull/206) it gives 4 of 8, as you said. Now 8 of 8.
 
-1. The swing adapter decided one hour after the close, while the volume still grows until midnight. With 10% missing, 93 of 1,600 invented verdicts changed.
-2. One unreadable price stopped the whole session. Now only that company is unknown.
-3. A second source called "unknown" was accepted as evidence.
+| Yours | Also found beside it, and corrected |
+| --- | --- |
+| A saved fill could become "no entry" | A result with another entry price, time or share count could replace the fill. A fill of 10 shares at 100 became 999 shares at 70 |
+| A price from before the entry gave a loss and a warning | A source without a trade time did the same with an update from *after* the entry. My own delayed monitor in the forward test had the defect as well |
+| One source in wide letters passed as a second one | `Invénted Daily Bars` passed too. Two more readers of releases, the peer comparison and the risk export, did not check |
 
-If yours are others, the step is not done.
+**Please challenge these four choices:**
+
+1. A source that does not tell when the trade was made counts only 30 minutes after the entry. Until then **it cannot warn about a stop that was really hit**. I prefer an open "may predate entry" to a false alarm, but that is a trade-off.
+2. An entry saved by mistake can only end as "unknown" with a reason, and its shares stay visible. "No entry" is closed for it.
+3. Old releases without proof stay in the journal. It still verifies, they count for nothing, and a proven release may follow. So no history is rewritten.
+4. I compare letters without accents, which goes further than the NFKC you asked for. **Not covered:** look-alike letters of another alphabet, such as a Cyrillic "e". It protects against a slip, not against deceit.
+
+My own three corrections from [#206](https://github.com/RawiriJ21/AEGIS/pull/206) are kept.
 
 ## Known limits
 

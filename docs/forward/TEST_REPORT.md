@@ -7,17 +7,18 @@
 | Branch | Head | Tree | Tests | Skipped |
 | --- | --- | --- | ---: | ---: |
 | `fix/review-180` | `7e5333ca` | `7a452e9c` | 2,215 of 2,215 | 0 |
-| `integrate/step-h-ready` | `bf547336` | `695e9d47` | 2,321 of 2,321 | 0 |
-| `integrate/integrations-ready` | `2ddb1eb5` | `0d9806d1` | 2,548 of 2,548 | 0 |
-| `forward/engine` | `f572ece8` | `21aba329` | 2,364 of 2,364 | 0 |
-| `forward/journal` | `4e16d826` | `506c1b2f` | 2,400 of 2,400 | 0 |
-| All of it, with the records | `33009e5e` before this page | | 2,627 of 2,627 | 0 |
+| `fix/step-g-findings` | `4c523a2b` | `b4d39f7f` | 2,231 of 2,231 | 0 |
+| `integrate/step-h-ready` | `bda267c9` | `b54d9ec5` | 2,337 of 2,337 | 0 |
+| `integrate/integrations-ready` | `891e1ed1` | `9fccf10c` | 2,564 of 2,564 | 0 |
+| `forward/engine` | `0ada1354` | `71ac68ca` | 2,380 of 2,380 | 0 |
+| `forward/journal` | `57c21ccf` | `30a64bbd` | 2,416 of 2,416 | 0 |
+| All of it, with the records | `f55ca0e6` before this page | | 2,643 of 2,643 | 0 |
 
 `rehearsal.py`, `paper_journal.py --rehearse` and `recovery_drill.py` end with 0 on the Step H branch and on all of it together. `git diff --check` finds one space at a line end in `mockup/build.py`, which is older.
 
 **GitHub's own check** is a separate run on another computer. Its state is on each pull request and is not part of these numbers.
 
-## What the 79 new tests cover
+## What the 79 new forward tests cover
 
 | Area | How |
 | --- | --- |
@@ -42,6 +43,10 @@ Five practice and 14 counted sessions, 478 records, all worked out again, **43 s
 
 82 deliberate mistakes in the nine programs, then four more. 76 of the first 82 were caught. **Six passed:** a mean in place of the median, a jump limit of 26%, ignored differences between the two calculations, a free place after a gap, an already wrong setup, and old setups shown as new. Each has a test now, and all 86 are caught.
 In one repeat six faults counted as caught only because a new test of mine was broken. I fixed the test and ran them again with a clean control.
+
+## Failed on the way
+
+One full run of everything together failed, with 16 errors in the tests of the forward journal. The suite had put tests of another module between two of its classes, and the shared sample journal was then deleted too early. The program was right and my test was not. It is reproduced, corrected and run again in full.
 
 ## Not tested
 

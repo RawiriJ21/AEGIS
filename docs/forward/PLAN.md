@@ -29,7 +29,7 @@ An arrow back does not exist: no decision imports a result, a report, a page or 
 
 | Order | Branch | What it is | Waits for |
 | ---: | --- | --- | --- |
-| 1 | `fix/review-180` | Three corrections of Step G | Thena |
+| 1 | `fix/review-180`, `fix/step-g-findings` | Three corrections of Step G by Claude, then Thena's three | Thena |
 | 2 | `integrate/step-h-ready` | Steps T107, T108, G, H and #204 in one | 1, then Thena and Rawiri |
 | 3 | `integrate/integrations-ready` | #183 to #203 and the records, on 2 | 2, then the same |
 | 4 | `forward/engine` | Dates, universe, prices, adapter, both calculations | 2 |
