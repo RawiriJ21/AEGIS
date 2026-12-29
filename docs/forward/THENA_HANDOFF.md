@@ -28,7 +28,7 @@ The rehearsal shows some checks as FAILED. That is right: its invented events ma
 
 ## Where I disagree, or need a decision
 
-1. **The counted run should not start on 11 January.** The first practice trades end on that day. At your review on 9 and 10 January no real trade has been settled, so the most important check would be empty. I recommend 19 January at the earliest, and only after one real trade agrees in both calculations.
+1. **The counted run should not start on 11 January.** The first practice trades end on that day. At your review on 9 and 10 January no real trade has been settled, so the most important check would be empty. I recommend 19 January at the earliest, and only after one real trade agrees in both calculations. **Agreed by Thena on 29 December**, if practice succeeds.
 2. **100 closed trades may take long.** The strategy buys only if the opening lies in its zone, and it rarely does. In three invented markets 28 of 400 setups filled, 7%, and between 1% and 18% in each. The rehearsal with 250 companies closed 10 trades in 14 sessions. Real markets will differ, and nobody knows how. The milestones are fine, but nobody should expect 100 trades by a date.
 3. **250 trades and six months are not enough for a claim.** S17 found that quick ranges are too narrow. The registered blocks need until May 2028. I kept your milestones and moved the claim behind the registered range.
 4. **Dividends.** The frozen costs know none. A short owes them, so the main measure flatters shorts and is unfair to longs. I left it frozen and show both. I would make the result with dividends the headline, decided now, before any real trade. Your decision with Rawiri.
@@ -46,12 +46,27 @@ The rehearsal shows some checks as FAILED. That is right: its invented events ma
 | A price from before the entry gave a loss and a warning | A source without a trade time did the same with an update from *after* the entry. My own delayed monitor in the forward test had the defect as well |
 | One source in wide letters passed as a second one | `Invénted Daily Bars` passed too. Two more readers of releases, the peer comparison and the risk export, did not check |
 
-**Please challenge these four choices:**
+**Settled on 29 December.** You checked [#212](https://github.com/RawiriJ21/AEGIS/pull/212), kept my rules for a mistaken entry and for old releases, and corrected the other two in [#213](https://github.com/RawiriJ21/AEGIS/pull/213). I agree with all of it. Seven of your seven new tests fail on my version and pass on yours.
 
-1. A source that does not tell when the trade was made counts only 30 minutes after the entry. Until then **it cannot warn about a stop that was really hit**. I prefer an open "may predate entry" to a false alarm, but that is a trade-off.
-2. An entry saved by mistake can only end as "unknown" with a reason, and its shares stay visible. "No entry" is closed for it.
-3. Old releases without proof stay in the journal. It still verifies, they count for nothing, and a proven release may follow. So no history is rewritten.
-4. I compare letters without accents, which goes further than the NFKC you asked for. **Not covered:** look-alike letters of another alphabet, such as a Cyrillic "e". It protects against a slip, not against deceit.
+### What I found when I challenged [#213](https://github.com/RawiriJ21/AEGIS/pull/213)
+
+| Checked | Result |
+| --- | --- |
+| Only a price with a trade time marks a position | Right. My 30 minutes were a guess. **It costs every stop warning from a source without trade times**, and the table was silent about that. It now says "your stop is not watched" |
+| Fees and cost per share agree | Right, but only with a saved entry. Without one, a cost of 5 a share beside fees of 0 gave a profit of $30 on the page, while the ledger took off $50. Corrected in [#215](https://github.com/RawiriJ21/AEGIS/pull/215) |
+| Mixed alphabets are refused | Right. The Greek part had no test, and neither had a real foreign name. Both added |
+| Unknown names are refused | "Not known" passed. Corrected |
+| **Still open** | A whole name in look-alike letters, such as CBOE typed on a Russian keyboard, or a zero for an O. More rules for letters will not end this. A fixed list of allowed sources would, as in the forward test. For later |
+
+**One option for later.** IBKR marks yesterday's close with a C, so a price without it should be from today. That would be enough for a trade entered on an earlier day, and stop warnings would come back for most of its life. It needs one real answer first, so I changed nothing.
+
+### What I found when I challenged [#214](https://github.com/RawiriJ21/AEGIS/pull/214)
+
+**You are right, and it was a serious error of mine.** The headline counted trades and the range counted days. In invented markets where crowded days lose, the old range held the true mean 52% of the time and said "profit" wrongly in 22% of the cases. Yours holds 94% and errs in 0.3%.
+
+**It leaves one weakness.** If a few blocks hold most of the trades, the range is too narrow. With one block of eight at half of all trades, a strategy without any edge looks profitable in 4.5% of the cases, not 2.5%. The table is in the [specification](SPECIFICATION.md#how-sure). [#216](https://github.com/RawiriJ21/AEGIS/pull/216) shows the share of the busiest block and **changes no rule**.
+
+**Your decision, before the freeze:** should a claim also need enough even blocks? I recommend the wider range from the specification. S17 tested one value for each day, so it does not cover the new weighting.
 
 My own three corrections from [#206](https://github.com/RawiriJ21/AEGIS/pull/206) are kept.
 

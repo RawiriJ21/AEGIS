@@ -29,12 +29,14 @@ An arrow back does not exist: no decision imports a result, a report, a page or 
 
 | Order | Branch | What it is | Waits for |
 | ---: | --- | --- | --- |
-| 1 | `fix/review-180`, `fix/step-g-findings` | Three corrections of Step G by Claude, then Thena's three | Thena |
+| 1 | `fix/review-180`, `fix/step-g-findings` | Three corrections of Step G by Claude, then Thena's three | Checked by Thena |
+| 1b | `fix/step-g-proof-nz`, `fix/step-g-followup` | Thena's further corrections, and a small follow-up by Claude | Thena, for the follow-up |
 | 2 | `integrate/step-h-ready` | Steps T107, T108, G, H and #204 in one | 1, then Thena and Rawiri |
 | 3 | `integrate/integrations-ready` | #183 to #203 and the records, on 2 | 2, then the same |
 | 4 | `forward/engine` | Dates, universe, prices, adapter, both calculations | 2 |
 | 5 | `forward/journal` | Journal, statistics, page, monitor, rehearsal | 4 |
-| 6 | `docs/forward-records` | Roadmap, handoff and these documents | 3 and 5 |
+| 5b | `fix/forward-range-nz`, `fix/forward-range-followup` | Thena's correction of the range, and what it leaves open | Thena, for the follow-up |
+| 6 | `docs/forward-records` | Roadmap, handoff and these documents | 3 and 5b |
 
 4 and 5 need Step H only. They do not need the integrations and do not touch `company_evidence.py`.
 

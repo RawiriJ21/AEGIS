@@ -24,7 +24,7 @@
 ## Before the first counted session
 
 - [ ] Five practice evenings on time, with at least 99% valid verdicts
-- [ ] **At least one real practice trade settled and equal in both calculations.** The trades of 4 January end on 11 January. So on 9 and 10 January there is none, and a start on 11 January would begin untested. **I recommend 19 January at the earliest**
+- [ ] **At least one real practice trade settled and equal in both calculations.** The trades of 4 January end on 11 January. So on 9 and 10 January there is none, and a start on 11 January would begin untested. **19 January at the earliest.** Thena agrees, if practice and both calculations succeed
 - [ ] A backup restored on another folder and worked out again
 - [ ] One evening with the internet switched off, recorded as missed or unknown, and never repaired
 - [ ] The duration of a full evening measured with 250 real companies

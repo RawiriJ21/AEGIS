@@ -1,6 +1,6 @@
 # Forward swing: what was tested
 
-29 December 2026 NZ · Claude · Python 3.13, offline, invented data only · **no independent review yet**
+29 December 2026 NZ · Claude · Python 3.13, offline, invented data only · **Thena has checked #212 and corrected the forward range in #214. Her review of the two forward drafts is still open**
 
 ## Full suites on this Mac
 
@@ -8,11 +8,13 @@
 | --- | --- | --- | ---: | ---: |
 | `fix/review-180` | `7e5333ca` | `7a452e9c` | 2,215 of 2,215 | 0 |
 | `fix/step-g-findings` | `4c523a2b` | `b4d39f7f` | 2,231 of 2,231 | 0 |
-| `integrate/step-h-ready` | `bda267c9` | `b54d9ec5` | 2,337 of 2,337 | 0 |
-| `integrate/integrations-ready` | `891e1ed1` | `9fccf10c` | 2,564 of 2,564 | 0 |
-| `forward/engine` | `0ada1354` | `71ac68ca` | 2,380 of 2,380 | 0 |
-| `forward/journal` | `57c21ccf` | `30a64bbd` | 2,416 of 2,416 | 0 |
-| All of it, with the records | `f55ca0e6` before this page | | 2,643 of 2,643 | 0 |
+| `fix/step-g-followup` | `b3194e2d` | `234fb72d` | 2,241 of 2,241 | 0 |
+| `integrate/step-h-ready` | `0b3b70ca` | `1914b310` | 2,347 of 2,347 | 0 |
+| `integrate/integrations-ready` | `233bfdeb` | `8af6d5e6` | 2,574 of 2,574 | 0 |
+| `forward/engine` | `4867fccd` | `efb6b456` | 2,390 of 2,390 | 0 |
+| `forward/journal` | `5b5abbe9` | `ba712a49` | 2,426 of 2,426 | 0 |
+| `fix/forward-range-followup` | `7ee5abca` | `d01ecebb` | 2,419 of 2,419 | 0 |
+| All of it, with the records | `0e580f44` before this page | | 2,656 of 2,656 | 0 |
 
 `rehearsal.py`, `paper_journal.py --rehearse` and `recovery_drill.py` end with 0 on the Step H branch and on all of it together. `git diff --check` finds one space at a line end in `mockup/build.py`, which is older.
 

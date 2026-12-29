@@ -4,8 +4,8 @@
 
 | # | Blocker | Who | Without it |
 | ---: | --- | --- | --- |
-| 1 | Thena's check of the Step G corrections, [#212](https://github.com/RawiriJ21/AEGIS/pull/212). Her three findings arrived on 29 December and all three were right | Thena | Step G stays on hold |
-| 2 | Thena's review of the specification and of both forward drafts | Thena | No activation |
+| 1 | Thena's check of two small follow-ups: [#215](https://github.com/RawiriJ21/AEGIS/pull/215) for Step G and [#216](https://github.com/RawiriJ21/AEGIS/pull/216) for the range. She has checked [#212](https://github.com/RawiriJ21/AEGIS/pull/212), and I have checked her [#213](https://github.com/RawiriJ21/AEGIS/pull/213) and [#214](https://github.com/RawiriJ21/AEGIS/pull/214) | Thena | Nothing merges |
+| 2 | Thena's review of the specification and of both forward drafts, with her answer on crowded blocks | Thena | No activation |
 | 3 | Merges: Step G and H, then the forward drafts | Rawiri, one yes for each | The code is on no shared branch |
 | 4 | Real daily prices and corporate actions for this experiment | Rawiri | No practice week |
 | 5 | A list of all US common stocks with an ID that survives a new ticker, the issuer and the type | Rawiri allows a source, Claude checks it | No universe |
