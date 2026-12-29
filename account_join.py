@@ -203,19 +203,33 @@ def differences(a, b):
     return out
 
 
-def compare(ours, theirs):
+def compare(ours, theirs, *, start=None, through=None):
     """One line for each evening of either side. {session, state, first, all, totals_agree, questions}
+
+    Supply both dates from the expected calendar to catch a missing first or
+    last session on both sides. Without bounds only the observed span is known.
 
     agrees        every field is the same
     differs       at least one is not, also when the totals are equal
     open          one side has a question. What differs is listed, and nothing is confirmed
     not compared  one side has no such evening, or its prices end on another day
     """
+    ours, theirs = tuple(ours), tuple(theirs)
     left, right, out = {e.session: e for e in ours}, {e.session: e for e in theirs}, []
     if len(left) != len(ours) or len(right) != len(theirs):
         raise ValueError("Two records of one evening")
     known = {*left, *right}
-    for day in sorted(known | {d for d in sessions.DAYS if known and min(known) < d < max(known)}):      # An evening that both sides lack is a gap too.
+    if not known <= sessions.DAY_SET:
+        raise ValueError("Account records must be regular US sessions")
+    if start is None and through is None:
+        if not known:
+            return []
+        start, through = min(known), max(known)
+    if start not in sessions.DAY_SET or through not in sessions.DAY_SET or start > through:
+        raise ValueError("Supply a first and last regular session in order")
+    if any(day < start or day > through for day in known):
+        raise ValueError("An account record is outside the requested comparison")
+    for day in sessions.DAYS[sessions.DAYS.index(start):sessions.DAYS.index(through)+1]:
         a, b = left.get(day), right.get(day)
         if a is None or b is None or a.through != day or b.through != day:
             why = "neither side has this evening" if a is b is None else "only one side has this evening" if a is None or b is None else f"prices through {a.through} and {b.through}, expected {day}"
@@ -235,6 +249,8 @@ def verdict(rows):
     if not rows:
         return "not compared", None
     order = ("differs", "not compared", "open")
+    if any(r["state"] not in (*order, "agrees") for r in rows):
+        raise ValueError("Unknown comparison state")
     worst = next((s for s in order if any(r["state"] == s for r in rows)), "agrees")
     return worst, next((r for r in rows if r["state"] == worst), None) if worst != "agrees" else None
 
@@ -266,16 +282,31 @@ class Joint:
 
     def keep(self, evenings):
         """Save what is not saved yet. What is saved must be exactly what the calculation gives again, or nothing is written."""
+        evenings = tuple(evenings)
         for a, b in zip(self.evenings, evenings):
             if a != b:
                 found = differences(a, b)
                 raise ValueError(f"The calculation no longer gives the saved evening of {a.session}"+(f": {found[0][0]}" if found else ""))
         if len(evenings) < len(self.evenings):
             raise ValueError("The calculation ends before the saved evenings do")
+        # Preflight the whole extension before the first append. A real interruption
+        # between valid records still uses the existing receipt/recovery protocol.
+        if not evenings:
+            return
+        first = evenings[0].session
+        if first not in sessions.DAY_SET:
+            raise ValueError("The first evening must be a regular session")
+        offset = sessions.DAYS.index(first)
+        if tuple(e.session for e in evenings) != sessions.DAYS[offset:offset+len(evenings)]:
+            raise ValueError("Every session needs its own record, in order")
+        pending = []
         for e in evenings[len(self.evenings):]:
-            if self.evenings and e.session != sessions.DAYS[sessions.DAYS.index(self.evenings[-1].session)+1]:
-                raise ValueError("Every session needs its own record, in order")
-            record = self.store.append(pack(e), self.count, self.tip)
+            event = pack(e)
+            if unpack(event) != e:
+                raise ValueError("An evening cannot be stored exactly")
+            pending.append(event)
+        for event in pending:
+            record = self.store.append(event, self.count, self.tip)
             self.evenings.append(unpack(record["event"]))
             self.count, self.tip = self.count+1, record["digest"]
 

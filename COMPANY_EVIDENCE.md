@@ -8,7 +8,7 @@ PYTHONPATH=. python3.13 -B company_evidence.py --demo
 
 ## What is a fact
 
-Each item has a source link, the time when anyone could read it and the time when AEGIS had it. **An edition uses an item only if both times are before its cutoff.**
+Each item has a source link, the time when anyone could read it and the time when AEGIS had it. **An edition uses an item only if both times are at or before its cutoff.**
 
 | Kind | Rule |
 | --- | --- |
@@ -67,3 +67,15 @@ No upstream code or text was copied. Already here before: the cutoffs, the brief
 - A report that two publishers copied from a third one looks like two. Whoever enters it must name the first publisher.
 - The card compares no companies and knows no sector. For a bank, free cash flow and net debt mean little.
 - An assumed price is not a market price. No price source is connected.
+
+
+## Replaying an earlier brief
+
+Build each research export from the item history at its own cutoff. The research reader displays one statement with several links. In the export, `available_at` means the time the assembled statement became available, using the latest receipt known for that key. The edition keeps the original times for individual sources. Reusing an evening export in the morning can omit an earlier story, so regenerate the morning export from the original records.
+
+- A later withdrawal can change the conclusion even if the surviving source is old.
+- A withdrawn page stays withdrawn until its publisher reissues that page. A new article elsewhere cannot restore it. An intervening copy remains excluded.
+- Disagreeing accounts at one address produce one disputed link in research. The full evidence record retains both versions.
+- A report that changes wording it shared with a filing still puts that filing under review. The engine cannot distinguish a paraphrase from a correction.
+
+Each edition resolves evidence once at the prior close and once at publication. The company pages and cards reuse the same conclusions. No saved edition is rewritten.

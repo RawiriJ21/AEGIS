@@ -125,7 +125,18 @@ def _weigh(key, said):
         return [v for o, v in said.items() if o != x.origin and team[o] == whose(x) and document(x.url) in map(document, (y.url for y in v))]
 
     def void(x):
-        return any(w.withdrawn and (x.available <= w.available or v[-1].withdrawn) for v in others(x) for w in v)
+        # A different page from the same publisher cannot revive a withdrawn
+        # link. Even a genuine reissue cannot legitimise an intervening copy.
+        for versions in others(x):
+            last = next((n for n in reversed(range(len(versions))) if versions[n].withdrawn), None)
+            if last is None:
+                continue
+            if x.available <= versions[last].available:
+                return True
+            if not any(document(y.url) == document(x.url) and y.available <= x.available
+                       for y in versions[last+1:]):
+                return True
+        return False
 
     def old(x):
         """A copy that says something else than its publisher says now, after the publisher changed its words."""
@@ -191,6 +202,14 @@ def usable(items, cutoff):
 def to_research(items, cutoff):
     """Facts and events in the form that research.py checks and the brief already shows. Tone, guesses and withdrawn items stay out, and so does a claim whose symbol was changed or whose key has two meanings."""
     out = []
+    # research.evidence_at filters individual links but displays a single
+    # claim. Do not let an earlier link expose the result of a later revision,
+    # retraction or change of source. Original timestamps stay in the edition.
+    items = tuple(items)
+    effective = {}
+    for item in items:
+        if item.known <= cutoff:
+            effective[item.key] = max(item.known, effective.get(item.key, item.known))
     for c in usable(items, cutoff)[0]:
         x = c["first"]
         if x.nature not in ("fact", "event") or c["state"] == "withdrawn" or len(c["symbols"]) > 1:
@@ -198,9 +217,20 @@ def to_research(items, cutoff):
         contradicts = lambda s: s.stance == "disputes" or (s.value, s.start, s.end) != (x.value, x.start, x.end)
         if c["state"] == "disputed" and not any(map(contradicts, c["sources"])):
             continue                                         # The brief could not show that it is disputed.
-        out.append(dict(id=x.key, claim=x.text, symbols=[x.symbol], themes=[], watch=[], reason="Dated evidence. It does not say what the price will do.",
-                        sources=[dict(origin=s.origin, url=s.url, available_at=s.known.isoformat(), expires_at=(cutoff+timedelta(days=1)).isoformat(), kind=s.kind,
-                                      stance="disputes" if contradicts(s) else "supports") for s in c["sources"]]))
+        # The strict research reader permits one occurrence of a page. A
+        # disagreement on that page must not turn into positive evidence.
+        links = {}
+        for source in c["sources"]:
+            link = document(source.url)
+            if link not in links:
+                links[link] = dict(origin=source.origin, url=source.url, kind=source.kind,
+                                   available_at=effective[x.key].isoformat(),
+                                   expires_at=(cutoff+timedelta(days=1)).isoformat(), stance="supports")
+            if contradicts(source):
+                links[link]["stance"] = "disputes"
+        out.append(dict(id=x.key, claim=x.text, symbols=[x.symbol], themes=[], watch=[],
+                        reason="Dated evidence. It does not say what the price will do.",
+                        sources=list(links.values())))
     return out
 
 
@@ -209,6 +239,11 @@ def to_research(items, cutoff):
 def card(company, items, cutoff):
     """What is known about one company for the long run. A result needs verified numbers of the same time. No score and no advice."""
     mine = [c for c in usable(items, cutoff)[0] if c["first"].company == company]
+    return _card(company, mine, cutoff)
+
+
+def _card(company, mine, cutoff):
+    """Build one card from the same resolved claims used to render its page."""
     good = [c["first"] for c in mine if c["state"] == "verified" and c["first"].value is not None]
     of = lambda metric: sorted((x for x in good if x.metric == metric), key=lambda x: x.end)
     for metric in (*FLOWS, *BALANCES):
@@ -286,9 +321,10 @@ def edition(day, which, items, now, *, brief_doc=None):
     (known, held), before = usable(items, cutoff), {c["key"]: c for c in usable(items, after)[0]}
     warnings = [dict(key=k, state="withheld", why=why) for k, why in held.items()]
     told = lambda c: (c["state"], c["first"].text, c["first"].value, c["first"].start, c["first"].end)
-    companies = {}
+    companies, grouped = {}, {}
     for c in known:
         x, old = c["first"], before.get(c["key"])
+        grouped.setdefault(x.company, []).append(c)
         page = companies.setdefault(x.company, dict(symbol=x.symbol, facts=[], tone=[], unsettled=[], contrary=[], corrections=[]))
         if old and told(old) != told(c):
             page["corrections"].append(dict(_line(c), before=_line(old)))
@@ -299,7 +335,7 @@ def edition(day, which, items, now, *, brief_doc=None):
     cards = {}
     for k in sorted(companies):
         try:
-            cards[k] = _plain(card(k, items, cutoff))
+            cards[k] = _plain(_card(k, grouped[k], cutoff))
         except ValueError as why:                            # Its own numbers contradict each other. That is no reason to stop the other companies.
             cards[k] = dict(company=k, symbols=[companies[k]["symbol"]], cutoff=cutoff.isoformat(), state="not enough evidence", results={}, missing={"card": str(why)}, assumptions=[], contrary=[], disputed=[], breaks=[])
             warnings.append(dict(company=k, state="no card", why=str(why)))
