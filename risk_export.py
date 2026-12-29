@@ -19,7 +19,7 @@ from trade_ledger import candidate_id
 import shadow_setup as setup
 
 SCHEMA = "aegis.risk-export.v1"
-NOBODY = {"", "unknown", "none", "null", "na", "nan", "other", "others", "missing", "tbd", "tba", "unclassified", "unassigned", "unspecified", "unavailable", "notavailable", "notapplicable"}
+NOBODY = {"", "unknown", "none", "null", "na", "nan", "other", "others", "missing", "notknown", "nobody", "noone", "unnamed", "tbd", "tba", "unclassified", "unassigned", "unspecified", "unavailable", "notavailable", "notapplicable"}
 IDENTITY = {"issuer", "currency", "source", "effective", "available"}
 LOOK, RETURNS, RANGES = 60, 20, 14                           # Sessions for volume, for volatility and for the true range, as in RISK_REHEARSAL.md.
 
