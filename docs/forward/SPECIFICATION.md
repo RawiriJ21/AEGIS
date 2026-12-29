@@ -48,14 +48,26 @@ Secondary: mean R, win rate, average winner and loser, profit factor, worst fall
 
 ## How sure
 
-Trades of one evening share a market, and trades of neighbouring days overlap. So sessions are grouped in blocks, and a block counts once.
+Trades of one evening share a market, and trades of neighbouring days overlap. So sessions are grouped in blocks, and a whole block is left out at a time. Inside the blocks each closed trade counts once, as in the headline, so the mean and its range answer the same question.
 
 | Range | Block | Can appear after | Meaning |
 | --- | ---: | --- | --- |
 | Early | 12 sessions | 8 blocks with trades, not before May 2027 | Known to be too narrow. A warning light, no proof |
 | Registered | 48 sessions, from [confidence.py](../../confidence.py) | 8 blocks with trades, not before May 2028 | The only one that a claim may use |
 
-An earlier test here (S17) found no method that holds its 95% for money results in every market. So even the registered range is "about 95%".
+An earlier test here (S17) found no method that holds its 95% for money results in every market. So even the registered range is "about 95%". It tested one value for each entry day, not one for each trade.
+
+**The range is too narrow when a few blocks hold most of the trades.** Arithmetic on invented numbers, 4,000 draws each with a true mean of zero:
+
+| Eight blocks | Busiest block | Holds the true mean | Wrongly above zero, meant to be 2.5% |
+| --- | ---: | ---: | ---: |
+| All alike | 12% | 94.9% | 2.6% |
+| One with 3 times the trades | 30% | 94.7% | 2.6% |
+| One with 8 times | 53% | 90.3% | 4.5% |
+| Two with 8 times | 36% | 88.5% | 5.5% |
+| One with 30 times | 81% | 86.4% | 7.5% |
+
+The report shows the share of the busiest block beside the range. **Open for Thena, before the freeze:** should a claim also need enough even blocks? One way is a wider range, with the degrees of freedom of N²/Σn² blocks in place of all of them. In these cases that brings the wrong claims to 2.6% or less. With 16 blocks, two of them 8 times as full, it still leaves 3.2%.
 
 **How many trades it takes.** If single trades vary by 350 bp around their mean and were independent, 100 trades show an edge of about 98 bp a trade, 250 show 62 bp, and 500 show 44 bp, with 80% power. Overlap makes it worse. A smaller edge stays hidden. The 350 bp is an assumption and gets replaced at 50 trades.
 

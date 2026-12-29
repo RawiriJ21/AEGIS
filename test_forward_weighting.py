@@ -41,6 +41,7 @@ class Weighting(unittest.TestCase):
         self.assertEqual((span["occupied"], span["empty"]), (8, 1))
         self.assertLess(span["low"], span["value"])
         self.assertGreater(span["high"], span["value"])
+        self.assertAlmostEqual(span["busiest"], 9/len(rows))                             # The last block has nine of the 43 trades.
 
     def test_more_positions_do_not_create_more_independent_blocks(self):
         rows = [dict(session=str(rules.COUNTED), outcome=dict(net_bp=i)) for i in range(250)]
