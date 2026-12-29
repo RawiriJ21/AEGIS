@@ -92,6 +92,18 @@ class Compared(Case):
         self.assertEqual({r["decision"]["security_id"]: r["outcome"]["result"] for r in self.j.ledger()[0].rows() if r["decision"]["action"] == "enter"}["SIM-A"], "unknown")
         self.assertAlmostEqual({r["share"]: r["result"] for r in pf.rows(self.j, self.MARKET)[0]}["SIM-A"], -5*2.04)
 
+    def test_only_a_proven_release_brings_a_large_move_in(self):
+        for source, known in (("Another exchange feed", True), ("Inv\u00e9nted daily bars", False)):
+            with self.subTest(ascii(source)):
+                self.setUp()
+                self.two()
+                found = self.bars()
+                self.settle(0, [found[0], bar("SIM-A", D[2], 135, 136, 134, 135), *found[2:]])
+                seen = self.now.isoformat()
+                with patch.object(sj, "unproven", lambda *a: None):                         # As an older version saved it.
+                    self.j.release(dict(session=D[0], security_id="SIM-A", day=D[2], second=dict(source=source, previous_close="108", open="135", seen=seen), actions=dict(source="Company notices", covers=D[2], found="none", seen=seen), by="Rawiri"))
+                self.assertEqual({r["share"]: r["result"] for r in pf.rows(self.j, self.MARKET)[0]}["SIM-A"] is not None, known)
+
     def test_what_is_not_known_stays_unknown(self):
         for name, change, actions in (("split after the exit", None, [("SIM-A", D[2])]), ("missing after the exit", [], []), ("jump after the exit", [bar("SIM-A", D[2], 135, 136, 134, 135)], [])):
             with self.subTest(name):

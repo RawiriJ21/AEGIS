@@ -246,6 +246,18 @@ class Missing(Case):
         self.settle(0, [bar("SIM-A", D[1], 100, 104, 99, 103), bar("SIM-A", D[2], 50, 52, 49, 51)], actions=[("SIM-A", D[2])])
         self.assertEqual(kinds(ex.export(self.j, NAMES)), ["universe changed", "corporate action"])
 
+    def test_a_release_without_proof_is_named_as_set_aside(self):
+        for source, kind in (("Another exchange feed", "large move released"), ("\uff29nvented daily bars", "large move release set aside, its sources prove nothing")):
+            with self.subTest(ascii(source)):
+                self.setUp()
+                self.begin()
+                self.decide(0, [plan(D[0], "SIM-A")])
+                self.settle(0, [bar("SIM-A", D[1], 100, 111, 99, 109), bar("SIM-A", D[2], 140, 141, 139, 140)])
+                seen = self.now.isoformat()
+                with patch.object(sj, "unproven", lambda *a: None):
+                    self.j.release(dict(session=D[0], security_id="SIM-A", day=D[2], second=dict(source=source, previous_close="109", open="140", seen=seen), actions=dict(source="Company notices", covers=D[2], found="none", seen=seen), by="Rawiri"))
+                self.assertEqual([c["kind"] for c in ex.export(self.j, NAMES)["corrections"]], [kind])
+
     def test_corrections_keep_both_versions(self):
         self.begin()
         self.decide(0, [plan(D[0], "SIM-A", target="120"), plan(D[0], "SIM-B", "abstain", "short"), plan(D[0], "SIM-C", "capacity")])
