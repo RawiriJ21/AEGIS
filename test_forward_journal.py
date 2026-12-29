@@ -488,13 +488,17 @@ class Page(Case):
 
     def test_the_monitor_changes_nothing(self):
         before, digest = forward_page.build(self.whole, self.when[0]), self.whole.verify()
-        positions = [dict(security_id="A", ticker="AAA", side="long", stop=9700, target=10600), dict(security_id="B", ticker="BBB", side="short", stop=10300, target=9400), dict(security_id="C", ticker="CCC", side="long", stop=1, target=2)]
         now = datetime(2027, 1, 12, 16, tzinfo=timezone.utc)
+        opened = datetime(2027, 1, 12, 14, 30, tzinfo=timezone.utc).isoformat()
+        positions = [dict(security_id="A", ticker="AAA", side="long", stop=9700, target=10600, entered=opened), dict(security_id="B", ticker="BBB", side="short", stop=10300, target=9400, entered=opened), dict(security_id="C", ticker="CCC", side="long", stop=1, target=2, entered=opened),
+                     dict(security_id="D", ticker="AAA", side="long", stop=9700, target=10600, entered=(now+timedelta(microseconds=1)).isoformat()), dict(security_id="E", ticker="AAA", side="long", stop=9700, target=10600, entered=now.isoformat())]
         found = price_sources.compare([price_sources.typed("AAA", "96.50", now), price_sources.typed("BBB", "100", now)], now)
         got = forward_watch.notes(positions, found, now)
         self.assertIn("past the invalidation", got["A"])
         self.assertIn("between", got["B"])
         self.assertEqual(got["C"], "No delayed price to show")
+        self.assertEqual(got["D"], "Quote predates entry. It says nothing about this trade")   # The same price counts for one trade and not for the other.
+        self.assertIn("past the invalidation", got["E"])
         self.assertFalse(forward_watch.ACTIVE)
         forward_page.page(forward_page.build(self.whole, self.when[0], got))
         self.assertEqual((forward_page.build(self.whole, self.when[0]), self.whole.verify()), (before, digest))
