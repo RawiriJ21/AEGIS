@@ -1,14 +1,14 @@
 # Paper trading readiness checklist
 
-**27 December 2026 NZ · by Claude Code · Thena reviewed the first version in [#75](https://github.com/RawiriJ21/AEGIS/pull/75) and then the code. Her twelve findings are corrected and wait for her second look.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
+**28 December 2026 NZ · by Claude Code · the code is reviewed by both agents and merged.** Nothing here switches anything on. `ACTIVE = False`, April 2026 stays closed, and there is no broker connection.
 
 ## Answer: not ready yet
 
-The missing code is now written and tested with invented data, in four draft PRs, with tests for the opening schedule in [#125](https://github.com/RawiriJ21/AEGIS/pull/125). With all of them together 1,460 tests pass, none skipped, and so do Thena's 15 checks and her six about company IDs, once her valid example carries the evidence that is now required. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
+The code is written, tested with invented data, reviewed by both agents and **merged on 28 December 2026 NZ** as `f1b13b7`. 1,581 tests pass, none skipped. The paper rehearsal passes 18 of 18 and the recovery drill 11 of 11. Three things are missing:
 
-1. **Thena's review, then Rawiri's merges**: [#76](https://github.com/RawiriJ21/AEGIS/pull/76), [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#79](https://github.com/RawiriJ21/AEGIS/pull/79), [#125](https://github.com/RawiriJ21/AEGIS/pull/125).
+1. **One small correction**, [#174](https://github.com/RawiriJ21/AEGIS/pull/174), after Thena's view.
 2. **Decisions from Rawiri** on dividends and mergers, halt notices, and where receipts are kept. The rules, prices of 2026 and 2027, and SEC files are approved.
-3. **One check with real 2026 inputs.** It has never been done. The prices are approved for ranking once the code is reviewed. The command for it exists and is locked.
+3. **One check with real 2026 inputs.** It has never been done. The prices are approved for ranking, and the review of the code that they needed is done. The command for it exists and is locked.
 
 **There is no fixed start date.** Rawiri decided on 24 December to finish first. The test can begin with any month-end after everything below is done. The command records that first month, and earlier months are "not started", not missed. The table shows the next windows.
 
@@ -53,16 +53,16 @@ The missing code is now written and tested with invented data, in four draft PRs
 
 ## 3. What must be built
 
-Built with invented data and waiting for Thena. A box is ticked when she has reviewed it and it is merged.
+Built with invented data. A box is ticked when Thena has reviewed it and it is merged.
 
-- [ ] **13 · Commands for a real decision and recording.** **Built in [#78](https://github.com/RawiriJ21/AEGIS/pull/78)**, `paper_run.py`. It builds the dated stock list from the files in items 7 and 8, shows what is unresolved, asks for the keys at the hidden prompt and refuses while locked.
+- [x] **13 · Commands for a real decision and recording.** **Built in [#78](https://github.com/RawiriJ21/AEGIS/pull/78)**, `paper_run.py`. It builds the dated stock list from the files in items 7 and 8, shows what is unresolved, asks for the keys at the hidden prompt and refuses while locked.
   The journal keeps every row of the list and the checksum of each file. It does not keep the files, so keep those yourself.
   - The check with real inputs is a separate mode with its own lock, open for one named month at a time. It has no way to save, rank or measure anything.
   - The first month is chosen once. A missing or shortened journal stops everything, while a true first time is accepted. The last backup is looked at too, so **connect its drive** before `--start`.
   - A company ID given by hand can only fill a gap in the checked list. The SEC company list must have been saved before it is used.
   - The SEC type reader refused every 2026 date, so the real file could not have been read. Corrected, for this command only. April stays refused.
-- [ ] **14 · A reader for corporate actions.** **Built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77)**, `corporate_actions.py`, with a lock of its own. Two records of the same change within ten sessions are withheld, whatever their IDs. Shares and cash are each calculated twice, also when a person entered one of the events. A record that is moved, changed, late or withdrawn after its month withholds the holding. Unclear evidence withholds the holding, and one withheld holding still stops the month.
-- [ ] **15 · Bars dated on a day without a session.** **Built in [#76](https://github.com/RawiriJ21/AEGIS/pull/76).** They are set aside and shown. A bar must start at midnight exactly. Their price is never used and their volume never moves to another day. Whether Alpaca sends such bars is still not known.
+- [x] **14 · A reader for corporate actions.** **Built in [#77](https://github.com/RawiriJ21/AEGIS/pull/77)**, `corporate_actions.py`, with a lock of its own. Two records of the same change within ten sessions are withheld, whatever their IDs. Shares and cash are each calculated twice, also when a person entered one of the events. A record that is moved, changed, late or withdrawn after its month withholds the holding. Unclear evidence withholds the holding, and one withheld holding still stops the month.
+- [x] **15 · Bars dated on a day without a session.** **Built in [#76](https://github.com/RawiriJ21/AEGIS/pull/76).** They are set aside and shown. A bar must start at midnight exactly. Their price is never used and their volume never moves to another day. Whether Alpaca sends such bars is still not known.
 - [ ] **16 · The final switch**, as its own small change: final rule ID, first date, settled items removed from `readiness.py`, and `ACTIVE`. An empty first journal now counts as ready, and a missing one as blocked ([#78](https://github.com/RawiriJ21/AEGIS/pull/78)). The other items are still fixed as open in `readiness.py` and must be settled in this change, or a green light will never come.
 
 **Overnight trading, the rest.** Trades outside 9.30 am to 4 pm do not set the opening or closing price, but they do count as volume [5, 8]. So the prices we use keep their meaning. Alpaca dates trades by the calendar day, so a day's volume can grow until midnight in New York. **A decision and a check now wait until 1 am there, 7 pm NZ from November to March** ([#76](https://github.com/RawiriJ21/AEGIS/pull/76)), so the list of the 500 can be repeated. One hour for late data is a judgement.
@@ -71,7 +71,7 @@ Volume since 6 December also includes night trading, which early reports put at 
 ## 4. Operations
 
 - [ ] **17 · Receipts outside this Mac.** Recommended: one private GitHub issue used for nothing else. Rawiri posts the 64-character receipt before the US market opens, and Thena keeps a second copy elsewhere. GitHub comments can be edited, so one place is not enough. A public timestamp service could replace the second copy later.
-- [x] **18 · Update the main AEGIS folder.** Done by Rawiri on 26 December. It is at `56d5d81` and has the backup, journal and readiness commands.
+- [x] **18 · Update the main AEGIS folder.** Done by Rawiri on 26 December, and again after Step E. It is at `f1b13b7` and has all paper commands.
 - [ ] **19 · First real backup.** An external drive, formatted as **APFS (Encrypted)**. exFAT fails. Then create a backup and check it:
 
   ```bash
@@ -110,7 +110,7 @@ If a deadline passes, log the month as missed. The [rules](PAPER_RULES.md#when-s
 All must be true. A good result in a rehearsal replaces none of them.
 
 - [ ] Permissions 1 to 5 are given and recorded in the handoff, with their dates and limits.
-- [ ] Items 13 to 15 are reviewed by Thena and merged. They are built and tested.
+- [x] Items 13 to 15 are reviewed by Thena and merged, 28 December 2026 NZ. A small correction, [#174](https://github.com/RawiriJ21/AEGIS/pull/174), follows before the switch.
 - [ ] The full suite passes with no skips. Both rehearsals and the recovery drill pass on that exact version.
 - [ ] A **check with real inputs** reached a complete ranking of 500 with nothing unresolved, and saved no decision. No returns were looked at.
 - [ ] Every request in that check was in the approved plan, and none touched April 2026.

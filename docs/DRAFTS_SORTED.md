@@ -8,6 +8,8 @@
 
 **Since 28 December the [merge plan](MERGE_PLAN.md) gives the order.** [#163](https://github.com/RawiriJ21/AEGIS/pull/163) to [#175](https://github.com/RawiriJ21/AEGIS/pull/175) came on top: [#171](https://github.com/RawiriJ21/AEGIS/pull/171) is now the last one of paper trading in Step E, and [#174](https://github.com/RawiriJ21/AEGIS/pull/174) follows it. [#173](https://github.com/RawiriJ21/AEGIS/pull/173) holds [#141](https://github.com/RawiriJ21/AEGIS/pull/141) and everything of the profiles, [#175](https://github.com/RawiriJ21/AEGIS/pull/175) is the mockup.
 
+**Step E was merged on 28 December 2026 NZ.** Everything under paper trading below is in `feature/wide-history` now.
+
 **In short:** 76 drafts are 13 pieces of work. Reading the last draft of each line is enough, because it holds all earlier ones.
 
 | | Drafts | What to do |

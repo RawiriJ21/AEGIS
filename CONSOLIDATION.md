@@ -6,7 +6,7 @@ Stage D followed on 24 December, 10.51 to 11.09 am, after Thena checked it herse
 Thena has checked the corrections five times on 23 December. Those from her review through #56 are in [#61](https://github.com/RawiriJ21/AEGIS/pull/61) (paper) and [#62](https://github.com/RawiriJ21/AEGIS/pull/62) (ledger). Later ones are in [#65](https://github.com/RawiriJ21/AEGIS/pull/65) (ledger), [#66](https://github.com/RawiriJ21/AEGIS/pull/66) (paper),
 [#67](https://github.com/RawiriJ21/AEGIS/pull/67) (backups, merged) and [#70](https://github.com/RawiriJ21/AEGIS/pull/70) (loss review). Her checks gave 18, 9, 11 and 9 failures. All are fixed, and she has confirmed it. Her T36 and T38 scripts then found four and seven more cases in #66. All are fixed. She has confirmed them all. T40 then found interim replies, and she wrote that fix herself.
 
-**The next steps, E to I, are planned in [docs/MERGE_PLAN.md](docs/MERGE_PLAN.md)**, 28 December 2026 NZ. Nothing of them is merged. This page stays the record of A to D.
+**Stage E, the paper code, was merged on 28 December 2026 NZ**, see [below](#stage-e-merged). `feature/wide-history` is at `f1b13b7`. Nothing was activated. The next steps are in [docs/MERGE_PLAN.md](docs/MERGE_PLAN.md), and none of them is approved.
 
 ## Decisions for Rawiri
 
@@ -108,6 +108,22 @@ Before each merge, the version, its parent, `main` and every other branch were c
 **Then [#69](https://github.com/RawiriJ21/AEGIS/pull/69)**, the rule for loss filters, merged as `3e8d1d0` at 11.12 am. Its tree is `af4da6b`, as rehearsed. Four documents changed. 1,332 tests pass, none skipped.
 
 `ACTIVE` stays off, and the provider lock, April reserve and draft rules stay as they were.
+
+## Stage E, merged
+
+Rawiri approved it on 28 December 2026 NZ, after both agents had checked the code and the file trees. It ran from 4.30 to 4.33 pm. **Every version, file tree and test count matched the plan.** No conflict, no skipped test and no unexpected change. All branches were kept, only `feature/wide-history` moved, and `main` stayed at `41497b5`.
+
+| Step | Pull request | Reviewed version | Merge | Files after it (tree) | Tests (skipped) | Time NZ |
+| ---: | --- | --- | --- | --- | ---: | ---: |
+| 1 | [#79](https://github.com/RawiriJ21/AEGIS/pull/79) | `25cf154` | `5187bb2` | `26c5a40` | 1,333 | 4.30 pm |
+| 2 | [#171](https://github.com/RawiriJ21/AEGIS/pull/171) | `c684ab8` | `fbff65e` | `d375fb4` | 1,581 | 4.31 pm |
+| 3 | [#80](https://github.com/RawiriJ21/AEGIS/pull/80) | `db020ee` | `f1b13b7` | `f253a28` | 1,581 | 4.32 pm |
+
+**After the last step** `rehearsal.py` agrees at every step, the paper rehearsal passes 18 of 18 and the recovery drill 11 of 11.
+
+GitHub also marked [#75](https://github.com/RawiriJ21/AEGIS/pull/75) and [#76](https://github.com/RawiriJ21/AEGIS/pull/76) as merged, because all their commits are inside. Thirteen more drafts are inside and still show as open, because they point at each other: [#77](https://github.com/RawiriJ21/AEGIS/pull/77), [#78](https://github.com/RawiriJ21/AEGIS/pull/78), [#125](https://github.com/RawiriJ21/AEGIS/pull/125), [#129](https://github.com/RawiriJ21/AEGIS/pull/129), [#131](https://github.com/RawiriJ21/AEGIS/pull/131), [#136](https://github.com/RawiriJ21/AEGIS/pull/136), [#139](https://github.com/RawiriJ21/AEGIS/pull/139), [#146](https://github.com/RawiriJ21/AEGIS/pull/146), [#152](https://github.com/RawiriJ21/AEGIS/pull/152), [#158](https://github.com/RawiriJ21/AEGIS/pull/158), [#159](https://github.com/RawiriJ21/AEGIS/pull/159), [#163](https://github.com/RawiriJ21/AEGIS/pull/163) and [#167](https://github.com/RawiriJ21/AEGIS/pull/167). Closing them is a separate yes from Rawiri.
+
+`paper_inputs.ACTIVE` and `corporate_actions.ACTIVE` are off, and `paper_run.CHECK` names no month. April 2026 stays closed.
 
 ## What was corrected
 

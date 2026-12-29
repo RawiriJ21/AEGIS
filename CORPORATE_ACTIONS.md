@@ -118,3 +118,21 @@ Three companies rename, split and take each other's symbols. The notices follow 
 **Agreed with Thena:** an end without a day blocks the price. A pick leaves its place in cash for a month, about 1% of the book. For the buyer in a deal it costs the month, unless a person settles it. **Losses avoided:** a price of another company. **Given up:** one share's month, up or down.
 
 **Still open:** a change that no record shows. And a buyer whose old name the stock list no longer has: a person must enter it.
+
+## T105 · two notices that contradict each other · 28 December NZ
+
+Review of Thena's #171. Her five cases fail on #167 and are right. For received shares and new picks, swapping the record IDs changed no answer in 13,333 random sets. On #167 it did 52 times.
+
+**The same weakness was left for shares that we already hold.** With two notices of one rename and different security IDs, the record ID that sorts first decided which events are ours. The same split then counted or was passed over.
+
+| 12,000 true histories of one held share | #171 | Now |
+| --- | ---: | ---: |
+| One notice, or the same one twice: right | 10,167 | 10,167 |
+| One garbled copy: right | 9,785 | 0, a person decides |
+| **One garbled copy: wrong number of shares** | **425** | **0** |
+
+**Losses avoided and gains missed.** The later comparison with the provider's adjusted prices stops a split that was passed over, so no wrong amount was booked. But the message said only that evidence is missing, and nobody could settle it. Now the reason is clear and the month waits for a person. Without contradictory notices nothing changes. How often the source has them isn't known.
+
+**A person's note about a rename now works.** "Leave it out" was written down, and the notice still led the way. It leads nowhere now, for our share, for a buyer and for a pick. A note counts only for the notice as it was read. Without this, one bad notice would have stopped every month.
+
+**The cost of #171 itself:** none with complete notices, 54 of 6,381 right prices when one field is missing.
