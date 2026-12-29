@@ -99,12 +99,12 @@ class Own(unittest.TestCase):
             self.assertEqual("Quote predates entry" in row["price_note"], not seen)
             self.assertEqual((row["at_stop"], row["at_target"]), (-52, 98))                # What the plan says needs no price.
         self.assertIn("Quote predates entry", tv.page(tv.own(self.j.records(), self.now, price_sources.compare([price_sources.typed("AAA", "85", entered-timedelta(minutes=5))], self.now))))
-        # This source tells when it was updated, and not when the trade was. For half an hour the trade may be the older one.
-        for later, seen in ((1, False), (29, False), (30, True)):
+        # An old last trade may still be displayed in a later update.
+        for later in (1, 29, 30):
             now = entered+timedelta(minutes=later)
             quote = price_sources.ibkr([{"55": "AAA", "31": "85", "6509": "DPB", "_updated": int(now.timestamp()*1000)}], now)
             row, = tv.own(self.j.records(), now, price_sources.compare(quote, now))["active"]
-            self.assertEqual((row["result"], "Quote may predate entry" in row["price_note"]), (-152 if seen else None, not seen))
+            self.assertEqual((row["result"], "Quote may predate entry" in row["price_note"]), (None, True))
 
     def test_without_a_price_there_is_no_result_and_no_total(self):
         self.trade()
