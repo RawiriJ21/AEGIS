@@ -28,7 +28,7 @@ import paper_identity
 import paper_inputs as inputs
 from paper_journal import Journal, counted_after, take_decision, take_opening
 import paper_rules as rules
-from sessions import DAYS, volume_final
+from sessions import DAYS, decide_from, volume_final
 import snapshots
 import stock_list
 import universe_check
@@ -74,7 +74,7 @@ def limits(day, types_to=None):
     if types_to:
         old = types_to+timedelta(days=stock_list.RECENT+1)
         found.append((datetime.combine(old, time(0), NY).astimezone(timezone.utc), f"the type file, which ends on {types_to}, is more than {stock_list.RECENT} days old"))
-    return max(w["ready"], volume_final(day)), sorted(found)
+    return decide_from(day), sorted(found)
 
 
 def in_time(day, now, types_to=None):

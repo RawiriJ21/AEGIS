@@ -1,6 +1,6 @@
 """The readiness report, its limits and the recovery drill. Invented data and temporary folders only."""
 from contextlib import closing, redirect_stderr, redirect_stdout
-from datetime import date, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 import json
 from pathlib import Path
@@ -16,7 +16,9 @@ import paper_inputs
 from paper_journal import Journal
 import paper_rules as rules
 import readiness as rd
+import sessions
 import stock_list
+from sessions import decide_from
 from test_paper_rules import Case as Months, DEC, JAN, FEB, MAR, APR
 
 W = v1.schedule(DEC)
@@ -106,13 +108,36 @@ class Deadlines(Months):
         return doc.get("what"), doc["state"]
 
     def test_each_side_of_every_window(self):
-        tick = timedelta(seconds=1)
-        for now, want in ((W["ready"]-tick, "ahead"), (W["ready"], "open now"), (W["opening"]-tick, "open now"), (W["opening"], "missed")):
+        tick, first = timedelta(seconds=1), decide_from(DEC)
+        self.assertGreater(first, W["ready"])
+        for now, want in ((W["ready"], "ahead"), (first-tick, "ahead"), (first, "open now"), (W["opening"]-tick, "open now"), (W["opening"], "missed")):
             self.assertEqual(self.state(now), ("decision", want))
         self.decide(DEC)
         start, end = rules.marks_window(W)
         for now, want in ((start-tick, "ahead"), (start, "open now"), (end, "open now"), (end+tick, "missed")):
             self.assertEqual(self.state(now), ("opening prices", want))
+
+    def test_every_screen_shows_the_time_that_the_real_command_uses(self):
+        """Three screens once said 11 am while the command waited until 7 pm."""
+        import paper_journal
+        import paper_run
+        import status
+        out = StringIO()
+        with redirect_stdout(out):
+            rules.main(["--schedule", "--json"])
+        listed = {m["day"]: datetime.fromisoformat(m["ready"]) for m in json.loads(out.getvalue())["months"]}
+        for day in (DEC, JAN, FEB, MAR):
+            real = paper_run.limits(day)[0]
+            before = v1.schedule(day)["ready"]-timedelta(days=1)
+            with self.subTest(day=day):
+                self.assertEqual(listed[str(day)], real)
+                self.assertEqual(datetime.fromisoformat(status.paper(before)["ready"]), real)
+                self.assertGreaterEqual(real, sessions.volume_final(day))
+        self.assertEqual(datetime.fromisoformat(rd.deadline([], W["ready"])["opens"]), paper_run.limits(DEC)[0])
+        out = StringIO()
+        with TemporaryDirectory() as folder, patch.object(paper_journal, "Journal", lambda *a, **k: Journal(Path(folder))), redirect_stdout(out):
+            paper_journal.main(["--status"])
+        self.assertIn("01 Jan 2027 19:00 to 05 Jan 2027 03:30 NZ", out.getvalue())
 
     def test_a_missed_decision_cannot_be_filled_in(self):
         late = W["opening"]

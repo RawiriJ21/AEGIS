@@ -10,7 +10,7 @@ import sys
 
 from aegis import NZ
 import forward_paper as v1
-from sessions import BUFFER, DAYS, close
+from sessions import BUFFER, DAYS, close, decide_from
 
 RULE = "monthly-252-21.draft4"
 FIRST = date(2026, 12, 31)
@@ -701,12 +701,12 @@ def main(argv=None):
     if args.schedule:
         rows = [(d, v1.schedule(d)) for d in _months()[:12]]
         if args.json:
-            print(v1.encode(dict(rule=RULE, months=[dict(day=str(d), ready=w["ready"].astimezone(NZ).isoformat(), deadline=w["opening"].astimezone(NZ).isoformat(),
+            print(v1.encode(dict(rule=RULE, months=[dict(day=str(d), ready=decide_from(d).astimezone(NZ).isoformat(), deadline=w["opening"].astimezone(NZ).isoformat(),
                                                          blocked=v1.protected(w)) for d, w in rows])))
             return 0
         print("US month-end  Decide from (NZ)      Before (NZ)")
         for d, w in rows:
-            print(f"{d}    {w['ready'].astimezone(NZ):%d %b %Y %H:%M}    {w['opening'].astimezone(NZ):%d %b %Y %H:%M}{'  skipped, holdings carried' if v1.protected(w) else ''}")
+            print(f"{d}    {decide_from(d).astimezone(NZ):%d %b %Y %H:%M}    {w['opening'].astimezone(NZ):%d %b %Y %H:%M}{'  skipped, holdings carried' if v1.protected(w) else ''}")
         return 0
     history = demo()
     if args.json:

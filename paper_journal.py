@@ -19,7 +19,7 @@ import corporate_actions
 import paper_identity
 import paper_inputs as inputs
 import paper_rules as rules
-from sessions import DAYS, no_session, volume_final
+from sessions import DAYS, decide_from, no_session, volume_final
 import snapshots
 
 FOLDER = "paper-journal-v1"
@@ -730,7 +730,7 @@ def main(argv=None):
             due, plan, _ = rules._state(history)
             w = v1.schedule(due)
             print(f"{len(journal.records())} records · provider {'open' if inputs.ACTIVE else 'LOCKED, paper trading is not switched on'}")
-            start, end = (w["ready"], w["opening"]) if plan is None else rules.marks_window(w)
+            start, end = (decide_from(due), w["opening"]) if plan is None else rules.marks_window(w)
             print(f"Next · {'record opening prices for' if plan else 'decision for'} {due} · {start.astimezone(NZ):%d %b %Y %H:%M} to {end.astimezone(NZ):%d %b %Y %H:%M} NZ")
         else:
             history = journal._history(journal._whole(journal.records()))
