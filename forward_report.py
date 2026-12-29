@@ -39,14 +39,20 @@ def _mean(values):
 
 
 def span(done, first, size):
-    """The mean of the dates with a range, where a block of `size` sessions counts as one observation. Withheld until there are eight blocks."""
+    """Weight each closed trade once, then leave whole session blocks out for uncertainty."""
     if not done:
-        return dict(value=None, low=None, high=None, occupied=0, withheld="No closed trade")
-    days, start = defaultdict(list), rules.index(first)
+        return dict(value=None, low=None, high=None, occupied=0, busiest=None, withheld="No closed trade")
+    start = rules.index(first)
+    rows = []
     for r in done:
-        days[rules.index(r["session"])-start].append(r["outcome"]["net_bp"])
-    rows = [(i, max(m, 0), max(-m, 0)) for i, v in sorted(days.items()) if (m := _mean(v)) is not None]
-    return confidence.expectancy(confidence.grouped(rows, size, max(days)//size+1))
+        day = rules.index(r["session"]) - start
+        net = r["outcome"]["net_bp"]
+        rows.append((day, max(net, 0), max(-net, 0)))
+    # Multiple trades on a date add observations to that block, never new blocks.
+    count = max(day for day, _, _ in rows)//size + 1
+    blocks = confidence.grouped(rows, size, count)
+    # The range runs too narrow when a few blocks hold most of the trades, so the largest share stands beside it.
+    return dict(confidence.expectancy(blocks), busiest=max(b[0] for b in blocks)/len(rows))
 
 
 def fall(done):
