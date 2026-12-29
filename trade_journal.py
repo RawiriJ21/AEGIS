@@ -157,12 +157,13 @@ class Journal:
             if fill and full["result"] == "traded" and (price(full["entry"], "entry") != price(fill["entry"], "entry") or datetime.fromisoformat(full["entered"]) != datetime.fromisoformat(fill["entered"])
                                                         or not (details or {}).get("shares") or price(details["shares"], "shares") != price(fill["shares"], "shares")):
                 raise ValueError(f"The entry differs from the one you saved: {fill['shares']} at {fill['entry']}")
-            if fill and full["result"] == "traded":
-                # Check inside the append, including callers that did not use close().
+            if full["result"] == "traded" and (details or {}).get("shares"):
+                # Check inside the append, including callers that did not use close(). Without a saved entry the two costs must agree as well:
+                # the page takes the fees and the ledger takes the cost per share.
                 fees = price(details.get("fees_usd"), "fees", zero=True)
-                if fees < price(fill["fees_usd"], "fees", zero=True):
+                if fill and fees < price(fill["fees_usd"], "fees", zero=True):
                     raise ValueError("Total fees cannot be below the saved entry fee")
-                if price(full.get("carry"), "carry", zero=True) != _fee_per_share(fees, price(fill["shares"], "shares")):
+                if price(full.get("carry"), "carry", zero=True) != _fee_per_share(fees, price(details["shares"], "shares")):
                     raise ValueError("Cost per share disagrees with total fees")
             return self._event(records, lambda ledger: (ledger.shadow if skipped else ledger.resolve)(row["id"], **full), details)
         return self._append(make)

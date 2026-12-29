@@ -177,7 +177,7 @@ def predates(result, entered):
     if result["at"] < entered:
         return "Quote predates entry"
     if not result["exact"]:
-        return "Quote may predate entry"
+        return "Quote may predate entry, so your stop is not watched"
 
 
 def form(saved):
