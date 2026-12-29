@@ -90,6 +90,7 @@ def rows(book, market):
     book.verify()
     found, last = shadow_audit.latest(book), book.through()
     first, known, out, left = sessions.DAYS.index(date.fromisoformat(history[0]["strategy"]["first"])), {}, [], Counter()
+    counted, _ = book.releases()
     for e in history:
         if e["kind"] == "results":
             known.update(e["entered"] | e["hypothetical"])
@@ -101,7 +102,7 @@ def rows(book, market):
             continue
         labels = e.get("peers", {}).get("labels", {})
         given = found.get(e["session"], dict(bars=[], actions=[]))
-        actions, released = {tuple(a) for a in given["actions"]}, {(x["security_id"], x["day"]) for x in history if x["kind"] == "release" and x["session"] == e["session"]}
+        actions, released = {tuple(a) for a in given["actions"]}, {(x["security_id"], x["day"]) for x in counted if x["session"] == e["session"]}
         for p in (setup.Plan(**x) for x in e["plans"]):
             sector, beta = labels.get(p.security_id, (None, None))
             outcome = known.get(candidate_id(p.decision()))

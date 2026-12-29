@@ -61,6 +61,29 @@ class Release(Case):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Name both sources"):
                 self.j.release(self.facts(**change))
 
+    def test_other_letters_are_no_other_source(self):
+        self.begin_with_a_move()
+        for name in ("\uff29nvented \uff24aily \uff22ars", "Invénted Daily Bars", "\U0001d408nvented Daily Bars", "INVENTED-DAILY-BARS", "daily bars"):
+            with self.subTest(ascii(name)), self.assertRaisesRegex(ValueError, "another source"):
+                self.j.release(self.facts(second=dict(source=name)))
+        self.assertEqual(len(self.j.records()), 3)
+        self.j.release(self.facts(second=dict(source="Börse Zweitquelle")))                  # A real second source with an accent stays welcome.
+        self.assertEqual(shadow_audit.audit(self.j)["exits"]["taken"]["status"], "paired")
+
+    def test_an_old_weak_release_stays_in_the_journal_and_counts_for_nothing(self):
+        """Accepted by an earlier version. The journal still verifies, no record changes, and the comparison leaves it out."""
+        for change in (dict(second=dict(source="\uff29nvented Daily Bars")), dict(second=dict(source="unknown")), dict(actions=dict(source="..."))):
+            with self.subTest(change=ascii(change)):
+                self.setUp()
+                self.begin_with_a_move()
+                with patch.object(shadow_journal, "unproven", lambda *a: None):
+                    self.j.release(self.facts(**change))
+                    self.assertEqual(shadow_audit.audit(self.j)["exits"]["taken"]["status"], "paired")
+                before = self.j.records()
+                self.assertEqual((shadow_audit.audit(self.j)["exits"]["taken"]["status"], self.j.verify()["set_aside"], self.j.records()), ("incomplete", 1, before))
+                self.j.release(self.facts())                                                # Real proof may still come.
+                self.assertEqual((shadow_audit.audit(self.j)["exits"]["taken"]["status"], self.j.verify()["set_aside"]), ("paired", 1))
+
     def test_a_known_corporate_action_wins(self):
         self.begin_with_a_move(54, actions=[("SIM-A", D[2])])
         with self.assertRaisesRegex(ValueError, "corporate action"):
