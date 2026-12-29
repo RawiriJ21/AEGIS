@@ -38,7 +38,7 @@ COVERAGE = (99, 100)
 COSTS, BORROW = dict(payoffs.COSTS), str(pair_study.BORROW)
 
 # Every file whose change makes another experiment. The frozen strategy has its own list in swing_freeze.json.
-CODE = ("forward_rules.py", "forward_universe.py", "forward_prices.py", "forward_swing.py", "forward_settle.py", "forward_check.py", "swing_adapter.py", "sessions.py")
+CODE = ("forward_rules.py", "forward_universe.py", "forward_prices.py", "forward_swing.py", "forward_settle.py", "forward_check.py", "forward_journal.py", "swing_adapter.py", "sessions.py")
 
 
 def encode(value):
