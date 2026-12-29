@@ -100,7 +100,7 @@ def paper(now):
         deadline = datetime.combine(following, time(9, 30), NY)
         if day.month == following.month or deadline <= now:
             continue
-        ready = sessions.close(day)+sessions.BUFFER
+        ready = sessions.decide_from(day)
         blocked = any((sessions.DAYS[j].year, sessions.DAYS[j].month) == (2026, 4) for j in (i-252, i-21))
         return dict(month_end=str(day), ready=ready.isoformat(), deadline=deadline.isoformat(),
                     state="BLOCKED" if blocked else "open now" if ready <= now else "ahead",

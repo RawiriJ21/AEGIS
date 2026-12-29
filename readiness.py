@@ -12,6 +12,7 @@ from aegis import NZ
 import forward_paper as v1
 import paper_inputs as inputs
 import paper_rules as rules
+from sessions import decide_from
 import snapshots
 import stock_list
 try:
@@ -56,7 +57,7 @@ def deadline(history, now):
     if due is None:
         return dict(state=BLOCKED, detail="The supported US calendar has ended")
     w = v1.schedule(due)
-    start, end = (w["ready"], w["opening"]) if plan is None else rules.marks_window(w)
+    start, end = (decide_from(due), w["opening"]) if plan is None else rules.marks_window(w)
     doc = dict(month_end=str(due), what="decision" if plan is None else "opening prices", opens=start.isoformat(), closes=end.isoformat())
     if plan is None and v1.protected(w):
         return dict(doc, state=BLOCKED, detail="It needs a protected April 2026 price. Log it as a planned miss after the close")

@@ -54,6 +54,11 @@ def volume_final(day):
     return datetime.combine(day+timedelta(days=1), time(0), NY).astimezone(timezone.utc)+BUFFER
 
 
+def decide_from(day):
+    """The earliest time a real monthly decision for this session can be made: after the close, and after its volume is final."""
+    return max(close(day)+BUFFER, volume_final(day))
+
+
 def no_session(day):
     """Why the calendar has no regular session on this day, and whether an evening session could explain trades dated on it."""
     if day in DAY_SET or not FIRST <= day <= LAST:
