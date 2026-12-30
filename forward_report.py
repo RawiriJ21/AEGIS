@@ -41,7 +41,7 @@ def _mean(values):
 def span(done, first, size):
     """Weight each closed trade once, then leave whole session blocks out for uncertainty."""
     if not done:
-        return dict(value=None, low=None, high=None, occupied=0, busiest=None, withheld="No closed trade")
+        return dict(value=None, low=None, high=None, occupied=0, busiest=None, effective_blocks=None, withheld="No closed trade")
     start = rules.index(first)
     rows = []
     for r in done:
@@ -52,7 +52,10 @@ def span(done, first, size):
     count = max(day for day, _, _ in rows)//size + 1
     blocks = confidence.grouped(rows, size, count)
     # The range runs too narrow when a few blocks hold most of the trades, so the largest share stands beside it.
-    return dict(confidence.expectancy(blocks), busiest=max(b[0] for b in blocks)/len(rows))
+    # Descriptive only. Equal-sized occupied blocks give their actual count.
+    counts = [b[0] for b in blocks]
+    return dict(confidence.expectancy(blocks), busiest=max(counts)/len(rows),
+                effective_blocks=len(rows)**2/sum(n*n for n in counts))
 
 
 def fall(done):
