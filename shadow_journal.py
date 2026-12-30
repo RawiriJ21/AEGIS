@@ -228,11 +228,20 @@ def _letters(name):
     return "".join(c for c in normalize("NFKD", normalize("NFKC", _text(name, "source")).casefold()) if c.isalnum())
 
 
+# Cyrillic and Greek letters, and digits, that look like a Latin letter in one of their cases. Only for comparing two names.
+_ALIKE = str.maketrans("авсеніјкморѕтухԁԛԝ"+"αβεζηικμνορτυχ"+"01l", "abcehijkmopstyxdqw"+"abezhikmnoptyx"+"oii")
+
+
+def alike(name):
+    """How a source looks to a person. Two names that look the same are one source."""
+    return _letters(name).translate(_ALIKE)
+
+
 def unproven(history, facts):
     """Why the names in a release prove nothing, or None. `history` is what was saved before it."""
     from risk_export import NOBODY                           # It imports this module.
-    first = {_letters(e["evidence"]["source"]) for e in history
-             if e["kind"] in ("results", "late") and e["session"] == facts["session"]}
+    saved = [e["evidence"]["source"] for e in history if e["kind"] in ("results", "late") and e["session"] == facts["session"]]
+    first = set(map(_letters, saved))
     other = _letters(facts["second"]["source"])
     sources = first | {other, _letters(facts["actions"]["source"])}
     if not first or sources & NOBODY or _letters(facts["by"]) in NOBODY:
@@ -242,7 +251,8 @@ def unproven(history, facts):
         scripts = {unicode_name(c, "").split(" ", 1)[0] for c in key if c.isalpha()}
         if len(scripts & {"LATIN", "GREEK", "CYRILLIC"}) > 1:
             return "A source mixes alphabets. Check its name before releasing the move"
-    if any(other in f or f in other for f in first):
+    same = lambda a, b: a in b or b in a
+    if any(same(other, _letters(f)) or same(alike(facts["second"]["source"]), alike(f)) for f in saved):
         return "The second price must come from another source than the saved one"
 
 

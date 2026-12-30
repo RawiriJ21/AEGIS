@@ -126,6 +126,39 @@ class Own(unittest.TestCase):
         self.j.result(key, dict(facts, carry="0.2"), dict(shares="10", fees_usd="2"))
         self.assertEqual(self.view()["completed"][0]["result"], 28)
 
+    def test_fees_require_a_quantity_before_append(self):
+        key = self.j.decide("AAA", "long", "enter", "Invented reason")
+        self.now += timedelta(minutes=10)
+        facts = dict(result="traded", entry="100", exit="103", carry="0",
+                     entered=(self.now-timedelta(minutes=2)).isoformat(), exited=self.now.isoformat())
+        before = self.j.records()
+        for details in (dict(fees_usd="50"), dict(shares=None, fees_usd="50"),
+                        dict(shares="", fees_usd="0"), dict(shares=0, fees_usd="0"),
+                        dict(shares=False, fees_usd="0"), dict(shares=None, fees_usd="")):
+            with self.subTest(details=details):
+                with self.assertRaises(ValueError):
+                    self.j.result(key, facts, details)
+                self.assertEqual(before, self.j.records())
+        with self.assertRaises(ValueError):
+            self.j.result(key, dict(facts, carry="5"), dict(shares=None, fees_usd="0"))
+        self.j.result(key, facts, dict(shares=None, fees_usd="0"))
+        self.assertEqual(self.view()["other"][0]["state"], "No share count")
+
+    def test_old_inconsistent_costs_do_not_break_the_page_or_count_as_profit(self):
+        key = self.j.decide("AAA", "long", "enter", "Invented reason")
+        self.now += timedelta(minutes=10)
+        self.j.close(key, "100", "103", self.now-timedelta(minutes=2), self.now, shares="3", fees_usd="1")
+        self.assertEqual(self.view()["completed"][0]["result"], 8)
+        for change in (dict(shares=""), dict(shares=0), dict(shares=None), dict(fees_usd="0")):
+            with self.subTest(change=change):
+                records = self.j.records()
+                records[-1]["details"].update(change)
+                doc = tv.own(records, self.now)
+                self.assertEqual((doc["completed"], doc["unclear"]), ([], 1))
+                self.assertEqual(doc["other"][0]["state"], "Check trade costs")
+                self.assertIn("Check trade costs", tv.page(doc))
+        self.assertEqual(self.view()["completed"][0]["result"], 8)
+
     def test_without_a_price_there_is_no_result_and_no_total(self):
         self.trade()
         self.trade(share="BBB", target=None)

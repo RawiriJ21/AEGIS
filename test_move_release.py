@@ -81,6 +81,15 @@ class Release(Case):
         self.j.release(self.facts(second=dict(source="\u041c\u043e\u0441\u043a\u043e\u0432\u0441\u043a\u0430\u044f \u0431\u0438\u0440\u0436\u0430")))      # Moscow Exchange, in its own letters.
         self.assertEqual(shadow_audit.audit(self.j)["exits"]["taken"]["status"], "paired")
 
+    def test_a_whole_name_in_look_alike_letters_is_the_same_source(self):
+        """CBOE on a Russian or Greek keyboard, or with a zero, is still CBOE. Names that only share some letters stay apart."""
+        for saved, typed in (("CBOE", "CB0E"), ("Alpaca", "A1paca"), ("Tiger", "T1ger"), ("XETA", "\u03a7\u0395\u03a4\u0391"), ("\u0421\u0412\u041e\u0415", "CBOE")):
+            with self.subTest(typed=ascii(typed)):
+                self.assertRegex(shadow_journal.unproven([dict(kind="results", session=D[0], evidence=dict(source=saved))], self.facts(second=dict(source=typed))), "another source")
+        for saved, typed in (("CBOE", "NYSE"), ("Alpaca", "Tiger"), ("Feed 1", "Feed 2"), ("CBOE", "\u041c\u043e\u0441\u043a\u043e\u0432\u0441\u043a\u0430\u044f")):
+            with self.subTest(typed=ascii(typed)):
+                self.assertIsNone(shadow_journal.unproven([dict(kind="results", session=D[0], evidence=dict(source=saved))], self.facts(second=dict(source=typed))))
+
     def test_an_old_weak_release_stays_in_the_journal_and_counts_for_nothing(self):
         """Accepted by an earlier version. The journal still verifies, no record changes, and the comparison leaves it out."""
         for change in (dict(second=dict(source="\uff29nvented Daily Bars")), dict(second=dict(source="unknown")), dict(actions=dict(source="..."))):
