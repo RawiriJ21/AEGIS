@@ -1,26 +1,33 @@
 # Forward swing: what was tested
 
-29 December 2026 NZ · Claude · Python 3.13, offline, invented data only · **Thena has checked #212 and corrected the forward range in #214. Her review of the two forward drafts is still open**
+30 December 2026 NZ · Claude · Python 3.13, offline, invented data only · **Thena's check of the versions below is still open**
 
 ## Full suites on this Mac
 
 | Branch | Head | Tree | Tests | Skipped |
 | --- | --- | --- | ---: | ---: |
-| `fix/review-180` | `7e5333ca` | `7a452e9c` | 2,215 of 2,215 | 0 |
-| `fix/step-g-findings` | `4c523a2b` | `b4d39f7f` | 2,231 of 2,231 | 0 |
-| `fix/step-g-followup` | `b3194e2d` | `234fb72d` | 2,241 of 2,241 | 0 |
-| `integrate/step-h-ready` | `0b3b70ca` | `1914b310` | 2,347 of 2,347 | 0 |
-| `integrate/integrations-ready` | `233bfdeb` | `8af6d5e6` | 2,574 of 2,574 | 0 |
-| `forward/engine` | `4867fccd` | `efb6b456` | 2,390 of 2,390 | 0 |
-| `forward/journal` | `5b5abbe9` | `ba712a49` | 2,426 of 2,426 | 0 |
-| `fix/forward-range-followup` | `7ee5abca` | `d01ecebb` | 2,419 of 2,419 | 0 |
-| All of it, with the records | `0e580f44` before this page | | 2,656 of 2,656 | 0 |
+| `integrate/step-h-ready` | `6de1cfcf` | `513bf209` | 2,353 of 2,353 | 0 |
+| `integrate/integrations-ready` | `56684a48` | `f89028a0` | 2,582 of 2,582 | 0 |
+| `forward/readiness` | `1c34c8ba` | `40642b89` | 2,440 of 2,440 | 0 |
+| All of it, with the records | the head of [#211](https://github.com/RawiriJ21/AEGIS/pull/211) | in its description | 2,685 of 2,685 | 0 |
 
-`rehearsal.py`, `paper_journal.py --rehearse` and `recovery_drill.py` end with 0 on the Step H branch and on all of it together. `git diff --check` finds one space at a line end in `mockup/build.py`, which is older.
+`rehearsal.py`, `paper_journal.py --rehearse` and `recovery_drill.py` end with 0 on all of it together. `git diff --check` finds one space at a line end in `mockup/build.py`, which is older.
 
 **GitHub's own check** is a separate run on another computer. Its state is on each pull request and is not part of these numbers.
 
-## What the 79 new forward tests cover
+## Three separate passes on 30 December
+
+A test that ran in two passes is counted once.
+
+| Pass | What | Result |
+| --- | --- | --- |
+| 1 · Is each change right | [#217](https://github.com/RawiriJ21/AEGIS/pull/217): her tests on both versions, 150 random trades against a second rounding. [#218](https://github.com/RawiriJ21/AEGIS/pull/218): 400 random block layouts in exact fractions. New tests on the old code first. The first possible dates by hand | Hers hold. Each new test fails without its correction |
+| 2 · Does all of it fit | The suites above, both older rehearsals, the forward rehearsal, the recovery drill | As above |
+| 3 · Can I prove myself wrong | Three other invented markets that begin in March, April and October, across both changes of the clocks. Nine ways to start counting too early. A real, full 60 MB disk under the receipts and under the journal. Twenty planted faults in the new start | **Two defects**, both corrected: a half-written receipt locked the journal, and a practice with a missing receipt was accepted. One planted fault had no test and has one now |
+
+In pass 3 my own probe once reported two trades of one company at the same time. One of them was a skipped setup that is only followed on paper. The program was right.
+
+## What the forward tests cover
 
 | Area | How |
 | --- | --- |
@@ -38,12 +45,12 @@
 
 ## Rehearsal with 250 companies
 
-Five practice and 14 counted sessions, 478 records, all worked out again, **43 seconds** in all. Practice: 2 closed, 117 not filled. Counted: 10 closed, 301 not filled, 1 unknown.
-11 of the 12 January checks pass. **Coverage fails with 98.69%.** That is right: the invented events make up to five companies unknown.
+Practice of 10 sessions, five of them only until the trades of the first five ended, and 14 counted sessions. 488 records, all worked out again, **about 41 seconds** in all. Practice: 2 closed, 123 not filled. Counted: 12 closed, 348 not filled.
+11 of the 12 checks pass. **Coverage fails with 98.69%, on purpose:** the invented events make up to five companies unknown.
 
 ## Planted faults
 
-82 deliberate mistakes in the nine programs, then four more. 76 of the first 82 were caught. **Six passed:** a mean in place of the median, a jump limit of 26%, ignored differences between the two calculations, a free place after a gap, an already wrong setup, and old setups shown as new. Each has a test now, and all 86 are caught.
+On 29 December: 82 deliberate mistakes in the nine programs, then four more. 76 of the first 82 were caught. **Six passed:** a mean in place of the median, a jump limit of 26%, ignored differences between the two calculations, a free place after a gap, an already wrong setup, and old setups shown as new. Each has a test now, and all 86 are caught.
 In one repeat six faults counted as caught only because a new test of mine was broken. I fixed the test and ran them again with a clean control.
 
 ## Failed on the way
@@ -53,6 +60,6 @@ One full run of everything together failed, with 16 errors in the tests of the f
 ## Not tested
 
 - Any real answer of a provider, and a full evening with a real connection.
-- A disk that fills up, a lost second drive during a save, or two Macs with one journal.
+- A second drive that is pulled out during a save, or two Macs with one journal.
 - Whether real shares could be borrowed, or real orders would fill at the opening.
 - Whether the strategy makes money. **Nothing here says anything about that.**

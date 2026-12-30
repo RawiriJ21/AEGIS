@@ -150,7 +150,7 @@ Python 3.13 offline branch suite, 1598 tests passed, no skips. Independent reche
 - **Changed** The forward test has no date. Counting begins when practice has passed. A missed evening postpones it and deletes nothing. [Readiness](docs/forward/READINESS.md), with the state of every open item.
 - **Closed** The rehearsal uses the door of a real provider. A test holds the integrations apart from the engine.
 - **Proposed, not frozen** A [rule for a claim](docs/forward/SPECIFICATION.md#proposed-for-a-claim-and-not-frozen): Thena's four conditions, a look only when a block is complete, and a 99% range.
-- **Failed on the way** One planted fault of 20 passed: practice was not worked out again before it counted. It has a test now.
+- **Failed on the way** One planted fault of 20 passed: practice was not worked out again before it counted. A practice with a missing receipt was accepted. Both have a test now.
 - **Gives up** About two weeks of practice before anything counts, and two more after a missed evening. A real second source whose name looks like the first. With the 99% range, a true edge of 75 bp is found in 39% of the cases within 16 even blocks, not in 67%.
 - **Checked** Numbers and commands in the [test report](docs/forward/TEST_REPORT.md).
 - **Blocked by** Thena's check, three merges, and approvals for real data, in [this order](docs/forward/BLOCKERS.md).
