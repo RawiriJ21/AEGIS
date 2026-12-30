@@ -4,6 +4,7 @@ It reads the journal and changes nothing. Practice and counted runs are never ad
 """
 from collections import Counter, defaultdict
 from datetime import date
+import json
 
 import confidence
 import forward_journal as journal
@@ -224,7 +225,9 @@ def readiness(book, now):
     held = {k for k, o in journal.outcomes(history).items() if o["result"] == "withheld"}
     settled = next((i for i, e in enumerate(history) if e["kind"] == "results" and any(o["result"] == settle.TRADED for o in e["results"].values())), None)
     copied = settled is not None and any(e["kind"] == "backup" for e in history[settled:])
-    return rows+[("Every evening until now is recorded", "FAILED" if late else "passed", f"{following} was not recorded" if late else f"up to {nights[-1]}"),
+    slips = [json.loads(p.read_text())["late"] for p in sorted(book.slips.glob("*.json"))]
+    return rows+[("Every record has its receipt", "passed" if len(slips) == len(records) else "FAILED", f"{len(slips)} of {len(records)}, {sum(slips)} of them written later"),
+                 ("Every evening until now is recorded", "FAILED" if late else "passed", f"{following} was not recorded" if late else f"up to {nights[-1]}"),
                  ("Every trade that is over has a result", "not yet" if waiting else "passed", f"{len(waiting)} sessions wait" if waiting else "none waits"),
                  ("No difference between the two calculations is open", "FAILED" if held else "passed", f"{len(held)} withheld"),
                  ("At least one filled trade went from its entry to its result", "passed" if filled else "not yet", f"{len(filled)} so far"),

@@ -38,7 +38,7 @@ The universe rule: NYSE or Nasdaq, common stock, last close of at least 10 USD, 
 | 3. Counting | Only at the next session that has not closed. Never planned ahead, never added later | When the evaluation ends, or for a fault |
 | 4. Reviews | Counted from the first counted session, whenever that is | [Reviews](#reviews) |
 
-**Ready means:** the latest five practice evenings in a row whose trades are all over pass all twelve checks at the [end of this page](#the-first-14-counted-sessions-are-accepted-when). No evening since then failed or is missing. At least one filled trade went from its entry to its result. No difference between the two calculations is open. A backup with a settled trade was restored. Then the whole practice journal is worked out again. The companies, sources, code and this page must be the ones that were practised.
+**Ready means:** the latest five practice evenings in a row whose trades are all over pass all twelve checks at the [end of this page](#the-first-14-counted-sessions-are-accepted-when). No evening since then failed or is missing. At least one filled trade went from its entry to its result. No difference between the two calculations is open. Every record has its receipt. A backup with a settled trade was restored. Then the whole practice journal is worked out again. The companies, sources, code and this page must be the ones that were practised.
 
 - **If something fails, practice goes on.** Nothing is deleted, repeated or rewritten. A missed evening needs five new ones after it.
 - **What this costs:** at least ten sessions of practice, five of them only to let trades end. A missed or failed evening starts these ten again. No counted trade can be lost, because none is counted yet.
