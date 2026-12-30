@@ -330,6 +330,22 @@ class Ready(Case):
         with self.assertRaisesRegex(ValueError, f"{FIRST} was not recorded"):
             self.attempt(practice)
 
+    def test_a_practice_without_all_its_receipts_proves_nothing(self):
+        """Only a receipt shows that a record was not rewritten later. `recover` writes a new one, and the list says that it came later."""
+        source = self.books[journal.PRACTICE]
+        book = journal.Journal(self.base/"copy", journal.PRACTICE, self.base/"copies", lambda: self.clock[0])
+        shutil.copytree(source.store.folder, book.store.folder)
+        shutil.copytree(source.slips, book.slips)
+        self.clock[0] = rules.opening(FIRST)-timedelta(hours=3)
+        for lost in (3, len(book.records())):
+            sorted(book.slips.glob("*.json"))[lost-1].unlink()
+            with self.subTest(lost=lost), self.assertRaisesRegex(ValueError, "Every record has its receipt .FAILED"):
+                self.attempt(book)
+            book.recover()
+        detail = {k: why for k, _, why in report.readiness(book, self.clock[0])[0]}["Every record has its receipt"]
+        self.assertEqual(detail, f"{len(book.records())} of {len(book.records())}, 2 of them written later")
+        self.attempt(book)
+
     def test_a_practice_is_worked_out_again_before_it_counts(self):
         """Its chain and its receipts are whole, but one record does not follow from what was saved."""
         def run(book):
