@@ -51,6 +51,29 @@ def session_of(when):
     return open_days[-1]
 
 
+def _fee_per_share(fees, shares):
+    """Round the combined order fees up to one millionth of a dollar per share."""
+    return Fraction(ceil(fees * 1_000_000 / shares), 1_000_000)
+
+
+def checked_costs(details, carry):
+    """Reconcile the page and ledger. A total fee needs a positive quantity."""
+    if not isinstance(details, dict):
+        raise ValueError("Expected trade details")
+    count = details.get("shares")
+    per_share = price(carry, "carry", zero=True)
+    if count is None:
+        # An older per-share-only outcome may have no dollar details at all.
+        if "fees_usd" in details and (price(details["fees_usd"], "fees", zero=True) or per_share):
+            raise ValueError("Give the number of shares to reconcile total fees")
+        return None, Fraction(0)
+    shares = price(count, "shares")
+    fees = price(details.get("fees_usd"), "fees", zero=True)
+    if per_share != _fee_per_share(fees, shares):
+        raise ValueError("Cost per share disagrees with total fees")
+    return shares, fees
+
+
 class Journal:
     """Append only. Each record names the one before it, so an edit or a gap is noticed when it is read."""
     def __init__(self, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc)):
@@ -146,21 +169,90 @@ class Journal:
             if full["result"] == "traded" and any(
                     datetime.fromisoformat(full[k]).astimezone(NY).date() not in sessions.DAY_SET for k in ("entered", "exited")):
                 raise ValueError("Entry and exit must fall on US trading days")
+            fill = positions(records).get(row["id"])
+            if fill and (full["result"] == "no_entry" or full["result"] == "unknown" and full.get("doubt") != "payoff"):
+                raise ValueError(f"You saved an entry for this trade: {fill['shares']} at {fill['entry']}. So it did fill. If that entry was a mistake, save the result as unknown and say why")
+            if fill and full["result"] == "traded" and (price(full["entry"], "entry") != price(fill["entry"], "entry") or datetime.fromisoformat(full["entered"]) != datetime.fromisoformat(fill["entered"])
+                                                        or not (details or {}).get("shares") or price(details["shares"], "shares") != price(fill["shares"], "shares")):
+                raise ValueError(f"The entry differs from the one you saved: {fill['shares']} at {fill['entry']}")
+            if full["result"] == "traded":
+                _, fees = checked_costs({} if details is None else details, full.get("carry"))
+                if fill and fees < price(fill["fees_usd"], "fees", zero=True):
+                    raise ValueError("Total fees cannot be below the saved entry fee")
             return self._event(records, lambda ledger: (ledger.shadow if skipped else ledger.resolve)(row["id"], **full), details)
         return self._append(make)
 
+    def _position(self, short, make):
+        """A record beside the decision: what was bought or sold, and where the stop is. It changes no result."""
+        def build(records):
+            row = self.find(records, short)
+            if row["state"] != "unknown" or row["outcome"]["reason"] != "No outcome recorded":
+                raise ValueError("Only a trade that is still open has an entry and a stop")
+            return dict(kind="position", id=row["id"], **make(row["decision"], positions(records).get(row["id"])))
+        return self._append(build)
+
+    def opened(self, short, entry, entered, shares, stop, target=None, *, fees_usd="0"):
+        """The order filled. `fees_usd` is what this one order cost."""
+        def make(decision, before):
+            if before:
+                raise ValueError("The entry is saved already. It cannot be changed")
+            if not datetime.fromisoformat(decision["decided"]) <= entered <= self.clock():
+                raise ValueError("The entry must come after the decision, and not lie in the future")
+            if entered.astimezone(NY).date() not in sessions.DAY_SET:
+                raise ValueError("Entry must fall on a US trading day")
+            at, sign = price(entry, "entry"), 1 if decision["side"] == "long" else -1
+            price(shares, "shares")
+            price(fees_usd, "fees", zero=True)
+            if sign*(at-price(stop, "stop")) <= 0 or target is not None and sign*(price(target, "target")-at) <= 0:
+                raise ValueError("The stop must be on the losing side of the entry, and the target on the winning side")
+            return dict(step="opened", entry=entry, entered=entered.astimezone(timezone.utc).isoformat(), shares=shares, stop=stop, target=target, fees_usd=fees_usd)
+        return self._position(short, make)
+
+    def move_stop(self, short, stop):
+        """The stop you have now. Every earlier one stays in the journal."""
+        def make(decision, before):
+            if not before:
+                raise ValueError("Save the entry first: trade_journal.py filled")
+            sign = 1 if decision["side"] == "long" else -1
+            change = sign*(price(stop, "stop")-price(before["stop"], "stop"))
+            if not change:
+                raise ValueError("That is the stop already")
+            if before["target"] and sign*(price(before["target"], "target")-price(stop, "stop")) <= 0:
+                raise ValueError("The stop would be past the target")
+            return dict(step="stop", stop=stop, wider=change < 0)
+        return self._position(short, make)
+
     def close(self, short, entry, exit_price, entered, exited, *, shares=None, fees_usd="0"):
         """Fees are the total commission for both orders in USD, spread over the shares."""
-        fees, each = price(fees_usd, "fees", zero=True), Fraction(0)
+        records = self.records()
+        if before := positions(records).get(self.find(records, short)["id"]):
+            if price(entry, "entry") != price(before["entry"], "entry") or entered != datetime.fromisoformat(before["entered"]) or shares is not None and price(shares, "shares") != price(before["shares"], "shares"):
+                raise ValueError(f"The entry differs from the one you saved: {before['shares']} at {before['entry']}")
+            shares = before["shares"]
+            if price(fees_usd, "fees", zero=True) < price(before["fees_usd"], "fees", zero=True):
+                raise ValueError(f"Give the fees of both orders together. The entry alone cost {before['fees_usd']}")
+        fees, carry = price(fees_usd, "fees", zero=True), Fraction(0)
         if fees:
             if shares is None:
                 raise ValueError("Give the number of shares so the fees can be spread over them")
-            each = fees/price(shares, "shares")
-        # Rounded up to a millionth of a dollar, so a cost is never understated.
-        carry = Fraction(ceil(each*1_000_000), 1_000_000)
+            carry = _fee_per_share(fees, price(shares, "shares"))
         facts = dict(result="traded", entry=entry, exit=exit_price, carry=f"{float(carry):.6f}",
                      entered=entered.astimezone(timezone.utc).isoformat(), exited=exited.astimezone(timezone.utc).isoformat())
         return self.result(short, facts, dict(shares=shares, fees_usd=fees_usd))
+
+
+def positions(records):
+    """{decision ID: its entry, with the stop of today, the first stop, and how often it moved away from the price}."""
+    found = {}
+    for r in records:
+        if r["kind"] != "position":
+            continue
+        if r["step"] == "opened":
+            found[r["id"]] = dict({k: r[k] for k in ("entry", "entered", "shares", "stop", "target", "fees_usd")}, first_stop=r["stop"], moved=0, wider=0)
+        else:
+            p = found[r["id"]]
+            p.update(stop=r["stop"], moved=p["moved"]+1, wider=p["wider"]+r["wider"])
+    return found
 
 
 def _nets(items, costs):
@@ -279,6 +371,16 @@ def main(argv=None, journal=None):
         p.add_argument("--side", choices=("long", "short"), default="long")
         p.add_argument("--reason", required=True)
         p.add_argument("--late", metavar="TIME", help="When you decided, if you are logging it afterwards. NZ time")
+    p = commands.add_parser("filled", help="Your order filled. Save the entry, the stop and the target")
+    p.add_argument("id")
+    for name in ("entry", "shares", "stop"):
+        p.add_argument("--"+name, required=True)
+    p.add_argument("--entered", required=True, help="NZ time, such as 2026-12-23 04:15")
+    p.add_argument("--target")
+    p.add_argument("--fees-usd", default="0", help="Commission for this order")
+    p = commands.add_parser("stop", help="You moved your stop at the broker. Save the new one")
+    p.add_argument("id")
+    p.add_argument("stop", help="USD per share")
     p = commands.add_parser("result", help="Add the fills of a trade, or what a skipped one would have done")
     p.add_argument("id")
     for name in ("entry", "exit"):
@@ -304,6 +406,12 @@ def main(argv=None, journal=None):
             key = journal.decide(args.symbol, args.side, "enter" if args.command == "enter" else "abstain", args.reason,
                                  moment(args.late) if args.late else None)
             print(f"Saved {key[:8]} · {args.symbol.upper()} {args.side} · {'late, kept apart' if args.late else 'logged now'}. No order was placed.")
+        elif args.command == "filled":
+            journal.opened(args.id, args.entry, moment(args.entered), args.shares, args.stop, args.target, fees_usd=args.fees_usd)
+            print("Entry saved. The stop here is only a note. The order itself is at your broker.")
+        elif args.command == "stop":
+            wider = journal.move_stop(args.id, args.stop)["wider"]
+            print("Stop saved. Nothing was changed at your broker."+(" It is further from the price than before, so you can lose more." if wider else ""))
         elif args.command == "result":
             journal.close(args.id, args.entry, args.exit, moment(args.entered), moment(args.exited), shares=args.shares, fees_usd=args.fees_usd)
             print("Result saved. It cannot be changed.")

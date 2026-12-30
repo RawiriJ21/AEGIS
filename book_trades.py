@@ -7,7 +7,7 @@ from datetime import datetime
 from aegis import NY
 from book_ledger import FILLED, Calculation, question
 from sessions import DAYS
-from trade_journal import LIVE, Journal
+from trade_journal import LIVE, Journal, checked_costs
 from trade_ledger import price
 
 NAMES = {True: "own", False: "own · logged late"}            # Trades typed in afterwards stay apart, as in the journal.
@@ -40,10 +40,14 @@ def events(records, money):
         if d["side"] != "long" or shares is None:            # The ledger has no short side yet.
             left["short" if d["side"] != "long" else "no_shares"] += 1
             continue
+        try:
+            n, paid = checked_costs(details[row["id"]], o["carry"])
+        except ValueError:                                   # An old record whose costs contradict each other. One of them stops no other trade.
+            left["costs"] = left.get("costs", 0)+1
+            continue
         name = NAMES[d["stage"] == LIVE]
         used.add(name)
-        n = price(shares, "shares")
-        fees = price(details[row["id"]]["fees_usd"], "fees", zero=True)*100
+        fees = paid*100
         if fees.denominator != 1:
             raise ValueError("Fees must be whole cents")
         halves = int(fees)//2, int(fees)-int(fees)//2        # The journal has one total for both orders.
