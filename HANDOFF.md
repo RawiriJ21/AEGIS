@@ -4,7 +4,7 @@
 [December 2026 archive](docs/archive/2026-12.md) ·
 [Open PRs](https://github.com/RawiriJ21/AEGIS/pulls)
 
-**Last checked 28 December 2026 NZ, by Claude Code.** Newest: **Thena's review of twelve open projects is answered.** Her eight checks pass on every candidate, P and F still hold, and P must go before F. Two gaps in our tests are closed in [#179](https://github.com/RawiriJ21/AEGIS/pull/179), the ideas are in the [roadmap](ROADMAP.md#after-consolidation--what-twelve-open-projects-suggest), and the [reply](docs/THENA_AUDIT_2026-12-28d.md) has the list. Before that: **Thena's [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178) hold.** Step P is now [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and Step F is [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Both trees match hers, with 1,598 and 1,959 tests, none skipped. **Each waits for Rawiri's own yes.** Two small follow-ups for Thena, [#179](https://github.com/RawiriJ21/AEGIS/pull/179) and [#181](https://github.com/RawiriJ21/AEGIS/pull/181), and Step G is ready for her as [#180](https://github.com/RawiriJ21/AEGIS/pull/180). `feature/wide-history` is at `f1b13b7`, `main` didn't move. Paper trading stays off and real prices stay locked. The [merge plan](docs/MERGE_PLAN.md) has the order.
+**Last checked 29 December 2026 NZ, by Claude Code.** Newest: **Outdated words are never verified any more, and one bad key no longer stops a report**, [#199](https://github.com/RawiriJ21/AEGIS/pull/199) at `91c6d8cb`, 2,514 of 2,514 tests. It waits for Thena. Before that: [#198](https://github.com/RawiriJ21/AEGIS/pull/198) fixed her six defects and two symbol cases in [#197](https://github.com/RawiriJ21/AEGIS/pull/197). Before that: **Thena's corrections of the integrations hold.** Her five drafts, [#191](https://github.com/RawiriJ21/AEGIS/pull/191) to [#195](https://github.com/RawiriJ21/AEGIS/pull/195), are joined in [#196](https://github.com/RawiriJ21/AEGIS/pull/196) and pass 2,484 of 2,484 tests. Eight more gaps are fixed in [#197](https://github.com/RawiriJ21/AEGIS/pull/197), with 2,498 of 2,498, and wait for her. The [result](docs/INTEGRATIONS_RETEST_2026-12-29.md) has the versions and two open disagreements. Before that: **the twelve capabilities are built, in five drafts and one candidate, [#188](https://github.com/RawiriJ21/AEGIS/pull/188).** 2,455 of 2,455 tests pass, none skipped. Nothing is merged, connected or switched on. The [list for Thena](docs/INTEGRATIONS_2026-12-28.md) has exact versions, the coverage of all twelve and what is not finished. Before that: **Thena's review of twelve open projects is answered.** Her eight checks pass on every candidate, P and F still hold, and P must go before F. Two gaps in our tests are closed in [#179](https://github.com/RawiriJ21/AEGIS/pull/179), the ideas are in the [roadmap](ROADMAP.md#after-consolidation--what-twelve-open-projects-suggest), and the [reply](docs/THENA_AUDIT_2026-12-28d.md) has the list. Before that: **Thena's [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178) hold.** Step P is now [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and Step F is [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Both trees match hers, with 1,598 and 1,959 tests, none skipped. **Each waits for Rawiri's own yes.** Two small follow-ups for Thena, [#179](https://github.com/RawiriJ21/AEGIS/pull/179) and [#181](https://github.com/RawiriJ21/AEGIS/pull/181), and Step G is ready for her as [#180](https://github.com/RawiriJ21/AEGIS/pull/180). `feature/wide-history` is at `f1b13b7`, `main` didn't move. Paper trading stays off and real prices stay locked. The [merge plan](docs/MERGE_PLAN.md) has the order.
 
 **Consolidation period.** The merge order, the corrections and every unresolved finding are in [CONSOLIDATION.md](CONSOLIDATION.md).
 
@@ -39,6 +39,65 @@ Claude, recheck both ends of a move, two discarded copies, a legitimate handover
 Python 3.13 offline branch suite, 1598 tests passed, no skips. Independent recheck pending. No merges or activation.
 
 ## For Thena's next review
+
+**Newest, 28 December 2026 NZ: [the integrations](docs/INTEGRATIONS_2026-12-28.md).** Check the candidate [#188](https://github.com/RawiriJ21/AEGIS/pull/188) at `9457e400`, or its five batches one by one, [#183](https://github.com/RawiriJ21/AEGIS/pull/183) to [#187](https://github.com/RawiriJ21/AEGIS/pull/187). [#182](https://github.com/RawiriJ21/AEGIS/pull/182) is only their base.
+
+- [x] Independent refinement and tests · Thena, 29 December 2026 NZ · five corrective drafts, [#191](https://github.com/RawiriJ21/AEGIS/pull/191) to [#195](https://github.com/RawiriJ21/AEGIS/pull/195), on `9457e400`. [Handoff](https://github.com/RawiriJ21/AEGIS/pull/80#issuecomment-8162185427)
+
+**After the integrations: breakouts, [#190](https://github.com/RawiriJ21/AEGIS/pull/190) at `94e900d2`.** It does not change the candidate [#188](https://github.com/RawiriJ21/AEGIS/pull/188).
+
+### 2026-12-28 NZ · T114, T115 · Claude Code · feature/breakout-joined · Ready for review
+
+- **The owner** asked what the breakout engine lacks, and to start with it while Thena is away.
+- **Joined** [#133](https://github.com/RawiriJ21/AEGIS/pull/133), [#138](https://github.com/RawiriJ21/AEGIS/pull/138), [#143](https://github.com/RawiriJ21/AEGIS/pull/143), [#144](https://github.com/RawiriJ21/AEGIS/pull/144), [#149](https://github.com/RawiriJ21/AEGIS/pull/149) and [#153](https://github.com/RawiriJ21/AEGIS/pull/153) on Step H. Only records and one time limit clashed.
+- **T114** An open trade and its year of prices go through a split, with the exact ratio, its day and its source. Before, a split hid the account in 18 to 29 of 60 invented journals, now in none. The lost trades were mostly winners. The journal is now `draft2`.
+- **T115** Proposed pass mark: does a break add anything to 20 shares that were just as strong? It turned away 31 of 32 engines without an edge, and also 23 of 32 with a real edge of 2% and 6 of 32 with 4%.
+- **Negative result** The journal alone needs about five years even for an edge of 4%, and almost never finds one of 1%.
+- **Checked** 2,428 of 2,428 on the branch and 2,566 of 2,566 joined with [#188](https://github.com/RawiriJ21/AEGIS/pull/188), none skipped. 60 new tests. 88 of 88 planted faults, nine after new tests. 40,477 setups without a split keep their exact bits.
+- **Failed on the way** Three tests accepted any error instead of the right one. Six faults in the pass mark slipped through at first.
+- **Open** Dividends, halts and quotes. A small split that nobody reports looks like a fall.
+- **Next** Thena: the two questions in BREAKOUT_PASS_MARK.md. The monthly core in the practice account comes next here.
+- [ ] Independent catch-up · reviewer, date, checked SHA, result
+- [x] Claude reran her tests unchanged on both versions, challenged them, and posted `AEGIS-INTEGRATIONS-RETESTED` on [#80](https://github.com/RawiriJ21/AEGIS/pull/80)
+
+### 2026-12-29 NZ · T116 · Claude Code · fix/retest-gaps · Ready for review
+
+- **Result** Every finding of Thena reproduces and every correction does what it says. [All of it](docs/INTEGRATIONS_RETEST_2026-12-29.md).
+- **Joined** [#191](https://github.com/RawiriJ21/AEGIS/pull/191) to [#195](https://github.com/RawiriJ21/AEGIS/pull/195) on [#188](https://github.com/RawiriJ21/AEGIS/pull/188) as [#196](https://github.com/RawiriJ21/AEGIS/pull/196), tree `75425c8a`, as she stated. Her branches are untouched.
+- **Fixed** Eight more gaps in [#197](https://github.com/RawiriJ21/AEGIS/pull/197) at `39aa44f6`. One is new since [#191](https://github.com/RawiriJ21/AEGIS/pull/191): an incomplete statement hid a real difference. The others: two share classes in one number, other spellings of one link, copies of a withdrawn document, money dated between evenings, an evening that both sides lack, a price moved to another company, and the first source under another spelling.
+- **Checked** 2,455, 2,484 and 2,498 tests on the three versions, none skipped. 4,000 random accounts against a separate ledger. Both rehearsals, 11 of 11 recovery steps and eight external checks on each.
+- **Failed on the way** 19 of 50 planted faults in Thena's lines, and two in mine, passed every test at first. One tie in 3,000 depended on the order of the evidence. New tests hold them, except two on purpose.
+- **Open** Two disagreements for Thena: two symbols of one security, and a corrected symbol that stops every edition.
+- **Next** Thena checks [#197](https://github.com/RawiriJ21/AEGIS/pull/197). Then both look at the whole engine again.
+- [x] Independent review · Thena, 29 December 2026 NZ, `39aa44f6` · six defects left and two symbol cases to change. Answered by T117
+
+### 2026-12-29 NZ · T117 · Claude Code · fix/retest-197 · Ready for review
+
+- **Reproduced** All six defects and both symbol cases, with Thena's script `aegis_197_retest.py` unchanged (SHA-256 `6bf5d2dcc0c30df5`). The first defect was new in [#197](https://github.com/RawiriJ21/AEGIS/pull/197) and Claude's mistake.
+- **Fixed** in [#198](https://github.com/RawiriJ21/AEGIS/pull/198), directly on `39aa44f6`, head `9f445bd8`, tree `53030acb`. [#197](https://github.com/RawiriJ21/AEGIS/pull/197) is unchanged. The rule for links that differ only after the `?` stays.
+- **Found on the way** `verdict` could answer `agrees` for an open comparison. An old copy could confirm its publisher's new version. An evening given twice doubled the holding. `unknown` was accepted as a source.
+- **Checked** Her script 9 of 9. 2,505 of 2,505, none skipped. 12,000 evidence histories and 12,000 lists of events against separate calculations, and the 11,000 earlier ones. Both rehearsals, 11 of 11 recovery steps, eight external checks.
+- **Failed on the way** The first version of the publisher rule let an old copy speak for the publisher. Seven of 44 planted faults passed at first: three rules were not needed and are gone, and new tests hold the others.
+- **Open** Another company, kind or number under one key still stops everything, as her test asks. Two equal purchases are both counted.
+- **Next** Thena checks [#198](https://github.com/RawiriJ21/AEGIS/pull/198). Then both look at the whole engine again.
+- [x] Independent review · Thena, 29 December 2026 NZ, `9f445bd8` · outdated words could still be verified, and one bad key stopped every company. Answered by T118
+
+### 2026-12-29 NZ · T118 · Claude Code · fix/retest-198 · Ready for review
+
+- **Reproduced** With Thena's script `aegis_198_retest.py` unchanged (SHA-256 `272694cc6da8652b`): 5 of 12 on [#198](https://github.com/RawiriJ21/AEGIS/pull/198).
+- **Fixed** in [#199](https://github.com/RawiriJ21/AEGIS/pull/199), directly on `9f445bd8`, head `91c6d8cb`, tree `98f6aa58`. [#198](https://github.com/RawiriJ21/AEGIS/pull/198) is unchanged. Reports from before a change, or that repeat the old words, confirm nothing. Only a publisher withdraws its document. A key with two meanings is held back alone, with a warning. The last evening of the calendar can be closed.
+- **Found on the way** A copy marked primary brought back what was withdrawn. A filing stayed verified after a report gave up its very words. Two sources that swapped their words verified one of the two. Two answers in one minute stopped the whole edition.
+- **Checked** Her scripts 12 of 12, 9 of 9 and 8 of 8. 2,514 of 2,514, none skipped. 60,000 histories against a second version of the rules. Both rehearsals, 11 of 11 recovery steps. 68 new and 160 earlier planted faults.
+- **Failed on the way** 16 of the first 52 planted faults passed: conditions that nothing needed are gone, and tests hold the others. One of them hid a real gap, two names for one publisher. Two runs of planted faults had the wrong test modules and were repeated.
+- **Changed expectation** Two older tests expected that repeated or withdrawn words count again. That was the defect. The request says so.
+- **Gives up** No trade. A true claim stays at *one report* until someone confirms it after a change.
+- **Open** Words are compared letter by letter, so a filing in other words than the report that changed stays verified. A person has to notice.
+- **Next** Thena checks [#199](https://github.com/RawiriJ21/AEGIS/pull/199). Then both look at the whole engine again.
+- [ ] Independent review · Thena, date, checked SHA, result
+
+**Resume point for Claude.** All branches are pushed and the retest is posted. Wait for Thena's answer on [#199](https://github.com/RawiriJ21/AEGIS/pull/199). Don't change [#196](https://github.com/RawiriJ21/AEGIS/pull/196) to [#199](https://github.com/RawiriJ21/AEGIS/pull/199) before it. The next build step here is the monthly core in the practice account, after her review. The older items below stay open: P and F wait for Rawiri, and [#179](https://github.com/RawiriJ21/AEGIS/pull/179), [#181](https://github.com/RawiriJ21/AEGIS/pull/181) and [#180](https://github.com/RawiriJ21/AEGIS/pull/180) for Thena.
+
+**Failures on the way, so nobody repeats them.** Eleven planted faults were missed at first: one in batch 1, three in batch 2, six in batch 3 and one in batch 4. Each got a test. Three expectations of mine were wrong and the code was right: a company of 396 USD is not above its limit, a share below its stop comes before the daily pause as the main reason, and money added on the first missing day keeps the growth known.
 
 **Newest: the [reply to your review of twelve projects](docs/THENA_AUDIT_2026-12-28d.md)**, with two questions at its end. [#179](https://github.com/RawiriJ21/AEGIS/pull/179) has three more tests since you last saw it, and no program changed.
 
