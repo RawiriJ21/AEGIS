@@ -1,10 +1,13 @@
 """Hand-counted checks for the per-trade mean and its session blocks."""
+from datetime import date
 import unittest
 from statistics import mean
 
 import forward_report as report
 import forward_rules as rules
 import test_forward_journal as examples
+
+COUNTED = date(2027, 1, 11)                                   # Any first session will do. The run itself has no fixed one.
 
 
 class Weighting(unittest.TestCase):
@@ -16,10 +19,10 @@ class Weighting(unittest.TestCase):
             for group in range(7):
                 start = 48*block + 6*group
                 for i in range(10):
-                    day = rules.after(rules.COUNTED, start + int(i == 9))
+                    day = rules.after(COUNTED, start + int(i == 9))
                     outcome = -100 if i < 9 else 300 + 2*block
                     rows.append(examples.Figures().row(len(rows), outcome, day=day, company=chr(65+i)))
-        doc = report.describe(rows, str(rules.COUNTED))
+        doc = report.describe(rows, str(COUNTED))
         # 504 losses of 100 bp and 56 wins averaging 307 bp.
         self.assertEqual(doc["closed"], 560)
         self.assertAlmostEqual(doc["net_bp"], (-504*100 + 56*307)/560)
@@ -33,10 +36,10 @@ class Weighting(unittest.TestCase):
         for block in (0, 2, 3, 4, 5, 6, 7, 8):
             for i in range(block+1):
                 value = 10*block - 50
-                rows.append(dict(session=str(rules.after(rules.COUNTED, block*48)),
+                rows.append(dict(session=str(rules.after(COUNTED, block*48)),
                                  outcome=dict(net_bp=value)))
                 values.append(value)
-        span = report.span(rows[::-1], str(rules.COUNTED), 48)
+        span = report.span(rows[::-1], str(COUNTED), 48)
         self.assertAlmostEqual(span["value"], mean(values))
         self.assertEqual((span["occupied"], span["empty"]), (8, 1))
         self.assertLess(span["low"], span["value"])
@@ -45,9 +48,9 @@ class Weighting(unittest.TestCase):
 
     def test_same_busiest_share_can_hide_different_concentration(self):
         def measure(counts):
-            rows = [dict(session=str(rules.after(rules.COUNTED, i*12)), outcome=dict(net_bp=i))
+            rows = [dict(session=str(rules.after(COUNTED, i*12)), outcome=dict(net_bp=i))
                     for i, count in enumerate(counts) for _ in range(count)]
-            return report.span(rows, str(rules.COUNTED), 12)
+            return report.span(rows, str(COUNTED), 12)
         a = measure([8, 8]+[1]*14)
         b = measure([8]+[2]*7+[1]*8)
         self.assertEqual(a["busiest"], b["busiest"])
@@ -58,7 +61,7 @@ class Weighting(unittest.TestCase):
         self.assertIsNone(measure([])["effective_blocks"])
 
     def test_more_positions_do_not_create_more_independent_blocks(self):
-        rows = [dict(session=str(rules.COUNTED), outcome=dict(net_bp=i)) for i in range(250)]
-        span = report.span(rows, str(rules.COUNTED), 48)
+        rows = [dict(session=str(COUNTED), outcome=dict(net_bp=i)) for i in range(250)]
+        span = report.span(rows, str(COUNTED), 48)
         self.assertEqual((span["value"], span["occupied"], span["low"], span["high"]),
                          (124.5, 1, None, None))
