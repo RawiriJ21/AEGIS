@@ -17,15 +17,38 @@ NZ, NY = ZoneInfo("Pacific/Auckland"), ZoneInfo("America/New_York")
 MINE = sorted(p for p in Path(rules.HERE).glob("forward_*.py") if p.name != "forward_paper.py")   # That one is the monthly portfolio.
 CLOSED = {date(2026, 5, 25), date(2026, 6, 19), date(2026, 7, 3), date(2026, 9, 7), date(2026, 11, 26), date(2026, 12, 25), date(2027, 1, 1), date(2027, 1, 18), date(2027, 2, 15)}
 
+CUTOFF = rules.cutoff(date(2027, 1, 4))
+
 
 class Dates(unittest.TestCase):
-    def test_january_counted_by_hand(self):
-        rows = rules.schedule()
-        self.assertEqual([r["session"][-2:] for r in rows if r["kind"] == "practice"], ["04", "05", "06", "07", "08"])
-        counted = [r for r in rows if r["kind"] == "counted"]
-        self.assertEqual([int(r["session"][-2:]) for r in counted], [11, 12, 13, 14, 15, 19, 20, 21, 22, 25, 26, 27, 28, 29])     # The 18th is a holiday.
-        self.assertEqual((counted[0]["matures"], counted[-1]["matures"]), ("2027-01-19", "2027-02-05"))
-        self.assertEqual(rows[0]["matures"], "2027-01-11")                              # So no practice trade is over at the review of 9 and 10 January.
+    def test_the_first_counted_session_follows_from_practice(self):
+        """Counted by hand. Five evenings, five more sessions until the last trade is over, and the next session after that."""
+        for first, want, last in (((2027, 1, 4), (2027, 1, 19), (2027, 2, 5)),                # The 18th is a holiday.
+                                  ((2027, 1, 12), (2027, 1, 27), (2027, 2, 16)), ((2027, 3, 1), (2027, 3, 15), (2027, 4, 2)), ((2027, 11, 15), (2027, 11, 30), (2027, 12, 17)), ((2028, 2, 14), (2028, 2, 29), (2028, 3, 17))):
+            with self.subTest(first=first):
+                rows = rules.schedule(date(*first))
+                counted = [r["session"] for r in rows if r["kind"] == "counted"]
+                self.assertEqual((rows[0]["session"], counted[0], counted[-1], len(counted)), (*(str(date(*x)) for x in (first, want, last)), 14))
+                self.assertEqual({r["kind"] for r in rows if r["session"] < counted[0]}, {"practice"})
+        self.assertEqual(rules.schedule(date(2027, 1, 4))[0]["matures"], "2027-01-11")
+
+    def test_no_start_date_is_written_in_the_program(self):
+        """A date in the code would make the calendar decide. The protected month and the invented example are the only ones."""
+        import ast
+        found = {}
+        for path in MINE:
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in ("date", "datetime") and node.args and isinstance(node.args[0], ast.Constant):
+                    found.setdefault(path.name, []).append(tuple(a.value for a in node.args))
+        self.assertEqual(found, {"forward_rules.py": [(2026, 5, 1)], "forward_invented.py": [(2027, 1, 4), (2027, 2, 26)]})
+
+    def test_the_companies_are_chosen_from_the_month_before_practice(self):
+        for first, want in (((2027, 1, 4), (2026, 12, 31)), ((2027, 1, 29), (2026, 12, 31)), ((2027, 2, 1), (2027, 1, 29)), ((2027, 4, 1), (2027, 3, 31)), ((2027, 6, 30), (2027, 5, 28))):
+            self.assertEqual(rules.cutoff(date(*first)), date(*want))
+
+    def test_the_next_session_changes_at_its_close(self):
+        close = sessions.close(date(2027, 1, 15))
+        self.assertEqual([rules.upcoming(close+timedelta(seconds=n)) for n in (-1, 0)], [date(2027, 1, 15), date(2027, 1, 19)])
 
     def test_new_zealand_times(self):
         for day, start, end in ((date(2027, 1, 11), "2027-01-12 19:00", "2027-01-13 03:30"), (date(2027, 1, 15), "2027-01-16 19:00", "2027-01-20 03:30"), (date(2027, 1, 29), "2027-01-30 19:00", "2027-02-02 03:30"),
@@ -106,8 +129,8 @@ class Protected(unittest.TestCase):
 
 class Universe(unittest.TestCase):
     def setUp(self):
-        self.now = rules.window(rules.CUTOFF)[0]+timedelta(minutes=5)
-        self.days = sessions.DAYS[sessions.DAYS.index(rules.CUTOFF)-99:sessions.DAYS.index(rules.CUTOFF)+1]
+        self.now = rules.window(CUTOFF)[0]+timedelta(minutes=5)
+        self.days = sessions.DAYS[sessions.DAYS.index(CUTOFF)-99:sessions.DAYS.index(CUTOFF)+1]
 
     def bars(self, price=5000, shares=2_000_000, missing=()):
         return {d: (price, shares) for d in self.days if d not in missing}
@@ -118,7 +141,7 @@ class Universe(unittest.TestCase):
     def choose(self, extra=(), bars=None, count=100, **more):
         lists = [*self.lists(count), *extra]
         found = {invented.name(n): self.bars(shares=2_000_000+n) for n in range(1, count+1)} | (bars or {})
-        return universe.select(lists, found, self.now, **dict(dict(size=100, constraint="A test"), **more)), lists, found
+        return universe.select(lists, found, self.now, **dict(dict(cutoff=CUTOFF, size=100, constraint="A test"), **more)), lists, found
 
     def test_everybody_gets_one_answer_and_the_rank_follows_the_turnover(self):
         odd = lambda n, **k: invented.listing(n, self.now, **k)
@@ -130,7 +153,7 @@ class Universe(unittest.TestCase):
         for key, words in dict(X0201="type is ETF", X0202="type is warrant", X0203="preferred", X0204="NYSE Arca", X0205="9.99 is below 10", X0206="is below 50M", X0207="only 99 of 100", X0208="no price on", X0100="another share class", X0210="no price on", X0211="leveraged", ).items():
             self.assertIn(words, "; ".join(doc["excluded"][key]), key)
         self.assertEqual([m["security_id"] for m in doc["members"][1:4]], ["X0099", "X0098", "X0097"])
-        universe.check(doc, sessions.close(rules.COUNTED))
+        universe.check(doc, sessions.close(date(2027, 1, 11)))
         self.assertEqual(universe.verify(doc, lists, bars), doc)
 
     def test_exactly_at_the_limits(self):
@@ -143,10 +166,10 @@ class Universe(unittest.TestCase):
         for n in range(5):
             rng = random.Random(n)
             rng.shuffle(lists)
-            again = universe.select(lists, dict(rng.sample(sorted(bars.items()), len(bars))), self.now, size=100, constraint="A test")
+            again = universe.select(lists, dict(rng.sample(sorted(bars.items()), len(bars))), self.now, cutoff=CUTOFF, size=100, constraint="A test")
             self.assertEqual(rules.encode(again), rules.encode(doc))
         tied = {k: self.bars() for k in bars}
-        self.assertEqual([m["security_id"] for m in universe.select(lists, tied, self.now, size=100, constraint="A test")["members"]], sorted(bars))
+        self.assertEqual([m["security_id"] for m in universe.select(lists, tied, self.now, cutoff=CUTOFF, size=100, constraint="A test")["members"]], sorted(bars))
 
     def test_a_few_wild_days_do_not_make_a_company_liquid(self):
         """29 of 60 sessions with a hundred times the volume: a mean would let it in, the median does not."""
@@ -174,11 +197,11 @@ class Universe(unittest.TestCase):
             self.choose([invented.listing(9, self.now, security_id="SPY")])
         with self.assertRaisesRegex(ValueError, "not known yet"):
             self.choose([invented.listing(300, self.now+timedelta(seconds=1))])
-        for day in (date(2026, 4, 30), rules.after(rules.CUTOFF)):
+        for day in (date(2026, 4, 30), rules.after(CUTOFF)):
             with self.assertRaisesRegex(ValueError, "a price from outside"):
                 self.choose(bars={"X0001": dict(self.bars(), **{}) | {day: (5000, 1)}})
         with self.assertRaisesRegex(ValueError, "volume of .* is not final"):
-            universe.select(self.lists(), {}, rules.window(rules.CUTOFF)[0]-timedelta(seconds=1), size=100, constraint="x")
+            universe.select(self.lists(), {}, rules.window(CUTOFF)[0]-timedelta(seconds=1), cutoff=CUTOFF, size=100, constraint="x")
         with self.assertRaisesRegex(ValueError, "April 2026"):
             universe.select(self.lists(), {}, self.now, cutoff=date(2026, 9, 1), size=100, constraint="x")
 

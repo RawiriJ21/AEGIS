@@ -41,7 +41,7 @@ def _mean(values):
 def span(done, first, size):
     """Weight each closed trade once, then leave whole session blocks out for uncertainty."""
     if not done:
-        return dict(value=None, low=None, high=None, occupied=0, busiest=None, withheld="No closed trade")
+        return dict(value=None, low=None, high=None, occupied=0, busiest=None, effective_blocks=None, withheld="No closed trade")
     start = rules.index(first)
     rows = []
     for r in done:
@@ -52,7 +52,10 @@ def span(done, first, size):
     count = max(day for day, _, _ in rows)//size + 1
     blocks = confidence.grouped(rows, size, count)
     # The range runs too narrow when a few blocks hold most of the trades, so the largest share stands beside it.
-    return dict(confidence.expectancy(blocks), busiest=max(b[0] for b in blocks)/len(rows))
+    # Descriptive only. Equal-sized occupied blocks give their actual count.
+    counts = [b[0] for b in blocks]
+    return dict(confidence.expectancy(blocks), busiest=max(counts)/len(rows),
+                effective_blocks=len(rows)**2/sum(n*n for n in counts))
 
 
 def fall(done):
@@ -158,13 +161,14 @@ def coverage(history):
     return every-sum(v[0] == "unknown" for e in done for v in e["passed"].values()), every
 
 
-def acceptance(book, first=None, last=rules.JANUARY):
-    """[(criterion, passed / FAILED / not yet, detail)] for the first month. Profit is not one of them."""
+def acceptance(book, first=None, last=None):
+    """[(criterion, passed / FAILED / not yet, detail)] for the first counted sessions, whenever they are. Profit is not one of them."""
     records, (history, universe, view, batches) = book.records(), book.state()
     first = first or rules.session(history[0]["first"])
+    last = last or rules.after(first, rules.OPENING-1)
     planned = [str(d) for d in rules.between(first, last)]
     done = {e["session"]: e for e in history if e["kind"] == "session"}
-    missed, rows = [e["session"] for e in history if e["kind"] == "missed"], [r for r in trades(history, universe) if r["session"] in planned]
+    missed, rows = [e["session"] for e in history if e["kind"] == "missed" and e["session"] in planned], [r for r in trades(history, universe) if r["session"] in planned]
     recorded, over = [d for d in planned if d in done], all(d in done or d in missed for d in planned)
     valid, every = coverage([e for e in history if e.get("session") in planned or e["kind"] != "session"])
     outages, waiting = [d for d in recorded if done[d]["benchmark"]], [r for r in rows if r["outcome"] is None]
@@ -177,7 +181,8 @@ def acceptance(book, first=None, last=rules.JANUARY):
     taken, double = defaultdict(list), []
     for r in chosen(rows):
         o = r["outcome"]
-        until = str(rules.matures(rules.session(r["session"]))) if not o or o["result"] == settle.UNKNOWN else o.get("exited") or r["session"]
+        # A trade that still waits for its result may have ended early. It is judged once that is known, and until then the answer is "not yet".
+        until = r["session"] if not o else str(rules.matures(rules.session(r["session"]))) if o["result"] == settle.UNKNOWN else o.get("exited") or r["session"]
         double += [r["security_id"] for a, b in taken[r["security_id"]] if r["session"] < b]
         taken[r["security_id"]].append((r["session"], until))
     # A trade costs its spread and slippage, and a short that was held overnight costs its loan as well.
@@ -196,6 +201,45 @@ def acceptance(book, first=None, last=rules.JANUARY):
             ("No position or charge twice", judge(double or len({r['id'] for r in rows}) != len(rows), settled), f"{len(double)} double"),
             ("No decision after the fact", judge(late, over), f"{len(late)} late"), ("No protected data", judge(early), f"the first price is from {min((b['session'] for b in answered), default='nowhere')}"),
             ("No frozen rule changed", judge(changed), "code is the frozen one" if not changed else "the code differs from the start"), ("Backup made, opened and worked out again", judge(False, copies), f"{copies} so far")]
+
+
+def readiness(book, now):
+    """([(criterion, passed / FAILED / not yet, detail)], first evening, last evening) of a practice run. Counting may begin when every one has passed.
+
+    The evenings are the latest five in a row whose trades are all over. Whatever failed after them counts as well, so an old success
+    does not cover a new problem. A practice that has not passed goes on, and nothing in it is deleted or repeated.
+    """
+    records, (history, universe, _, _) = book.records(), book.state()
+    if history[0]["run"] != journal.PRACTICE:
+        raise ValueError("Only a practice run can show that the counted one may begin")
+    nights = [rules.session(e["session"]) for e in history if e["kind"] in ("session", "missed")]
+    over = [d for d in nights if rules.window(rules.matures(d))[0] <= now]
+    if len(over) < rules.PRACTISED:
+        return [(f"{rules.PRACTISED} evenings whose trades are all over", "not yet", f"{len(over)} so far")], None, None
+    first, last = over[-rules.PRACTISED], over[-1]
+    rows = [(k, "FAILED" if "FAILED" in (state, later) else state, why) for (k, state, why), (_, later, _) in zip(acceptance(book, first, last), acceptance(book, first, nights[-1]))]
+    following = rules.after(nights[-1])
+    waiting, late = book.waiting(now), now >= rules.window(following)[1]
+    filled = closed(chosen(trades(history, universe)))
+    held = {k for k, o in journal.outcomes(history).items() if o["result"] == "withheld"}
+    settled = next((i for i, e in enumerate(history) if e["kind"] == "results" and any(o["result"] == settle.TRADED for o in e["results"].values())), None)
+    copied = settled is not None and any(e["kind"] == "backup" for e in history[settled:])
+    return rows+[("Every evening until now is recorded", "FAILED" if late else "passed", f"{following} was not recorded" if late else f"up to {nights[-1]}"),
+                 ("Every trade that is over has a result", "not yet" if waiting else "passed", f"{len(waiting)} sessions wait" if waiting else "none waits"),
+                 ("No difference between the two calculations is open", "FAILED" if held else "passed", f"{len(held)} withheld"),
+                 ("At least one filled trade went from its entry to its result", "passed" if filled else "not yet", f"{len(filled)} so far"),
+                 ("The backup holds a settled trade", "passed" if copied else "not yet", "made after the first result" if copied else "make one after the first result")], first, last
+
+
+def practised(book, now):
+    """What the counted run records about the practice that it rests on. Refused, with the reasons, unless every check has passed."""
+    rows, first, last = readiness(book, now)
+    if wrong := [f"{k} ({state}: {why})" for k, state, why in rows if state != "passed"]:
+        raise ValueError("Practice has not passed yet, so counting cannot begin. "+". ".join(wrong))
+    book.verify()
+    history, start = book.history(), book.history()[0]
+    return dict(receipt=book.records()[-1]["digest"], records=len(history), first=str(first), last=str(last), evening=max(e["session"] for e in history if e["kind"] in ("session", "missed")), over=rules.window(rules.matures(last))[0].isoformat(),
+                trades=len(closed(chosen(trades(history, book.state()[1])))), same=rules.digest([start["universe"], start["sources"], start["nature"], start["code"], start["specification"]]))
 
 
 def label_groups(rows):

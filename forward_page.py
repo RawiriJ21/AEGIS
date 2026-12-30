@@ -110,7 +110,7 @@ def build(book, now, watch=None):
     return dict(schema=SCHEMA, made=today, version=rules.VERSION, strategy=start["strategy"], run=start["run"], invented=start["nature"] == prices.INVENTED, orders=False, session=latest["session"] if latest else None, nothing="No setup passed every rule. Doing nothing is the answer today." if latest and seen == latest["session"] else "There is no decision for the latest session.", session_ny=f"{now.astimezone(NY):%a %-d %b %H:%M} in New York", doing=doing, warnings=warnings,
                 fresh=[dict(source=k, when=rules.nz(v), hours=int((now-v).total_seconds()//3600)) for k, v in sorted(asked.items())], last_price=seen, companies=universe["size"], known=universe["size"]-len(unknown) if latest else 0, spy=latest["spy"] if latest else "unknown", label=latest["label"] if latest else "unknown",
                 label_from=str(rules.first_label()), opening=rules.nz(rules.opening(rules.after(rules.session(latest["session"])))) if latest else None, opened=bool(opened), new=sorted(fresh, key=order), skipped=sorted(stale, key=order), open=open_rows, ended=ended, closed=sorted(done, key=lambda r: r["exited"], reverse=True), not_closed=not_closed[::-1],
-                later=later[::-1], unknown=[dict(ticker=member[k]["ticker"], company=member[k]["name"], why=v) for k, v in sorted(unknown.items())], missed=[e["session"] for e in history if e["kind"] == "missed"], summary=s, acceptance=report.acceptance(book) if start["run"] == journal.COUNTED and start["first"] <= str(rules.JANUARY) else [], backup=rules.nz(rules.moment(copies[-1])) if copies else None, watching=watch is not None)
+                later=later[::-1], unknown=[dict(ticker=member[k]["ticker"], company=member[k]["name"], why=v) for k, v in sorted(unknown.items())], missed=[e["session"] for e in history if e["kind"] == "missed"], summary=s, acceptance=report.acceptance(book) if start["run"] == journal.COUNTED else report.readiness(book, now)[0], backup=rules.nz(rules.moment(copies[-1])) if copies else None, watching=watch is not None)
 
 
 STYLE = """
@@ -200,14 +200,27 @@ def page(doc):
     lines = [("Closed trades", lambda g: g["closed"]), ("Setups that passed", lambda g: g["taken"]), ("Mean result for 1 at risk", lambda g: _num(g["expectancy_r"], unit="R")), ("Mean after costs", lambda g: _num(g["net_bp"], "+.1f", " bp")), ("Mean costs", lambda g: _num(g["costs_bp"], ".1f", " bp")), ("Won", lambda g: _num(g["win_rate"] and 100*g["win_rate"], ".0f", "%") if g["win_rate"] is not None else "–"),
              ("Average winner", lambda g: _num(g["average_win_bp"], "+.0f", " bp")), ("Average loser", lambda g: _num(g["average_loss_bp"], "+.0f", " bp")), ("Gains for each 1 lost", lambda g: _num(g["profit_factor"], ".2f")), ("Largest fall, added up in R", lambda g: _num(g["worst_fall_r"], ".2f", "R")), ("Better than SPY", lambda g: _num(g["beyond_spy_bp"], "+.1f", " bp")),
              ("Without the three best", lambda g: _num(g["without_best"], "+.1f", " bp")), ("Without the three worst", lambda g: _num(g["without_worst"], "+.1f", " bp")), ("Unknown results", lambda g: g["unknown"]["count"]), *((name, lambda g, v=v: _num(g["tougher"][v]["net_bp"], "+.1f", " bp")) for v, name in report.VIEWS.items())]
-    span = lambda g: f"{_num(g['low'], '+.0f')} to {_num(g['high'], '+.0f')} bp" if g["low"] is not None else g["withheld"]
-    lines += [("95% range, early and too narrow", lambda g: span(g["quick"])), ("95% range, registered", lambda g: span(g["safe"])), (f"Trades in the busiest {report.SAFE} sessions", lambda g: _num(g["safe"]["busiest"] and 100*g["safe"]["busiest"], ".0f", "%"))]
+    def span(g):
+        # Older v1 reports can contain date-weighted intervals. Regenerate from the journal.
+        if "busiest" not in g:
+            return "Rebuild the report to check the range"
+        return f"{_num(g['low'], '+.0f')} to {_num(g['high'], '+.0f')} bp" if g["low"] is not None else g["withheld"]
+
+    def spread(g):
+        effective = g.get("effective_blocks")
+        return f"{effective:.2f} of {g['occupied']}" if effective is not None else "–"
+
+    lines += [("95% range, early and too narrow", lambda g: span(g["quick"])),
+              ("Approximate 95% range, registered", lambda g: span(g["safe"])),
+              (f"Trades in the busiest {report.SAFE}-session block", lambda g: _num(g["safe"].get("busiest") and 100*g["safe"]["busiest"], ".1f", "%")),
+              ("Effective blocks out of occupied blocks", lambda g: spread(g["safe"]))]
     marks = [(_cell(side.capitalize() if side != "both" else "Both"), _cell(m["closed"]), _cell(m["reached"] or "Nothing yet. These figures are no evidence", "", "text"), _cell(f"{m['next'][0]} closed trades{f' and {m['next'][1]} months' if m['next'][1] else ''}" if m["next"] else "none")) for side, m in s["milestones"].items()]
     x = s["execution"]
     parts["Evidence"] = ("<h2>What may be said so far</h2>"+_table(("Group", "Closed", "Meaning", "Next step"), marks, "")+"<h2>Long, short and both</h2>"+_table(("", "Both", "Long", "Short"), [(_cell(k), *(_cell(f(both[g])) for g in report.GROUPS)) for k, f in lines], "")
+        +"<p class=soft>The registered range can be too narrow when trades bunch together. The effective count shows how many equally busy blocks would give the same concentration. It does not measure independence or change the range.</p>"
         +f"<p class=soft>No short here shows that the share could have been borrowed. {both['short']['borrow_shown']} of {both['short']['closed']} closed shorts have proof. The earlier short study, S08, failed. {e(s['portfolio'])}.</p>"
         +"<h2>Openings</h2>"+_facts([("Setups with a result", x["plans"], ""), ("Filled in the simulation", x["filled"], "assumed at the opening price"), ("Fills proven by an order", x["proven"], ""), ("Opened too high", x["above"], ""), ("Opened too low", x["below"], ""), ("No usable opening", x["no_opening"], ""), ("Both levels touched", x["both_touched"], "order unknown"), ("Usual overnight move", _num(x["median_gap_bp"], ".0f", " bp"), "")])
-        +("<h2>January checks</h2>"+_table(("Check", "State", "Why"), [(_cell(a, "", "text"), _cell(b, "", "down" if b == "FAILED" else "up" if b == "passed" else ""), _cell(c, "", "text")) for a, b, c in doc["acceptance"]], "") if doc["acceptance"] else ""))
+        +(f"<h2>{'Ready to count? Every line must have passed' if doc['run'] == journal.PRACTICE else f'The first {rules.OPENING} counted sessions'}</h2>"+_table(("Check", "State", "Why"), [(_cell(a, "", "text"), _cell(b, "", "down" if b == "FAILED" else "up" if b == "passed" else ""), _cell(c, "", "text")) for a, b, c in doc["acceptance"]], "") if doc["acceptance"] else ""))
     counts = dict(Today="", New=len(doc["new"]), Open=len(doc["open"]), Closed=len(doc["closed"]), Missed="", Evidence="")
     tabs = "".join(f'<button type=button role=tab id=tab-{k} aria-controls={k} aria-selected={"true" if not n else "false"} tabindex={-1 if n else 0}>{k}{f" ({counts[k]})" if counts[k] != "" else ""}</button>' for n, k in enumerate(parts))
     policy = f"default-src 'none'; style-src {_digest(STYLE)}; script-src {_digest(SCRIPT)}; base-uri 'none'; form-action 'none'"

@@ -33,7 +33,7 @@ import price_sources
 import sessions
 import snapshots
 
-FIRST = rules.COUNTED
+FIRST = rules.earliest(invented.EXAMPLE)                      # The first session that counts in the rehearsal. Nothing real has a date.
 
 
 class Case(unittest.TestCase):
@@ -46,7 +46,7 @@ class Case(unittest.TestCase):
             Case.keep = TemporaryDirectory()
             unittest.addModuleCleanup(Case.forget)
             with patch.object(socket, "socket", side_effect=AssertionError("a network was used")):
-                Case.made.update(whole=forward_run.rehearse(Path(Case.keep.name)/"base", 6, 100, 1, 3))
+                Case.made.update(whole=forward_run.rehearse(Path(Case.keep.name)/"base", 6, 100, 3))
         cls.books, cls.when, cls.bars = Case.made["whole"]
         cls.whole = cls.books[journal.COUNTED]
 
@@ -69,7 +69,7 @@ class Case(unittest.TestCase):
             shutil.copytree(ready[0], book.store.folder, copy_function=shutil.copy2)
             shutil.copytree(ready[1], book.slips)
             return book
-        book.start(self.whole.state()[1], dict(invented.SOURCES, **sources), first, last)
+        book.start(self.whole.state()[1], dict(invented.SOURCES, **sources), first, last, practice=self.books[journal.PRACTICE] if run == journal.COUNTED and not sources else None)
         if seed:
             forward_run.seed(book, self.bars, [], first, self.clock)
             store = Path(Case.keep.name)/f"seeded-{len(Case.made)}"
@@ -133,15 +133,24 @@ class Time(Case):
         again = one.verify()
         self.assertEqual((again["sessions"], [e for e in one.history() if e["kind"] == "session"][:1]), (2, kept))
 
-    def test_a_start_after_the_close_or_before_its_date_is_refused(self):
+    def test_a_start_after_the_close_is_refused(self):
         self.clock[0] = sessions.close(FIRST)
-        book = journal.Journal(self.base, journal.COUNTED, None, lambda: self.clock[0])
-        for first, words in ((FIRST, "has closed"), (rules.PRACTICE[1], "cannot begin before 2027-01-11")):
-            with self.assertRaisesRegex(ValueError, words):
-                book.start(self.whole.state()[1], invented.SOURCES, first)
-        self.clock[0] = rules.opening(rules.PRACTICE[0])
-        with self.assertRaisesRegex(ValueError, "cannot begin before 2027-01-04"):
-            journal.Journal(self.base, journal.PRACTICE, None, lambda: self.clock[0]).start(self.whole.state()[1], invented.SOURCES, date(2026, 12, 31))
+        for run in (journal.COUNTED, journal.PRACTICE):
+            with self.assertRaisesRegex(ValueError, "has closed"):
+                journal.Journal(self.base, run, None, lambda: self.clock[0]).start(self.whole.state()[1], invented.SOURCES, FIRST)
+
+    def test_practice_may_begin_on_any_day_with_the_companies_of_the_month_before(self):
+        universe = self.whole.state()[1]
+        for n, (first, words) in enumerate(((date(2027, 1, 12), None), (date(2027, 1, 29), None), (date(2027, 2, 1), "up to 2027-01-29"), (date(2026, 12, 31), "up to 2026-11-30"))):
+            with self.subTest(first=first):
+                self.clock[0] = max(rules.opening(first), rules.moment(universe["selected"])+timedelta(seconds=1)) if words is None else rules.opening(first)
+                book = journal.Journal(self.base/str(n), journal.PRACTICE, None, lambda: self.clock[0])
+                if words is None:
+                    book.start(universe, invented.SOURCES, first)
+                    self.assertEqual(book.history()[0]["first"], str(first))
+                else:
+                    with self.assertRaisesRegex(ValueError, words+"|chosen after"):
+                        book.start(universe, invented.SOURCES, first)
 
 
 class Batches(Case):
@@ -264,7 +273,158 @@ class Order(Case):
                     o = journal.outcomes(book.history())[p["id"]]
                     self.assertLessEqual(taken.get(p["security_id"], ""), e["session"])
                     taken[p["security_id"]] = o.get("exited") or (str(rules.matures(rules.session(e["session"]))) if o["result"] == "unknown" else e["session"])
-        self.assertEqual({k: v for k, v, _ in report.acceptance(book, last=date(2027, 1, 13))}["No position or charge twice"], "passed")
+        self.assertEqual({k: v for k, v, _ in report.acceptance(book, last=rules.after(FIRST, 2))}["No position or charge twice"], "passed")
+
+
+class Ready(Case):
+    """Counting may begin when practice has passed, and never because of a date."""
+    def again(self, run, **more):
+        """A practice of one's own on the sample prices: `most` evenings, some of them missed or changed."""
+        first = invented.EXAMPLE
+        self.clock[0] = rules.opening(first)-timedelta(hours=3)
+        book = journal.Journal(self.base/"journals", journal.PRACTICE, self.base/"slips", lambda: self.clock[0])
+        book.start(self.whole.state()[1], invented.SOURCES, first)
+        forward_run.seed(book, self.bars, [], first, self.clock)
+        run(book)
+        return book
+
+    def states(self, book):
+        return {k: state for k, state, _ in report.readiness(book, self.clock[0])[0]}
+
+    def attempt(self, practice, first=None, **more):
+        book = journal.Journal(self.base/"counted", journal.COUNTED, None, lambda: self.clock[0])
+        book.start(**dict(dict(universe=self.whole.state()[1], sources=invented.SOURCES, first=first or rules.upcoming(self.clock[0]), practice=practice), **more))
+        return book.history()[0]
+
+    def test_the_counted_run_names_the_practice_it_rests_on(self):
+        practice, start = self.books[journal.PRACTICE], self.whole.history()[0]
+        self.assertEqual((start["first"], start["practice"]["receipt"], start["practice"]["records"]), (str(FIRST), practice.records()[-1]["digest"], len(practice.records())))
+        self.assertEqual((start["practice"]["first"], start["practice"]["last"], start["practice"]["evening"]), ("2027-01-04", "2027-01-08", "2027-01-15"))
+        self.assertGreater(start["practice"]["trades"], 0)
+        self.assertIsNone(practice.history()[0]["practice"])
+
+    def test_without_a_passed_practice_nothing_counts(self):
+        self.clock[0] = rules.opening(FIRST)
+        with self.assertRaisesRegex(ValueError, "needs a practice run"):
+            self.attempt(None)
+        with self.assertRaisesRegex(ValueError, "Only a practice run"):
+            self.attempt(self.whole)
+        with self.assertRaisesRegex(ValueError, "rests on nothing"):
+            journal.Journal(self.base/"p", journal.PRACTICE, None, lambda: self.clock[0]).start(self.whole.state()[1], invented.SOURCES, FIRST, practice=self.books[journal.PRACTICE])
+        for key, value in dict(trades=0, last="2027-01-07", over="2027-01-15T06:00:00+00:00", evening=str(FIRST), same="0"*64, receipt="x").items():
+            with self.subTest(key=key), patch.object(report, "practised", lambda *a: dict(self.whole.history()[0]["practice"], **{key: value})), self.assertRaises(ValueError):
+                self.attempt("patched")
+        self.attempt(self.books[journal.PRACTICE])
+
+    def test_only_the_next_session_can_be_the_first(self):
+        practice = self.books[journal.PRACTICE]
+        self.clock[0] = rules.opening(FIRST)
+        with self.assertRaisesRegex(ValueError, f"That is {FIRST}"):
+            self.attempt(practice, rules.after(FIRST))
+        self.clock[0] = sessions.close(FIRST)                                              # One day later is fine. The practice evening is not over yet.
+        self.assertEqual(self.attempt(practice)["first"], str(rules.after(FIRST)))
+
+    def test_an_old_practice_proves_nothing_about_today(self):
+        practice = self.books[journal.PRACTICE]
+        self.clock[0] = rules.window(FIRST)[1]
+        with self.assertRaisesRegex(ValueError, f"{FIRST} was not recorded"):
+            self.attempt(practice)
+
+    def test_other_companies_sources_or_code_were_not_practised(self):
+        practice, universe = self.books[journal.PRACTICE], self.whole.state()[1]
+        self.clock[0] = rules.opening(FIRST)
+        other = deepcopy(universe)
+        other["members"][0]["name"] = "Another name"
+        for more in (dict(universe=other), dict(sources=dict(invented.SOURCES, second=None))):
+            with self.subTest(more=list(more)), self.assertRaisesRegex(ValueError, "Practice had other"):
+                self.attempt(practice, **more)
+        with patch.object(rules, "code", return_value="0"*64), self.assertRaisesRegex(ValueError, "FAILED|code has changed"):
+            self.attempt(practice)
+
+    def test_a_missed_evening_postpones_the_start_and_keeps_every_record(self):
+        """The third evening fails. Practice goes on, nothing is repeated or deleted, and five new evenings are needed after it."""
+        first, copies = invented.EXAMPLE, []
+        bad = rules.after(first, 2)
+        def run(book):
+            for day in rules.between(first, rules.after(bad, 11)):
+                if day == bad:
+                    self.clock[0] = rules.window(day)[1]
+                    book.miss("The computer was off")
+                    copies.append(book.records())
+                    book.add(invented.price_batch(self.bars, day, self.clock[0]))          # Its prices come a day later, and its decision never does.
+                    book.add(invented.price_batch(self.bars, day, self.clock[0], "Invented bars, second"))
+                    continue
+                self.night(book, day)
+                if day == rules.after(first, 4):
+                    book.backup(self.base/"early")                                         # Before any result, so it proves nothing.
+                if day == rules.after(bad, 9):                                             # The missed evening is one of the last five that are over.
+                    self.assertEqual(self.states(book)["Every scheduled session recorded on time"], "FAILED")
+                    with self.assertRaisesRegex(ValueError, "missed 2027-01-06"):
+                        self.attempt(book)
+                if day == rules.after(bad, 10):
+                    self.assertEqual({k for k, v in self.states(book).items() if v != "passed"}, {"The backup holds a settled trade"})
+                    with self.assertRaisesRegex(ValueError, "Practice has not passed yet"):
+                        self.attempt(book)
+                    book.backup(self.base/"copy")
+                    self.assertEqual(set(self.states(book).values()), {"passed"})
+                    self.assertEqual(book.records()[:len(copies[0])], copies[0])
+                    self.assertEqual(self.attempt(book)["first"], str(rules.after(day)))
+                    return
+        self.again(run)
+
+    def test_every_reason_to_wait(self):
+        """The passed sample, changed in one place each time. None of them may count as ready."""
+        practice = self.books[journal.PRACTICE]
+        history, universe, view, batches = practice.state()
+        self.clock[0] = rules.opening(FIRST)
+        def state(change, moment=None):
+            changed = deepcopy(history)
+            change(changed)
+            with patch.object(journal.Journal, "state", lambda b: (changed, universe, view, batches)), patch.object(journal.Journal, "history", lambda b: changed):
+                return {k for k, s, _ in report.readiness(practice, moment or self.clock[0])[0] if s != "passed"}
+        self.assertEqual(state(lambda h: None), set())
+        nights = [i for i, e in enumerate(history) if e["kind"] == "session"]
+        def unknown(h, i, n):
+            for k in list(h[i]["passed"])[:n]:
+                h[i]["passed"][k] = ["unknown", "x"]
+        def withheld(h):
+            e = next(e for e in h if e["kind"] == "results")
+            e["results"][next(iter(e["results"]))] = dict(result="withheld", reason="x", differences=["x"])
+        def unfilled(h):
+            for e in h:
+                for o in e.get("results", {}).values():
+                    o.update(result="no entry", reason="x")
+        for what, change in {"At least 99% valid coverage": lambda h: unknown(h, nights[-1], 11),       # After the five evenings, and it still counts.
+                             "SPY was always there": lambda h: h[nights[-1]].update(benchmark="Missing"), "No difference between the two calculations is open": withheld,
+                             "At least one filled trade went from its entry to its result": unfilled, "Every trade that is over has a result": lambda h: h.pop(max(i for i, e in enumerate(h) if e["kind"] == "results")),
+                             "The backup holds a settled trade": lambda h: h.pop(max(i for i, e in enumerate(h) if e["kind"] == "backup"))}.items():
+            with self.subTest(what):
+                self.assertIn(what, state(change))
+        self.assertEqual(state(lambda h: None, rules.window(rules.after(invented.EXAMPLE, 9))[0]-timedelta(seconds=1)), {"5 evenings whose trades are all over"})
+
+    def test_the_page_of_practice_shows_what_is_missing(self):
+        practice = self.books[journal.PRACTICE]
+        html = forward_page.page(forward_page.build(practice, self.when[0]))
+        self.assertIn("Ready to count?", html)
+        self.assertIn("was not recorded", html)                                            # It is days later now, and practice has stopped.
+        self.assertIn("The first 14 counted sessions", forward_page.page(forward_page.build(self.whole, self.when[0])))
+
+    def test_a_trade_that_ended_early_and_waits_is_no_double_position(self):
+        """Its place is free again, but its result comes later. Until then the check has no answer, and it does not fail."""
+        practice = self.books[journal.PRACTICE]
+        history, universe, view, batches = practice.state()
+        nights, plan = [i for i, e in enumerate(history) if e["kind"] == "session"], next(p for e in history if e["kind"] == "session" for p in e["plans"] if p["action"] == "enter")
+        def state(outcome):
+            changed = [e for e in deepcopy(history) if e["kind"] not in ("results",)]
+            for n, day in enumerate((invented.EXAMPLE, rules.after(invented.EXAMPLE, 3))):
+                e = next(e for e in changed if e.get("session") == str(day) and e["kind"] == "session")
+                e["plans"] = [dict(plan, id=str(n), session=str(day))]
+            if outcome:
+                changed.append(dict(kind="results", session="x", results={"0": outcome}))
+            with patch.object(journal.Journal, "state", lambda b: (changed, universe, view, batches)):
+                return {k: s for k, s, _ in report.acceptance(practice, invented.EXAMPLE, rules.after(invented.EXAMPLE, 4))}["No position or charge twice"]
+        cost = dict(result="traded", spread_bp=1, slippage_bp=1, borrow_bp=0, sessions=1)
+        self.assertEqual([state(None), state(dict(cost, exited="2027-01-06")), state(dict(cost, exited="2027-01-08")), state(dict(result="unknown"))], ["not yet", "not yet", "FAILED", "FAILED"])
 
 
 class Walls(Case):
@@ -310,7 +470,13 @@ class Walls(Case):
         with patch.object(rules, "ACTIVE", True), patch.object(snapshots, "ROOT", self.base/"private"):
             self.clock[0] = rules.opening(FIRST)-timedelta(hours=1)
             book = journal.Journal(self.base/"private", journal.COUNTED, None, lambda: self.clock[0], prices.REAL)
-            book.start(self.whole.state()[1], dict(prices="Alpaca SIP daily bars", second=None, actions="Alpaca corporate actions", actions_second=None), FIRST, approval=dict(by="a test", on="2027-01-10", words="a test"))
+            sources, start = dict(prices="Alpaca SIP daily bars", second=None, actions="Alpaca corporate actions", actions_second=None), self.whole.history()[0]
+            same = rules.digest([start["universe"], sources, prices.REAL, start["code"], start["specification"]])
+            with patch.object(report, "practised", lambda *a: dict(start["practice"], same=same)):
+                for day in ("2027-01-15", "2027-01-21", "soon"):                       # Practice was over on Saturday evening in New Zealand, the 16th.
+                    with self.assertRaises(ValueError):
+                        book.start(self.whole.state()[1], sources, FIRST, approval=dict(by="a test", on=day, words="a test"), practice="patched")
+                book.start(self.whole.state()[1], sources, FIRST, approval=dict(by="a test", on="2027-01-16", words="a test"), practice="patched")
             book.add(dict(invented.price_batch(self.bars, rules.after(FIRST, -1), self.clock[0]), provider="Alpaca SIP daily bars", nature="real"))
             with self.assertRaisesRegex(ValueError, "holds real data only"):
                 book.add(invented.price_batch(self.bars, rules.after(FIRST, -1), self.clock[0]))
@@ -441,6 +607,22 @@ class Text(HTMLParser):
 
 
 class Page(Case):
+    def test_older_v1_pages_without_block_counts_do_not_reuse_old_ranges(self):
+        doc = forward_page.build(self.whole, self.when[0])
+        for group in doc["summary"]["groups"].values():
+            for key in ("quick", "safe"):
+                group[key] = dict(low=87654, high=98765, occupied=8, value=90000, withheld=None)
+        html = forward_page.page(doc)
+        self.assertIn("Rebuild the report", html)
+        self.assertNotIn("87654", html)
+
+    def test_block_spread_on_page_is_descriptive(self):
+        doc = forward_page.build(self.whole, self.when[0])
+        doc["summary"]["groups"]["both"]["safe"].update(effective_blocks=900/142, occupied=16)
+        html = forward_page.page(doc)
+        self.assertIn("6.34 of 16", html)
+        self.assertIn("can be too narrow", html)
+
     def test_it_is_closed_and_says_what_it_is(self):
         doc = forward_page.build(self.whole, self.when[0])
         html = forward_page.page(json.loads(json.dumps(doc)))
@@ -451,7 +633,7 @@ class Page(Case):
         self.assertIn("default-src 'none'", html)
         self.assertNotRegex(html, r"https?:|@import|url\(|fetch\(|XMLHttp|WebSocket|localStorage|sendBeacon")
         words = " ".join(seen.words)
-        for must in ("INVENTED COMPANIES AND PRICES", "ORDERS ARE DISABLED", "swing.daily.v1", "NZ", "Long-term market label", "not before Wed 17 Mar 2027", "Losses avoided", "Winners missed", "S08", "Fills proven by an order"):
+        for must in ("INVENTED COMPANIES AND PRICES", "ORDERS ARE DISABLED", "swing.daily.v1", "NZ", "The first 14 counted sessions", "Long-term market label", "not before Wed 17 Mar 2027", "Losses avoided", "Winners missed", "S08", "Fills proven by an order"):
             self.assertIn(must, words)
 
     def test_names_from_a_list_cannot_become_code(self):
@@ -512,7 +694,7 @@ class Page(Case):
 
 class Commands(unittest.TestCase):
     def test_every_command(self):
-        for args, code, words in ((["--schedule"], 0, "counted   2027-01-29"), (["--readiness"], 1, "NO   Thena has reviewed")):
+        for args, code, words in ((["--schedule", "2027-01-04"], 0, "counted   2027-02-05"), (["--readiness"], 1, "NO   Thena has reviewed")):
             with redirect_stdout(StringIO()) as out:
                 self.assertEqual(forward_run.main(args), code)
             self.assertIn(words, out.getvalue())
@@ -559,7 +741,7 @@ class Figures(unittest.TestCase):
         m = report.milestones(rows, str(FIRST), date(2027, 3, 1))
         self.assertEqual({k: (v["closed"], v["reached"]) for k, v in m.items()}, dict(both=(124, report.MILESTONES[2][2]), long=(100, report.MILESTONES[2][2]), short=(24, None)))
         many = [self.row(i % 60, 1) for i in range(600)]
-        for day, want in ((date(2027, 7, 10), 2), (date(2027, 7, 11), 3), (date(2028, 1, 10), 3), (date(2028, 1, 11), 4)):
+        for day, want in ((date(2027, 7, 18), 2), (date(2027, 7, 19), 3), (date(2028, 1, 18), 3), (date(2028, 1, 19), 4)):
             self.assertEqual(report.milestones(many, str(FIRST), day)["long"]["reached"], report.MILESTONES[want][2], day)
 
     def test_the_range_treats_a_block_as_one(self):

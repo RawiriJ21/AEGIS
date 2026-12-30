@@ -58,7 +58,7 @@ def _measure(rows, days):
     return last and last[0], turnover, [f"only {len(days)-len(missing)} of {len(days)} complete sessions"] if missing else []
 
 
-def select(listings, bars, now, *, cutoff=rules.CUTOFF, size=rules.SIZE, constraint=None):
+def select(listings, bars, now, *, cutoff, size=rules.SIZE, constraint=None):
     """The frozen membership. `bars` = {security ID: {day: (close in cents, shares)}}, final and known now.
 
     A size below 250 needs a written constraint, and never goes under 100. Too few eligible companies is an error, and the limits do not move.

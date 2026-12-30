@@ -8,6 +8,7 @@ import forward_rules as rules
 import forward_universe
 import sessions
 
+EXAMPLE = date(2027, 1, 4)                                    # When the invented practice begins. A rehearsal needs some date, and it means nothing for the real start.
 SOURCES = dict(prices="Invented bars", second="Invented bars, second", actions="Invented actions", actions_second=None)
 SECTORS = ("Chips", "Banks", "Energy", "Health", "Retail", "Software", "Transport", "Metals")
 
@@ -21,7 +22,7 @@ def letters(n):
     return "ZZ"+"".join(chr(65+n//26**i % 26) for i in (2, 1, 0))
 
 
-def market(seed=1, companies=250, first=rules.FLOOR, last=date(2027, 2, 5)):
+def market(seed=1, companies=250, first=rules.FLOOR, last=date(2027, 2, 26)):
     """{security: {day: [open, high, low, close as text, volume]}} with market moves that last about 25 sessions."""
     rng, days = random.Random(seed), rules.between(first, last)
     drift, moves, out = 0.0, [], {}
@@ -46,7 +47,7 @@ def listing(n, now, **more):
                      source="Invented list", available=now.isoformat(), received=now.isoformat()), **more)
 
 
-def universe(bars, now, *, cutoff=rules.CUTOFF, size=None, extra=(), constraint=None):
+def universe(bars, now, *, cutoff, size=None, extra=(), constraint=None):
     """The real selection, on invented lists. `extra` adds listings that must be left out."""
     keys = [k for k in bars if k != rules.BENCHMARK]
     i = sessions.DAYS.index(cutoff)+1
@@ -72,7 +73,7 @@ def action_batch(rows, first, last, received, names, provider="Invented actions"
     return dict(kind=prices.ACTIONS, nature=prices.INVENTED, provider=provider, first=str(first), last=str(last), received=received.isoformat(), securities=sorted(names), rows=seen)
 
 
-def events(bars, first=date(2027, 1, 5)):
+def events(bars, first):
     """Splits, dividends, a new ticker, a takeover, a halt and a missing day, put into the prices as they would look unadjusted. Changes `bars`."""
     days, keys = [d for d in sessions.DAYS if d >= first], [k for k in bars if k != rules.BENCHMARK]
     if len(keys) < 40:
