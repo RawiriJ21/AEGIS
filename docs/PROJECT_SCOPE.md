@@ -48,8 +48,10 @@ showed 11 am for the monthly decision, and the command waits until 7 pm NZ.
 
 ## Next windows for the first paper decision
 
+**None of these is a target.** Rawiri removed fixed dates on 30 December 2026. The first decision is at the first month-end at which every check has passed. The table shows only what the calendar allows.
+
 | Month-end | Decide between (NZ) | |
 | --- | --- | --- |
 | 31 December | Fri 1 Jan 7 pm to Tue 5 Jan 3.30 am | Not realistic. Steps 1 and 4 are open |
 | 29 January | Sat 30 Jan 7 pm to Tue 2 Feb 3.30 am | Needs the October to December type file. One earlier file took 27 days |
-| 26 February | Sat 27 Feb 7 pm to Tue 2 Mar 3.30 am | The safer target |
+| 26 February | Sat 27 Feb 7 pm to Tue 2 Mar 3.30 am | Possible, if the approvals and the type file are there |

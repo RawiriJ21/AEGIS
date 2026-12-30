@@ -309,6 +309,8 @@ def _release(history, inputs, facts, now, again=False):
 
 class Journal:
     """`receipts` should be on another drive. One small file per record shows later that nothing was removed or rewritten."""
+    schema = SCHEMA
+
     def __init__(self, root, receipts=None, clock=lambda: datetime.now(timezone.utc)):
         root = Path(root).resolve()
         if root == snapshots.ROOT.resolve() or snapshots.ROOT.resolve() in root.parents:
@@ -399,7 +401,7 @@ class Journal:
 
     def _slip(self, number, record, late=False):
         self.receipts.mkdir(mode=0o700, parents=True, exist_ok=True)
-        text = json.dumps(dict(journal=SCHEMA, record=number, kind=record["event"]["kind"], session=record["event"].get("session"), saved=record["saved"], digest=record["digest"], late=late), indent=1)+"\n"
+        text = json.dumps(dict(journal=self.schema, record=number, kind=record["event"]["kind"], session=record["event"].get("session"), saved=record["saved"], digest=record["digest"], late=late), indent=1)+"\n"
         path = self.receipts/f"{number:06}-{record['digest'][:12]}.json"
         if path.exists() or path.is_symlink():
             raise FileExistsError(f"The receipt {path.name} is already there")
