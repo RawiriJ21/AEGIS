@@ -441,6 +441,22 @@ class Text(HTMLParser):
 
 
 class Page(Case):
+    def test_older_v1_pages_without_block_counts_do_not_reuse_old_ranges(self):
+        doc = forward_page.build(self.whole, self.when[0])
+        for group in doc["summary"]["groups"].values():
+            for key in ("quick", "safe"):
+                group[key] = dict(low=87654, high=98765, occupied=8, value=90000, withheld=None)
+        html = forward_page.page(doc)
+        self.assertIn("Rebuild the report", html)
+        self.assertNotIn("87654", html)
+
+    def test_block_spread_on_page_is_descriptive(self):
+        doc = forward_page.build(self.whole, self.when[0])
+        doc["summary"]["groups"]["both"]["safe"].update(effective_blocks=900/142, occupied=16)
+        html = forward_page.page(doc)
+        self.assertIn("6.34 of 16", html)
+        self.assertIn("can be too narrow", html)
+
     def test_it_is_closed_and_says_what_it_is(self):
         doc = forward_page.build(self.whole, self.when[0])
         html = forward_page.page(json.loads(json.dumps(doc)))

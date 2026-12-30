@@ -43,6 +43,20 @@ class Weighting(unittest.TestCase):
         self.assertGreater(span["high"], span["value"])
         self.assertAlmostEqual(span["busiest"], 9/len(rows))                             # The last block has nine of the 43 trades.
 
+    def test_same_busiest_share_can_hide_different_concentration(self):
+        def measure(counts):
+            rows = [dict(session=str(rules.after(rules.COUNTED, i*12)), outcome=dict(net_bp=i))
+                    for i, count in enumerate(counts) for _ in range(count)]
+            return report.span(rows, str(rules.COUNTED), 12)
+        a = measure([8, 8]+[1]*14)
+        b = measure([8]+[2]*7+[1]*8)
+        self.assertEqual(a["busiest"], b["busiest"])
+        self.assertAlmostEqual(a["effective_blocks"], 900/142)
+        self.assertEqual(b["effective_blocks"], 9)
+        self.assertEqual(measure([2, 0, 2])["effective_blocks"], 2)
+        self.assertEqual(measure([250])["effective_blocks"], 1)
+        self.assertIsNone(measure([])["effective_blocks"])
+
     def test_more_positions_do_not_create_more_independent_blocks(self):
         rows = [dict(session=str(rules.COUNTED), outcome=dict(net_bp=i)) for i in range(250)]
         span = report.span(rows, str(rules.COUNTED), 48)

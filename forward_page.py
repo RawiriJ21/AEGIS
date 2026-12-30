@@ -200,11 +200,24 @@ def page(doc):
     lines = [("Closed trades", lambda g: g["closed"]), ("Setups that passed", lambda g: g["taken"]), ("Mean result for 1 at risk", lambda g: _num(g["expectancy_r"], unit="R")), ("Mean after costs", lambda g: _num(g["net_bp"], "+.1f", " bp")), ("Mean costs", lambda g: _num(g["costs_bp"], ".1f", " bp")), ("Won", lambda g: _num(g["win_rate"] and 100*g["win_rate"], ".0f", "%") if g["win_rate"] is not None else "–"),
              ("Average winner", lambda g: _num(g["average_win_bp"], "+.0f", " bp")), ("Average loser", lambda g: _num(g["average_loss_bp"], "+.0f", " bp")), ("Gains for each 1 lost", lambda g: _num(g["profit_factor"], ".2f")), ("Largest fall, added up in R", lambda g: _num(g["worst_fall_r"], ".2f", "R")), ("Better than SPY", lambda g: _num(g["beyond_spy_bp"], "+.1f", " bp")),
              ("Without the three best", lambda g: _num(g["without_best"], "+.1f", " bp")), ("Without the three worst", lambda g: _num(g["without_worst"], "+.1f", " bp")), ("Unknown results", lambda g: g["unknown"]["count"]), *((name, lambda g, v=v: _num(g["tougher"][v]["net_bp"], "+.1f", " bp")) for v, name in report.VIEWS.items())]
-    span = lambda g: f"{_num(g['low'], '+.0f')} to {_num(g['high'], '+.0f')} bp" if g["low"] is not None else g["withheld"]
-    lines += [("95% range, early and too narrow", lambda g: span(g["quick"])), ("95% range, registered", lambda g: span(g["safe"])), (f"Trades in the busiest {report.SAFE} sessions", lambda g: _num(g["safe"]["busiest"] and 100*g["safe"]["busiest"], ".0f", "%"))]
+    def span(g):
+        # Older v1 reports can contain date-weighted intervals. Regenerate from the journal.
+        if "busiest" not in g:
+            return "Rebuild the report to check the range"
+        return f"{_num(g['low'], '+.0f')} to {_num(g['high'], '+.0f')} bp" if g["low"] is not None else g["withheld"]
+
+    def spread(g):
+        effective = g.get("effective_blocks")
+        return f"{effective:.2f} of {g['occupied']}" if effective is not None else "–"
+
+    lines += [("95% range, early and too narrow", lambda g: span(g["quick"])),
+              ("Approximate 95% range, registered", lambda g: span(g["safe"])),
+              (f"Trades in the busiest {report.SAFE}-session block", lambda g: _num(g["safe"].get("busiest") and 100*g["safe"]["busiest"], ".1f", "%")),
+              ("Effective blocks out of occupied blocks", lambda g: spread(g["safe"]))]
     marks = [(_cell(side.capitalize() if side != "both" else "Both"), _cell(m["closed"]), _cell(m["reached"] or "Nothing yet. These figures are no evidence", "", "text"), _cell(f"{m['next'][0]} closed trades{f' and {m['next'][1]} months' if m['next'][1] else ''}" if m["next"] else "none")) for side, m in s["milestones"].items()]
     x = s["execution"]
     parts["Evidence"] = ("<h2>What may be said so far</h2>"+_table(("Group", "Closed", "Meaning", "Next step"), marks, "")+"<h2>Long, short and both</h2>"+_table(("", "Both", "Long", "Short"), [(_cell(k), *(_cell(f(both[g])) for g in report.GROUPS)) for k, f in lines], "")
+        +"<p class=soft>The registered range can be too narrow when trades bunch together. The effective count shows how many equally busy blocks would give the same concentration. It does not measure independence or change the range.</p>"
         +f"<p class=soft>No short here shows that the share could have been borrowed. {both['short']['borrow_shown']} of {both['short']['closed']} closed shorts have proof. The earlier short study, S08, failed. {e(s['portfolio'])}.</p>"
         +"<h2>Openings</h2>"+_facts([("Setups with a result", x["plans"], ""), ("Filled in the simulation", x["filled"], "assumed at the opening price"), ("Fills proven by an order", x["proven"], ""), ("Opened too high", x["above"], ""), ("Opened too low", x["below"], ""), ("No usable opening", x["no_opening"], ""), ("Both levels touched", x["both_touched"], "order unknown"), ("Usual overnight move", _num(x["median_gap_bp"], ".0f", " bp"), "")])
         +("<h2>January checks</h2>"+_table(("Check", "State", "Why"), [(_cell(a, "", "text"), _cell(b, "", "down" if b == "FAILED" else "up" if b == "passed" else ""), _cell(c, "", "text")) for a, b, c in doc["acceptance"]], "") if doc["acceptance"] else ""))
