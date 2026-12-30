@@ -26,11 +26,10 @@ HISTORY = 100                                                # Sessions that the
 LABEL = 220                                                  # SPY closes behind the label for reports.
 UNKNOWN = "unknown"
 
-# The proposed schedule. Each date is a US session.
-CUTOFF = date(2026, 12, 31)                                  # The universe is chosen from prices up to this close.
-PRACTICE = (date(2027, 1, 4), date(2027, 1, 8))
-COUNTED = date(2027, 1, 11)
-JANUARY = date(2027, 1, 29)
+# No start date is set anywhere. Practice begins when Rawiri allows it, and counting begins when practice has passed. See SPECIFICATION.md.
+PRACTISED = 5                                                # Practice evenings in a row whose trades must all be over.
+OPENING = 14                                                 # The first counted sessions, which are checked for completeness.
+EVALUATION = 8*48                                            # Sessions in eight complete blocks of the registered range.
 
 SIZE, FALLBACK = 250, 100
 MIN_PRICE, MIN_TURNOVER, TURNOVER_DAYS, MIN_DAYS = 1000, 50_000_000_00, 60, 100      # Cents, cents, sessions, sessions.
@@ -110,6 +109,22 @@ def matures(day):
     return after(day, HOLD)
 
 
+def cutoff(first):
+    """The last close that may choose the companies: the last session of the month before practice begins. So nobody picks a convenient day."""
+    first = session(first)
+    return max(d for d in sessions.DAYS if (d.year, d.month) < (first.year, first.month))
+
+
+def earliest(first):
+    """The first session that can count if practice begins at `first` and passes at once. Every trade of the practice evenings must be over."""
+    return after(matures(after(first, PRACTISED-1)))
+
+
+def upcoming(now):
+    """The next session that has not closed. Only this one can be the first counted session, so a start is never planned ahead or added later."""
+    return next(d for d in sessions.DAYS if sessions.close(d) > now)
+
+
 def label(day, closes):
     """The market label for reports, or unknown. `closes` = {day: SPY close in cents}. It never enters a decision.
 
@@ -132,14 +147,15 @@ def nz(when, seconds=False):
     return f"{when.astimezone(NZ):%a %-d %b %Y %H:%M{':%S' if seconds else ''}} NZ"
 
 
-def schedule():
-    """The proposed dates with their New Zealand times: [(name, session, volume final, next opening, last session of its trades)]."""
-    rows = [("practice", d) for d in between(*PRACTICE)]+[("counted", d) for d in between(COUNTED, JANUARY)]
+def schedule(first):
+    """An example, never a promise: the sessions with their New Zealand times if practice began at `first` and passed at once."""
+    start = earliest(first)
+    rows = [("practice", d) for d in between(first, after(start, -1))]+[("counted", d) for d in between(start, after(start, OPENING-1))]
     return [dict(kind=k, session=str(d), decide=window(d)[0], end=window(d)[1], matures=str(matures(d))) for k, d in rows]
 
 
 if __name__ == "__main__":
     print(f"AEGIS forward swing · {VERSION} · real prices {'ON' if ACTIVE else 'OFF'} · orders do not exist here\n")
-    for r in schedule():
+    for r in schedule(upcoming(datetime.now(timezone.utc))):
         print(f"{r['kind']:9} {r['session']}  decide {nz(r['decide'])} to {nz(r['end'])}  trades over after {r['matures']}")
     print(f"\nFirst possible market label for reports: {first_label()}")

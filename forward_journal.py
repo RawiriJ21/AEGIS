@@ -1,7 +1,7 @@
 """The forward journal: every decision is saved before the next opening, and nothing in it can be changed later.
 
 It keeps the prices and notices themselves, so a decision can only use what was already in the journal. Practice and counted runs live in their
-own folders with their own receipts, and neither can read the other. Saving, receipts and recovery are those of `shadow_journal`.
+own folders with their own receipts, and no decision or result of one uses the other. Saving, receipts and recovery are those of `shadow_journal`.
 """
 from datetime import date, datetime, timezone
 from hashlib import sha256
@@ -47,8 +47,23 @@ def due(history):
     return None if last and str(day) > last else day
 
 
+def _passed(facts, universe, now):
+    """The start of the counted run rests on a practice run that passed. `facts["practice"]` is what `forward_report.practised` found in its journal."""
+    p, first = facts["practice"], rules.session(facts["first"])
+    if not isinstance(p, dict) or set(p) != {"receipt", "records", "first", "last", "evening", "over", "trades", "same"} or type(p["trades"]) is not int or not shadow_journal.HEX.fullmatch(p["receipt"]):
+        raise ValueError("The counted run needs a practice run that has passed")
+    if p["same"] != rules.digest([rules.digest(universe), facts["sources"], facts["nature"], facts["code"], facts["specification"]]):
+        raise ValueError("Practice had other companies, sources, code or rules. What was not practised cannot be counted")
+    if p["trades"] < 1 or rules.session(p["last"]) != rules.after(rules.session(p["first"]), rules.PRACTISED-1) or rules.moment(p["over"]) != rules.window(rules.matures(rules.session(p["last"])))[0] or now < rules.moment(p["over"]):
+        raise ValueError(f"Practice needs {rules.PRACTISED} evenings whose trades are all over, and one trade that was filled")
+    if first != rules.upcoming(now) or first <= rules.session(p["evening"]):
+        raise ValueError(f"Only the next session can be the first one that counts. That is {rules.upcoming(now)}, if practice has not decided it")
+    if facts["nature"] == prices.REAL and not rules.moment(p["over"]).astimezone(rules.NZ).date() <= date.fromisoformat(facts["approval"]["on"]) <= now.astimezone(rules.NZ).date():
+        raise ValueError("The counted run needs its own approval, given after practice was over. The one for practice is not enough")
+
+
 def _begin(run, facts, now):
-    """The frozen start. `facts` = {universe, sources, first, last, nature, specification, code, approval}."""
+    """The frozen start. `facts` = {universe, sources, first, last, nature, specification, code, approval, practice}."""
     first, nature, universe = rules.session(facts["first"]), facts["nature"], facts["universe"]
     if nature not in (prices.INVENTED, prices.REAL):
         raise ValueError("Say whether the data is invented or real")
@@ -56,8 +71,6 @@ def _begin(run, facts, now):
         raise ValueError("Real data needs Rawiri's own approval, with the name, the day and the words")
     if nature == prices.INVENTED and facts["approval"] is not None:
         raise ValueError("An invented run needs no approval")
-    if first < (rules.PRACTICE[0] if run == PRACTICE else rules.COUNTED):
-        raise ValueError(f"The {run} run cannot begin before {rules.PRACTICE[0] if run == PRACTICE else rules.COUNTED}")
     if facts["last"] is not None and rules.session(facts["last"]) < first:
         raise ValueError("The last session lies before the first one")
     if now >= sessions.close(first):
@@ -70,8 +83,14 @@ def _begin(run, facts, now):
         raise ValueError("That source does not give this kind of data")
     if not all(isinstance(facts[k], str) and shadow_journal.HEX.fullmatch(facts[k]) for k in ("specification", "code")):
         raise ValueError("The start needs the checksums of the specification and the code")
+    if run == COUNTED:
+        _passed(facts, universe, now)
+    elif facts["practice"] is not None:
+        raise ValueError("Practice rests on nothing before it")
+    elif universe["cutoff"] != str(rules.cutoff(first)):
+        raise ValueError(f"The companies of a practice from {first} are chosen from closes up to {rules.cutoff(first)}")
     return dict(kind="start", schema=SCHEMA, version=rules.VERSION, experiment=rules.EXPERIMENT, run=run, nature=nature, first=str(first), last=facts["last"], strategy=rules.RULE, hold=rules.HOLD, costs=rules.COSTS, borrow=rules.BORROW,
-                code=facts["code"], specification=facts["specification"], sources=s, approval=facts["approval"], universe=rules.digest(universe), companies=universe["size"], sizing=None, inputs=rules.digest(facts))
+                code=facts["code"], specification=facts["specification"], sources=s, approval=facts["approval"], universe=rules.digest(universe), companies=universe["size"], practice=facts["practice"], sizing=None, inputs=rules.digest(facts))
 
 
 def _known(universe):
@@ -194,8 +213,12 @@ class Journal:
         if history[0]["code"] != rules.code():
             raise ValueError("The code has changed since the start. That is another experiment, with a journal of its own")
 
-    def start(self, universe, sources, first, last=None, *, approval=None):
-        facts = json.loads(rules.encode(dict(universe=universe, sources=sources, first=str(first), last=None if last is None else str(last), nature=self.nature, approval=approval, code=rules.code(), specification=sha256(SPECIFICATION.read_bytes()).hexdigest())))
+    def start(self, universe, sources, first, last=None, *, approval=None, practice=None):
+        """`practice` = the journal of the practice run, for the counted run only. It is read once, here, and no price or result is taken over."""
+        if practice is not None:
+            import forward_report                            # It imports this module.
+            practice = forward_report.practised(practice, self.store._now())
+        facts = json.loads(rules.encode(dict(universe=universe, sources=sources, first=str(first), last=None if last is None else str(last), nature=self.nature, approval=approval, practice=practice, code=rules.code(), specification=sha256(SPECIFICATION.read_bytes()).hexdigest())))
         def make(history, now):
             if history:
                 raise ValueError("This run has already started")

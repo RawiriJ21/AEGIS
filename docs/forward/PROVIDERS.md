@@ -33,13 +33,17 @@ One answer that holds both waits for the later time. Times are in New York time,
 | After a split the history starts again | Levels in two kinds of shares | About 34 sessions of setups, until the screen has enough bars |
 | SPY missing or disputed: no scores | A score without its market part | The whole evening |
 
-**I have not measured these in real data.** The practice week counts each reason. For a company with a disputed day the later winners and losers are not known either, so the trade-off can only be shown for setups that both versions can score. Loosening one is a change of the experiment.
+**I have not measured these in real data.** Practice counts each reason. For a company with a disputed day the later winners and losers are not known either, so the trade-off can only be shown for setups that both versions can score. Loosening one is a change of the experiment.
+
+## What a connection has to offer
+
+One object with its `provider` name and two calls, `prices(first, last)` and `actions(first, last)`, each with complete answers. It goes through `forward_prices.ask`, which checks the dates first and the switch second. The rehearsal uses the same door with an invented provider. So a real one replaces one object, and no other line. It is still **not written**: that waits for the approval.
 
 ## Permission list for Rawiri
 
 1. Alpaca daily bars for these 251 names, from 1 May 2026, and every evening after that.
 2. Alpaca corporate actions for the same names and days.
-3. One broader request before that: all eligible US stocks for 100 sessions to 31 December 2026, to choose the 250.
+3. One broader request before that: all eligible US stocks for 100 sessions up to the end of the month before practice, to choose the 250.
 4. The source for security and issuer IDs.
 5. Tiger as second source, after its key rights are known. Or a start with one source, which is weaker and shown as "one source".
 6. The licence: may the raw answers be stored on this Mac for years. They never go to GitHub.
