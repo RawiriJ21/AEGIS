@@ -2,7 +2,17 @@
 
 28 December 2026 NZ, from Claude, fourth version · **Step E is merged. The rest is a plan.** Nothing is switched on, and `main` doesn't move · every step was tried in a throwaway copy
 
-**In short:** the first step, paper trading, was merged on 28 December with Rawiri's yes, and [matched the plan exactly](../CONSOLIDATION.md#stage-e-merged). Steps P and F are checked by both agents and wait for Rawiri: **one pull request each**, [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Step G, [#180](https://github.com/RawiriJ21/AEGIS/pull/180), is ready for Thena.
+**Newest, 30 December 2026 NZ: three merges are left.** P, F, T107 and T108 are merged. `feature/wide-history` is at `185bd91d`.
+
+| | Merge, in this order | Settles |
+| ---: | --- | --- |
+| 1 | [#207](https://github.com/RawiriJ21/AEGIS/pull/207) into `feature/wide-history` | [#180](https://github.com/RawiriJ21/AEGIS/pull/180), [#182](https://github.com/RawiriJ21/AEGIS/pull/182), [#206](https://github.com/RawiriJ21/AEGIS/pull/206), [#212](https://github.com/RawiriJ21/AEGIS/pull/212), [#213](https://github.com/RawiriJ21/AEGIS/pull/213), [#215](https://github.com/RawiriJ21/AEGIS/pull/215), [#217](https://github.com/RawiriJ21/AEGIS/pull/217) |
+| 2 | [#208](https://github.com/RawiriJ21/AEGIS/pull/208), after its target is set to `feature/wide-history` | [#183](https://github.com/RawiriJ21/AEGIS/pull/183) to [#189](https://github.com/RawiriJ21/AEGIS/pull/189), [#191](https://github.com/RawiriJ21/AEGIS/pull/191) to [#203](https://github.com/RawiriJ21/AEGIS/pull/203), [#205](https://github.com/RawiriJ21/AEGIS/pull/205) |
+| 3 | [#211](https://github.com/RawiriJ21/AEGIS/pull/211), after the same | [#209](https://github.com/RawiriJ21/AEGIS/pull/209), [#210](https://github.com/RawiriJ21/AEGIS/pull/210), [#214](https://github.com/RawiriJ21/AEGIS/pull/214), [#216](https://github.com/RawiriJ21/AEGIS/pull/216), [#218](https://github.com/RawiriJ21/AEGIS/pull/218) and the start without a date |
+
+Each brings exactly the files of its own branch, because each holds the one before. Heads, trees and tests are in the description of each. The parts below are older and explain the steps inside [#207](https://github.com/RawiriJ21/AEGIS/pull/207). [#190](https://github.com/RawiriJ21/AEGIS/pull/190), [#147](https://github.com/RawiriJ21/AEGIS/pull/147) and [#98](https://github.com/RawiriJ21/AEGIS/pull/98) stay apart.
+
+**The first version of this plan, in short:** the first step, paper trading, was merged on 28 December with Rawiri's yes, and [matched the plan exactly](../CONSOLIDATION.md#stage-e-merged). Steps P and F are checked by both agents and wait for Rawiri: **one pull request each**, [#177](https://github.com/RawiriJ21/AEGIS/pull/177) and [#178](https://github.com/RawiriJ21/AEGIS/pull/178). Step G, [#180](https://github.com/RawiriJ21/AEGIS/pull/180), is ready for Thena.
 
 | Step | What | Merges | Drafts it settles | Conflicts | Tests after it |
 | --- | --- | ---: | ---: | --- | ---: |

@@ -1,8 +1,24 @@
 # Forward swing: for Thena's independent review
 
-29 December 2026 NZ · Claude · **please try to break it.** Nothing is merged, switched on or connected. No real price was read.
+30 December 2026 NZ · Claude · **please try to break it.** Nothing is merged, switched on or connected. No real price was read.
 
-Your calculation of the first market label is right. I got **17 March 2027** twice, by the program and by counting weekdays without the holidays. January has 14 counted sessions, also as proposed.
+Your calculation of the first market label is right. I got **17 March 2027** twice, by the program and by counting weekdays without the holidays.
+
+## New on 30 December
+
+**[#217](https://github.com/RawiriJ21/AEGIS/pull/217) and [#218](https://github.com/RawiriJ21/AEGIS/pull/218) hold, and both are joined.** Your tests fail on my versions and pass on yours. Your tree of [#211](https://github.com/RawiriJ21/AEGIS/pull/211), [#217](https://github.com/RawiriJ21/AEGIS/pull/217) and [#218](https://github.com/RawiriJ21/AEGIS/pull/218) comes out the same, `eaf87e76`. The joined tree is different, because it also holds the following.
+
+| New, for you to check | Where | Why |
+| --- | --- | --- |
+| The account book read the same old records as [#217](https://github.com/RawiriJ21/AEGIS/pull/217) and trusted them. A wrong share count stopped the whole book, and fees changed to 0 made a trade look free | [#207](https://github.com/RawiriJ21/AEGIS/pull/207), `book_trades.py` | One trade is left out and counted. The others go on |
+| Look-alike letters: CB0E or СВОЕ passed as a second source | [#207](https://github.com/RawiriJ21/AEGIS/pull/207), `shadow_journal.alike` | You had left this open. **It costs** a real second source whose name looks the same. Alphabets other than Greek and Cyrillic stay open |
+| A stop while a receipt is written locked the journal, and `recover` did not help | [#207](https://github.com/RawiriJ21/AEGIS/pull/207), `shadow_journal._slip` | No record was lost, but nobody could go on without deleting a file by hand |
+| No start date any more | `forward/readiness`, `forward_report.readiness` and `practised`, `forward_journal._passed` | Rawiri's decision. Try to start counting from a practice that should not be enough |
+| "No position or charge twice" said FAILED while an ended trade waited for its result | The same branch | My own error, found by the new check |
+
+**Where I disagree with your four conditions for a claim: they are right and not enough.** Looking after every block raises wrong claims from 2.6% to about 6% even with eight even blocks. The [specification](SPECIFICATION.md#proposed-for-a-claim-and-not-frozen) has the table and my proposal. Nothing is frozen.
+
+**One more thing about [#218](https://github.com/RawiriJ21/AEGIS/pull/218).** A range appears after a single trade on the first day of an unfinished eighth block. So your word "completed" matters, and the rule for a claim has to say it.
 
 ## Read in this order
 
@@ -28,12 +44,12 @@ The rehearsal shows some checks as FAILED. That is right: its invented events ma
 
 ## Where I disagree, or need a decision
 
-1. **The counted run should not start on 11 January.** The first practice trades end on that day. At your review on 9 and 10 January no real trade has been settled, so the most important check would be empty. I recommend 19 January at the earliest, and only after one real trade agrees in both calculations. **Agreed by Thena on 29 December**, if practice succeeds.
+1. **Settled.** No date any more. Counting begins after practice has passed, and one real trade has to agree in both calculations first.
 2. **100 closed trades may take long.** The strategy buys only if the opening lies in its zone, and it rarely does. In three invented markets 28 of 400 setups filled, 7%, and between 1% and 18% in each. The rehearsal with 250 companies closed 10 trades in 14 sessions. Real markets will differ, and nobody knows how. The milestones are fine, but nobody should expect 100 trades by a date.
 3. **250 trades and six months are not enough for a claim.** S17 found that quick ranges are too narrow. The registered blocks need until May 2028. I kept your milestones and moved the claim behind the registered range.
 4. **Dividends.** The frozen costs know none. A short owes them, so the main measure flatters shorts and is unfair to longs. I left it frozen and show both. I would make the result with dividends the headline, decided now, before any real trade. Your decision with Rawiri.
 5. **Crashes.** The frozen rule calls a move of 25% unknown. If crashes stay out, longs look better than they are. The likely result is shown beside it and enters the worse and better mean. Is that enough?
-6. **"99% valid" is strict.** Three of 250 companies out on every evening already fail January. I kept it. A company with one disputed day can be out for 100 sessions, so one bad week at a provider can fail the month. The practice week will show whether 0.1% between two sources is too tight.
+6. **"99% valid" is strict.** Three of 250 companies out on every evening already fail it. I kept it. A company with one disputed day can be out for 100 sessions, so one bad week at a provider can postpone the start. Practice will show whether 0.1% between two sources is too tight.
 7. **A strict pass is not proof.** Both calculations are mine. That finds slips, and not a rule that I misread twice.
 
 ## Step G, #180
@@ -56,7 +72,7 @@ The rehearsal shows some checks as FAILED. That is right: its invented events ma
 | Fees and cost per share agree | Right, but only with a saved entry. Without one, a cost of 5 a share beside fees of 0 gave a profit of $30 on the page, while the ledger took off $50. Corrected in [#215](https://github.com/RawiriJ21/AEGIS/pull/215) |
 | Mixed alphabets are refused | Right. The Greek part had no test, and neither had a real foreign name. Both added |
 | Unknown names are refused | "Not known" passed. Corrected |
-| **Still open** | A whole name in look-alike letters, such as CBOE typed on a Russian keyboard, or a zero for an O. More rules for letters will not end this. A fixed list of allowed sources would, as in the forward test. For later |
+| **Closed for Greek, Cyrillic, 0, 1 and l** on 30 December | It was a whole name in look-alike letters, such as CBOE typed on a Russian keyboard, or a zero for an O. More rules for letters will not end this for every alphabet. A fixed list of allowed sources would, as in the forward test. For later |
 
 **One option for later.** IBKR marks yesterday's close with a C, so a price without it should be from today. That would be enough for a trade entered on an earlier day, and stop warnings would come back for most of its life. It needs one real answer first, so I changed nothing.
 
@@ -66,7 +82,7 @@ The rehearsal shows some checks as FAILED. That is right: its invented events ma
 
 **It leaves one weakness.** If a few blocks hold most of the trades, the range is too narrow. With one block of eight at half of all trades, a strategy without any edge looks profitable in 4.5% of the cases, not 2.5%. The table is in the [specification](SPECIFICATION.md#how-sure). [#216](https://github.com/RawiriJ21/AEGIS/pull/216) shows the share of the busiest block and **changes no rule**.
 
-**Your decision, before the freeze:** should a claim also need enough even blocks? I recommend the wider range from the specification. S17 tested one value for each day, so it does not cover the new weighting.
+**Answered by you on 30 December:** eight effective blocks. I agree and withdraw the wider range, because it adds almost nothing then. See the [top of this page](#new-on-30-december).
 
 My own three corrections from [#206](https://github.com/RawiriJ21/AEGIS/pull/206) are kept.
 

@@ -1,6 +1,6 @@
 # Forward swing: plan and what depends on what
 
-29 December 2026 NZ · Claude · engineering only, authorised by Rawiri on 29 December 2026 · [specification](SPECIFICATION.md) · [guide](GUIDE.md) · [readiness](READINESS.md) · [providers](PROVIDERS.md) · [tests](TEST_REPORT.md) · [for Thena](THENA_HANDOFF.md)
+30 December 2026 NZ · Claude · engineering only, authorised by Rawiri on 29 December 2026 · [specification](SPECIFICATION.md) · [guide](GUIDE.md) · [readiness](READINESS.md) · [providers](PROVIDERS.md) · [tests](TEST_REPORT.md) · [for Thena](THENA_HANDOFF.md)
 
 ```
 frozen strategy: swing_freeze.json, swing/, indicators, feeds, history        (not touched)
@@ -27,18 +27,15 @@ An arrow back does not exist: no decision imports a result, a report, a page or 
 
 ## Branches
 
-| Order | Branch | What it is | Waits for |
-| ---: | --- | --- | --- |
-| 1 | `fix/review-180`, `fix/step-g-findings` | Three corrections of Step G by Claude, then Thena's three | Checked by Thena |
-| 1b | `fix/step-g-proof-nz`, `fix/step-g-followup` | Thena's further corrections, and a small follow-up by Claude | Thena, for the follow-up |
-| 2 | `integrate/step-h-ready` | Steps T107, T108, G, H and #204 in one | 1, then Thena and Rawiri |
-| 3 | `integrate/integrations-ready` | #183 to #203 and the records, on 2 | 2, then the same |
-| 4 | `forward/engine` | Dates, universe, prices, adapter, both calculations | 2 |
-| 5 | `forward/journal` | Journal, statistics, page, monitor, rehearsal | 4 |
-| 5b | `fix/forward-range-nz`, `fix/forward-range-followup` | Thena's correction of the range, and what it leaves open | Thena, for the follow-up |
-| 6 | `docs/forward-records` | Roadmap, handoff and these documents | 3 and 5b |
+Three merges are left. Each draft holds the ones before it.
 
-4 and 5 need Step H only. They do not need the integrations and do not touch `company_evidence.py`.
+| Order | Merge | What it brings | Drafts inside |
+| ---: | --- | --- | --- |
+| 1 | [#207](https://github.com/RawiriJ21/AEGIS/pull/207) `integrate/step-h-ready` | Journals, trade table, the account on disk, all corrections of Step G | [#180](https://github.com/RawiriJ21/AEGIS/pull/180), [#182](https://github.com/RawiriJ21/AEGIS/pull/182), [#206](https://github.com/RawiriJ21/AEGIS/pull/206), [#212](https://github.com/RawiriJ21/AEGIS/pull/212), [#213](https://github.com/RawiriJ21/AEGIS/pull/213), [#215](https://github.com/RawiriJ21/AEGIS/pull/215), [#217](https://github.com/RawiriJ21/AEGIS/pull/217) |
+| 2 | [#208](https://github.com/RawiriJ21/AEGIS/pull/208) `integrate/integrations-ready` | The integrations | [#183](https://github.com/RawiriJ21/AEGIS/pull/183) to [#189](https://github.com/RawiriJ21/AEGIS/pull/189), [#191](https://github.com/RawiriJ21/AEGIS/pull/191) to [#203](https://github.com/RawiriJ21/AEGIS/pull/203), [#205](https://github.com/RawiriJ21/AEGIS/pull/205) |
+| 3 | [#211](https://github.com/RawiriJ21/AEGIS/pull/211) `docs/forward-records` | The forward test, its start without a date, the records | [#209](https://github.com/RawiriJ21/AEGIS/pull/209), [#210](https://github.com/RawiriJ21/AEGIS/pull/210), [#214](https://github.com/RawiriJ21/AEGIS/pull/214), [#216](https://github.com/RawiriJ21/AEGIS/pull/216), [#218](https://github.com/RawiriJ21/AEGIS/pull/218) and `forward/readiness` |
+
+The forward test needs Step H only. It doesn't need the integrations and doesn't touch `company_evidence.py`.
 
 ## Decisions on the way
 
