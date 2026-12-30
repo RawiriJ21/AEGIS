@@ -49,6 +49,18 @@ class Own(JournalCase):
         self.assertEqual(left, dict(open=1, no_shares=1, short=1, unknown=0, skipped=1, no_entry=1, capacity=1))
         self.assertEqual({e["kind"] for _, e in calc.events}, {"open", "deposit"})
 
+    def test_old_costs_that_contradict_each_other_stop_no_other_trade(self):
+        """Records that an earlier version accepted. Fees of 0 beside a real cost would have made this trade look free."""
+        self.begin()
+        self.finish(self.add(symbol="AAA"), "100", "104", shares="50", fees_usd="2")
+        self.finish(self.add(symbol="BBB"), "100", "104", shares="50", fees_usd="2")
+        for change in (dict(shares=""), dict(shares=0), dict(shares=50), dict(fees_usd="0"), dict(fees_usd=None)):
+            with self.subTest(change=change):
+                records = self.journal.records()
+                records[-1]["details"].update(change)
+                log, left = bt.events(records, MONEY)
+                self.assertEqual((left["costs"], bt.result(bt.check(log))["own"]), (1, 198))
+
     def test_a_real_fill_that_does_not_fit_means_a_missing_deposit(self):
         self.begin()
         self.finish(self.add(), "100", "104", shares="50")
