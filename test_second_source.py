@@ -37,7 +37,7 @@ class Conflict(Case):
         self.assertIn("Bulletin 14", got["evidence"])
 
     def test_each_gap_takes_the_support_away(self):
-        for words, change in (*(("no second witness", dict(source=x)) for x in (ca.SOURCE, ca.SOURCE+".", "\uff21lpaca corporate actions", "ALPACA  corporate-actions")), *(("named source and a document", {k: x}) for k in ("source", "document") for x in ("...", "—", "unknown", "N/A", "TBD")), ("no security ID", dict(cusip=None)), ("security is not", dict(cusip="999999999")),
+        for words, change in (*(("no second witness", dict(source=x)) for x in (ca.SOURCE, ca.SOURCE+".", "\uff21lpaca corporate actions", "ALPACA  corporate-actions", "A1paca c0rporate actions")), *(("named source and a document", {k: x}) for k in ("source", "document") for x in ("...", "—", "unknown", "N/A", "TBD")), ("no security ID", dict(cusip=None)), ("security is not", dict(cusip="999999999")),
                               ("no effective date", dict(day=None)), ("effective date is not", dict(day="2027-01-21")), ("no effective date", dict(day="2027-01-23")),
                               ("event is not", dict(kind="reverse_split")), ("terms are not", dict(terms=dict(new_symbol="QQQ"))), ("terms are not", dict(terms={})),
                               ("Silence", dict(wrong=[])), ("Silence", dict(right=None)), ("Silence", dict(right="somebody")), ("Silence", dict(wrong="all others"))):
