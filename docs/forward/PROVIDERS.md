@@ -35,6 +35,10 @@ One answer that holds both waits for the later time. Times are in New York time,
 
 **I have not measured these in real data.** Practice counts each reason. For a company with a disputed day the later winners and losers are not known either, so the trade-off can only be shown for setups that both versions can score. Loosening one is a change of the experiment.
 
+## What a connection has to offer
+
+One object with its `provider` name and two calls, `prices(first, last)` and `actions(first, last)`, each with complete answers. It goes through `forward_prices.ask`, which checks the dates first and the switch second. The rehearsal uses the same door with an invented provider. So a real one replaces one object, and no other line. It is still **not written**: that waits for the approval.
+
 ## Permission list for Rawiri
 
 1. Alpaca daily bars for these 251 names, from 1 May 2026, and every evening after that.

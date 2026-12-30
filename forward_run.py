@@ -12,30 +12,33 @@ from time import monotonic
 import forward_invented as invented
 import forward_journal as journal
 import forward_page
+import forward_prices as prices
 import forward_report as report
 import forward_rules as rules
 
 
+def save(book, source, kind, first, last):
+    """Every answer, invented or real, comes through the one gate and is saved as it came."""
+    for answer in prices.ask(source, kind, first, last):
+        book.add(answer)
+
+
 def seed(book, bars, actions, first, clock, second=True):
     """Everything from before the first session: one batch for each past session, and one look at the notices."""
-    days = [d for d in rules.between(rules.FLOOR, rules.after(first, -1)) if d in bars[rules.BENCHMARK]]
-    now, names = clock[0], list(bars)
-    for d in days:
-        book.add(invented.price_batch(bars, d, now))
+    before = rules.after(first, -1)
+    save(book, invented.Source("Invented bars", bars, clock), "prices", rules.FLOOR, before)
     if second:
-        for d in days[-2:]:
-            book.add(invented.price_batch(bars, d, now, "Invented bars, second"))
-    book.add(invented.action_batch(actions, days[0], rules.after(first, 5), now, names))
+        save(book, invented.Source("Invented bars, second", bars, clock), "prices", rules.after(before, -1), before)
+    save(book, invented.Source("Invented actions", actions, clock, list(bars)), "actions", rules.FLOOR, rules.after(first, 5))
 
 
 def evening(book, bars, actions, day, clock, *, second=None, primary=None, decide=True):
     """One evening in New Zealand: save the answers, decide, then settle whatever is complete."""
     clock[0] = max(clock[0], rules.window(day)[0]+timedelta(minutes=5))
-    names = list(bars)
-    book.add(invented.price_batch(primary or bars, day, clock[0]))
-    book.add(invented.price_batch(second or bars, day, clock[0], "Invented bars, second"))
+    save(book, invented.Source("Invented bars", primary or bars, clock), "prices", day, day)
+    save(book, invented.Source("Invented bars, second", second or bars, clock), "prices", day, day)
     clock[0] += timedelta(minutes=1)
-    book.add(invented.action_batch(actions, rules.after(day, -5), rules.after(day, 5), clock[0], names))
+    save(book, invented.Source("Invented actions", actions, clock, list(bars)), "actions", rules.after(day, -5), rules.after(day, 5))
     clock[0] += timedelta(minutes=1)
     if decide:
         book.decide()
