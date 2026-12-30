@@ -330,6 +330,19 @@ class Ready(Case):
         with self.assertRaisesRegex(ValueError, f"{FIRST} was not recorded"):
             self.attempt(practice)
 
+    def test_a_practice_is_worked_out_again_before_it_counts(self):
+        """Its chain and its receipts are whole, but one record does not follow from what was saved."""
+        def run(book):
+            for day in rules.between(invented.EXAMPLE, rules.after(FIRST, -1)):
+                self.night(book, day)
+            book.backup(self.base/"copy")
+            report.practised(book, self.clock[0])
+            book.store._append(lambda h, now: dict(kind="backup", records=1, receipt="0"*64, checked=True))
+        practice = self.again(run)
+        self.assertEqual(set(self.states(practice).values()), {"passed"})
+        with self.assertRaisesRegex(ValueError, "backup record .* does not follow"):
+            self.attempt(practice)
+
     def test_other_companies_sources_or_code_were_not_practised(self):
         practice, universe = self.books[journal.PRACTICE], self.whole.state()[1]
         self.clock[0] = rules.opening(FIRST)
