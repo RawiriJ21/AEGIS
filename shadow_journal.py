@@ -401,10 +401,18 @@ class Journal:
         self.receipts.mkdir(mode=0o700, parents=True, exist_ok=True)
         text = json.dumps(dict(journal=SCHEMA, record=number, kind=record["event"]["kind"], session=record["event"].get("session"), saved=record["saved"], digest=record["digest"], late=late), indent=1)+"\n"
         path = self.receipts/f"{number:06}-{record['digest'][:12]}.json"
-        with open(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(f"The receipt {path.name} is already there")
+        part = self.receipts/f"{path.stem}-{os.getpid()}.part"                       # It gets its name when it is complete. A stop on the way leaves no damaged receipt.
+        try:
+            with open(os.open(part, os.O_CREAT | os.O_TRUNC | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w") as f:
+                f.write(text)
+                f.flush()
+                os.fsync(f.fileno())
+            os.rename(part, path)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
         handle = os.open(self.receipts, os.O_RDONLY)
         try:
             os.fsync(handle)
