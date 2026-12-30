@@ -151,12 +151,17 @@ def own(records, now, prices=(), *, invented=False):
                                percent=float(round(100*worth(at)/(entry*count), 2)) if at else None, stop=float(stop), stop_note="Past your stop. Check now" if past else "moved further away" if p["wider"] else "moved" if p["moved"] else "",
                                to_stop=float(round(100*abs(at-stop)/at, 2)) if at and not past else None, at_stop=worth(stop), target=float(target) if target else None, at_target=worth(target) if target else None, left=max(0, hold-held(day, today))))
         elif row["state"] == "traded":
-            entry, at, count = price(o["entry"], "entry"), price(o["exit"], "exit"), reasons[row["id"]].get("shares")
+            entry, at = price(o["entry"], "entry"), price(o["exit"], "exit")
             opened, closed = (datetime.fromisoformat(o[k]).astimezone(journal.NY).date() for k in ("entered", "exited"))
+            try:
+                count, fees = trade_journal.checked_costs(reasons[row["id"]], o["carry"])
+            except ValueError:
+                other.append(dict(base, opened=str(opened), state="Check trade costs",
+                                  why="The recorded shares or fees are invalid or disagree with the ledger. Dollar result withheld."))
+                continue
             if count is None:
                 other.append(dict(base, opened=str(opened), state="No share count", why=f"{entry_text(entry)} to {entry_text(at)}. Without the number of shares there is no result in dollars"))
                 continue
-            count, fees = price(count, "shares"), price(reasons[row["id"]]["fees_usd"], "fees", zero=True)
             gross = sign*(at-entry)*count
             net, risk = gross-fees, abs(entry-price(p["first_stop"], "stop"))*count if p else None
             how = "Closed" if not p else "At your stop or past it" if sign*(at-price(p["stop"], "stop")) <= 0 else "At your target or past it" if p["target"] and sign*(at-price(p["target"], "target")) >= 0 else "Closed by you, in between"
