@@ -56,6 +56,24 @@ def _fee_per_share(fees, shares):
     return Fraction(ceil(fees * 1_000_000 / shares), 1_000_000)
 
 
+def checked_costs(details, carry):
+    """Reconcile the page and ledger. A total fee needs a positive quantity."""
+    if not isinstance(details, dict):
+        raise ValueError("Expected trade details")
+    count = details.get("shares")
+    per_share = price(carry, "carry", zero=True)
+    if count is None:
+        # An older per-share-only outcome may have no dollar details at all.
+        if "fees_usd" in details and (price(details["fees_usd"], "fees", zero=True) or per_share):
+            raise ValueError("Give the number of shares to reconcile total fees")
+        return None, Fraction(0)
+    shares = price(count, "shares")
+    fees = price(details.get("fees_usd"), "fees", zero=True)
+    if per_share != _fee_per_share(fees, shares):
+        raise ValueError("Cost per share disagrees with total fees")
+    return shares, fees
+
+
 class Journal:
     """Append only. Each record names the one before it, so an edit or a gap is noticed when it is read."""
     def __init__(self, root=snapshots.ROOT, clock=lambda: datetime.now(timezone.utc)):
@@ -157,14 +175,10 @@ class Journal:
             if fill and full["result"] == "traded" and (price(full["entry"], "entry") != price(fill["entry"], "entry") or datetime.fromisoformat(full["entered"]) != datetime.fromisoformat(fill["entered"])
                                                         or not (details or {}).get("shares") or price(details["shares"], "shares") != price(fill["shares"], "shares")):
                 raise ValueError(f"The entry differs from the one you saved: {fill['shares']} at {fill['entry']}")
-            if full["result"] == "traded" and (details or {}).get("shares"):
-                # Check inside the append, including callers that did not use close(). Without a saved entry the two costs must agree as well:
-                # the page takes the fees and the ledger takes the cost per share.
-                fees = price(details.get("fees_usd"), "fees", zero=True)
+            if full["result"] == "traded":
+                _, fees = checked_costs({} if details is None else details, full.get("carry"))
                 if fill and fees < price(fill["fees_usd"], "fees", zero=True):
                     raise ValueError("Total fees cannot be below the saved entry fee")
-                if price(full.get("carry"), "carry", zero=True) != _fee_per_share(fees, price(details["shares"], "shares")):
-                    raise ValueError("Cost per share disagrees with total fees")
             return self._event(records, lambda ledger: (ledger.shadow if skipped else ledger.resolve)(row["id"], **full), details)
         return self._append(make)
 
