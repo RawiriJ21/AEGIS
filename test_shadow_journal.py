@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -320,6 +321,45 @@ class Safety(Case):
         self.assertEqual((self.j.recover(), self.j.recover()), ((False, [2]), (False, [])))
         self.decide(1)
         self.assertEqual(self.j.report()["counts"]["late_receipts"], 1)    # It stays visible that this one came afterwards.
+
+    def test_a_crash_while_the_receipt_is_written(self):
+        """The receipt exists as a file and is still empty. That must not look like a damaged one, or nothing could be read or repaired."""
+        self.begin()
+        code = f"""
+import os, sys
+sys.path[:0] = [{str(Path(__file__).resolve().parent)!r}]
+import shadow_journal as sj, test_shadow_journal as t
+journal = sj.Journal({str(self.base/'data')!r}, {str(self.base/'drive')!r}, lambda: t.at(t.D[0]))
+real = os.fsync
+def die(handle):
+    if any(p.suffix in ('.part', '.json') and os.path.sameopenfile(handle, os.open(p, os.O_RDONLY)) for p in journal.receipts.iterdir()):
+        os.ftruncate(handle, 0)
+        os._exit(9)
+    real(handle)
+sj.os.fsync = die
+journal.decide(dict(day=str(t.D[0])), lambda f, now: t.made(t.D[0]))
+"""
+        self.assertEqual(subprocess.run([sys.executable, "-B", "-c", code], capture_output=True).returncode, 9)
+        self.assertEqual((len(self.j.records()), self.j.recover()), (2, (False, [2])))
+        self.decide(1)
+        self.j.verify()
+
+    def test_a_full_drive_for_the_receipts(self):
+        self.begin()
+        real = os.fsync
+        def full(handle):
+            real(handle)
+            raise OSError(28, "No space left on device")
+        with patch.object(sj.os, "fsync", full), self.assertRaises(OSError):
+            self.j._slip(2, dict(self.j.records()[0], digest="a"*64))
+        self.assertEqual([p.name for p in self.j.receipts.iterdir() if not p.name.startswith("000001-")], [])
+        path, = self.j.receipts.iterdir()
+        text = path.read_bytes()
+        with self.assertRaises(FileExistsError):                          # A receipt is never replaced.
+            self.j._slip(1, self.j.records()[0])
+        self.assertEqual(path.read_bytes(), text)
+        self.decide(0)
+        self.j.verify()
 
     def test_a_crash_in_the_middle_of_a_save(self):
         self.begin()
