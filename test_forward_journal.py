@@ -427,6 +427,45 @@ class Ready(Case):
         self.assertEqual([state(None), state(dict(cost, exited="2027-01-06")), state(dict(cost, exited="2027-01-08")), state(dict(result="unknown"))], ["not yet", "not yet", "FAILED", "FAILED"])
 
 
+class Door(Case):
+    """What a real connection will have to do, tried with invented ones that misbehave."""
+    def test_a_provider_that_fails_and_comes_back_in_the_same_evening(self):
+        book, calls = self.begin(), []
+        class Shaky(invented.Source):
+            def prices(self, first, last):
+                calls.append((first, last))
+                if len(calls) == 1:
+                    raise OSError("the line is down")
+                return super().prices(first, last)
+        self.clock[0] = rules.window(FIRST)[0]+timedelta(minutes=5)
+        source, before = Shaky("Invented bars", self.bars, self.clock), book.records()
+        with self.assertRaises(OSError):
+            forward_run.save(book, source, "prices", FIRST, FIRST)
+        self.assertEqual(book.records(), before)                                           # A failed call leaves nothing behind.
+        self.clock[0] += timedelta(minutes=30)
+        forward_run.save(book, source, "prices", FIRST, FIRST)
+        with self.assertRaisesRegex(ValueError, "already saved"):                          # The very same answer again is no second record.
+            forward_run.save(book, source, "prices", FIRST, FIRST)
+        book.decide()
+        self.assertEqual((len(calls), [e["session"] for e in book.history() if e["kind"] == "session"]), (3, [str(FIRST)]))
+
+    def test_an_answer_that_is_not_what_was_agreed_is_not_saved(self):
+        book, day = self.begin(), rules.after(FIRST, -1)
+        source = invented.Source("Invented bars", self.bars, self.clock)
+        good, = source.prices(day, day)
+        for change in (dict(provider="Somebody"), dict(nature="real"), dict(session=str(FIRST)), dict(adjustment="all"), dict(rows=dict(good["rows"], NEW=["1", "1", "1", "1", 1]))):
+            with self.subTest(change=list(change)), patch.object(source, "prices", lambda *a: [dict(good, **change)]), self.assertRaises(ValueError):
+                forward_run.save(book, source, "prices", day, day)
+
+    def test_every_request_of_the_rehearsal_goes_through_the_gate(self):
+        asked, book = [], self.begin()
+        with patch.object(prices, "ask", lambda source, kind, first, last: asked.append((source.provider, kind, first, last)) or getattr(source, kind)(first, last)):
+            self.night(book)
+        self.assertEqual([(p, k) for p, k, *_ in asked], [("Invented bars", "prices"), ("Invented bars, second", "prices"), ("Invented actions", "actions")])
+        with self.assertRaisesRegex(ValueError, "April 2026"):
+            forward_run.save(book, invented.Source("Invented bars", self.bars, self.clock), "prices", date(2026, 4, 30), FIRST)
+
+
 class Walls(Case):
     def test_practice_and_counted_never_meet(self):
         practice, counted = self.books[journal.PRACTICE], self.whole

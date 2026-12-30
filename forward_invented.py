@@ -73,6 +73,21 @@ def action_batch(rows, first, last, received, names, provider="Invented actions"
     return dict(kind=prices.ACTIONS, nature=prices.INVENTED, provider=provider, first=str(first), last=str(last), received=received.isoformat(), securities=sorted(names), rows=seen)
 
 
+class Source:
+    """An invented provider behind the same door as a real one, `forward_prices.ask`. A real connection has to offer exactly this and nothing more:
+
+    `provider`, and `prices(first, last)` or `actions(first, last)`, each with a list of complete answers. It decides nothing and saves nothing.
+    """
+    def __init__(self, provider, data, clock, names=None):
+        self.provider, self.data, self.clock, self.names = provider, data, clock, names
+
+    def prices(self, first, last):
+        return [price_batch(self.data, d, self.clock[0], self.provider) for d in rules.between(first, last) if d in self.data[rules.BENCHMARK]]
+
+    def actions(self, first, last):
+        return [action_batch(self.data, first, last, self.clock[0], self.names, self.provider)]
+
+
 def events(bars, first):
     """Splits, dividends, a new ticker, a takeover, a halt and a missing day, put into the prices as they would look unadjusted. Changes `bars`."""
     days, keys = [d for d in sessions.DAYS if d >= first], [k for k in bars if k != rules.BENCHMARK]
